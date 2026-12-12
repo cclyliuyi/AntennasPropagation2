@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="96" fill="#FBFAF7" />
+  <rect x="20" y="20" width="472" height="472" rx="80" fill="none" stroke="#E4DFD3" stroke-width="6" />
+  <!-- Concentric far-field radiation rings -->
+  <circle cx="256" cy="256" r="184" fill="none" stroke="#D9D3C4" stroke-width="3" stroke-dasharray="10 10" />
+  <circle cx="256" cy="256" r="126" fill="none" stroke="#D9D3C4" stroke-width="3" />
+  <circle cx="256" cy="256" r="64" fill="none" stroke="#D9D3C4" stroke-width="2.5" />
+  <!-- Crosshair axes -->
+  <line x1="64" y1="256" x2="448" y2="256" stroke="#CFC7B6" stroke-width="2.5" />
+  <line x1="256" y1="64" x2="256" y2="448" stroke="#CFC7B6" stroke-width="2.5" />
+  <!-- Symmetric figure-8 / main-lobe polar radiation pattern -->
+  <path
+    d="M256 256 C256 172 346 112 418 164 C458 192 458 320 418 348 C346 400 256 340 256 256 Z"
+    fill="#1D5C96"
+    fill-opacity="0.16"
+    stroke="#1D5C96"
+    stroke-width="11"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M256 256 C256 172 166 112 94 164 C54 192 54 320 94 348 C166 400 256 340 256 256 Z"
+    fill="#1D5C96"
+    fill-opacity="0.16"
+    stroke="#1D5C96"
+    stroke-width="11"
+    stroke-linejoin="round"
+  />
+  <!-- Steered phase beam accent -->
+  <path
+    d="M256 256 C296 154 366 96 410 112 C424 118 378 214 256 256 Z"
+    fill="#C57B00"
+    fill-opacity="0.22"
+    stroke="#C57B00"
+    stroke-width="7"
+    stroke-linejoin="round"
+  />
+  <!-- Vertical half-wave dipole conductor -->
+  <line x1="256" y1="108" x2="256" y2="236" stroke="#191815" stroke-width="16" stroke-linecap="round" />
+  <line x1="256" y1="276" x2="256" y2="404" stroke="#191815" stroke-width="16" stroke-linecap="round" />
+  <!-- Feed-point gap marker -->
+  <circle cx="256" cy="256" r="16" fill="#FBFAF7" stroke="#B63A2A" stroke-width="9" />
+</svg>

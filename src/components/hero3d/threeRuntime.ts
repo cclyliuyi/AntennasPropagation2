@@ -1,0 +1,1363 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+
+let cachedSoftwareGl: boolean | null = null;
+
+/** Detect software WebGL (SwiftShader / llvmpipe / softpipe) once and cleanly release probe context. */
+export function detectSoftwareWebGL(): boolean {
+  if (cachedSoftwareGl !== null) return cachedSoftwareGl;
+  if (typeof document === 'undefined') {
+    cachedSoftwareGl = false;
+    return false;
+  }
+  try {
+    const probe = document.createElement('canvas');
+    const gl =
+      (probe.getContext('webgl2') as WebGL2RenderingContext | null) ||
+      (probe.getContext('webgl') as WebGLRenderingContext | null);
+    if (!gl) {
+      cachedSoftwareGl = true;
+      return true;
+    }
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const rendererStr = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) ?? '') : '';
+    cachedSoftwareGl = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(rendererStr);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  } catch {
+    cachedSoftwareGl = false;
+  }
+  return cachedSoftwareGl;
+}
+
+export interface StudioPalette {
+  copper: THREE.MeshPhysicalMaterial;
+  gold: THREE.MeshPhysicalMaterial;
+  titanium: THREE.MeshPhysicalMaterial;
+  obsidian: THREE.MeshPhysicalMaterial;
+  ceramic: THREE.MeshPhysicalMaterial;
+  cyanGlow: THREE.MeshStandardMaterial;
+  emeraldGlow: THREE.MeshStandardMaterial;
+  violetGlow: THREE.MeshStandardMaterial;
+  amberGlow: THREE.MeshStandardMaterial;
+  crimsonGlow: THREE.MeshStandardMaterial;
+}
+
+/**
+ * Museum-grade brushed rose-copper, champagne-brass, satin-titanium, alabaster ceramic,
+ * and jewel-toned luminous accents inspired by the Unified Cover Plate.
+ */
+export function createStudioPalette(): StudioPalette {
+  return {
+    copper: new THREE.MeshPhysicalMaterial({
+      color: 0xc97a57,
+      metalness: 0.88,
+      roughness: 0.22,
+      clearcoat: 0.38,
+      clearcoatRoughness: 0.18,
+    }),
+    gold: new THREE.MeshPhysicalMaterial({
+      color: 0xdcb872,
+      metalness: 0.9,
+      roughness: 0.2,
+      clearcoat: 0.42,
+      clearcoatRoughness: 0.16,
+    }),
+    titanium: new THREE.MeshPhysicalMaterial({
+      color: 0xa6b4c4,
+      metalness: 0.78,
+      roughness: 0.28,
+      clearcoat: 0.25,
+      clearcoatRoughness: 0.25,
+    }),
+    obsidian: new THREE.MeshPhysicalMaterial({
+      color: 0x1d2636,
+      metalness: 0.45,
+      roughness: 0.42,
+      clearcoat: 0.3,
+      clearcoatRoughness: 0.32,
+    }),
+    ceramic: new THREE.MeshPhysicalMaterial({
+      color: 0xf1ede4,
+      metalness: 0.06,
+      roughness: 0.24,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.14,
+    }),
+    cyanGlow: new THREE.MeshStandardMaterial({
+      color: 0x2563eb,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.78,
+      metalness: 0.18,
+      roughness: 0.2,
+    }),
+    emeraldGlow: new THREE.MeshStandardMaterial({
+      color: 0x0d9488,
+      emissive: 0x14b8a6,
+      emissiveIntensity: 0.72,
+      metalness: 0.16,
+      roughness: 0.22,
+    }),
+    violetGlow: new THREE.MeshStandardMaterial({
+      color: 0x7c3aed,
+      emissive: 0x8b5cf6,
+      emissiveIntensity: 0.7,
+      metalness: 0.18,
+      roughness: 0.24,
+    }),
+    amberGlow: new THREE.MeshStandardMaterial({
+      color: 0xd97706,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.85,
+      metalness: 0.22,
+      roughness: 0.22,
+    }),
+    crimsonGlow: new THREE.MeshStandardMaterial({
+      color: 0xdc2626,
+      emissive: 0xef4444,
+      emissiveIntensity: 0.82,
+      metalness: 0.18,
+      roughness: 0.24,
+    }),
+  };
+}
+
+/**
+ * Generates a smooth radial-gradient circular glow texture so THREE.Points
+ * render as soft optical photon orbs rather than harsh square pixels.
+ */
+export function createSoftParticleTexture(doc: Document = document): THREE.CanvasTexture {
+  const cv = doc.createElement('canvas');
+  cv.width = 64;
+  cv.height = 64;
+  const ctx = cv.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 1.0)');
+    grad.addColorStop(0.32, 'rgba(255, 255, 255, 0.82)');
+    grad.addColorStop(0.68, 'rgba(255, 255, 255, 0.22)');
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export interface BlownGlassOptions {
+  coreColor?: number;
+  rimColor?: number;
+  lightCoreColor?: number;
+  lightRimColor?: number;
+  opacity?: number;
+  rimPower?: number;
+  specularIntensity?: number;
+  pulseSpeed?: number;
+  doubleSided?: boolean;
+}
+
+const BLOWN_GLASS_VERT = /* glsl */ `
+  varying vec3 vWorldPos;
+  varying vec3 vWorldNormal;
+  varying vec2 vUv;
+
+  void main() {
+    vUv = uv;
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vWorldPos = wp.xyz;
+    vWorldNormal = normalize(mat3(modelMatrix) * normal);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const BLOWN_GLASS_FRAG = /* glsl */ `
+  uniform vec3 uCoreDark;
+  uniform vec3 uRimDark;
+  uniform vec3 uCoreLight;
+  uniform vec3 uRimLight;
+  uniform float uOpacity;
+  uniform float uRimPower;
+  uniform float uSpecIntensity;
+  uniform float uIsLight;
+  uniform float uTime;
+  uniform float uPulseSpeed;
+
+  varying vec3 vWorldPos;
+  varying vec3 vWorldNormal;
+  varying vec2 vUv;
+
+  void main() {
+    vec3 N = normalize(vWorldNormal);
+    if (!gl_FrontFacing) N = -N;
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+    float fresnel = pow(1.0 - ndv, uRimPower);
+
+    vec3 coreCol = mix(uCoreDark, uCoreLight, uIsLight);
+    vec3 rimCol = mix(uRimDark, uRimLight, uIsLight);
+
+    // Dual studio softbox specular highlights for liquid-glass sheen
+    vec3 L1 = normalize(vec3(0.55, 0.78, 0.52));
+    vec3 L2 = normalize(vec3(-0.62, 0.42, -0.45));
+    vec3 H1 = normalize(L1 + V);
+    vec3 H2 = normalize(L2 + V);
+    float spec1 = pow(max(dot(N, H1), 0.0), 56.0);
+    float spec2 = pow(max(dot(N, H2), 0.0), 28.0) * 0.38;
+    float spec = (spec1 + spec2) * uSpecIntensity;
+
+    // Gentle internal caustic wave shimmer
+    float shimmer = 1.0;
+    if (uPulseSpeed > 0.001) {
+      shimmer = 0.9 + 0.1 * sin(vUv.y * 18.8495 - uTime * uPulseSpeed);
+    }
+
+    vec3 col = mix(coreCol, rimCol, clamp(fresnel * 1.15, 0.0, 1.0)) * shimmer;
+    vec3 specTint = mix(vec3(1.0, 0.98, 0.94), vec3(1.0), uIsLight);
+    col += specTint * spec;
+
+    float baseAlpha = uOpacity * mix(0.26, 0.34, uIsLight);
+    float rimAlpha = fresnel * min(0.92, uOpacity * mix(1.45, 1.75, uIsLight));
+    float alpha = clamp(baseAlpha + rimAlpha + spec * 0.52, 0.03, 0.95);
+
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
+/**
+ * Single-pass refractive-look Murano blown-glass ShaderMaterial.
+ * Automatically adapts between Dark Obsidian Observatory and Light Warm-Paper Gallery!
+ */
+export function createBlownGlassMaterial(opts: BlownGlassOptions = {}): THREE.ShaderMaterial {
+  const coreDark = new THREE.Color(opts.coreColor ?? 0x38bdf8);
+  const rimDark = new THREE.Color(opts.rimColor ?? 0x93c5fd);
+  const coreLight = new THREE.Color(opts.lightCoreColor ?? opts.coreColor ?? 0x60a5fa);
+  const rimLight = new THREE.Color(opts.lightRimColor ?? 0x1d4ed8);
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uCoreDark: { value: coreDark },
+      uRimDark: { value: rimDark },
+      uCoreLight: { value: coreLight },
+      uRimLight: { value: rimLight },
+      uOpacity: { value: opts.opacity ?? 0.42 },
+      uRimPower: { value: opts.rimPower ?? 2.15 },
+      uSpecIntensity: { value: opts.specularIntensity ?? 0.85 },
+      uIsLight: { value: 0 },
+      uTime: { value: 0 },
+      uPulseSpeed: { value: opts.pulseSpeed ?? 0 },
+    },
+    vertexShader: BLOWN_GLASS_VERT,
+    fragmentShader: BLOWN_GLASS_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: opts.doubleSided === false ? THREE.FrontSide : THREE.DoubleSide,
+  });
+  mat.userData.isHeroGlass = true;
+  return mat;
+}
+
+/**
+ * Build an engraved museum astrolabe / polar protractor floor that blends naturally
+ * into both warm ivory paper and deep night observatory backdrops.
+ */
+export function createObservatoryFloor(y = -2.0, radius = 5.4): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'h3d-floor-group';
+  group.position.y = y;
+
+  // Translucent museum plinth disc (subtle grounding shadow receiver without harsh dark cutout)
+  const discGeo = new THREE.CircleGeometry(radius, 72);
+  const discMat = new THREE.MeshStandardMaterial({
+    color: 0x0e172a,
+    roughness: 0.82,
+    metalness: 0.12,
+    transparent: true,
+    opacity: 0.46,
+  });
+  const disc = new THREE.Mesh(discGeo, discMat);
+  disc.name = 'h3d-floor-disc';
+  disc.rotation.x = -Math.PI / 2;
+  disc.receiveShadow = true;
+  group.add(disc);
+
+  // Concentric precision azimuth rings
+  const ringRadii = [radius * 0.28, radius * 0.56, radius * 0.84, radius * 0.98];
+  ringRadii.forEach((r, idx) => {
+    const pts: THREE.Vector3[] = [];
+    const segs = 96;
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(a) * r, 0.008, Math.sin(a) * r));
+    }
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const isOuter = idx >= 2;
+    const mat = new THREE.LineBasicMaterial({
+      color: idx === 3 ? 0xc8a258 : 0x3b5275,
+      transparent: true,
+      opacity: idx === 3 ? 0.42 : isOuter ? 0.3 : 0.2,
+    });
+    const line = new THREE.Line(geo, mat);
+    line.name = idx === 3 ? 'h3d-floor-brass-ring' : 'h3d-floor-grid-line';
+    group.add(line);
+  });
+
+  // 36 Precision 10-degree protractor tick marks around the outer ring
+  const tickPts: THREE.Vector3[] = [];
+  const rOuter = radius * 0.98;
+  for (let deg = 0; deg < 360; deg += 10) {
+    const a = (deg * Math.PI) / 180;
+    const isMajor = deg % 30 === 0;
+    const rInner = rOuter - (isMajor ? 0.24 : 0.11);
+    tickPts.push(
+      new THREE.Vector3(Math.cos(a) * rInner, 0.009, Math.sin(a) * rInner),
+      new THREE.Vector3(Math.cos(a) * rOuter, 0.009, Math.sin(a) * rOuter),
+    );
+  }
+  const tickGeo = new THREE.BufferGeometry().setFromPoints(tickPts);
+  const tickMat = new THREE.LineBasicMaterial({
+    color: 0xc8a258,
+    transparent: true,
+    opacity: 0.36,
+  });
+  const ticks = new THREE.LineSegments(tickGeo, tickMat);
+  ticks.name = 'h3d-floor-brass-ring';
+  group.add(ticks);
+
+  // Cardinal & 45° crosshair hairlines
+  const axesPts: THREE.Vector3[] = [];
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 4;
+    const span = radius * 0.84;
+    axesPts.push(
+      new THREE.Vector3(-Math.cos(a) * span, 0.006, -Math.sin(a) * span),
+      new THREE.Vector3(Math.cos(a) * span, 0.006, Math.sin(a) * span),
+    );
+  }
+  const axesGeo = new THREE.BufferGeometry().setFromPoints(axesPts);
+  const axesMat = new THREE.LineBasicMaterial({
+    color: 0x3b5275,
+    transparent: true,
+    opacity: 0.22,
+  });
+  const cross = new THREE.LineSegments(axesGeo, axesMat);
+  cross.name = 'h3d-floor-grid-line';
+  group.add(cross);
+
+  return group;
+}
+
+/** Build a soft optical dust backdrop using circular gradient sprites (single Points draw call). */
+export function createAmbientFieldStars(count = 110, spread = 18, doc?: Document): THREE.Points {
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const c1 = new THREE.Color(0x93c5fd);
+  const c2 = new THREE.Color(0xf4d58d);
+  const tmp = new THREE.Color();
+
+  let seed = 1337;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 0xffffffff;
+  };
+
+  for (let i = 0; i < count; i++) {
+    const r = spread * (0.48 + rand() * 0.52);
+    const theta = rand() * Math.PI * 2;
+    const phi = Math.acos(2 * rand() - 1);
+    positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+    positions[i * 3 + 1] = r * Math.cos(phi) * 0.62 + 1.2;
+    positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+    tmp.copy(c1).lerp(c2, rand() * 0.55);
+    colors[i * 3] = tmp.r;
+    colors[i * 3 + 1] = tmp.g;
+    colors[i * 3 + 2] = tmp.b;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const spriteTex =
+    typeof document !== 'undefined' ? createSoftParticleTexture(doc ?? document) : null;
+  const mat = new THREE.PointsMaterial({
+    size: 0.14,
+    map: spriteTex ?? undefined,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.name = 'h3d-ambient-stars';
+  return pts;
+}
+
+/**
+ * Create a refined editorial billboard sprite label for 3D coordinate axes (+z, +x, +y).
+ */
+function createAxisSpriteLabel(doc: Document, text: string, hexColor: string): THREE.Sprite {
+  const cv = doc.createElement('canvas');
+  cv.width = 240;
+  cv.height = 80;
+  const ctx = cv.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    ctx.beginPath();
+    ctx.roundRect(14, 14, 212, 52, 26);
+    ctx.fill();
+    ctx.strokeStyle = hexColor;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '600 26px "JetBrains Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 120, 41);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, opacity: 0.86 });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(0.86, 0.29, 1);
+  return sprite;
+}
+
+/**
+ * Create a textbook-convention spherical-coordinate triad mapped onto Three.js Y-up:
+ *   Three +Y -> Textbook +z (polar axis, θ = 0°)
+ *   Three +X -> Textbook +x (φ = 0°)
+ *   Three +Z -> Textbook +y (φ = 90°)
+ */
+export function createCoordinateTriad(doc: Document, originY = -1.94, length = 1.05): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'h3d-coord-triad';
+  group.position.set(-3.15, originY, -2.65);
+
+  const axes: Array<{ dir: THREE.Vector3; color: number; hex: string; label: string }> = [
+    { dir: new THREE.Vector3(0, 1, 0), color: 0xd8a94b, hex: '#e6be68', label: '+z (θ=0°)' },
+    { dir: new THREE.Vector3(1, 0, 0), color: 0x2563eb, hex: '#38bdf8', label: '+x (φ=0°)' },
+    { dir: new THREE.Vector3(0, 0, 1), color: 0x0d9488, hex: '#2dd4bf', label: '+y (φ=90°)' },
+  ];
+
+  for (const ax of axes) {
+    const end = ax.dir.clone().multiplyScalar(length);
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.012, 0.012, length, 8),
+      new THREE.MeshBasicMaterial({ color: ax.color, transparent: true, opacity: 0.78 }),
+    );
+    shaft.position.copy(end).multiplyScalar(0.5);
+    shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ax.dir);
+    group.add(shaft);
+
+    const tip = new THREE.Mesh(
+      new THREE.ConeGeometry(0.042, 0.13, 12),
+      new THREE.MeshBasicMaterial({ color: ax.color }),
+    );
+    tip.position.copy(end);
+    tip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ax.dir);
+    group.add(tip);
+
+    const lbl = createAxisSpriteLabel(doc, ax.label, ax.hex);
+    lbl.position.copy(end).addScaledVector(ax.dir, 0.28);
+    group.add(lbl);
+  }
+
+  return group;
+}
+
+const PATTERN_GLASS_VERT = /* glsl */ `
+  attribute float aGain;
+  attribute float aGrating;
+
+  varying vec3 vWorldPos;
+  varying vec3 vWorldNormal;
+  varying vec2 vUv;
+  varying float vGain;
+  varying float vGrating;
+  varying float vRadial;
+
+  void main() {
+    vUv = uv;
+    vGain = aGain;
+    vGrating = aGrating;
+    vRadial = length(position);
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vWorldPos = wp.xyz;
+    vWorldNormal = normalize(mat3(modelMatrix) * normal);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const PATTERN_GLASS_FRAG = /* glsl */ `
+  uniform float uTime;
+  uniform float uIsLight;
+  uniform float uOpacity;
+  uniform float uWaveSpeed;
+
+  varying vec3 vWorldPos;
+  varying vec3 vWorldNormal;
+  varying vec2 vUv;
+  varying float vGain;
+  varying float vGrating;
+  varying float vRadial;
+
+  void main() {
+    vec3 N = normalize(vWorldNormal);
+    if (!gl_FrontFacing) N = -N;
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+    float fresnel = pow(1.0 - ndv, 2.05);
+
+    // Light Gallery Palette (Murano sapphire & amethyst blown glass matching Cover Plate!)
+    vec3 lLow = vec3(0.58, 0.38, 0.92);   // Amethyst sidelobe tint
+    vec3 lMid = vec3(0.20, 0.47, 0.96);   // Cobalt sapphire
+    vec3 lHigh = vec3(0.08, 0.34, 0.86);  // Deep royal sapphire main lobe
+    vec3 lPeak = vec3(0.05, 0.56, 0.64);  // Jewel teal-sapphire tip
+
+    // Dark Observatory Palette (Luminous jewel glass with champagne peak)
+    vec3 dLow = vec3(0.36, 0.22, 0.78);   // Deep violet sidelobe
+    vec3 dMid = vec3(0.08, 0.62, 0.94);   // Electric cyan-sapphire
+    vec3 dHigh = vec3(0.16, 0.83, 0.75);  // Seafoam emerald
+    vec3 dPeak = vec3(0.96, 0.83, 0.48);  // Champagne gold peak
+
+    float g = clamp(vGain, 0.0, 1.0);
+    vec3 colLight = g < 0.38
+      ? mix(lLow, lMid, g / 0.38)
+      : (g < 0.76 ? mix(lMid, lHigh, (g - 0.38) / 0.38) : mix(lHigh, lPeak, (g - 0.76) / 0.24));
+    vec3 colDark = g < 0.36
+      ? mix(dLow, dMid, g / 0.36)
+      : (g < 0.74 ? mix(dMid, dHigh, (g - 0.36) / 0.38) : mix(dHigh, dPeak, (g - 0.74) / 0.26));
+
+    vec3 baseCol = mix(colDark, colLight, uIsLight);
+
+    // Grating-lobe spatial aliasing alert tint (vermilion-amber blown glass)
+    if (vGrating > 0.01) {
+      vec3 gratCol = mix(vec3(0.98, 0.45, 0.14), vec3(0.86, 0.18, 0.16), uIsLight);
+      baseCol = mix(baseCol, gratCol, clamp(vGrating, 0.0, 1.0));
+    }
+
+    // Outward-traveling equiphase harmonic ripples along radial distance
+    float ripple = 0.5 + 0.5 * sin(vRadial * 6.8 - uTime * uWaveSpeed);
+    float rippleBoost = smoothstep(0.62, 1.0, ripple) * (0.14 + 0.16 * g);
+
+    // Analytic iso-angle contour hairlines (clean longitudes & latitudes, zero triangle diagonals!)
+    float latGrid = abs( fract(vUv.y * 9.0) - 0.5 );
+    float lonGrid = abs( fract(vUv.x * 16.0) - 0.5 );
+    float isoLine = (1.0 - smoothstep(0.0, 0.032, min(latGrid, lonGrid))) * 0.22;
+
+    // Studio softbox dual specular highlights for liquid-glass surface
+    vec3 L1 = normalize(vec3(0.52, 0.80, 0.48));
+    vec3 L2 = normalize(vec3(-0.58, 0.35, -0.52));
+    float spec1 = pow(max(dot(N, normalize(L1 + V)), 0.0), 52.0);
+    float spec2 = pow(max(dot(N, normalize(L2 + V)), 0.0), 24.0) * 0.35;
+    float spec = (spec1 + spec2) * (0.55 + 0.55 * g);
+
+    vec3 rimTint = mix(baseCol * 1.32 + vec3(0.12), baseCol * 0.72, uIsLight);
+    vec3 col = mix(baseCol * mix(0.88, 1.08, uIsLight), rimTint, fresnel * 0.85);
+    col += mix(vec3(0.55, 0.88, 1.0), vec3(0.12, 0.32, 0.78), uIsLight) * (rippleBoost + isoLine * 0.65);
+    col += vec3(1.0, 0.99, 0.96) * spec * 0.92;
+
+    float interiorAlpha = uOpacity * (0.20 + 0.26 * g);
+    float rimAlpha = fresnel * uOpacity * (0.72 + 0.38 * g);
+    float alpha = clamp(interiorAlpha + rimAlpha + spec * 0.46 + isoLine * 0.16 + rippleBoost * 0.18, 0.05, 0.93);
+
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
+/**
+ * Reusable parametric 3D radiation pattern surface in textbook spherical coordinates
+ * (θ from polar +z / Three +Y, φ in azimuth xz plane) rendered as a refractive-look
+ * Murano blown-glass sculpture with analytic normals, flowing wavefronts, and clean iso-contours.
+ */
+export function createParametricPatternSurface(
+  uSegs = 68,
+  vSegs = 48,
+  options?: { maxTheta?: number; opacity?: number; wireOpacity?: number; additive?: boolean; waveSpeed?: number },
+) {
+  const isSoft = detectSoftwareWebGL();
+  const effU = isSoft ? Math.min(42, uSegs) : uSegs;
+  const effV = isSoft ? Math.min(30, vSegs) : vSegs;
+  const maxTheta = options?.maxTheta ?? Math.PI;
+  const cols = effU + 1;
+  const rows = effV + 1;
+  const vertCount = cols * rows;
+
+  const positions = new Float32Array(vertCount * 3);
+  const normals = new Float32Array(vertCount * 3);
+  const uvs = new Float32Array(vertCount * 2);
+  const gains = new Float32Array(vertCount);
+  const gratings = new Float32Array(vertCount);
+  const indices: number[] = [];
+
+  for (let iv = 0; iv <= effV; iv++) {
+    const vFrac = iv / effV;
+    for (let iu = 0; iu <= effU; iu++) {
+      const idx2 = (iv * cols + iu) * 2;
+      uvs[idx2] = iu / effU;
+      uvs[idx2 + 1] = vFrac;
+    }
+  }
+
+  for (let v = 0; v < effV; v++) {
+    for (let u = 0; u < effU; u++) {
+      const a = v * cols + u;
+      const b = a + 1;
+      const c = (v + 1) * cols + u;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setAttribute('aGain', new THREE.BufferAttribute(gains, 1));
+  geo.setAttribute('aGrating', new THREE.BufferAttribute(gratings, 1));
+  geo.setIndex(indices);
+
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uIsLight: { value: 0 },
+      uOpacity: { value: options?.opacity ?? 0.76 },
+      uWaveSpeed: { value: options?.waveSpeed ?? 2.8 },
+    },
+    vertexShader: PATTERN_GLASS_VERT,
+    fragmentShader: PATTERN_GLASS_FRAG,
+    transparent: true,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  mat.userData.isHeroGlass = true;
+  mat.userData.baseOpacity = options?.opacity ?? 0.76;
+
+  // Backward-compatible opacity setter proxy so existing scene updates (e.g. patchPattern.mat.opacity = ...) work seamlessly
+  Object.defineProperty(mat, 'opacity', {
+    get: () => mat.uniforms.uOpacity.value,
+    set: (v: number) => {
+      mat.uniforms.uOpacity.value = v;
+    },
+    configurable: true,
+  });
+
+  const mesh = new THREE.Mesh(geo, mat);
+  // Keep lightweight invisible dummy group as `wire` for backward API compatibility without ugly triangle diagonals
+  const wire = new THREE.Group();
+
+  // Precomputed trig tables for fast zero-allocation surface morphing
+  const sinT = new Float32Array(rows);
+  const cosT = new Float32Array(rows);
+  for (let iv = 0; iv <= effV; iv++) {
+    const th = (iv / effV) * maxTheta;
+    sinT[iv] = Math.sin(th);
+    cosT[iv] = Math.cos(th);
+  }
+  const sinP = new Float32Array(cols);
+  const cosP = new Float32Array(cols);
+  for (let iu = 0; iu <= effU; iu++) {
+    const ph = (iu / effU) * Math.PI * 2;
+    sinP[iu] = Math.sin(ph);
+    cosP[iu] = Math.cos(ph);
+  }
+
+  const updateSurface = (
+    evalRadius: (theta: number, phi: number) => { r: number; norm: number; isGrating?: boolean },
+  ) => {
+    const posAttr = geo.attributes.position as THREE.BufferAttribute;
+    const normAttr = geo.attributes.normal as THREE.BufferAttribute;
+    const gainAttr = geo.attributes.aGain as THREE.BufferAttribute;
+    const gratAttr = geo.attributes.aGrating as THREE.BufferAttribute;
+
+    let idx = 0;
+    for (let iv = 0; iv <= effV; iv++) {
+      const theta = (iv / effV) * maxTheta;
+      const sT = sinT[iv];
+      const cT = cosT[iv];
+      for (let iu = 0; iu <= effU; iu++) {
+        // Guarantee seamless periodic closure at phi = 2*PI
+        if (iu === effU) {
+          const firstIdx = iv * cols;
+          posAttr.setXYZ(idx, posAttr.getX(firstIdx), posAttr.getY(firstIdx), posAttr.getZ(firstIdx));
+          gainAttr.setX(idx, gainAttr.getX(firstIdx));
+          gratAttr.setX(idx, gratAttr.getX(firstIdx));
+        } else {
+          const phi = (iu / effU) * Math.PI * 2;
+          const { r, norm, isGrating } = evalRadius(theta, phi);
+          posAttr.setXYZ(idx, r * sT * cosP[iu], r * cT, r * sT * sinP[iu]);
+          gainAttr.setX(idx, norm);
+          gratAttr.setX(idx, isGrating ? 1 : 0);
+        }
+        idx++;
+      }
+    }
+
+    // Fast seam-free finite-difference normals across parametric (u, v) grid
+    const pos = posAttr.array as Float32Array;
+    const nrm = normAttr.array as Float32Array;
+    for (let iv = 0; iv <= effV; iv++) {
+      const ivPrev = Math.max(0, iv - 1);
+      const ivNext = Math.min(effV, iv + 1);
+      for (let iu = 0; iu <= effU; iu++) {
+        const iuWrapped = iu === effU ? 0 : iu;
+        const iuPrev = (iuWrapped - 1 + effU) % effU;
+        const iuNext = (iuWrapped + 1) % effU;
+
+        const iL = (iv * cols + iuPrev) * 3;
+        const iR = (iv * cols + iuNext) * 3;
+        const iD = (ivPrev * cols + iuWrapped) * 3;
+        const iU = (ivNext * cols + iuWrapped) * 3;
+
+        // Tangent along +phi (u) and +theta (v); outward normal = dP/dTheta x dP/dPhi
+        const dux = pos[iR] - pos[iL];
+        const duy = pos[iR + 1] - pos[iL + 1];
+        const duz = pos[iR + 2] - pos[iL + 2];
+
+        const dvx = pos[iU] - pos[iD];
+        const dvy = pos[iU + 1] - pos[iD + 1];
+        const dvz = pos[iU + 2] - pos[iD + 2];
+
+        let nx = dvy * duz - dvz * duy;
+        let ny = dvz * dux - dvx * duz;
+        let nz = dvx * duy - dvy * dux;
+        const len = Math.hypot(nx, ny, nz);
+        if (len > 1e-8) {
+          nx /= len;
+          ny /= len;
+          nz /= len;
+        } else {
+          // Polar singularity fallback along radial direction
+          const iC = (iv * cols + iuWrapped) * 3;
+          const rLen = Math.hypot(pos[iC], pos[iC + 1], pos[iC + 2]) || 1;
+          nx = pos[iC] / rLen;
+          ny = pos[iC + 1] / rLen;
+          nz = pos[iC + 2] / rLen;
+        }
+        const out = (iv * cols + iu) * 3;
+        nrm[out] = nx;
+        nrm[out + 1] = ny;
+        nrm[out + 2] = nz;
+      }
+    }
+
+    posAttr.needsUpdate = true;
+    normAttr.needsUpdate = true;
+    gainAttr.needsUpdate = true;
+    gratAttr.needsUpdate = true;
+  };
+
+  return { mesh, wire, mat, updateSurface };
+}
+
+/** Recursively dispose geometries, materials, and textures in a Three.js object subtree. */
+export function disposeSceneSubtree(root: THREE.Object3D): void {
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (mesh.geometry && typeof mesh.geometry.dispose === 'function') {
+      mesh.geometry.dispose();
+    }
+    const mat = mesh.material;
+    if (mat) {
+      const mats = Array.isArray(mat) ? mat : [mat];
+      for (const m of mats) {
+        const anyMat = m as unknown as Record<string, unknown>;
+        for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap']) {
+          const tex = anyMat[key];
+          if (tex && typeof (tex as THREE.Texture).dispose === 'function') {
+            (tex as THREE.Texture).dispose();
+          }
+        }
+        m.dispose();
+      }
+    }
+  });
+}
+
+export interface HeroSceneController {
+  update: (elapsedSec: number, dtSec: number, param: number, mode: number, isLight?: boolean) => void;
+  dispose?: () => void;
+}
+
+export type HeroSceneBuilder = (
+  scene: THREE.Scene,
+  palette: StudioPalette,
+) => HeroSceneController;
+
+export type HeroCameraPreset = 'iso' | 'e-plane' | 'h-plane';
+export type HeroBackdropTheme = 'dark' | 'light';
+
+export interface HeroRuntimeHandle {
+  resetCamera: () => void;
+  setCameraPreset: (preset: HeroCameraPreset) => void;
+  zoomBy: (factor: number) => void;
+  setAxesVisible: (visible: boolean) => void;
+  setBackdropTheme: (theme: HeroBackdropTheme) => void;
+  requestRender: () => void;
+  dispose: () => void;
+}
+
+export interface HeroRuntimeOptions {
+  container: HTMLElement;
+  cameraPos: [number, number, number];
+  cameraTarget: [number, number, number];
+  buildScene: HeroSceneBuilder;
+  getState: () => { param: number; mode: number; playing: boolean };
+  initialTheme?: HeroBackdropTheme;
+  onContextLost?: () => void;
+}
+
+/**
+ * Mounts a museum-grade Three.js Observatory & Blown-Glass Gallery stage with:
+ * - Adaptive Light Warm-Paper Gallery & Dark Obsidian-Sapphire Observatory studio lighting
+ * - Critically damped parameter morphing so slider & preset jumps glide like silk
+ * - Scroll-safe OrbitControls (plain wheel scrolls page; Ctrl/Pinch wheel zooms camera; double-click resets)
+ * - Software-WebGL fenceSync + 80ms pacing so headless/SwiftShader never starves the main thread
+ * - IntersectionObserver auto-pause when offscreen
+ */
+export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandle {
+  const {
+    container,
+    cameraPos,
+    cameraTarget,
+    buildScene,
+    getState,
+    initialTheme = 'light',
+    onContextLost,
+  } = opts;
+  const doc = container.ownerDocument;
+  const win = doc.defaultView ?? window;
+  const isSoftwareGl = detectSoftwareWebGL();
+  const prefersReducedMotion =
+    typeof win.matchMedia === 'function' &&
+    win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const width = Math.max(240, container.clientWidth || 640);
+  const height = Math.max(200, container.clientHeight || 400);
+
+  const canvas = doc.createElement('canvas');
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+  canvas.style.display = 'block';
+  container.innerHTML = '';
+  container.appendChild(canvas);
+
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: !isSoftwareGl,
+    alpha: true,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: false,
+  });
+  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(win.devicePixelRatio || 1, 2));
+  renderer.setSize(width, height, false);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setClearColor(0x000000, 0); // Let CSS radial studio cyclorama gradient shine cleanly behind 3D objects!
+  renderer.shadowMap.enabled = !isSoftwareGl;
+  if (!isSoftwareGl) {
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  }
+
+  const scene = new THREE.Scene();
+
+  // Studio IBL environment map (hardware GPU only)
+  let envTarget: THREE.WebGLRenderTarget | null = null;
+  if (!isSoftwareGl) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    envTarget = pmrem.fromScene(roomEnv, 0.04);
+    scene.environment = envTarget.texture;
+    scene.environmentIntensity = 0.85;
+    roomEnv.dispose();
+    pmrem.dispose();
+  }
+
+  // Four-point museum gallery lighting (key softbox, cool sky rim, warm brass bounce, hemisphere fill)
+  const hemi = new THREE.HemisphereLight(0xdcebff, 0x263248, isSoftwareGl ? 1.35 : 0.92);
+  scene.add(hemi);
+
+  const keyLight = new THREE.DirectionalLight(0xfff5e4, isSoftwareGl ? 2.4 : 2.35);
+  keyLight.position.set(6.5, 10, 7.5);
+  if (!isSoftwareGl) {
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 28;
+    keyLight.shadow.camera.left = -7.5;
+    keyLight.shadow.camera.right = 7.5;
+    keyLight.shadow.camera.top = 7.5;
+    keyLight.shadow.camera.bottom = -7.5;
+    keyLight.shadow.bias = -0.0004;
+  }
+  scene.add(keyLight);
+
+  const rimLight = new THREE.DirectionalLight(0x6eb5ff, isSoftwareGl ? 1.4 : 1.25);
+  rimLight.position.set(-7.5, 4.5, -6.5);
+  scene.add(rimLight);
+
+  const bounceLight = new THREE.DirectionalLight(0xf3d79b, 0.55);
+  bounceLight.position.set(0, -5, 3);
+  scene.add(bounceLight);
+
+  // Subtle ambient photon dust & spherical-coordinate triad (+z = θ=0°, +x, +y)
+  const ambientStars = createAmbientFieldStars(110, 17, doc);
+  scene.add(ambientStars);
+
+  const triad = createCoordinateTriad(doc);
+  scene.add(triad);
+
+  const baseTargetVec = new THREE.Vector3(cameraTarget[0], cameraTarget[1], cameraTarget[2]);
+  const baseCameraVec = new THREE.Vector3(cameraPos[0], cameraPos[1], cameraPos[2]);
+  const baseDist = Math.max(2.0, baseCameraVec.distanceTo(baseTargetVec));
+
+  const camera = new THREE.PerspectiveCamera(39, width / height, 0.1, 85);
+  camera.position.set(cameraPos[0], cameraPos[1], cameraPos[2]);
+
+  const controls = new OrbitControls(camera, canvas);
+  controls.target.set(cameraTarget[0], cameraTarget[1], cameraTarget[2]);
+  controls.enableDamping = !isSoftwareGl;
+  controls.dampingFactor = 0.065;
+  controls.rotateSpeed = 0.78;
+  controls.enablePan = false;
+  controls.enableZoom = false; // Plain vertical scroll passes cleanly to textbook!
+  controls.minPolarAngle = 0.14;
+  controls.maxPolarAngle = Math.PI * 0.58;
+  controls.update();
+
+  const palette = createStudioPalette();
+  const controller = buildScene(scene, palette);
+
+  // Collect custom blown-glass shader materials once + dynamically on theme/frame update
+  const glassMaterials = new Set<THREE.ShaderMaterial>();
+  const refreshGlassMaterialRegistry = () => {
+    glassMaterials.clear();
+    scene.traverse((obj) => {
+      const m = (obj as THREE.Mesh).material;
+      if (!m) return;
+      const list = Array.isArray(m) ? m : [m];
+      for (const item of list) {
+        if (item.userData?.isHeroGlass) {
+          glassMaterials.add(item as THREE.ShaderMaterial);
+        }
+      }
+    });
+  };
+  refreshGlassMaterialRegistry();
+
+  let currentTheme: HeroBackdropTheme = initialTheme;
+  let disposed = false;
+  let visible = true;
+  let elapsed = 0;
+  let lastNow = performance.now();
+  let rafId: number | null = null;
+  let timerId: number | null = null;
+  let activeSync: WebGLSync | null = null;
+  let renderBusy = false;
+  let renderDirty = false;
+  let isUpdatingControls = false;
+  let userDragging = false;
+
+  // Silky exponential parameter damping state
+  const initSt = getState();
+  let smoothParam = initSt.param;
+
+  // Smooth eased camera glide state (zero per-frame allocations)
+  const camStartPos = new THREE.Vector3();
+  const camGoalPos = new THREE.Vector3();
+  const camStartTarget = new THREE.Vector3();
+  const camGoalTarget = new THREE.Vector3();
+  let camAnimStartMs = 0;
+  let camAnimDurMs = 0;
+  let camAnimating = false;
+
+  const applyThemeToScene = (bgTheme: HeroBackdropTheme) => {
+    currentTheme = bgTheme;
+    const isLight = bgTheme === 'light';
+    renderer.toneMappingExposure = isLight ? 1.18 : 1.1;
+    if (!isSoftwareGl) {
+      scene.environmentIntensity = isLight ? 1.02 : 0.82;
+    }
+    hemi.color.setHex(isLight ? 0xffffff : 0xbcd9ff);
+    hemi.groundColor.setHex(isLight ? 0xd9d0be : 0x1a263b);
+    hemi.intensity = isSoftwareGl ? (isLight ? 1.55 : 1.3) : isLight ? 1.15 : 0.88;
+    keyLight.intensity = isSoftwareGl ? 2.4 : isLight ? 2.15 : 2.35;
+    rimLight.color.setHex(isLight ? 0x3b82f6 : 0x60a5fa);
+    rimLight.intensity = isLight ? 0.95 : 1.3;
+
+    palette.obsidian.color.setHex(isLight ? 0x2a3344 : 0x182130);
+    ambientStars.visible = !isLight;
+
+    refreshGlassMaterialRegistry();
+    for (const gm of glassMaterials) {
+      if (gm.uniforms.uIsLight) {
+        gm.uniforms.uIsLight.value = isLight ? 1.0 : 0.0;
+      }
+    }
+
+    scene.traverse((obj) => {
+      if (obj.name === 'h3d-floor-disc') {
+        const m = (obj as THREE.Mesh).material as THREE.MeshStandardMaterial;
+        if (m && m.color) {
+          m.color.setHex(isLight ? 0xe7e1d3 : 0x0d1526);
+          m.opacity = isLight ? 0.52 : 0.48;
+        }
+      } else if (obj.name === 'h3d-floor-grid-line') {
+        const m = (obj as THREE.Line).material as THREE.LineBasicMaterial;
+        if (m && m.color) {
+          m.color.setHex(isLight ? 0x8b95a7 : 0x3b5275);
+          m.opacity = isLight ? 0.28 : 0.24;
+        }
+      } else if (obj.name === 'h3d-floor-brass-ring') {
+        const m = (obj as THREE.Line).material as THREE.LineBasicMaterial;
+        if (m && m.color) {
+          m.color.setHex(isLight ? 0x9e7a2f : 0xd4ae62);
+          m.opacity = isLight ? 0.45 : 0.38;
+        }
+      }
+    });
+  };
+
+  const requestRender = () => {
+    if (disposed || !visible) return;
+    renderDirty = true;
+    if (!renderBusy && rafId === null && timerId === null) {
+      lastNow = performance.now();
+      scheduleNextLoop();
+    }
+  };
+
+  const startCameraGlide = (
+    goalPos: THREE.Vector3,
+    goalTarget: THREE.Vector3,
+    durationMs = 340,
+  ) => {
+    if (prefersReducedMotion || isSoftwareGl || durationMs <= 0) {
+      camAnimating = false;
+      isUpdatingControls = true;
+      try {
+        camera.position.copy(goalPos);
+        controls.target.copy(goalTarget);
+        controls.update();
+      } finally {
+        isUpdatingControls = false;
+      }
+      requestRender();
+      return;
+    }
+    camStartPos.copy(camera.position);
+    camGoalPos.copy(goalPos);
+    camStartTarget.copy(controls.target);
+    camGoalTarget.copy(goalTarget);
+    camAnimStartMs = performance.now();
+    camAnimDurMs = durationMs;
+    camAnimating = true;
+    requestRender();
+  };
+
+  const gl2 = renderer.getContext() as WebGL2RenderingContext;
+  const hasFence = isSoftwareGl && typeof gl2.fenceSync === 'function';
+
+  const cancelScheduled = () => {
+    if (rafId !== null) {
+      win.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (timerId !== null) {
+      win.clearTimeout(timerId);
+      timerId = null;
+    }
+    if (activeSync) {
+      try {
+        gl2.deleteSync(activeSync);
+      } catch {
+        // Ignore if context already lost
+      }
+      activeSync = null;
+    }
+    renderBusy = false;
+  };
+
+  const afterSoftwareDraw = (cb: () => void) => {
+    if (disposed) return;
+    if (hasFence) {
+      const sync = gl2.fenceSync(gl2.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      activeSync = sync;
+      gl2.flush();
+      const poll = () => {
+        timerId = null;
+        if (disposed || !visible) {
+          if (activeSync) {
+            try {
+              gl2.deleteSync(activeSync);
+            } catch {
+              // Ignore
+            }
+            activeSync = null;
+          }
+          renderBusy = false;
+          return;
+        }
+        const status = sync ? gl2.clientWaitSync(sync, 0, 0) : gl2.ALREADY_SIGNALED;
+        if (status === gl2.TIMEOUT_EXPIRED) {
+          timerId = win.setTimeout(poll, 16);
+          return;
+        }
+        if (activeSync) {
+          try {
+            gl2.deleteSync(activeSync);
+          } catch {
+            // Ignore
+          }
+          activeSync = null;
+        }
+        timerId = win.setTimeout(() => {
+          timerId = null;
+          cb();
+        }, 85);
+      };
+      timerId = win.setTimeout(poll, 16);
+    } else {
+      timerId = win.setTimeout(() => {
+        timerId = null;
+        cb();
+      }, 95);
+    }
+  };
+
+  const scheduleNextLoop = () => {
+    if (disposed || !visible || renderBusy) return;
+    if (rafId !== null || timerId !== null) return;
+    rafId = win.requestAnimationFrame(() => {
+      rafId = null;
+      renderFrame();
+    });
+  };
+
+  const renderFrame = () => {
+    if (disposed || !visible) return;
+    if (renderBusy) {
+      renderDirty = true;
+      return;
+    }
+    renderBusy = true;
+    renderDirty = false;
+    let controlsMoved = false;
+    let paramSettling = false;
+
+    try {
+      const now = performance.now();
+      const rawDt = Math.min(0.08, Math.max(0.001, (now - lastNow) / 1000));
+      lastNow = now;
+      const st = getState();
+      const isActiveLoop = st.playing && !prefersReducedMotion;
+      const dt = isActiveLoop ? rawDt : 0;
+      elapsed += dt;
+
+      // Critically damped exponential smoothing for parameter transitions
+      const paramDiff = st.param - smoothParam;
+      if (prefersReducedMotion || isSoftwareGl || Math.abs(paramDiff) < 1e-4) {
+        smoothParam = st.param;
+      } else {
+        const alpha = 1 - Math.exp(-rawDt * 15.5);
+        smoothParam += paramDiff * alpha;
+        paramSettling = Math.abs(st.param - smoothParam) > 1e-4;
+      }
+
+      // Advance smooth eased camera glide if active
+      if (camAnimating) {
+        const t = Math.min(1, (now - camAnimStartMs) / Math.max(1, camAnimDurMs));
+        // Quintic smooth-out for luxurious weighted camera arrival
+        const inv = 1 - t;
+        const ease = 1 - inv * inv * inv * inv;
+        camera.position.lerpVectors(camStartPos, camGoalPos, ease);
+        controls.target.lerpVectors(camStartTarget, camGoalTarget, ease);
+        if (t >= 1) {
+          camAnimating = false;
+        }
+      }
+
+      isUpdatingControls = true;
+      try {
+        controlsMoved = Boolean(controls.update());
+      } finally {
+        isUpdatingControls = false;
+      }
+
+      for (const gm of glassMaterials) {
+        if (gm.uniforms.uTime) {
+          gm.uniforms.uTime.value = elapsed;
+        }
+      }
+
+      controller.update(elapsed, dt, smoothParam, st.mode, currentTheme === 'light');
+      renderer.render(scene, camera);
+    } catch {
+      renderBusy = false;
+      return;
+    }
+
+    const finishFrame = () => {
+      renderBusy = false;
+      if (disposed || !visible) return;
+      const stNow = getState();
+      const shouldContinue =
+        (stNow.playing && !prefersReducedMotion) ||
+        renderDirty ||
+        paramSettling ||
+        userDragging ||
+        camAnimating ||
+        (controls.enableDamping && controlsMoved);
+      if (shouldContinue) {
+        scheduleNextLoop();
+      }
+    };
+
+    if (isSoftwareGl) {
+      afterSoftwareDraw(finishFrame);
+    } else {
+      finishFrame();
+    }
+  };
+
+  const zoomBy = (factor: number, dur = 200) => {
+    if (disposed) return;
+    const fromPos = camAnimating ? camGoalPos : camera.position;
+    const fromTarget = camAnimating ? camGoalTarget : controls.target;
+    const offset = fromPos.clone().sub(fromTarget);
+    const curDist = Math.max(0.5, offset.length());
+    const nextDist = Math.max(baseDist * 0.44, Math.min(baseDist * 1.95, curDist * factor));
+    offset.setLength(nextDist);
+    const goal = fromTarget.clone().add(offset);
+    startCameraGlide(goal, fromTarget, dur);
+  };
+
+  // Support trackpad pinch / Ctrl+wheel zoom without ever blocking normal page vertical scroll!
+  const handleWheel = (e: WheelEvent) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? 1.09 : 0.91;
+    zoomBy(factor, 90);
+  };
+
+  // Double-click canvas smoothly resets camera view
+  const handleDblClick = () => {
+    startCameraGlide(baseCameraVec, baseTargetVec, 340);
+  };
+
+  canvas.addEventListener('wheel', handleWheel, { passive: false });
+  canvas.addEventListener('dblclick', handleDblClick);
+
+  const handleControlStart = () => {
+    userDragging = true;
+    camAnimating = false;
+    requestRender();
+  };
+  const handleControlEnd = () => {
+    userDragging = false;
+    requestRender();
+  };
+  const handleControlChange = () => {
+    if (disposed || isUpdatingControls) return;
+    requestRender();
+  };
+  controls.addEventListener('start', handleControlStart);
+  controls.addEventListener('end', handleControlEnd);
+  controls.addEventListener('change', handleControlChange);
+
+  const handleContextLost = (e: Event) => {
+    e.preventDefault();
+    cancelScheduled();
+    disposed = true;
+    onContextLost?.();
+  };
+  canvas.addEventListener('webglcontextlost', handleContextLost);
+
+  const resizeObserver = new win.ResizeObserver(() => {
+    if (disposed) return;
+    const w = Math.max(240, container.clientWidth || 640);
+    const h = Math.max(200, container.clientHeight || 400);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+    requestRender();
+  });
+  resizeObserver.observe(container);
+
+  const intersectionObserver = new win.IntersectionObserver(
+    (entries) => {
+      const isVis = entries.some((entry) => entry.isIntersecting);
+      if (isVis === visible) return;
+      visible = isVis;
+      if (!visible) {
+        cancelScheduled();
+      } else if (!disposed) {
+        lastNow = performance.now();
+        requestRender();
+      }
+    },
+    { threshold: 0.02 },
+  );
+  intersectionObserver.observe(container);
+
+  // Apply initial gallery theme and render synchronous opening frame
+  applyThemeToScene(initialTheme);
+  renderFrame();
+
+  return {
+    resetCamera: () => {
+      if (disposed) return;
+      startCameraGlide(baseCameraVec, baseTargetVec, 340);
+    },
+    setCameraPreset: (preset: HeroCameraPreset) => {
+      if (disposed) return;
+      const goal = new THREE.Vector3();
+      if (preset === 'iso') {
+        goal.copy(baseCameraVec);
+      } else if (preset === 'e-plane') {
+        goal.set(baseTargetVec.x, baseTargetVec.y + 0.14, baseTargetVec.z + baseDist);
+      } else {
+        goal.set(baseTargetVec.x, baseTargetVec.y + baseDist * 0.96, baseTargetVec.z + baseDist * 0.22);
+      }
+      startCameraGlide(goal, baseTargetVec, 340);
+    },
+    zoomBy: (factor: number) => zoomBy(factor, 200),
+    setAxesVisible: (vis: boolean) => {
+      if (disposed) return;
+      triad.visible = vis;
+      requestRender();
+    },
+    setBackdropTheme: (bgTheme: HeroBackdropTheme) => {
+      if (disposed) return;
+      applyThemeToScene(bgTheme);
+      requestRender();
+    },
+    requestRender,
+    dispose: () => {
+      disposed = true;
+      cancelScheduled();
+      canvas.removeEventListener('wheel', handleWheel);
+      canvas.removeEventListener('dblclick', handleDblClick);
+      controls.removeEventListener('start', handleControlStart);
+      controls.removeEventListener('end', handleControlEnd);
+      controls.removeEventListener('change', handleControlChange);
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
+      resizeObserver.disconnect();
+      intersectionObserver.disconnect();
+      controls.dispose();
+      controller.dispose?.();
+      disposeSceneSubtree(scene);
+      envTarget?.dispose();
+      for (const m of Object.values(palette)) {
+        m.dispose();
+      }
+      renderer.dispose();
+      if (canvas.parentNode === container) {
+        container.removeChild(canvas);
+      }
+    },
+  };
+}

@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>阵列天线：相控干涉与空间波束调控</title>
+<link rel="stylesheet" href="../assets/aistudio/katex_c8154259.css">
+<link rel="stylesheet" href="../assets/aistudio/app_f6ca6494.css">
+<style id="pub-embed-style">
+  /* Integrated into 《天线与电波传播》 digital textbook reader shell */
+  .topbar {
+    position: fixed !important;
+    top: -200px !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    height: 0 !important;
+    overflow: hidden !important;
+  }
+  .sec { scroll-margin-top: 20px !important; }
+  .ai-fab, .ai, .ai-off, .ai-only { display: none !important; }
+  .card:has(.ai-only) { display: none !important; }
+
+  .pub-ch-footer {
+    max-width: 1120px;
+    margin: 56px auto 0;
+    padding: 32px 24px 12px;
+    border-top: 1px solid var(--c-rule);
+    font-family: var(--f-ui);
+  }
+  .pub-ch-footer-grid {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 16px;
+    align-items: stretch;
+  }
+  @media (max-width: 760px) {
+    .pub-ch-footer-grid { grid-template-columns: 1fr; }
+  }
+  .pub-nav-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 16px 20px;
+    border: 1px solid var(--c-rule);
+    border-radius: var(--r-card);
+    background: var(--c-panel);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease);
+  }
+  .pub-nav-card:hover {
+    border-color: var(--c-ink3);
+    background: var(--c-sunk);
+  }
+  .pub-nav-card.next { text-align: right; align-items: flex-end; }
+  .pub-nav-kicker {
+    font-size: 12px;
+    color: var(--c-ink3);
+    letter-spacing: 0.04em;
+  }
+  .pub-nav-title {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--c-ink);
+  }
+  .pub-nav-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+</style>
+
+</head>
+<body>
+<div class="topbar">
+  <span class="book"><b>天线与电波传播</b>　第 5 章 阵列天线</span>
+  <span class="where" aria-live="polite"></span>
+  <span class="sp"></span>
+  <span class="lines" aria-label="当前主线"><span data-l="1"><i></i>干涉</span><span data-l="2"><i></i>空间采样</span><span data-l="3"><i></i>能量守恒分析</span></span>
+  <span class="capsule" title="自 5.3 节起，各节仿真实验默认沿用所设定的阵列参数"></span>
+  <button class="ibtn sm ghost" id="theme" type="button" aria-label="切换浅色 / 深色"><i data-ic="contrast"></i>主题</button>
+</div>
+<nav class="rail" aria-label="章节进度（因果链）"></nav>
+<main>
+<header class="hero" data-sb="S0" id="top">
+  <div class="copy">
+    <div class="eb">第 5 章 · 阵列天线</div>
+    <h1>相控干涉与空间波束调控</h1>
+    <p class="l1">这块平板没有任何部件在转动。</p>
+    <p class="l2">转动的，只是 <b>256 个数字</b>。</p>
+  </div>
+</header>
+
+<div id="ch05-hero3d-root" style="max-width:1120px;margin:28px auto 0;padding:0 24px;position:relative;z-index:2;"></div>
+
+<section class="sec" id="s5-0" data-n="5.0" data-t="开篇" data-line="">
+  <div class="eyebrow"><span class="n">5.0</span><span>约 2 分钟</span></div>
+  <h2>无机械转动的平面相控阵如何实现全空域扫描</h2>
+  <p class="lead">上面那块 16×16 的平板一动不动，波束却追着卫星走。每个小方块的颜色是它此刻的相位；卫星移动时，变的只有这些颜色。</p>
+  <p>拖动卫星位置使其趋近地平线（扫描角超过约 55°）时，主波束会明显展宽且增益下降，同时另一侧会出现一个额外的红色寄生主瓣（栅瓣）。后续章节将系统阐释这一现象。</p>
+  <p>这一章要回答三个问题。读到对应的地方，它们会一个个被划掉。</p>
+  <div class="q3 wide">
+    <div><span class="k">第一问</span><div class="q">为什么改变阵元激励相位即可实现波束扫描？</div><span class="a" id="q3a" data-done="5.5 已解答：调整相移等效于平移可见区窗口">在 5.5 回答</span></div>
+    <div><span class="k">第二问</span><div class="q">波束宽度与最大扫描范围由哪些因素决定？</div><span class="a" id="q3b" data-done="5.7 已解答：口径决定波束宽度，阵元间距制约扫描范围">在 5.7 回答</span></div>
+    <div><span class="k">第三问</span><div class="q">代价是什么？</div><span class="a" id="q3c" data-done="5.10 已解答：各项性能提升均伴随相应工程代价">在 5.10 回答</span></div>
+  </div>
+  <div class="apps">
+    <div><b>低轨卫星用户终端</b>屋顶上一块平板，几分钟内跟完一颗卫星的整个过顶。<span class="echo-inline"><i data-ic="arrow-up-right"></i>10.4</span></div>
+    <div><b>5G 大规模天线</b>基站上的几十到几百个阵元，同时给不同用户各打一束。</div>
+    <div><b>有源相控阵雷达</b>不靠机械转动，微秒之间换一个方向看。<span class="echo-inline"><i data-ic="arrow-up-right"></i>8.2</span></div>
+  </div>
+  <div class="bridge wide"><div class="take"><span class="lb">这一章的路线</span><p>本章先从二元阵的方向性形成机理出发，推广至 N 元均匀线阵与平面阵，进而定量分析波束宽度、扫描范围、栅瓣抑制及工程非理想因素带来的性能代价。</p></div><div class="next"><span class="lb">下一节</span><p>256 个数字太多了。先只留两个。</p><a href="#s5-1">5.1 两个波源<i data-ic="arrow-down"></i></a></div></div>
+</section>
+
+<section class="sec" id="s5-1" data-n="5.1" data-t="两个波源" data-line="1">
+  <div class="eyebrow"><span class="n">5.1</span><span class="ln" data-l="1">干涉</span><span>约 6 分钟</span></div>
+  <h2>两个波源：干涉是一切的起点</h2>
+  <p class="ask"><b>承前</b>只有两个源的时候，"方向性"从哪来？</p>
+  <p>往池塘里扔一块石子，波纹一圈圈荡开，哪个方向都一样。扔两块呢？</p>
+  <div data-predict="P1"></div>
+  <div class="wide" data-sb="S1"></div>
+  <p>水槽上方那圈半圆是"探测环"。环上向外伸出的短柱越长，那个方向的波越强——<strong>环上的亮暗，就是方向图</strong>。正上方最亮，两侧 ±90° 是暗的峡谷。</p>
+  <div class="hasnote">
+    <p>勾选"显示射线与程差"，再拖动环上的圆点。从两个源到远处同一点，路程差一小段 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">sin</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span></span></span></span>；这一小段乘以波数 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="mord">/</span><span class="mord mathnormal">λ</span></span></span></span>，就是两列波到达时的相位差。路程差用波长量，相位差用度量——它们是同一件事的两种读法。</p>
+    <span data-badge="T1" data-cap="先解最小的那个系统。"></span>
+  </div>
+  <p>再试紫色的 <span class="c-phase"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span></span></span></span></span>：故意让第二个源晚一点起振。暗谷跟着转了。方向性的两个来源都在这了：几何给一份，我们给一份。</p>
+  <div data-deriv="D1"></div>
+  <details class="drawer">
+    <summary>幅度可以粗糙，相位必须精确 <small>远场近似到底丢了什么 · S9</small></summary>
+    <div class="in hasnote">
+      <p>推导第 5 步做了两个近似：把各阵元到观察点的距离当成一样远（幅度），把相位里的二次项扔掉（相位）。前者引入的误差通常极小；后者须满足 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7719em;vertical-align:-0.136em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≥</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mord">/</span><span class="mord mathnormal">λ</span></span></span></span> 才成立——在那个距离上，口径边缘的相位误差正好是 22.5°。把距离往近处拖，看零点怎样被填平。</p>
+      <div data-sb="S9" data-opts='{"state":{"N":16,"d":0.5,"r_ratio":1}}'></div>
+      <p class="mnote" style="position:static;width:auto;border:0"><span class="echo">↩ 2.3 远场从 2D²/λ 开始</span></p>
+    </div>
+  </details>
+  <div class="hasnote"><div data-gate="G1"></div><span data-badge="T8" data-cap="每项近似均有其适用边界与误差代价。"></span></div>
+  <div class="insight"><strong>延伸观察</strong>　把间距改成 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">λ</span><span class="mord">/4</span></span></span></span>、<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span></span></span></span> 改成 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7574em;vertical-align:-0.0833em;"></span><span class="mord">−</span><span class="mord">9</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6741em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mbin mtight">∘</span></span></span></span></span></span></span></span></span></span></span>：一侧加强到 2，另一侧完全相消——一颗"心形"。最早的定向广播天线，就是这么做的。<br><button class="ibtn sm" type="button" data-sbset='{"sb":"S1","state":{"N":2,"d":0.25,"beta":-90,"view":"power"}}' style="margin-top:8px">在水槽里看心形阵</button></div>
+  <div data-mc="5.1"></div>
+  <div class="bridge wide" data-line="1"><div class="take"><span class="lb">本节要点</span><p>方向性来自相位差；相位差有两个来源——几何给的 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">sin</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span></span></span></span>，和我们给的 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span></span></span></span>。</p></div><div class="next"><span class="lb">下一节</span><p>这两个源是理想的点。真实的天线自己就有方向性——它和"规则排布方式"各管什么？</p><a href="#s5-2">5.2 方向图乘积定理<i data-ic="arrow-down"></i></a></div></div>
+</section>
+
+<section class="sec" id="s5-2" data-n="5.2" data-t="乘积定理" data-line="1">
+  <div class="eyebrow"><span class="n">5.2</span><span class="ln" data-l="1">干涉</span><span>约 3 分钟</span></div>
+  <h2>方向图乘积定理：单元与阵列的分工</h2>
+  <p class="ask"><b>承前</b>单元自己的方向图，和阵列的排列，各负责什么？</p>
+  <div class="hasnote">
+    <p>把点源换成半波振子。每个阵元都带着自己的方向图去参加叠加——只要它们一模一样、朝向相同、互不影响，这个共同的方向图就可以整个提到求和号外面。</p>
+    <span class="mnote"><b>半波振子</b>的方向图呈圆环面状：垂直于振子轴线的方向辐射最强，沿振子轴线为零。<span class="echo">↩ 4.1</span></span>
+  </div>
+  <div class="wide" data-sb="S2"></div>
+  <p>在任意一张图上拖动，三张图会同时画出同一个方向；下面那行等式随时成立。切换单元类型与观测切面可见：左侧单元方向图随之改变，而中间的阵因子保持不变——<strong>阵因子仅取决于阵列几何排列与激励分布，与单个阵元形式无关</strong>。</p>
+  <div class="hasnote"><div data-deriv="D2"></div><span data-badge="T2" data-cap="能拆成乘积，就分开研究。"></span></div>
+  <div data-miscon="M3"></div>
+  <details class="drawer">
+    <summary>嵌入单元方向图 <small>乘积定理在现实里怎样被修正</small></summary>
+    <div class="in"><p>乘积定理假设每个单元"不知道邻居存在"。真实阵列里，相邻单元会互相感应电流，每个单元在阵列中的方向图与它单独存在时不同。工程上的做法是：把 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1076em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">e</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 换成<strong>嵌入单元方向图</strong>——在其他单元都接上匹配负载的情况下测得的那一个。对大阵列中间的单元，乘积的形式仍然近似成立。<span class="echo-inline"><i data-ic="arrow-up-right"></i>5.10 互耦　<i data-ic="arrow-up-right"></i>8.1</span></p></div>
+  </details>
+  <div data-mc="5.2"></div>
+  <div class="bridge wide" data-line="1"><div class="take"><span class="lb">本节要点</span><p>单元决定"大轮廓"，阵列决定"精细结构"；两者相乘，谁有零点谁说了算。</p></div><div class="next"><span class="lb">下一节</span><p>有了分工，就可以把单元先放一边，专心研究排列。两个源能造出方向性——<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span> 个呢？</p><a href="#s5-3">5.3 N 元均匀直线阵<i data-ic="arrow-down"></i></a></div></div>
+</section>
+
+<section class="sec" id="s5-3" data-n="5.3" data-t="N 元阵" data-line="1">
+  <div class="eyebrow"><span class="n">5.3</span><span class="ln" data-l="1">干涉</span><span>约 7 分钟</span></div>
+  <h2><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span> 元均匀直线阵：相量的舞蹈</h2>
+  <p class="ask"><b>承前</b><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span> 个等幅的源排成一排，合成的结果有没有一个干净的公式？</p>
+  <p>每个源贡献一个小箭头：长度是它的幅度，相邻两个箭头之间转过同一个角度 <span class="c-phase"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span></span></span></span></span>。把它们首尾相接，从起点到终点的那根粗箭头，就是合成的场。</p>
+  <div class="wide" data-sb="S3"></div>
+  <p>拖动右图的游标，链条会实时卷起来。<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span> 时所有箭头排成一条直线，最长；<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span></span></span></span> 稍大，链条弯曲，合成变短。右图的纵坐标，就是那根粗箭头的长度除以 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span>。</p>
+  <p>可在仿真实验右侧设定<strong>当前阵列参数</strong>（默认为 16 元半波长间距线阵），后续各节的仿真实验将自动沿用该配置。</p>
+  <div class="hasnote"><div data-deriv="D3"></div><span data-badge="T1" data-cap="从 2 到 N：同一招再用一次。"></span></div>
+  <div data-gate="G2"></div>
+  <div data-predict="P2"></div>
+  <div data-deriv="D4"></div>
+  <div data-miscon="M1"></div>
+  <div data-miscon="M10"></div>
+  <h3>远场从哪里开始</h3>
+  <p>16 元、半波长间距的阵列，口径 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord">8</span><span class="mord mathnormal">λ</span></span></span></span>，远场起点 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mord">/</span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord">128</span><span class="mord mathnormal">λ</span></span></span></span>。在那里，口径边缘到观察点的路程比中心多出的那一点，折合相位正好 22.5°。更近的地方，零点会被填平、主瓣会变矮——5.1 的抽屉里有那台误差计。</p>
+  <div data-mc="5.3"></div>
+  <div class="bridge wide" data-line="1"><div class="take"><span class="lb">本节要点</span><p><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span> 元均匀阵的阵因子是两个正弦之比 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:2.363em;vertical-align:-0.936em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.427em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">sin</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span><span class="mord">/2</span><span class="mclose">)</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop">sin</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span><span class="mord">/2</span><span class="mclose">)</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span>；口径越长主瓣越窄，第一副瓣却始终在 −13 dB 附近。</p></div><div class="next"><span class="lb">下一节</span><p>这个函数在 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span></span></span></span> 上每隔 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span><span class="mord mathnormal" style="margin-right:0.0359em;">π</span></span></span></span> 重复一次，永无止境。可我们只有 −90° 到 +90° 的真实空间。真实空间对应 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span></span></span></span> 轴上的哪一段？</p><a href="#s5-4">5.4 可见区<i data-ic="arrow-down"></i></a></div></div>
+</section>
+
+<section class="sec" id="s5-4" data-n="5.4" data-t="可见区" data-line="2">
+  <div class="eyebrow"><span class="n">5.4</span><span class="ln" data-l="2">空间采样</span><span>约 6 分钟</span></div>
+  <h2>可见区：从 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span></span></span></span> 空间到真实空间</h2>
+  <p class="ask"><b>承前</b>周期无穷的 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathrm">AF</span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span><span class="mclose">)</span></span></span></span>，哪一段是"看得见"的？</p>
+  <p>阵因子是一首在 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span></span></span></span> 轴上无限循环的歌。真实空间只能听到其中一段：角度只能从 −90° 取到 +90°，所以 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7778em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">sin</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span></span></span></span> 只能落在 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mord mathnormal">d</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mord mathnormal">d</span><span class="mclose">]</span></span></span></span> 之间。</p>
+  <div class="wide" data-sb="S4"></div>
+  <div class="hasnote">
+    <p>上层的灰色曲线永远不动。能动的只有那扇蓝色的窗口：<strong>抓住窗口中部拖，是在改 <span class="c-phase"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span></span></span></span></span>；抓住窗口边缘拖，是在改 <span class="c-geom"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span></span></strong>。中层的半圆是换算器——半径 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mord mathnormal">d</span></span></span></span>，一根指向 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span></span></span></span> 的射线，它的垂足落在 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span></span></span></span> 轴的哪里，这个方向就对应曲线上的哪一点。</p>
+    <span data-badge="T3" data-cap="恰当选取无量纲变量可显著简化物理规律的表达。"></span>
+  </div>
+  <div data-deriv="D5"></div>
+  <div data-predict="P3"></div>
+  <h3>三种经典的阵，其实是窗口的三个位置</h3>
+  <p>点击仿真实验右下角的三个预设按钮。<strong>边射</strong>：窗口以主峰为中心。<strong>普通端射</strong>：把窗口左移，直到右端正好压住主峰。<strong>汉森–伍德亚德</strong>：再往左多挪一点点，故意把主峰的顶推到窗口外面。</p>
+  <p>最后一招很反直觉：方向性系数从 10.00 升到 17.96，可端射方向的场强只有"全部同相叠加"时的 68%。主瓣更窄了，却没有一个方向是完全同相的。</p>
+  <div data-gate="G3"></div>
+  <details class="drawer">
+    <summary>阵列就是一次傅里叶变换 <small>T4 的第一次出现</small></summary>
+    <div class="in hasnote">
+      <p>把 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">u</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mop">sin</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span></span></span></span> 当作"频率"，阵元位置当作"时间"：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathrm">AF</span></span><span class="mopen">(</span><span class="mord mathnormal">u</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1877em;vertical-align:-0.2997em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.0017em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">n</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">n</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.888em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span><span class="mord mtight">2</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">π</span><span class="mopen mtight">(</span><span class="mord mathnormal mtight">n</span><span class="mord mathnormal mtight">d</span><span class="mord mtight">/</span><span class="mord mathnormal mtight">λ</span><span class="mclose mtight">)</span><span class="mord mathnormal mtight">u</span></span></span></span></span></span></span></span></span></span></span></span> 正是激励序列 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">n</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 的离散时间傅里叶变换。序列是离散的，所以频谱周期重复；可见区是"能被真实空间读到的那一段频带"。口径越长（序列越长），主瓣越窄（频谱越尖）。这条线索会在 5.6、5.8 和 5.13 三次回来。<span class="echo-inline"><i data-ic="arrow-up-right"></i>6.2 把求和换成积分</span></p>
+      <span data-badge="T4" data-cap="这边窄，那边就宽。"></span>
+    </div>
+  </details>
+  <div data-mc="5.4"></div>
+  <div class="bridge wide" data-line="2"><div class="take"><span class="lb">本节要点</span><p>设计一个线阵，就是决定从一条周期曲线上截取哪一段：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span></span></span></span> 定窗口的位置，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> 定窗口的宽度。</p></div><div class="next"><span class="lb">下一节</span><p>窗口能平移——那就是让波束转向。平移多少，对应转到哪个角度？</p><a href="#s5-5">5.5 电扫描<i data-ic="arrow-down"></i></a></div></div>
+</section>
+
+<section class="sec" id="s5-5" data-n="5.5" data-t="电扫描" data-line="2">
+  <div class="eyebrow"><span class="n">5.5</span><span class="ln" data-l="2">空间采样</span><span>约 4 分钟</span></div>
+  <h2>电扫描：让波束转向</h2>
+  <p class="ask"><b>承前</b>把窗口平移到哪，波束就指向哪——定量关系是什么？</p>
+  <div class="insight"><strong>第一问，可以回答了。</strong>　为什么改变阵元激励相位即可实现波束扫描？——<strong>改相位，就是平移窗口。</strong>想让主瓣指向 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>，就让那个方向对应 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span>：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord">−</span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">sin</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>。</div>
+  <p>主控台第一次登场。现在它只露出三个控件，其余的会在后面几节逐个出现。它默认装着你的阵列。</p>
+  <div class="wide" data-sb="S5" data-opts='{"groups":["scan"],"sub":"拖动扫描角；再把横轴在 θ 与 u 之间来回切换"}'></div>
+  <div data-predict="P4"></div>
+  <div class="hasnote">
+    <p>把扫描角拖到 60°，然后点"u = sinθ"。在 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">u</span></span></span></span> 轴上，主瓣只是被整体平移，形状一点没变；切回角度轴，靠近 90° 的主瓣被拉宽了。<strong>扫描没有改变波束，改变的是你看它的坐标。</strong></p>
+    <span data-badge="T3" data-cap="在对的坐标里，扫描只是平移。"></span>
+  </div>
+  <div data-deriv="D6"></div>
+  <div data-miscon="M5"></div>
+  <div class="bridge wide" data-line="2"><div class="take"><span class="lb">本节要点</span><p><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord">−</span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">sin</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>；在 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">u</span></span></span></span> 空间扫描只是平移，在角度空间波束按 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1/</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">cos</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 变宽。</p></div><div class="next"><span class="lb">下一节</span><p>窗口可以随便移吗？移得太远、或者窗口本身太宽，会碰到什么？</p><a href="#s5-6">5.6 栅瓣<i data-ic="arrow-down"></i></a></div></div>
+</section>
+
+<section class="sec" id="s5-6" data-n="5.6" data-t="栅瓣" data-line="2">
+  <div class="eyebrow"><span class="n">5.6</span><span class="ln" data-l="2">空间采样</span><span>约 5 分钟</span></div>
+  <h2>栅瓣：空间里的采样定理</h2>
+  <p class="ask"><b>承前</b>窗口里如果装进了第二个主峰，会发生什么？</p>
+  <p>开篇仿真中在大扫描角下出现的红色寄生主瓣（栅瓣），现在可以通过可见区理论给出精确解释。</p>
+  <div data-predict="P5"></div>
+  <div class="wide" data-sb="S4" data-opts='{"state":{"N":16,"d":0.5,"theta0":30,"beta_mode":"scan"}}'></div>
+  <p>慢慢加大 <span class="c-geom"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span></span>。窗口向两边扩张，左边缘一点点逼近 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">−</span><span class="mord">2</span><span class="mord mathnormal" style="margin-right:0.0359em;">π</span></span></span></span> 处那个画着红圈的主峰。边框变成红色虚线时，它的裙边已经进来了；吞进去的一瞬间，下面的方向图在另一侧出现一个和主瓣一样高的瓣。</p>
+  <div class="hasnote"><div data-deriv="D7"></div><span data-badge="T4" data-cap="采样太稀，就会认错。"></span></div>
+  <h3>同一件事，在时间里叫混叠</h3>
+  <p>阵元每隔 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> 对来波"采样"一次相位。采得太稀，从 +30° 来的波和从 −68.2° 来的波，在每个阵元上留下的相位一模一样——阵列分不出它们。把下面的间隔拖到 0.70 看看。</p>
+  <div class="wide" data-sb="SA"></div>
+  <div class="tblwrap"><table class="cmp">
+    <thead><tr><th>时间采样</th><th>阵列</th></tr></thead>
+    <tbody>
+      <tr><td>采样间隔 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span></span></span></span></td><td>阵元间距 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span></td></tr>
+      <tr><td>信号的频率</td><td>来波的空间频率 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">u</span><span class="mord">/</span><span class="mord mathnormal">λ</span></span></span></span></td></tr>
+      <tr><td>混叠：高频被认成低频</td><td>栅瓣：一个方向被认成另一个方向</td></tr>
+      <tr class="hl"><td colspan="2"><strong>不对应之处</strong>　时间信号的频率没有上限；空间频率被 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">∣</span><span class="mord mathnormal">u</span><span class="mord">∣</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 封了顶。所以阵列有"可见区"，副本落在它外面就无害——时间采样没有这条退路。</td></tr>
+    </tbody>
+  </table></div>
+  <div data-gate="G4"></div>
+  <div data-miscon="M9"></div>
+  <div class="wide" data-sb="S5" data-opts='{"groups":["scan","array","taper"],"presets":["my","gl","gltaper"],"state":{"mode":"linear","N":10,"d":0.7,"theta0":30,"weight":"uniform"},"sub":"栅瓣阵列：试试用加权去压它","note":"10 元、间距 0.7λ、扫 30°。红色斜纹区是主瓣的副本。点\"栅瓣 + 低副瓣加权\"，看谁趴下、谁不动。"}'></div>
+  <div class="hasnote">
+    <p>所以 5.3 留下的那个问题有了答案：8 个阵元、<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord">1</span><span class="mord mathnormal">λ</span></span></span></span> 间距不行。波束是一样窄，但 ±90° 方向各站着一个栅瓣，方向性系数只有 8，而不是 16。</p>
+    <span class="mnote"><b>工程典型值</b>5G 毫米波阵列几乎都取 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord">0.5</span><span class="mord mathnormal">λ</span></span></span></span>：要扫 ±60°，上限约 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord">0.536</span><span class="mord mathnormal">λ</span></span></span></span>。</span>
+  </div>
+  <div data-mc="5.6"></div>
+  <div class="bridge wide" data-line="2"><div class="take"><span class="lb">本节要点</span><p>栅瓣是主瓣的周期副本；<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">d</span><span class="mord">/</span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&lt;</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1/</span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">∣</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">sin</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">∣</span><span class="mclose">)</span></span></span></span> 把它挡在可见区外。这就是空间里的采样定理。</p></div><div class="next"><span class="lb">下一节</span><p>栅瓣一出现，主瓣并没有变矮——那它的能量是从哪来的？</p><a href="#s5-7">5.7 方向性系数<i data-ic="arrow-down"></i></a></div></div>
+</section>
+
+<section class="sec" id="s5-7" data-n="5.7" data-t="方向性系数" data-line="3">
+  <div class="eyebrow"><span class="n">5.7</span><span class="ln" data-l="3">能量守恒分析</span><span>约 4 分钟</span></div>
+  <h2>方向性系数与辐射能量守恒</h2>
+  <p class="ask"><b>承前</b>当波束变窄或出现栅瓣时，在总辐射功率不变的约束下，空间能量如何重新分配？</p>
+  <div class="hasnote">
+    <p>天线不产生能量，只是把它重新分配。方向性系数就是这本账：主瓣方向的辐射强度，比"平均摊到所有方向"高出多少倍。<span class="echo-inline">↩ 3.2</span></p>
+    <span data-badge="T5" data-cap="守恒量是最好的审计员。"></span>
+  </div>
+  <div data-predict="P6"></div>
+  <div class="wide" data-sb="S5" data-opts='{"groups":["scan","array","read"],"presets":["my","gl","hw"],"sub":"读数面板展开了；右下角是辐射功率的去向和 D 随间距的变化"}'></div>
+  <p>把扫描角来回拖：HPBW 在变，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span></span></span></span> 钉在 16.00 不动。打开三维视图再拖一次——那个圆锥面扫得越斜，张得越开，可它绕阵轴的"周长"也越短。</p>
+  <div data-deriv="D8"></div>
+  <h3>栅瓣拿走了什么</h3>
+  <p>点预设"栅瓣演示"，看右下角的环形图：主瓣只占 48.2%，栅瓣拿走 44.7%。主瓣一点没变矮，可"总额"几乎翻了一倍，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span></span></span></span> 从 10.00 跌到 7.45。再看旁边那条 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span></span></span></span>–<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> 曲线：间距加大，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span></span></span></span> 先涨；越过红色虚线，急剧下跌。</p>
+  <div class="insight"><strong>第二问解答：</strong>波束宽度与扫描范围由什么决定？——波束宽度由阵列口径决定，约 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7574em;vertical-align:-0.0833em;"></span><span class="mord">5</span><span class="mord"><span class="mord">1</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6741em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mbin mtight">∘</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">λ</span><span class="mord">/</span><span class="mord mathnormal">L</span></span></span></span>。能最大扫描范围由什么决定？——由间距决定：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">d</span><span class="mord">/</span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&lt;</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1/</span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">∣</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">sin</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">∣</span><span class="mclose">)</span></span></span></span>。</div>
+  <div data-miscon="M4"></div>
+  <div data-miscon="M8"></div>
+  <div data-mc="5.7"></div>
+  <div class="bridge wide" data-line="3"><div class="take"><span class="lb">本节要点</span><p>半波长间距的线阵，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">η</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>，与扫描角无关；方向性只能由口径换来，不能凭空产生。</p></div><div class="next"><span class="lb">下一节</span><p>能量守恒上还有一项刺眼的支出：−13 dB 的副瓣。能把它压下去吗？要付什么？</p><a href="#s5-8">5.8 幅度加权<i data-ic="arrow-down"></i></a></div></div>
+</section>
+
+<section class="sec" id="s5-8" data-n="5.8" data-t="幅度加权" data-line="3">
+  <div class="eyebrow"><span class="n">5.8</span><span class="ln" data-l="3">能量守恒分析</span><span>约 7 分钟</span></div>
+  <h2>幅度加权：与副瓣的谈判</h2>
+  <p class="ask"><b>承前</b>让各阵元的幅度不一样，能换来什么、要付出什么？</p>
+  <p>−13 dB 意味着：主瓣之外，仍有一只"眼角"能看见强度只有二十分之一的东西。对雷达来说，那可能是地面，也可能是一台干扰机。</p>
+  <div data-predict="P7"></div>
+  <div class="wide" data-sb="S6"></div>
+  <p>先在"加权"里依次选几种现成的方案，每换一种都看三样东西：方向图、右边的四个读数、下面帕累托图上那个蓝点。</p>
+  <ul>
+    <li><strong>二项式</strong>（把 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span> 调到 5）：副瓣完全消失了，可主瓣宽到 30.3°，效率只剩 73%。</li>
+    <li><strong>道尔夫–切比雪夫</strong>：所有副瓣一样高。给定副瓣电平，没有哪个 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span> 元阵的主瓣能比它更窄。</li>
+    <li><strong>泰勒</strong>：只让靠近主瓣的几个副瓣等高，远处的自然衰减。主瓣只宽一点点，两端的权值不再"翘尾巴"。</li>
+  </ul>
+  <div class="hasnote"><div data-deriv="D9"></div><span data-badge="T6" data-cap="多项指标间存在严格物理折衷，可用帕累托边界刻画最优性能。"></span></div>
+  <div class="tblwrap"><table class="cmp">
+    <thead><tr><th>16 元、半波长间距</th><th class="num">HPBW</th><th class="num">最高副瓣</th><th class="num">效率 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">η</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></th></tr></thead>
+    <tbody>
+      <tr><td>均匀</td><td class="num">6.36°</td><td class="num">−13.15 dB</td><td class="num">1.000</td></tr>
+      <tr><td>切比雪夫 −20 dB</td><td class="num">6.78°</td><td class="num">−20 dB</td><td class="num">0.961</td></tr>
+      <tr><td>切比雪夫 −30 dB</td><td class="num">7.98°</td><td class="num">−30 dB</td><td class="num">0.862</td></tr>
+      <tr><td>切比雪夫 −40 dB</td><td class="num">8.99°</td><td class="num">−40 dB</td><td class="num">0.764</td></tr>
+      <tr><td>泰勒 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5678em;"></span><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.5678em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">n</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.25em;"><span class="mord">ˉ</span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">4</span></span></span></span>，−30 dB</td><td class="num">8.07°</td><td class="num">−30.05 dB</td><td class="num">0.853</td></tr>
+    </tbody>
+  </table></div>
+  <div data-gate="G5"></div>
+  <details class="drawer">
+    <summary>零点决定一切：谢昆诺夫单位圆 <small>把视图切到"零点"</small></summary>
+    <div class="in hasnote">
+      <p>令 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">ψ</span></span></span></span></span></span></span></span></span></span></span></span>，阵因子 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">n</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6644em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">n</span></span></span></span></span></span></span></span></span></span></span> 是 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span></span></span></span> 的 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 次多项式，由它的 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 个零点完全决定。在上面的实验室里把视图切到"零点（单位圆）"：均匀阵的零点等间隔排开；二项式把所有零点挤到 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">−</span><span class="mord">1</span></span></span></span>；切比雪夫把零点向主瓣一侧"赶"，换来等高的副瓣。零点可以直接拖——权值和方向图会跟着变。</p>
+      <p style="margin-bottom:0"><button class="ibtn sm" type="button" data-sbset='{"sb":"S6","state":{"N":8,"weight":"cheb","sll":30,"view":"zeros"}}'>看 8 元切比雪夫的零点</button>　<button class="ibtn sm" type="button" data-sbset='{"sb":"S6","state":{"N":8,"weight":"uniform","view":"zeros"}}'>对比均匀阵</button></p>
+      <span data-badge="T7" data-cap="N 个旋钮，N−1 个零点。"></span>
+    </div>
+  </details>
+  <div data-miscon="M7"></div>
+  <div data-mc="5.8"></div>
+  <div class="bridge wide" data-line="3"><div class="take"><span class="lb">本节要点</span><p>幅度加权本质上是副瓣电平、主瓣宽度与口径效率之间的三方折衷，三者无法同时达到最优；切比雪夫是"给定副瓣、主瓣最窄"的那条边界。</p></div><div class="next"><span class="lb">下一节</span><p>到这里，线阵的波束始终是一张"圆盘"或一个"圆锥"。要把它收成一根铅笔，还差什么？</p><a href="#s5-9">5.9 平面阵<i data-ic="arrow-down"></i></a></div></div>
+</section>
+
+<section class="sec" id="s5-9" data-n="5.9" data-t="平面阵" data-line="23">
+  <div class="eyebrow"><span class="n">5.9</span><span class="ln" data-l="2">空间采样</span><span class="ln" data-l="3">能量守恒分析</span><span>约 5 分钟</span></div>
+  <h2>平面阵与 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">u</span></span></span></span>-<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span></span></span></span> 空间</h2>
+  <p class="ask"><b>承前</b>再加一个维度，前面的结论还剩多少能用？</p>
+  <div class="hasnote">
+    <p>线阵只在一个方向上"聚焦"。在另一个方向上再排一遍：如果权值能写成"行权值 × 列权值"，二重求和就拆成两个线阵阵因子之积。前面学的每一条，都原样再用一次。</p>
+    <span data-badge="T2" data-cap="又一次乘积。"></span>
+  </div>
+  <div class="wide" id="ch05-antenna-gallery-root" data-no-math="true"></div>
+  <div class="hasnote"><div data-deriv="D10"></div><span data-badge="T3" data-cap="又一次换变量：可见区从一段线变成一个圆。"></span></div>
+  <div data-predict="P8"></div>
+  <div class="wide" data-sb="S7"></div>
+  <div class="hasnote">
+    <p>拖动金色的主波束点。每个红点是主瓣的一个副本，它周围的红圈是"扫描锥以内，它可能走到的范围"。只要有一个红圈碰到单位圆，这个扫描范围里就会出栅瓣。把栅格换成等边三角形：副本排成六边形，把单位圆围得更紧，间距可以放宽。</p>
+    <span class="mnote"><b>工程典型值</b>±60° 扫描锥：正方栅格间距上限 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord">0.536</span><span class="mord mathnormal">λ</span></span></span></span>；等边三角栅格近邻间距可到 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord">0.619</span><span class="mord mathnormal">λ</span></span></span></span>，同样口径省 13.4% 的阵元。<span class="echo"><i data-ic="arrow-up-right"></i>8.4 近场扫描的平面波谱也画在这张图上</span></span>
+  </div>
+  <div class="wide" data-sb="S5" data-opts='{"planar":true,"groups":["scan","array","read","taper","planar"],"presets":["plane16","mmw","my"],"state":{"mode":"planar","Nx":16,"Ny":16,"d":0.5,"theta0":0,"phi0":0,"weight":"uniform","element":"isotropic","view3d":true},"sub":"平面模式：这就是开篇那块平板"}'></div>
+  <p>16×16、各向同性单元：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">387.8</span></span></span></span>（25.89 dBi）。把单元换成贴片，它不再向背面辐射，读数升到 29.08 dBi。再把扫描角拖到 60°：主瓣沿着青色虚线的单元包络滑下去，损失 3.61 dB——相控阵通常只扫 ±60°，原因在这。<span class="echo-inline"><i data-ic="arrow-up-right"></i>10.4</span></p>
+  <div data-miscon="M2"></div>
+  <div data-mc="5.9"></div>
+  <div class="bridge wide" data-line="2"><div class="take"><span class="lb">本节要点</span><p>平面阵 = 两个线阵相乘；可见区是 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">u</span></span></span></span>-<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span></span></span></span> 平面上的单位圆，栅瓣是圆外规则排布的一格格副本。</p></div><div class="next"><span class="lb">下一节</span><p>以上都假设每个阵元的幅度和相位想要多少就是多少。真实的器件做不到。</p><a href="#s5-10">5.10 不完美的代价<i data-ic="arrow-down"></i></a></div></div>
+</section>
+
+<section class="sec" id="s5-10" data-n="5.10" data-t="不完美的代价" data-line="3">
+  <div class="eyebrow"><span class="n">5.10</span><span class="ln" data-l="3">能量守恒分析</span><span>约 7 分钟</span></div>
+  <h2>真实世界的阵列：不完美的代价</h2>
+  <p class="ask"><b>承前</b>相位只有有限档位、幅相有随机误差、带宽不为零——各自造成什么？多大？</p>
+  <p>下面这台实验台有五个标签页，每页是一项"理想假设"的价格。试验用的是一个 64 元、−40 dB 泰勒加权的阵列——副瓣压得越低，越经不起折腾。</p>
+  <div class="wide" data-sb="S8"></div>
+  <h3>① 移相器只有 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8413em;"></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8413em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">P</span></span></span></span></span></span></span></span></span></span></span> 个档位</h3>
+  <p>在第一页把位数从 3 调到 6：最高副瓣从 −16.7 dB 一路回到 −34.6 dB，每多一位大约好 6 dB。看图下方那条相位误差条带——误差呈周期性的条纹，条纹的周期，就是量化瓣的来源。</p>
+  <div data-predict="P9a"></div>
+  <div class="hasnote">
+    <p><strong>② 幅相有随机误差。</strong>切到第二页。每个阵元错一点点，错的部分彼此不相干，在所有方向上铺出一层均匀的"底"。5° 的相位误差加 0.5 dB 的幅度误差，就把 −40 dB 的设计抬到了 −36.5 dB。点"阵元数 ×4"：这层底正好降 6 dB。</p>
+    <span data-badge="T8" data-cap="误差要做预算。"></span>
+    <span class="mnote" style="top:7em"><span class="echo"><i data-ic="arrow-up-right"></i>6.4 反射面的表面公差是同一个统计<br><i data-ic="arrow-up-right"></i>12.2 随机相量和</span></span>
+  </div>
+  <div data-deriv="D11"></div>
+  <p><strong>③ 移相器不是时延线。</strong></p>
+  <div data-predict="P9b"></div>
+  <p>瞬时带宽大约是 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">±</span><span class="mord">0.443</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">λ</span><span class="mord">/</span><span class="mopen">(</span><span class="mord mathnormal">L</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">sin</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span>：口径越长、扫得越斜，移相器能用的带宽越窄。64 元阵扫 45°，只有 ±1.96%。</p>
+  <div data-miscon="M6"></div>
+  <p><strong>④ 互耦</strong>和 <strong>⑤ 单元方向图造成的扫描损失</strong>在后两页：前者本章只讲现象，后者你在 5.9 已经见过。</p>
+  <div class="hasnote">
+    <div class="insight"><strong>第三问解答：</strong>各项性能提升的工程代价是什么？——大角度扫描会引起波束展宽与增益下降；降低副瓣会带来主瓣展宽与口径效率损失；移相器量化与幅相误差则会抬升副瓣并限制工作带宽。</div>
+    <span data-badge="T5" data-cap="多出来的，一定是从别处拿的。"></span>
+  </div>
+  <div data-mc="5.10"></div>
+  <div class="bridge wide" data-line="3"><div class="take"><span class="lb">本节要点</span><p>理想阵列的每一项假设都有价格——量化每位 6 dB、随机误差按 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1/</span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span> 平均、移相器的带宽反比于口径。</p></div><div class="next"><span class="lb">下一节</span><p>现在所有的旋钮和它们的价格都摆在桌上了。给你一份任务书，你来配。</p><a href="#s5-11">5.11 工程综合设计实验<i data-ic="arrow-down"></i></a></div></div>
+</section>
+
+<section class="sec" id="s5-11" data-n="5.11" data-t="综合设计实验" data-line="">
+  <div class="eyebrow"><span class="n">5.11</span><span>15–30 分钟</span></div>
+  <h2>工程综合设计实验</h2>
+  <p class="ask"><b>承前</b>当多项阵列指标相互制约时，应按怎样的工程顺序开展设计？</p>
+  <div class="hasnote">
+    <p>顺序本身就是答案：<strong>先确定工作波长与最大扫描范围</strong>（二者严格决定阵元间距上限），<strong>再由增益或波束宽度指标反推阵列口径</strong>，最后确定幅度加权与移相器位数。若颠倒上述顺序，设计往往难以收敛。下方控制台已开放全部参数，并附有设计任务书与实时指标核验表——各项指标均由计算引擎实时给出出来。</p>
+    <span data-badge="T6" data-cap="先找出哪些指标可以商量。"></span>
+  </div>
+  <div class="wide" data-sb="S5" data-opts='{"groups":["scan","array","read","taper","nonideal","nulls"],"presets":["my","aesa","ris"],"sub":"全部旋钮已解锁"}'></div>
+  <div data-ws></div>
+  <p class="ai-only"><button class="ibtn" type="button" data-ask="请按综合设计实验的六个步骤，检查当前阵列设计参数：哪一步做得对，哪一步有问题？先问我一个问题，不要直接给方案。">请 设计核查审查我的设计</button></p>
+  <details class="drawer">
+    <summary>用投影放零点 <small>推导 D12 · 最小范数零陷</small></summary>
+    <div class="in hasnote">
+      <p>在 5.1 节的交互预测中，仅通过调节单一相移参数实现了单个方向图零陷。<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span> 个阵元有 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 个自由度，可以在保住主瓣的同时放好几个——办法是从原来的权值里，减去它"指向干扰方向"的那一部分。在主控台的"零陷"分组里加一个试试。<span class="echo-inline"><i data-ic="arrow-up-right"></i>8.2 如果不知道干扰在哪，让阵列自己找</span></p>
+      <div data-deriv="D12"></div>
+      <span data-badge="T7" data-cap="先数旋钮，再数条件。"></span>
+    </div>
+  </details>
+  <div class="bridge wide"><div class="take"><span class="lb">本节要点</span><p>先定波长与扫描范围，再由增益倒推口径，最后才谈加权与器件——按此顺序逐级定型可避免参数反复冲突。</p></div><div class="next"><span class="lb">下一节</span><p>这套做法并没有停在今天的雷达里。</p><a href="#s5-12">5.12 前沿<i data-ic="arrow-down"></i></a></div></div>
+</section>
+
+<section class="sec" id="s5-12" data-n="5.12" data-t="前沿" data-line="">
+  <div class="eyebrow"><span class="n">5.12</span><span>约 3 分钟</span></div>
+  <h2>前沿：从相控阵到智能电磁表面</h2>
+  <p>五个正在发生的方向。每一个都连着本章的某个概念，前三个可以在下面的主控台里直接看。</p>
+  <div class="fcards wide">
+    <div class="fcard"><b>数字波束成形</b>每个阵元一路收发通道。权值在数字域里相加，同一时刻可以形成好几个波束——因为叠加是线性的。<span class="rel">连着：N 元阵因子（5.3）</span><button class="ibtn sm" type="button" data-sbset='{"sb":"S5","state":{"mode":"linear","N":32,"d":0.5,"theta0":0,"weight":"uniform","P":0,"nulls":[],"dual":20,"failed":[]}}'>看双波束</button></div>
+    <div class="fcard"><b>混合波束成形与大规模天线</b>模拟子阵加数字基带，在通道数与灵活性之间折中。毫米波基站和终端的主流做法。<span class="rel">连着：平面阵（5.9）、量化（5.10）</span><button class="ibtn sm" type="button" data-sbset='{"sb":"S5","state":{"mode":"planar","Nx":8,"Ny":8,"d":0.5,"theta0":30,"phi0":0,"weight":"uniform","element":"patch","q":1.2,"P":6,"view3d":true,"dual":0}}'>看 8×8、6 位移相器</button></div>
+    <div class="fcard"><b>可重构智能表面</b>不发射，只反射；每个单元只有 1–2 位相位。相位只有 0 和 π 时权值是实数，方向图必然关于法线对称。<span class="rel">连着：量化（5.10）<i data-ic="arrow-up-right"></i>12.5</span><button class="ibtn sm" type="button" data-sbset='{"sb":"S5","state":{"mode":"linear","N":16,"d":0.5,"theta0":30,"weight":"uniform","P":1,"nulls":[],"dual":0,"failed":[]}}'>看一比特的镜像瓣</button></div>
+    <div class="fcard"><b>通信感知一体化</b>同一个阵列，一部分自由度给通信波束，一部分给雷达感知——又一场关于自由度的谈判。<span class="rel">连着：加权（5.8）、零陷（5.11）</span></div>
+    <div class="fcard"><b>超表面与全息天线</b>单元远小于半波长时，"阵列"退化成连续口径：窗口只截到主瓣附近的一小段，栅瓣永远进不来。<span class="rel">连着：栅瓣（5.6）<i data-ic="arrow-up-right"></i>第 6 章</span><button class="ibtn sm" type="button" data-sbset='{"sb":"S5","state":{"mode":"linear","N":64,"d":0.1,"theta0":0,"weight":"uniform","P":0,"nulls":[],"dual":0,"failed":[]}}'>看间距 0.1λ 的密排阵</button></div>
+  </div>
+  <div class="wide" data-sb="S5" data-opts='{"planar":true,"groups":["scan","array","read","taper","nonideal","planar"],"presets":["dual","mmw","ris","dense","my"],"sub":"前沿预设"}'></div>
+  <div class="bridge wide"><div class="take"><span class="lb">往后看</span><p>这些方向的细节在第 8 章（MIMO 与自适应）和第 12 章（毫米波与智能表面）。</p></div><div class="next"><span class="lb">下一节</span><p>最后一件事。这一章其实一直在教两样东西——阵列，和想问题的办法。把后者单独拿出来。</p><a href="#s5-13">5.13 通用分析方法<i data-ic="arrow-down"></i></a></div></div>
+</section>
+
+<section class="sec" id="s5-13" data-n="5.13" data-t="通用分析方法" data-line="">
+  <div class="eyebrow"><span class="n">5.13</span><span>10–20 分钟</span></div>
+  <h2>通用分析方法：八种核心分析方法</h2>
+  <p class="lead">回头看页边那些小圆牌。你已经用了它们 <span id="badge-count">20</span> 次。</p>
+  <p>下面这张表把它们按出现的位置排开：横向是小节，纵向是八件工具。空心圆是它出现过的地方，点一下可以跳回去；你点开看过的会变成实心。</p>
+  <div data-timeline></div>
+  <p>每件工具一张卡。五栏的顺序是固定的：它叫什么，你在这一章里怎么用的，抽掉天线之后它是什么，在别的学科里它长什么样，以及——它什么时候会骗你。</p>
+  <div class="wide" data-methods></div>
+  <h3>三个学科，一个求和</h3>
+  <p>八件工具里，T2、T3、T4 在三个看上去毫不相干的地方，其实是<strong>同一个公式</strong>。</p>
+  <div data-deriv="D13"></div>
+  <div data-predict="P10"></div>
+  <div class="wide" data-sb="S10"></div>
+  <p>按顺序点几个预设，每点一个都把三张图一起看：</p>
+  <ul>
+    <li><strong>切比雪夫窗</strong>：滤波器视图的阻带等波纹——你在 5.8 学的，就是窗函数设计。</li>
+    <li><strong>带通</strong>：加一个线性相位。阵列的波束转向 = 滤波器的通带搬移 = 光栅的斜入射。</li>
+    <li><strong>稀疏阵 / 光栅</strong>：把间距比拉到 2.5。阵列视图里栅瓣林立；光栅视图标出各级衍射角 23.6°、53.1°。同一个方程 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">u</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">u</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">mλ</span><span class="mord">/</span><span class="mord mathnormal">d</span></span></span></span>，在光学里叫光栅方程。</li>
+    <li>调节<strong>工作波长</strong>可见：相控阵的波束斜视在数学上等价于光学光栅的色散效应——在宽带阵列通信中需极力抑制的效应，恰是光谱仪所利用的核心物理原理。</li>
+  </ul>
+  <div data-tgate></div>
+  <h3>迁移挑战：把工具带出去</h3>
+  <p>四道题，都不在天线里。每题前三问可以用上面的翻译器或 5.11 的主控台自己验证；第四问没有标准答案——<strong>说出这个类比在哪里断开</strong>，比算对数字更重要。</p>
+  <details class="xq wide"><summary><span class="tag">X1</span><b>光盘的彩虹</b><small>T2 · T3 · T4</small></summary><div class="in">
+    <p>光盘的轨道间距是 1.6 μm。一束 532 nm 的绿色激光垂直照在盘面上。</p>
+    <ol>
+      <li>把它翻译成阵列：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">d</span><span class="mord">/</span><span class="mord mathnormal">λ</span></span></span></span> 是多少？<div class="ans">1.6 μm ÷ 0.532 μm ≈ 3.01。一个间距三个波长的"阵列"。</div></li>
+      <li>反射光会分成几束？各在什么角度？ <button class="ibtn sm lnk" type="button" data-sbset='{"sb":"S10","state":{"N":64,"ratio":3.008,"lin_phase":0,"weight":"uniform","lambda_scale":1,"white_light":false}}'>在翻译器里看</button><div class="ans">每侧 3 束：19.42°、41.68°、85.95°，加上正中的零级。在阵列的语言里：一个主瓣加六个栅瓣。</div></li>
+      <li>换成白光。一级衍射里，红光和蓝光哪个偏得更远？在阵列的语言里，这叫什么？<div class="ans">红光更远：650 nm → 23.97°，450 nm → 16.33°。这就是波束斜视——波长一变，主峰的副本就挪位置。</div></li>
+      <li>这个类比在哪里断开？<div class="ans">任答一条：光盘是反射式的；轨道的截面形状决定各级的强弱（相当于单元方向图）；光盘是故意让 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7335em;vertical-align:-0.0391em;"></span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≫</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span></span></span></span> 的——它要的就是那些"栅瓣"。</div></li>
+    </ol></div></details>
+  <details class="xq wide"><summary><span class="tag">X2</span><b>给滤波器放一个陷波</b><small>T7 · T6</small></summary><div class="in">
+    <p>采样率 8 kHz。一个 16 点滑动平均滤波器（16 个抽头全为 1）。</p>
+    <ol>
+      <li>它会把哪些频率完全滤掉？ <button class="ibtn sm lnk" type="button" data-sbset='{"sb":"S10","state":{"N":16,"ratio":0.5,"lin_phase":0,"weight":"uniform","lambda_scale":1}}'>在翻译器里看</button><div class="ans">500 Hz 的整数倍（<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1076em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">/16</span></span></span></span>、<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1076em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">/16</span></span></span></span>……）。这正是均匀阵的零点 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="mord mathnormal">m</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span>。</div></li>
+      <li>信号里有 1.2 kHz 的啸叫，不在这些零点上（那里的响应是 −17.7 dB）。想用 5.11 的投影法给它放一个陷波——对应到半波长间距的阵列，这是哪个方向的零陷？<div class="ans"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1200/8000</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.3</span><span class="mord mathnormal" style="margin-right:0.0359em;">π</span></span></span></span>，对应 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">u</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.3</span></span></span></span>，即 17.46°。</div></li>
+      <li>滤波器的抽头必须是实数。这相当于要求阵列同时在哪两个方向放零陷？代价多大？<div class="ans">±17.46° 同时放。直流增益只降 0.29 dB，抽头权值仅在 0.75 至 1.25 之间微调，增益代价极小。</div></li>
+      <li>把陷波频率改成 300 Hz 会怎样？这个类比又在哪里断开？<div class="ans">300 Hz 落在"主瓣"以内（第一零点在 500 Hz）：直流增益掉 8.1 dB，抽头出现负值——零陷撞了主瓣，和 W2 是同一个教训。断开之处：实时滤波器只能用过去的样本，有 7.5 个采样周期的延迟；空间没有先后。</div></li>
+    </ol></div></details>
+  <details class="xq wide"><summary><span class="tag">X3</span><b>智能音箱的麦克风为什么挨得那么近</b><small>T4 · T8</small></summary><div class="in">
+    <p>六个麦克风排成一条线，要对 4 kHz 以下的语音做波束形成。声速 343 m/s。</p>
+    <ol>
+      <li>要保证任何方向都不"认错"来向，间距最大多少？若要覆盖到 8 kHz 呢？<div class="ans">4 kHz 的波长是 8.6 cm，间距上限 4.3 cm。覆盖到 8 kHz 则要 2.1 cm。</div></li>
+      <li>按 4.3 cm 排好。它在 4 kHz 时的波束宽度是多少？1 kHz 时呢？<div class="ans">4 kHz：17.2°。1 kHz：73.4°——口径只有 0.75 个波长。到 500 Hz，方向性系数只剩 1.16，几乎没有方向性。</div></li>
+      <li>说话的人在 1 m 外。这算远场吗？ <button class="ibtn sm lnk" type="button" data-sbset='{"sb":"S9","state":{"N":6,"d":0.5,"r_ratio":0.65}}'>打开 5.1 的误差计</button><div class="ans">4 kHz 时 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mord">/</span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1.54</span></span></span></span> m。1 m 还不到远场起点的三分之二——不算。</div></li>
+      <li>这个类比在哪里断开？<div class="ans">带宽。雷达的相对带宽是百分之几，语音跨了四个多倍频程：同一组麦克风，对高音太稀，对低音太小。此外还有近场，以及房间里的反射。</div></li>
+    </ol></div></details>
+  <details class="xq wide"><summary><span class="tag">X4</span><b>把望远镜拉开一千千米</b><small>T1 · T2 · T4</small></summary><div class="in">
+    <p>两台口径 25 m 的射电望远镜，观测 21 cm 谱线。</p>
+    <ol>
+      <li>单台望远镜的分辨角大约多少？<div class="ans"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">λ</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">8.4</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">3</span></span></span></span></span></span></span></span></span></span></span></span> rad，约 29 角分。</div></li>
+      <li>把两台相距 1 km 放置，把信号合在一起。干涉条纹的间隔是多少？单台的波束里装得下多少条条纹？ <button class="ibtn sm lnk" type="button" data-sbset='{"sb":"S10","state":{"N":2,"ratio":5,"lin_phase":0,"weight":"uniform","lambda_scale":1}}'>看二元阵的条纹</button><div class="ans"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">λ</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2.1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">4</span></span></span></span></span></span></span></span></span></span></span></span> rad，约 43 角秒。单台波束里有 40 条。</div></li>
+      <li>这是一个 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">d</span><span class="mord">/</span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">4762</span></span></span></span> 的二元阵——满天都是"栅瓣"。天文学家靠什么分辨出"是哪一条"？<div class="ans">单台望远镜的波束就是单元方向图，先圈定范围（T2）；地球自转让投影基线不断变化，再加上更多台站、不等间隔的基线，周期性就被打破了。</div></li>
+      <li>基线拉到一万千米、波长 1.3 mm，条纹间隔是多少？类比在哪里断开？<div class="ans">约 27 微角秒。断开之处：干涉仪记录的是两路信号的相关，而不是简单相加；阵元位置极不均匀。</div></li>
+    </ol></div></details>
+  <div id="ch05-unified-method-root" class="wide"></div>
+  <div data-mc="5.13"></div>
+  <div class="bridge wide"><div class="take"><span class="lb">本节要点</span><p>阵列教给你的不只是 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:2.363em;vertical-align:-0.936em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.427em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">sin</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span><span class="mord">/2</span><span class="mclose">)</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop">sin</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span><span class="mord">/2</span><span class="mclose">)</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span>，而是八个提问的习惯：最小的版本是什么？能拆吗？换个坐标呢？对偶的那一边在发生什么？能量是否守恒？前沿在哪？有几个自由度？丢掉的有多大？</p></div><div class="next"><span class="lb">下一节</span><p>带着这些分析方法，回过头再系统回顾本章的完整逻辑。</p><a href="#s5-14">5.14 本章回顾<i data-ic="arrow-down"></i></a></div></div>
+</section>
+
+<section class="sec" id="s5-14" data-n="5.14" data-t="本章回顾" data-line="">
+  <div class="eyebrow"><span class="n">5.14</span><span>约 3 分钟</span></div>
+  <h2>本章回顾</h2>
+  <h3 style="margin-top:0.6em">三个问题，三句话</h3>
+  <div class="q3 wide">
+    <div><span class="k">为什么改相位能转向？</span><div class="q"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0528em;">β</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord">−</span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">sin</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></div><span class="a">改相位，就是平移 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">ψ</span></span></span></span> 轴上的窗口</span></div>
+    <div><span class="k">波束宽度与扫描范围</span><div class="q"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord"><span class="mord mathrm" style="margin-right:0.0139em;">HPBW</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.2074em;vertical-align:-0.836em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">L</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">cos</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">0.886</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">λ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.836em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span>，　<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:2.0574em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">λ</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&lt;</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.2574em;vertical-align:-0.936em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">∣</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">sin</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">∣</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></div><span class="a">口径定宽度，间距定范围</span></div>
+    <div><span class="k">性能折衷与工程代价</span><div class="q"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">η</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></div><span class="a">各项性能指标的提升均伴随相应的物理与工程代价</span></div>
+  </div>
+  <h3>一条因果链</h3>
+  <div class="chain wide">
+    <a href="#s5-1" data-line="1"><span class="n">5.1</span>两个源的程差 → 相位差 ψ</a>
+    <a href="#s5-2" data-line="1"><span class="n">5.2</span>单元与排列可以分开研究</a>
+    <a href="#s5-3" data-line="1"><span class="n">5.3</span>N 个相量求和 → AF(ψ) 是周期函数</a>
+    <a href="#s5-4" data-line="2"><span class="n">5.4</span>真实空间只看见一段窗口</a>
+    <a href="#s5-5" data-line="2"><span class="n">5.5</span>平移窗口 = 扫描</a>
+    <a href="#s5-6" data-line="2"><span class="n">5.6</span>窗口太宽 = 栅瓣</a>
+    <a href="#s5-7" data-line="3"><span class="n">5.7</span>能量只是被重新分配</a>
+    <a href="#s5-8" data-line="3"><span class="n">5.8</span>压副瓣要付主瓣和效率</a>
+    <a href="#s5-9" data-line="2"><span class="n">5.9</span>再加一个维度</a>
+    <a href="#s5-10" data-line="3"><span class="n">5.10</span>真实器件不完美</a>
+    <a href="#s5-11"><span class="n">5.11</span>带着约束做设计</a>
+    <a href="#s5-13"><span class="n">5.13</span>这套想法还能用在哪</a>
+  </div>
+  <h3>贯穿阵列的六个数字</h3>
+  <p>16 元、半波长间距、均匀激励。点一格显示，再点一下遮住——先在心里报数，再看答案。</p>
+  <div data-idcard></div>
+  <h3>本章知识图谱</h3>
+  <p>上方承接先修基础，中间沿“干涉与乘积结构 · 空间采样与波束扫描 · 能量守恒与工程折衷”三条主线纵向展开，下方列出八大通用分析工具与后续章节衔接。</p>
+  <div id="ch05-unified-kg-root" class="wide"></div>
+  <h3>往后看</h3>
+  <div class="goto wide">
+    <div><b>求和变积分</b>把阵元排得无限密，求和变成对口径的积分——喇叭与反射面。<span class="echo-inline"><i data-ic="arrow-up-right"></i>第 6 章 口径天线</span></div>
+    <div><b>自适应波束形成</b>当干扰来向未知时，依据接收信号统计特性实时优化阵元加权矢量。<span class="echo-inline"><i data-ic="arrow-up-right"></i>第 8 章 自适应阵列与 MIMO</span></div>
+    <div><b>相位变成随机</b>N 个相量的相位不再由你决定，而是由环境随机给出——衰落。<span class="echo-inline"><i data-ic="arrow-up-right"></i>第 12 章 移动无线信道</span></div>
+  </div>
+  <h3>复习卡片</h3>
+  <p>共十六张主动回忆自测卡：前十二张聚焦阵列物理与工程设计，后四张聚焦可迁移的分析方法。</p>
+  <div id="ch05-unified-srs-root" class="wide"></div>
+</section>
+
+</main>
+
+<section class="pub-ch-footer" aria-label="章节前后翻页">
+  <div class="pub-ch-footer-grid">
+    <button type="button" class="pub-nav-card prev" data-pub-nav="4">
+      <span class="pub-nav-kicker">← 上一章 · 上篇 天线篇</span>
+      <span class="pub-nav-title">第 4 章 · 线天线</span>
+    </button>
+    <div class="pub-nav-center">
+      <button type="button" class="ibtn" data-pub-nav="book">返回全书总目录</button>
+      <span style="font-size:12px;color:var(--c-ink3)">第 5 / 12 章</span>
+    </div>
+    <button type="button" class="pub-nav-card next" data-pub-nav="6">
+      <span class="pub-nav-kicker">下一章 · 上篇 天线篇 →</span>
+      <span class="pub-nav-title">第 6 章 · 口径天线</span>
+    </button>
+  </div>
+</section>
+
+<script src="../assets/aistudio/data_3abc7c9d.js"></script>
+<script src="../assets/aistudio/app_40ff1ce5.js"></script>
+<script id="pub-embed-bridge">
+(function () {
+  function applyTheme(t) {
+    if (t === "dark" || t === "light") {
+      document.documentElement.setAttribute("data-theme", t);
+    }
+  }
+  try {
+    var saved = localStorage.getItem("em_book_theme_v1");
+    if (saved) applyTheme(saved);
+  } catch (e) {}
+
+  if (!document.getElementById("em-anchor-flash-style")) {
+    var flashStyle = document.createElement("style");
+    flashStyle.id = "em-anchor-flash-style";
+    flashStyle.textContent =
+      "@keyframes emAnchorFlash{0%{outline:2px solid var(--c-beam,#1D5C96);outline-offset:6px;background:color-mix(in srgb,var(--c-beam,#1D5C96) 11%,transparent)}100%{outline:2px solid transparent;outline-offset:6px;background:transparent}}" +
+      ".anchor-flash{border-radius:8px;animation:emAnchorFlash 1.8s ease-out both}";
+    (document.head || document.documentElement).appendChild(flashStyle);
+  }
+
+  function flashScrollEl(el) {
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    el.classList.remove("anchor-flash");
+    void el.offsetWidth;
+    el.classList.add("anchor-flash");
+    setTimeout(function () { el.classList.remove("anchor-flash"); }, 1850);
+  }
+
+  window.addEventListener("message", function (ev) {
+    if (!ev.data || typeof ev.data !== "object") return;
+    if (ev.data.type === "em-theme") {
+      applyTheme(ev.data.theme);
+    } else if (ev.data.type === "em-scroll-top") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (ev.data.type === "em-scroll-hash" && ev.data.hash) {
+      var target = document.getElementById(ev.data.hash.replace(/^#/, ""));
+      flashScrollEl(target);
+    } else if (ev.data.type === "em-scroll-section" && ev.data.section) {
+      var raw = String(ev.data.section).trim().replace(/^§+\s*/, "");
+      var tok = raw.split(/[\s–—\-/,、]+/)[0] || raw;
+      var idCand = /^s\d+-/.test(tok) ? tok : "s" + tok.replace(".", "-");
+      var secEl =
+        document.getElementById(idCand) ||
+        document.querySelector('section[data-n="' + tok + '"]') ||
+        document.getElementById("s5-0");
+      flashScrollEl(secEl);
+    }
+  });
+
+  function postNav(target) {
+    try { window.parent.postMessage({ type: "em-nav", target: target }, "*"); } catch (e) {}
+  }
+
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("[data-pub-nav]") : null;
+    if (btn) {
+      ev.preventDefault();
+      var val = btn.getAttribute("data-pub-nav");
+      postNav(val === "book" ? "book" : Number(val));
+      return;
+    }
+    var gotoCard = ev.target && ev.target.closest ? ev.target.closest(".goto > div") : null;
+    if (gotoCard) {
+      var txt = gotoCard.textContent || "";
+      if (txt.indexOf("第 6 章") >= 0) postNav(6);
+      else if (txt.indexOf("第 8 章") >= 0) postNav(8);
+      else if (txt.indexOf("第 12 章") >= 0) postNav(12);
+    }
+  });
+
+  /**
+   * GB/T 3102.11 upright/italic compliance pass for pre-rendered KaTeX spans in Ch 5:
+   * Euler e (before superscript), imaginary unit j, differential operator d, and descriptive subscripts.
+   */
+  var GB_SUB_WORDS = { max: 1, min: 1, eff: 1, rad: 1, scan: 1, taper: 1, hp: 1, fn: 1, sl: 1, tot: 1, rms: 1, avg: 1, opt: 1 };
+  function setUpright(el) {
+    el.classList.remove("mathnormal");
+    el.classList.add("mathrm");
+    el.style.fontStyle = "normal";
+  }
+  function normalizeCh05GbKatex(root) {
+    var nodes = (root || document).querySelectorAll(".katex-html .mathnormal");
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.dataset && el.dataset.gbChecked) continue;
+      if (el.dataset) el.dataset.gbChecked = "1";
+      var ch = (el.textContent || "").trim();
+      var next = el.nextElementSibling;
+      var nextTxt = next ? (next.textContent || "").trim() : "";
+      if (ch === "e" && next && next.classList.contains("msupsub")) {
+        setUpright(el);
+      } else if (ch === "j" && /^[nψkωβφθπ2(]/.test(nextTxt)) {
+        setUpright(el);
+      } else if (ch === "d" && /^[θφψΩuv]/.test(nextTxt)) {
+        setUpright(el);
+      } else if (GB_SUB_WORDS[ch]) {
+        setUpright(el);
+      } else if ((ch === "e" || ch === "t" || ch === "r" || ch === "s" || ch === "g") && el.closest(".msupsub")) {
+        var holder = el.closest(".mord");
+        var base = holder && holder.firstElementChild ? (holder.firstElementChild.textContent || "").trim() : "";
+        if ((base === "f" && ch === "e") || (base === "η" && (ch === "t" || ch === "r")) || (base === "θ" && (ch === "s" || ch === "g")) || (base === "D" && ch === "e")) {
+          setUpright(el);
+        }
+      }
+    }
+  }
+
+  function syncMeta() {
+    var whereEl = document.querySelector(".topbar .where");
+    var capEl = document.querySelector(".topbar .capsule");
+    var onLineEl = document.querySelector(".topbar .lines span.on");
+    var payload = {
+      type: "em-ch05-meta",
+      where: whereEl ? whereEl.textContent.trim() : "",
+      activeLine: onLineEl ? onLineEl.getAttribute("data-l") : "",
+      capsule: capEl ? capEl.textContent.trim().replace(/^我的阵列\s*/, "我的阵列 · ") : ""
+    };
+    try { window.parent.postMessage(payload, "*"); } catch (e) {}
+  }
+
+  window.addEventListener("load", function () {
+    syncMeta();
+    normalizeCh05GbKatex(document);
+    var tb = document.querySelector(".topbar");
+    if (tb && typeof MutationObserver !== "undefined") {
+      new MutationObserver(syncMeta).observe(tb, { childList: true, subtree: true, attributes: true, characterData: true });
+    }
+    var mainEl = document.querySelector("main");
+    if (mainEl && typeof MutationObserver !== "undefined") {
+      new MutationObserver(function () { normalizeCh05GbKatex(mainEl); }).observe(mainEl, { childList: true, subtree: true });
+    }
+    document.querySelectorAll(".goto > div").forEach(function (el) {
+      el.style.cursor = "pointer";
+      el.setAttribute("title", "点击直接跳转至该章");
+    });
+  });
+
+  window.addEventListener("keydown", function (ev) {
+    if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "k") {
+      ev.preventDefault();
+      try { window.parent.postMessage({ type: "em-open-search" }, "*"); } catch (e) {}
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
