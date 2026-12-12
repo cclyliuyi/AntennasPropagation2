@@ -1,3 +1,6 @@
+import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
+import { ChapterOpening } from '../publication/ChapterOpening.tsx';
+import { PolarScanLab } from "../components/ch03/PolarScanLab.tsx";
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -53,7 +56,6 @@ import {
 import { Formula } from '../components/Formula.tsx';
 import { DerivationTheater } from '../components/DerivationTheater.tsx';
 import { MicroCheckGroup, MisconceptionCard, WhatIfStrip } from '../components/PedagogyCards.tsx';
-import { S0DeepSpaceHero } from '../components/ch03/S0DeepSpaceHero.tsx';
 import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
 import { PatternReader } from '../components/ch03/PatternReader.tsx';
 import { S2SolidAngleIntegrator } from '../components/ch03/S2SolidAngleIntegrator.tsx';
@@ -288,12 +290,6 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
   const passBenchCount = benchmarks.filter((b) => b.ok).length;
   const totalMcPassed = Object.values(mcDone).filter(Boolean).length;
   const activeSecIdx = CH03_SECTIONS.findIndex((s) => s.id === activeSec);
-  const unlockedHeroStages =
-    (g1Passed || totalMcPassed >= 5 ? 1 : 0) +
-    (g2Passed || totalMcPassed >= 10 ? 1 : 0) +
-    (totalMcPassed >= 15 ? 1 : 0) +
-    (g3Passed || totalMcPassed >= 18 ? 1 : 0);
-
   const mById = useCallback(
     (id: string) => CH03_MISCONCEPTIONS.find((m) => m.id === id)!,
     [],
@@ -488,29 +484,13 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
         <main className="ch02-main">
           {/* ==================== 3.0 Opening ==================== */}
           <section id="s3-0" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">3.0</span>
-              <span>开篇 · 约 2 分钟</span>
-            </div>
-            <h1>天线的基本电参数与工程度量体系</h1>
-            <p className="lead">
-              第 2 章从基本电流元出发推导了电磁波的辐射过程。本章将天线的内部几何结构抽象为等效端口与辐射体，系统建立全书通用的天线电参数体系，使读者能够准确解读天线技术指标，并完成深空通信等工程链路预算。
-            </p>
-            <ChapterHeroStage
-              stageId="ch03"
-              legacyLabel="2D 深空链路视图"
-              legacyView={<S0DeepSpaceHero unlockedStages={unlockedHeroStages} onJumpSection={jumpTo} />}
-            />
+            <ChapterOpening chapter={3} />
+            <ChapterHeroStage stageId="ch03" />
           </section>
 
           {/* ==================== 3.1 Pattern ==================== */}
           <section id="s3-1" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">3.1</span>
-              <span style={{ color: CH03_LANES.shape.color }}>{CH03_LANES.shape.label}</span>
-              <span>约 6 分钟</span>
-            </div>
-            <h2>方向图：E 面、H 面、3D 球面与 dB 刻度</h2>
+            <InquiryLesson id="3.1" />
             <DatasheetBanner rowIndex={0} />
             <p>
               在远场球面上，辐射强度 <Formula tex="U(\theta,\varphi)" /> 描绘了天线向各个方向撒出能量的厚薄。工程上用两条互相垂直的“正交切面”剖开这只三维气球：包含最大辐射方向和电场矢量的平面叫 <strong>E 面</strong>，包含最大辐射方向和磁场矢量的平面叫 <strong>H 面</strong>。
@@ -535,14 +515,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
 
           {/* ==================== 3.2 Directivity, Efficiency & Gain ==================== */}
           <section id="s3-2" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">3.2</span>
-              <span style={{ color: CH03_LANES.shape.color }}>{CH03_LANES.shape.label}</span>
-              <span>×</span>
-              <span style={{ color: CH03_LANES.ledger.color }}>{CH03_LANES.ledger.label}</span>
-              <span>约 8 分钟</span>
-            </div>
-            <h2>方向性系数、辐射效率与增益：能量守恒的第一课</h2>
+            <InquiryLesson id="3.2" />
             <DatasheetBanner rowIndex={1} />
             <p>
               天线是完全无源的电磁器件，本身绝不会凭空放大总功率。<strong>方向性系数 <Formula tex="D = 4\pi/\Omega_A" /></strong> 仅反映辐射能量在空间中的重新分配：将全空间 <Formula tex="4\pi" /> 球面度的总辐射功率压缩到越窄的波束立体角 <Formula tex={String.raw`\T{om}{\Omega_A}`} /> 内，主瓣方向的辐射强度就越高，但球面积分得到的总功率严格保持不变。
@@ -632,12 +605,8 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
 
           {/* ==================== 3.3 Polarization ==================== */}
           <section id="s3-3" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">3.3</span>
-              <span style={{ color: CH03_LANES.ledger.color }}>{CH03_LANES.ledger.label}</span>
-              <span>约 7 分钟</span>
-            </div>
-            <h2>极化：线极化、圆极化、轴比与极化失配损失</h2>
+            <InquiryLesson id="3.3" />
+            <PolarScanLab />
             <DatasheetBanner rowIndex={2} />
             <p>
               方向图描述了辐射能量的空间分布，<strong>极化</strong>则刻画了远场电场矢量末端在垂直于传播方向的横截面内随时间描出的轨迹。将横截面的瞬时电场分解为正交的 <Formula tex="x, y" /> 两个同频简谐分量后，其幅度比 <Formula tex="E_2/E_1" /> 与相位差 <Formula tex={String.raw`\T{delta}{\delta}`} /> 共同唯一决定了极化椭圆的形状与倾斜角。特别注意：仅满足相位正交（<Formula tex="\delta = \pm 90^\circ" />）只能使椭圆主轴与坐标轴重合，必须同时满足等幅（<Formula tex="E_1 = E_2" />）才能合成真正的圆极化（轴比 <Formula tex="\mathrm{AR} = 1" />，即 <Formula tex="0\,\mathrm{dB}" />）。
@@ -714,12 +683,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
 
           {/* ==================== 3.4 Input Impedance & Bandwidth ==================== */}
           <section id="s3-4" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">3.4</span>
-              <span style={{ color: CH03_LANES.ledger.color }}>{CH03_LANES.ledger.label}</span>
-              <span>约 7 分钟</span>
-            </div>
-            <h2>输入阻抗、反射系数 S₁₁、VSWR 与阻抗带宽</h2>
+            <InquiryLesson id="3.4" />
             <DatasheetBanner rowIndex={3} />
             <p>
               从馈线往天线端口看进去，天线就是一个复阻抗负载 <Formula tex="Z_A = R_A + jX_A = (R_r + R_L) + jX_A" />。实部里 <Formula tex="R_r" /> 代表真正飞向宇宙的辐射功率，<Formula tex="R_L" /> 代表发热损耗，虚部 <Formula tex="X_A" /> 则来自第 2 章见过的近场储能。
@@ -802,12 +766,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
 
           {/* ==================== 3.5 Reciprocity, Aperture & Noise ==================== */}
           <section id="s3-5" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">3.5</span>
-              <span style={{ color: CH03_LANES.link.color }}>{CH03_LANES.link.label}</span>
-              <span>约 6 分钟</span>
-            </div>
-            <h2>互易定理与接收天线：有效口径、有效长度与噪声温度</h2>
+            <InquiryLesson id="3.5" />
             <DatasheetBanner rowIndex={4} />
 
             {/* Reciprocity Statement Card */}
@@ -857,12 +816,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
 
           {/* ==================== 3.6 Friis & Radar ==================== */}
           <section id="s3-6" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">3.6</span>
-              <span style={{ color: CH03_LANES.link.color }}>{CH03_LANES.link.label}</span>
-              <span>约 8 分钟</span>
-            </div>
-            <h2>弗里斯传输方程与雷达距离方程初探</h2>
+            <InquiryLesson id="3.6" />
             <DatasheetBanner rowIndex={5} />
             <p>
               本节将前五节建立的天线参数串联为完整的空间链路传输关系：发射机输出功率 <Formula tex="P_t" /> 经发射天线集中为等效全向辐射功率 <Formula tex="\mathrm{EIRP} = P_t G_t" />，传播距离 <Formula tex="d" /> 后在球面上展开为功率流密度 <Formula tex="S = \mathrm{EIRP}/(4\pi d^2)" />，再由接收天线按有效口径 <Formula tex="A_{er} = \lambda^2 G_r/(4\pi)" /> 截获，由此得到无线通信链路预算的基础公式——<strong>弗里斯传输方程</strong>。
@@ -983,12 +937,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
 
           {/* ==================== 3.W Workshop + C1–C4 ==================== */}
           <section id="s3-w" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">3.W</span>
-              <span style={{ color: CH03_LANES.link.color }}>工程综合设计实验</span>
-              <span>15–30 分钟</span>
-            </div>
-            <h2>综合设计实验：算清一条链路（含 C1–C4 参数化达标设计任务）</h2>
+            <InquiryLesson id="3.7" />
             <p>
               完成基本理论学习后，需在工程场景中综合运用各项指标。下面先通过六节点设计流程完成一份完整的《链路预算论证单》（系统将自动校验口径物理上限及损耗明细完整性），再完成四道参数化综合练习 C1–C4。
             </p>

@@ -511,88 +511,10 @@
 })();
 
 /* ==== sb_a.js ==== */
-/* S0 英雄画面 · S1 波纹水槽 · S2 乘积三联图 */
+/* S1 波纹水槽 · S2 乘积三联图 */
 (function () {
   'use strict';
   const K = window.EM, UI = window.UI, h = UI.h, S = UI.store, f2 = UI.fmt;
-
-  /* ================= S0：凝视天空的平板 ================= */
-  UI.SB.S0 = function (root) {
-    const N = 16, d = 0.55, q = 1.2, st = { u0: 0.42, v0: 0.26, auto: !UI.reduced(), phase: true, t: 0 };
-    const wrap = h('div'); root.insertBefore(wrap, root.firstChild);
-    const cv = UI.canvas(wrap, { h: (w) => (w < 760 ? 520 : 600), label: '16×16 平面阵的三维波束，可拖动卫星' });
-    const off = document.createElement('canvas'), octx = off.getContext('2d');
-    const roDir = h('span', { class: 'ro' }), roGl = h('span', { class: 'ro' }), bAuto = h('button', { type: 'button', text: '自动巡天', 'aria-pressed': String(st.auto), onclick: () => { st.auto = !st.auto; bAuto.setAttribute('aria-pressed', String(st.auto)); loop(); } }), bPh = h('button', { type: 'button', text: '显示相位', 'aria-pressed': 'true', onclick: () => { st.phase = !st.phase; bPh.setAttribute('aria-pressed', String(st.phase)); cv.dirty(); } });
-    const hud = h('div', { class: 'hud' }, roDir, roGl, bPh, bAuto), ghost = h('div', { class: 'ghostnote', html: '注意观察大扫描角下出现的红色寄生主瓣（栅瓣）。学完本章后，你将能够定量解释其成因与抑制条件。' }), hint = h('div', { class: 'hint', html: UI.icon('move') + '<span>拖动卫星，把它拉向地平线试试</span>' });
-    root.appendChild(hud); (root.querySelector('.copy') || root).appendChild(h('div', { class: 'herotip' }, hint, ghost));
-    const stars = []; { const r = K.mulberry32(7); for (let i = 0; i < 90; i++) stars.push([r(), r(), 0.25 + 0.6 * r()]); }
-    const nt = 60, np = 144, verts = new Float64Array((nt + 1) * (np + 1) * 3), val = new Float64Array((nt + 1) * (np + 1)), isGl = new Uint8Array((nt + 1) * (np + 1));
-    const Rs = 12.5, Rb = 11;
-    function view(w, hh) { const s = Math.min(w / 34, hh / 19); return { az: -0.62, el: 0.44, s, cx: w * (w < 760 ? 0.5 : 0.64), cy: hh * (w < 760 ? 0.8 : 0.74) }; }
-    function compute() {
-      const gls = K.gratingPoints('rect', d, d, st.u0, st.v0, 1.6).filter((g) => g.u * g.u + g.v * g.v < 1.25); let k = 0, glMax = 0, glDir = null;
-      for (let i = 0; i <= nt; i++) {
-        const th = i / nt * Math.PI / 2, sth = Math.sin(th), cth = Math.cos(th), ep = Math.pow(Math.max(cth, 0), q);
-        for (let j = 0; j <= np; j++, k++) {
-          const ph = j / np * K.TAU, u = sth * Math.cos(ph), v = sth * Math.sin(ph);
-          const p = ep * Math.pow(K.afUniform(N, K.TAU * d * (u - st.u0)) * K.afUniform(N, K.TAU * d * (v - st.v0)), 2), db = 10 * Math.log10(Math.max(p, 1e-12)), r = Math.max(0, 1 + db / 30);
-          val[k] = r; verts[3 * k] = Rb * r * u; verts[3 * k + 1] = Rb * r * v; verts[3 * k + 2] = Rb * r * cth; let g = 0;
-          for (const G of gls) if (Math.hypot(u - G.u, v - G.v) < 0.2) { g = 1; if (p > glMax) { glMax = p; glDir = [u, v, cth, r]; } }
-          isGl[k] = g;
-        }
-      }
-      return { glMax, glDir, hasGl: gls.some((g) => g.inside) };
-    }
-    cv.draw = function (ctx, w, hh) {
-      const V = view(w, hh), P = UI.proj(V), r = compute(), th0 = Math.asin(Math.min(1, Math.hypot(st.u0, st.v0)));
-      ctx.fillStyle = '#0F1115'; ctx.fillRect(0, 0, w, hh);
-      for (const s of stars) { ctx.fillStyle = 'rgba(230,232,236,' + (s[2] * 0.5) + ')'; ctx.fillRect(Math.round(s[0] * w), Math.round(s[1] * hh * 0.7), 1.2, 1.2); }
-      // 地平圈
-      ctx.strokeStyle = '#262A31'; ctx.lineWidth = 1; ctx.beginPath(); for (let a = 0; a <= 360; a += 4) { const p = P(Rs * Math.cos(K.rad(a)), Rs * Math.sin(K.rad(a)), 0); a ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); } ctx.stroke();
-      // 阵元
-      const half = d * 0.42;
-      for (let m = 0; m < N; m++) for (let n = 0; n < N; n++) {
-        const x = (m - (N - 1) / 2) * d, y = (n - (N - 1) / 2) * d, c = [P(x - half, y - half, 0), P(x + half, y - half, 0), P(x + half, y + half, 0), P(x - half, y + half, 0)];
-        let ph = (-K.TAU * (x * st.u0 + y * st.v0)) % K.TAU; if (ph < 0) ph += K.TAU;
-        if (st.phase) { const t = 0.5 + 0.5 * Math.cos(ph), s2 = 0.5 + 0.5 * Math.sin(ph); ctx.fillStyle = 'rgb(' + Math.round(48 + 150 * t) + ',' + Math.round(44 + 112 * t + 26 * s2) + ',' + Math.round(96 + 150 * t) + ')'; } else ctx.fillStyle = '#3A4150';
-        ctx.beginPath(); ctx.moveTo(c[0][0], c[0][1]); for (let i = 1; i < 4; i++) ctx.lineTo(c[i][0], c[i][1]); ctx.closePath(); ctx.fill();
-      }
-      // 波束：先在离屏画布上不透明绘制，再半透明合成（避免面片接缝）
-      if (off.width !== cv.el.width || off.height !== cv.el.height) { off.width = cv.el.width; off.height = cv.el.height; }
-      octx.setTransform(cv.dpr, 0, 0, cv.dpr, 0, 0); octx.clearRect(0, 0, w, hh);
-      const beam = [150, 194, 255], gl = [255, 107, 107], bg = [36, 50, 84];
-      const qs = []; let k = 0; const idx = (i, j) => i * (np + 1) + j;
-      UI.surfaceQuads(P, verts, val, nt, np, (v, sh) => sh, qs);
-      // 重新着色（需要知道是否栅瓣）
-      k = 0; const L = qs.length; let qi = 0;
-      for (let i = 0; i < nt; i++) for (let j = 0; j < np; j++) {
-        const v = (val[idx(i, j)] + val[idx(i + 1, j)] + val[idx(i + 1, j + 1)] + val[idx(i, j + 1)]) / 4; if (v < 0.004) continue;
-        const g = isGl[idx(i, j)] && isGl[idx(i + 1, j + 1)], c = g ? gl : beam, sh = +qs[qi].col || 0.62; qs[qi].v = v; qs[qi].g = g; qs[qi].sh = (sh - 0.62) / 0.38; qi++;
-      }
-      for (const Q of qs) { const c = Q.g ? gl : beam, t = Math.pow(Q.v, 0.8), p = Q.p, nx = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[1][1] - p[0][1]) * (p[2][0] - p[0][0]); const lit = 0.7 + 0.3 * Q.sh, sp = 0.34 * Math.pow(Q.sh, 8) * t, ch = (i) => { const b0 = (bg[i] + (c[i] - bg[i]) * t) * lit; return Math.round(b0 + (255 - b0) * sp); }; Q.col = 'rgb(' + ch(0) + ',' + ch(1) + ',' + ch(2) + ')'; }
-      UI.paintQuads(octx, qs);
-      ctx.save(); ctx.globalAlpha = 0.94; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(off, 0, 0); ctx.restore();
-      // 指向线与卫星
-      const sx = Rs * st.u0, sy = Rs * st.v0, sz = Rs * Math.cos(th0), ps = P(sx, sy, sz), p0 = P(0, 0, 0);
-      ctx.strokeStyle = 'rgba(240,195,80,0.55)'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(ps[0], ps[1]); ctx.stroke(); ctx.setLineDash([]);
-      ctx.save(); ctx.translate(ps[0], ps[1]); ctx.fillStyle = '#F0C350'; ctx.strokeStyle = '#F0C350'; ctx.lineWidth = 1.5; ctx.fillRect(-4, -4, 8, 8); ctx.strokeRect(-17, -3, 10, 6); ctx.strokeRect(7, -3, 10, 6); ctx.beginPath(); ctx.arc(0, 0, 13, 0, 7); ctx.strokeStyle = 'rgba(240,195,80,0.28)'; ctx.stroke(); ctx.restore();
-      st.sat = ps; st.V = V;
-      if (r.glDir && r.hasGl && r.glMax > 0.01) { const g = r.glDir, pg = P(Rb * g[3] * g[0], Rb * g[3] * g[1], Rb * g[3] * g[2]); ctx.font = UI.font(12, true, true); ctx.fillStyle = '#FF6B6B'; ctx.textAlign = 'center'; ctx.fillText('GL', pg[0], pg[1] - 8); }
-      roDir.innerHTML = 'θ₀ <b>' + f2(K.deg(th0), 1) + '°</b> · φ₀ <b>' + f2((K.deg(Math.atan2(st.v0, st.u0)) + 360) % 360, 0) + '°</b>';
-      roGl.className = 'ro' + (r.hasGl ? ' gl' : ''); roGl.innerHTML = '栅瓣 <b>' + (r.hasGl ? '已进入可见区' : '无') + '</b>'; ghost.classList.toggle('on', r.hasGl); hint.classList.toggle('off', !!(r.hasGl || st.touched));
-    };
-    function toDir(x, y) {
-      const V = st.V; if (!V) return; let a = (x - V.cx) / (V.s * Rs), b = (V.cy - y) / (V.s * Rs); const ce = Math.cos(V.el), se = Math.sin(V.el), ca = Math.cos(V.az), sa = Math.sin(V.az);
-      // 求单位矢量 (x1,y1,z)：x1=a，z·ce + y1·se = b，取 z≥0 且靠近观察者的一支
-      let best = null; for (let it = 0; it < 2 && !best; it++) { const A = 1 + se * se / (ce * ce), B = -2 * b * se / (ce * ce), Cc = a * a + b * b / (ce * ce) - 1, D = B * B - 4 * A * Cc; if (D >= 0) { for (const sg of [-1, 1]) { const y1 = (-B + sg * Math.sqrt(D)) / (2 * A), z = (b - y1 * se) / ce; if (z >= 0.17 && (!best || -y1 * ce + z * se > -best[0] * ce + best[1] * se)) best = [y1, z]; } } if (!best) { a *= 0.94; b *= 0.94; it = -1; if (Math.hypot(a, b) < 0.05) break; } }
-      if (!best) return; const y1 = best[0]; st.u0 = a * ca - y1 * sa; st.v0 = a * sa + y1 * ca; const m = Math.hypot(st.u0, st.v0), mx = Math.sin(K.rad(80)); if (m > mx) { st.u0 *= mx / m; st.v0 *= mx / m; }
-    }
-    UI.drag(cv.el, { start: (x, y) => (st.sat && Math.hypot(x - st.sat[0], y - st.sat[1]) < 56) ? 1 : null, move: (hd, x, y) => { st.auto = false; st.touched = true; bAuto.setAttribute('aria-pressed', 'false'); toDir(x, y); cv.dirty(); }, hover: (x, y) => (st.sat && Math.hypot(x - st.sat[0], y - st.sat[1]) < 56) ? 'grab' : 'default' });
-    let vis = true, last = 0, running = false;
-    function loop() { if (running) return; running = true; requestAnimationFrame(function tick(ts) { if (!st.auto || !vis) { running = false; return; } if (last) st.t += Math.min(0.05, (ts - last) / 1000); last = ts; const w = K.TAU * st.t / 12; st.u0 = 0.70 * Math.cos(w); st.v0 = 0.14 + 0.30 * Math.sin(w); cv.dirty(); requestAnimationFrame(tick); }); last = 0; }
-    UI.whenVisible(root, (v) => { vis = v; if (v) loop(); });
-    return { set() { }, get: () => ({ theta0: K.deg(Math.asin(Math.hypot(st.u0, st.v0))) }) };
-  };
 
   /* ================= S1：波纹水槽 ================= */
   UI.SB.S1 = function (root, opts) {
@@ -1589,7 +1511,7 @@
   /* ---------- 预测卡 ---------- */
   function predict(root) {
     const id = root.dataset.predict, p = (D.predict || {})[id]; if (!p) { root.textContent = '缺少预测 ' + id; return; }
-    root.className = 'card predict'; root.id = 'p-' + id; root.innerHTML = ''; root.appendChild(h('div', { class: 'card-h' }, h('span', { class: 'tag', text: id }), '思考预测 · 先判断后验证'));
+    root.className = 'card predict'; root.id = 'p-' + id; root.innerHTML = ''; root.appendChild(h('div', { class: 'card-h' }, h('span', { class: 'tag', text: id }), '迁移练习 · 换一组条件'));
     const b = h('div', { class: 'card-b' }); root.appendChild(b); b.appendChild(h('p', { class: 'q', html: p.prompt }));
     const rev = h('div'); let btns = [];
     const mark = (choice, quiet) => {

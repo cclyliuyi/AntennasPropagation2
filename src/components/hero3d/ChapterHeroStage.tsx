@@ -1,4 +1,6 @@
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {ChapterEtching} from '../../publication/ChapterEtching.tsx';
+import type {ActiveChapter} from '../../data/bookCatalog.ts';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   Compass,
   Maximize2,
@@ -104,8 +106,6 @@ export interface ChapterHeroStageProps {
   stageId: HeroStageId;
   controlledParam?: number;
   onParamChange?: (nextVal: number) => void;
-  legacyView?: ReactNode;
-  legacyLabel?: string;
   compact?: boolean;
   viewportHeight?: number;
   portalDocument?: Document;
@@ -115,8 +115,6 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
   stageId,
   controlledParam,
   onParamChange,
-  legacyView,
-  legacyLabel = '2D 解析视图',
   compact = false,
   viewportHeight,
   portalDocument,
@@ -125,7 +123,6 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
   const [internalParam, setInternalParam] = useState<number>(spec.defaultParam);
   const [mode, setMode] = useState<number>(spec.defaultMode);
   const [playing, setPlaying] = useState<boolean>(true);
-  const [viewMode, setViewMode] = useState<'3d' | 'legacy'>('3d');
   const [webglFailed, setWebglFailed] = useState<boolean>(false);
   const [axesVisible, setAxesVisible] = useState<boolean>(stageId !== 'cover');
   const [cameraPreset, setCameraPreset] = useState<HeroCameraPreset>('iso');
@@ -186,7 +183,6 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
     setInternalParam(spec.defaultParam);
     setMode(spec.defaultMode);
     setAxesVisible(stageId !== 'cover');
-    setViewMode('3d');
     setWebglFailed(false);
   }, [stageId, spec.defaultMode, spec.defaultParam]);
 
@@ -201,7 +197,7 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
   const runtimeRef = useRef<HeroRuntimeHandle | null>(null);
 
   useEffect(() => {
-    if (viewMode !== '3d' || webglFailed) return;
+    if (webglFailed) return;
     const host = canvasHostRef.current;
     if (!host) return;
 
@@ -243,7 +239,7 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
       runtimeRef.current = null;
       handle?.dispose();
     };
-  }, [stageId, spec.cameraPos, spec.cameraTarget, viewMode, webglFailed]);
+  }, [stageId, spec.cameraPos, spec.cameraTarget, webglFailed]);
 
   useEffect(() => {
     runtimeRef.current?.requestRender();
@@ -298,30 +294,7 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
         </div>
 
         <div className="h3d-head-tools">
-          {legacyView && (
-            <div className="h3d-mode-switch" role="tablist" aria-label="切换三维观测与平面解析视图">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === '3d'}
-                className={viewMode === '3d' ? 'is-on' : ''}
-                onClick={() => setViewMode('3d')}
-              >
-                3D 琉璃观测
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={viewMode === 'legacy'}
-                className={viewMode === 'legacy' ? 'is-on' : ''}
-                onClick={() => setViewMode('legacy')}
-              >
-                {legacyLabel}
-              </button>
-            </div>
-          )}
-
-          {viewMode === '3d' && !webglFailed && (
+          {!webglFailed && (
             <>
               <div className="h3d-tool-cluster" role="group" aria-label="三维经典观测视角">
                 {(
@@ -422,9 +395,6 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
         </div>
       </div>
 
-      {viewMode === 'legacy' && legacyView ? (
-        <div className="h3d-legacy-host">{legacyView}</div>
-      ) : (
         <>
           {/* Unobstructed Central 3D Museum Viewport */}
           <div
@@ -433,8 +403,9 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
           >
             {webglFailed ? (
               <div className="h3d-fallback">
+                <ChapterEtching id={(Number(stageId.slice(2))||1) as ActiveChapter}/>
                 <strong>{spec.title}</strong>
-                <span>当前环境暂不支持 WebGL 三维加速，可切换至“{legacyLabel}”或刷新重试。</span>
+                <span>三维加速不可用。下方参数与计算读数仍可使用。</span>
               </div>
             ) : (
               <>
@@ -553,7 +524,6 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
             </div>
           </div>
         </>
-      )}
     </section>
   );
 });

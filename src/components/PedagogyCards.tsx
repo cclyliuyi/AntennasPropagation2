@@ -60,7 +60,7 @@ export const GateCard = memo(function GateCard({
     <div className={`card gate${passed ? ' pass' : ''}`} id={`gate-${id}`}>
       <div className="card-h">
         <span className="tag">{id}</span>
-        <span>交互预测 · {title}</span>
+        <span>迁移练习 · {title}</span>
         <span style={{ flex: 1 }} />
         {passed ? (
           <span className="c-ok" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 500 }}>

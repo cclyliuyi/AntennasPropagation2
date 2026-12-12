@@ -114,11 +114,21 @@ function useFormulaAutoFit(
     fit();
 
     if (typeof ResizeObserver === 'undefined') return;
+    // Fitting can change the line height. Ignore height-only notifications
+    // and write the new size outside the observer's layout pass.
+    let width = container.clientWidth;
+    let frame = 0;
     const ro = new ResizeObserver(() => {
-      fit();
+      if (container.clientWidth === width) return;
+      width = container.clientWidth;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
     });
     ro.observe(container);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [ref, enabled, depKey]);
 }
 

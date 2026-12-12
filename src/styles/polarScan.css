@@ -1,0 +1,32 @@
+.scan-lab {
+  display: grid; grid-template-columns: 39% 56%; justify-content: space-between; align-items: center;
+  gap: 22px 0; background: var(--c-sheet); color: var(--c-pine); padding: 32px 4%;
+  margin: 28px 0; border-block: 1px solid var(--c-binding); font: 14px/1.8 var(--f-ui);
+}
+.scan-lab > div { min-width: 0; }
+.scan-lead > span { color: var(--c-copper); font-weight: 600; font-size: 13px; letter-spacing: .06em; }
+.scan-lab .scan-lead h3 { font: 700 28px/1.5 var(--f-edition); color: var(--c-pine); margin: 8px 0; }
+.scan-lab p { font: 16px/1.85 var(--f-body); color: var(--c-ink); margin: 10px 0; }
+.scan-guess { display: flex; gap: 9px; }
+.scan-lab button { color: inherit; border: 1px solid var(--c-pine); border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+.scan-lab button:hover,.scan-lab button[aria-pressed=true] { background: var(--c-pine); color: var(--c-sheet); }
+.scan-preview,.scan-plot { text-align: center; }
+.scan-preview { font-size: 13px; color: var(--c-caption); }
+.scan-lab svg { display: block; width: 100%; }
+.scan-preview svg { max-height: 210px; margin-bottom: 12px; }
+.scan-plot text { fill: var(--c-caption); font-size: 16px; }
+.scan-plot span:first-child { color: var(--c-copper); }
+.scan-adjust,.scan-explain { grid-column: 1/-1; }
+.scan-adjust { display: grid; grid-template-columns: 1fr 1fr auto; gap: 25px; align-items: center; }
+.scan-adjust input[type=range] { display: block; width: 100%; accent-color: var(--c-pine); }
+.scan-explain { border-top: 1px solid var(--c-binding); padding-top: 16px; }
+.scan-explain summary { cursor: pointer; font-weight: 600; }
+.scan-explain input { max-width: 100%; font-size: 14px; padding-block: 10px; }
+.scan-explain input::file-selector-button { color: var(--c-edition); background: var(--c-pine); padding: 6px 10px; border-radius: 6px; margin-right: 8px; cursor: pointer; }
+@media(max-width: 900px) {
+  .scan-lab { display: block; padding: 22px 12px; }
+  .scan-plot,.scan-preview,.scan-adjust,.scan-explain { margin-top: 20px; }
+  .scan-plot { font-size: 12px; }
+  .scan-adjust { grid-template-columns: 1fr 1fr; gap: 12px; font-size: 13px; }
+  .scan-adjust button { grid-column: 1/-1; }
+}

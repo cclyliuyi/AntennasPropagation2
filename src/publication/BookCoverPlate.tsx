@@ -12,7 +12,7 @@ export function BookCoverPlate() {
           {/* Single clean monograph plate header + 3D/Artwork switcher */}
           <div className="pub-cover-bar pub-cover-bar-top" style={{ flexWrap: 'nowrap' }}>
             <span className="pub-cover-bar-label">
-              图版 I · 全书三维物理观测台
+              图版 I · 三维观测台
             </span>
             <div className="pub-cover-mode-seg" role="tablist" aria-label="封面图版模式">
               <button
@@ -104,7 +104,7 @@ export function BookCoverPlate() {
           <div className="pub-cover-bar pub-cover-bar-bottom">
             <span>
               <em>η</em>
-              <sub>0</sub> = 376.7303 Ω · <em>c</em> = 299 792 458 m/s
+              <sub>0</sub> ≈ 376.73 Ω · <em>c</em> = 299 792 458 m/s
             </span>
             <span>
               e<sup>+j<em>ωt</em></sup>

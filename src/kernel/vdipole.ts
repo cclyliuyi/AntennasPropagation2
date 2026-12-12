@@ -220,22 +220,18 @@ export function vDipolePatternCut(
   const pts: Array<{ angleRad: number; ampNorm: number; ampAbs: number }> = [];
   let maxAmp = 0;
 
-  // For closed state gamma < 2 deg, show the parallel two-wire residual pattern
-  const useTwoWire = gammaDeg < 2;
+  // Only at exactly zero opening, show the parallel two-wire residual pattern
+  const useTwoWire = gammaDeg === 0;
 
   for (let i = 0; i < numPoints; i++) {
     const angleRad = (i / numPoints) * 2 * Math.PI;
     let ampAbs = 0;
     if (useTwoWire) {
-      // Wires along +x, separated by s along z. Angle from +x is (angleRad - pi/2).
-      // Far-field residual factor ~ |sin(pi * s * cos(angleRad)) * sin(angleRad)|
-      // Wait: wires lie along x, so element factor is |sin(angle from x)| = |cos(angleRad)|,
-      // separation along z gives 2|sin(pi * s * cos(angleRad))|
+      // Separate finite-gap experiment. Two parallel x-directed wires,
+      // each with the prescribed arm current, separated along z.
       const cosA = Math.cos(angleRad);
-      const sinA = Math.sin(angleRad);
-      ampAbs = 2 * Math.abs(Math.sin(Math.PI * sLambda * cosA)) * Math.abs(cosA);
-      // Include small residual so pattern is well-defined if cosA=0
-      if (sLambda > 0 && ampAbs === 0 && Math.abs(sinA) > 0) ampAbs = 0;
+      const g = armIntegral(Math.sin(angleRad), armLambda);
+      ampAbs = 2 * Math.abs(Math.sin(Math.PI * sLambda * cosA) * cosA) * Math.hypot(g.re, g.im);
     } else {
       const rx = Math.sin(angleRad);
       const rz = Math.cos(angleRad);

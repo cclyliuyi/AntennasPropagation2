@@ -1,3 +1,6 @@
+import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
+import { ChapterOpening } from '../publication/ChapterOpening.tsx';
+import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
 import { AntennaShowcasePlate } from '../components/AntennaShowcasePlate.tsx';
 import { memo, startTransition, useCallback, useEffect, useMemo, useState } from 'react';
@@ -22,7 +25,6 @@ import {
   ruzePeakFreqGhz,
   ruzeLossDb,
   traceDualReflector,
-  arrayToApertureMetrics,
 } from '../kernel/index.ts';
 import {
   CH06_SECTIONS,
@@ -40,7 +42,6 @@ import {
   WhatIfStrip,
   MicroCheckGroup,
 } from '../components/PedagogyCards.tsx';
-import { S0ArrayToAperture } from '../components/ch06/S0ArrayToAperture.tsx';
 import { S1HuygensWavelets as RawS1HuygensWavelets, S1HuygensState } from '../components/ch06/S1HuygensWavelets.tsx';
 import { S2FourierLab } from '../components/ch06/S2FourierLab.tsx';
 import { S3HornBench, S3HornState } from '../components/ch06/S3HornBench.tsx';
@@ -55,7 +56,6 @@ import { ENGINEERING_CASES } from '../data/engineeringCasesData.ts';
 
 const STORAGE_KEY = 'em_ch06_progress_v1';
 
-const MemoS0ArrayToAperture = memo(S0ArrayToAperture);
 const S1HuygensWavelets = memo(RawS1HuygensWavelets);
 const MemoS3HornBench = memo(S3HornBench);
 const MemoS4ReflectorBench = memo(S4ReflectorBench);
@@ -124,7 +124,6 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
   }, [progress]);
 
   // ---------------- Sandbox States (S0–S7) ----------------
-  const [s0N, setS0N] = useState<number>(8);
 
   const [s1, setS1] = useState<S1HuygensState>({
     daLambda: 5,
@@ -291,11 +290,6 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
 
   // Cross-component sandbox sync (Derivations, Misconceptions, What-If)
   const handleSyncSandbox = useCallback((sandboxId: string, preset: Record<string, unknown>, shouldScroll = true) => {
-    if (sandboxId === 'S0') {
-      if (typeof preset.N === 'number') setS0N(preset.N);
-      if (shouldScroll) scrollToEl('sec-hero');
-      return;
-    }
     if (sandboxId === 'S1') {
       setS1((prev) => ({
         ...prev,
@@ -452,7 +446,6 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
   const handlePassD8 = useCallback(() => handlePassDeriv('D8'), [handlePassDeriv]);
 
   // Snapshots for KernelPeek drawer (computed lazily only when drawer is open)
-  const s0Snap = useMemo(() => (kernelOpen ? arrayToApertureMetrics(8.0, s0N) : null), [kernelOpen, s0N]);
   const s4RaySnap = useMemo(() => (kernelOpen ? traceParabolaRays(s4.fOverD, 15, 1.0) : null), [kernelOpen, s4.fOverD]);
   const s6Snap = useMemo(
     () => (kernelOpen ? traceDualReflector(s6.type, s6.fOverD, s6.e, s6.dsOverD, s6.offsetClearance, 11) : null),
@@ -503,9 +496,9 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
           </span>
         </nav>
 
-        <div className="capsule" title="交互预测与随堂自测完成进度">
+        <div className="capsule" title="迁移练习与随堂自测完成进度">
           <b>进度</b>
-          预测 {progress.passedGates.length}/3 · 自测 {progress.completedChecks.length}/{CH06_MICRO_CHECKS.length}
+          练习 {progress.passedGates.length}/3 · 自测 {progress.completedChecks.length}/{CH06_MICRO_CHECKS.length}
         </div>
 
         <button
@@ -556,7 +549,10 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
 
       {/* ---------- S0 Full-Bleed Hero ---------- */}
       <div id="sec-hero">
-        <MemoS0ArrayToAperture nElements={s0N} onChangeN={setS0N} />
+        <section className="hero-ch01"><div className="hero-ch01-inner">
+          <ChapterOpening chapter={6} />
+          <ChapterHeroStage stageId="ch06" />
+        </div></section>
       </div>
 
       {/* ---------- Main Textbook Sections ---------- */}
@@ -577,7 +573,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
           </p>
 
           <p className="lead hasnote">
-            从微波暗室里 20 dBi 的标准角锥喇叭、屋顶 65 cm 口径的家用卫星接收抛物面天线，到 70 米口径的深空探测站与 500 米“中国天眼” FAST，所有高增益微波与毫米波天线都归属于同一个家族：<strong>口径天线</strong>。只要你看懂了上面 S0 英雄图里 <span className="num">N = 4 → 256</span> 的连续极限，整章最底层的钥匙就已经握在你手里。
+            从微波暗室里 20 dBi 的标准角锥喇叭、屋顶 65 cm 口径的家用卫星接收抛物面天线，到 70 米口径的深空探测站与 500 米“中国天眼” FAST，所有高增益微波与毫米波天线都归属于同一个家族：<strong>口径天线</strong>。改变上图中的口径电尺寸，观察波束宽度和增益如何一起改变。
             <span className="mnote">
               <b>跨章统一语言</b>
               本章完全沿用第 5 章的方向余弦 <Formula tex="(u, v)" />、可见圆 <Formula tex="u^2+v^2\le 1" />、半功率波束宽 HPBW、副瓣电平 SLL 与锥削效率 <Formula tex="\eta_t" />。
@@ -638,18 +634,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
 
         {/* ================= 6.1 惠更斯原理与等效原理 ================= */}
         <section className="sec" id="sec-6.1">
-          <div className="eyebrow">
-            <span className="n">6.1</span>
-            <span className="ln" data-l="equivalence">
-              主线一 · 等效
-            </span>
-            <span>惠更斯子波 · 面电流 Js · 等效面磁流 Ms</span>
-          </div>
-          <h2>忘掉口径背后的一切：惠更斯子波与等效面流</h2>
-          <p className="ask">
-            <b>核心追问</b>
-            如果要算一只角锥喇叭的远场方向图，我们必须把波导内部和金属外壁上每一处传导电流全求出来吗？
-          </p>
+          <InquiryLesson id="6.1" />
 
           <p className="hasnote">
             答案是<strong>不需要</strong>。早在 1678 年，惠更斯就指出：波前上的每一个小面元都可以看成一颗次级球面子波源，前方空间里的总场就是所有子波相干叠加的包络。在电磁场理论中，这一直觉被严格写成<strong>表面等效原理（Love 等效）</strong>：用假想闭合面 <Formula tex="S" /> 包住真实天线，在面上铺设等效面电流 <Formula tex="\T{J}{\mathbf{J}_s} = \hat{\mathbf{n}} \times \mathbf{H}" /> 与等效面磁流 <Formula tex="\T{M}{\mathbf{M}_s} = -\hat{\mathbf{n}} \times \mathbf{E}" />，面外电磁场分毫不差，面内场恒为零。
@@ -712,18 +697,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
 
         {/* ================= 6.2 口径场与远场方向图的傅里叶对偶 ================= */}
         <section className="sec" id="sec-6.2">
-          <div className="eyebrow">
-            <span className="n">6.2</span>
-            <span className="ln" data-l="fourier">
-              主线二 · 傅里叶
-            </span>
-            <span>2D FFT 对偶 · 矩形 sinc · 圆形艾里斑 · 锥削效率 η_t</span>
-          </div>
-          <h2>一口径一世界：远场方向图就是口径场的二维傅里叶变换</h2>
-          <p className="ask">
-            <b>核心追问</b>
-            为什么将口径边缘场强减弱（锥削分布）后，副瓣电平随之降低而主瓣宽度必然展宽？这一现象背后的数学根源是什么？
-          </p>
+          <InquiryLesson id="6.2" />
 
           <p className="hasnote">
             当观察点退到远场（<Formula tex="r \ge 2D_a^2/\lambda" />），口面各点到远场的路径差简化为线性相位 <Formula tex="k(x'u + y'v)" />，其中 <Formula tex="u=\sin\theta\cos\varphi,\ v=\sin\theta\sin\varphi" />。于是远场方向图严格等于口径场分布的<strong>二维空间傅里叶变换</strong>：
@@ -898,18 +872,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
 
         {/* ================= 6.3 喇叭天线：H 面、E 面与最佳角锥权衡 ================= */}
         <section className="sec" id="sec-6.3">
-          <div className="eyebrow">
-            <span className="n">6.3</span>
-            <span className="ln" data-l="efficiency">
-              主线三 · 效率链（第一站）
-            </span>
-            <span>球面波前月牙 · 二次相位 s/t · 最佳喇叭 0.51 法则</span>
-          </div>
-          <h2>喇叭天线：为什么口面张得太大，增益反而掉头向下？</h2>
-          <p className="ask">
-            <b>核心追问</b>
-            既然 <Formula tex="D_{\max}=4\pi A/\lambda^2" />，那我把波导喇叭在固定长度下拼命张大口面，岂不是想要多少增益就有多少增益？
-          </p>
+          <InquiryLesson id="6.3" />
 
           <p className="hasnote">
             然而实际物理过程并非如此：在张开的金属喇叭内部传播的不是平面波，而是从虚拟顶点发出的<strong>柱面/球面波</strong>。等波前抵达喇叭口面时，边缘比中心多走了一段月牙形光程差——E 面记作 <Formula tex="\T{phase}{s} = b_1^2/(8\lambda\rho_1)" />，H 面记作 <Formula tex="\T{phase}{t} = a_1^2/(8\lambda\rho_2)" />（单位：波长）。一旦口面张得太猛，边缘相位严重滞后，跟中心电流发生相位抵消抵消，真实增益非但不涨，反而骤降！
@@ -994,18 +957,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
 
         {/* ================= 6.4 抛物面反射面、效率链与 Ruze 公差 ================= */}
         <section className="sec" id="sec-6.4">
-          <div className="eyebrow">
-            <span className="n">6.4</span>
-            <span className="ln" data-l="efficiency">
-              主线三 · 效率链（核心战）
-            </span>
-            <span>等光程准直 · 溢漏×照射 −11 dB · Ruze 公差 · 遮挡</span>
-          </div>
-          <h2>抛物面反射面：六环效率连乘与 −11 dB 黄金法则</h2>
-          <p className="ask">
-            <b>核心追问</b>
-            一面 3 m 口径的抛物面反射面天线，其理想均匀照射增益可达 59.5 dBi，而实际工程实测值通常约为 56 dBi。这约 3.5 dB 的增益损失来源于哪六个效率因子？
-          </p>
+          <InquiryLesson id="6.4" />
 
           <p className="hasnote">
             抛物面的魔力只有一句几何恒等式：从焦点 <Formula tex="F" /> 出发经抛物面任一点 <Formula tex="P" /> 反射到口面 <Formula tex="A" /> 的总光程恒等于 <Formula tex="FP + PA = 2F" />。它没有喇叭那样致命的二次相位误差，却立刻迎面撞上一对天生冤家：
@@ -1066,53 +1018,6 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
             passMessage="完美配对！无论焦径比对应深反射面（0.35）还是浅反射面（0.70），溢漏与照射乘积的峰顶永远惊人地稳定在边缘总照射约 −10.9 dB 处——这是反射面工程的第一经验法则。"
           />
 
-          <h3 style={{ marginTop: 32 }}>完整六环效率链：Ruze 表面公差与口径遮挡</h3>
-          <p className="hasnote">
-            即使主反射面与馈源实现最优匹配达到 81.5% 照射溢漏综合效率，真实反射面还要再过四关：离焦相位误差 <Formula tex="\eta_\varphi" />、馈源及支臂遮挡 <Formula tex="\eta_b = [1-(d/D_a)^2]^2" />、面板加工与重力变形引入的 <strong>Ruze 表面公差</strong> <Formula tex="\eta_R = e^{-(4\pi\varepsilon/\lambda)^2}" />，以及欧姆损耗 <Formula tex="\eta_\Omega" />。尤其惊人的是 Ruze 公式预言的<strong>增益频率见顶效应</strong>：频率越升高，分子 <Formula tex="1/\lambda^2" /> 的红利最终会被指数项 <Formula tex="e^{-(4\pi\varepsilon/\lambda)^2}" /> 彻底碾压，在 <Formula tex="f_{\mathrm{pk}} = c/(4\pi\varepsilon)" /> 处掉头急剧下降！
-            <span className="mnote">
-              <b>3 m 抛物面（30 GHz）与 70 m 深空站</b>
-              试着在下方 S5 中点击「70m 深空站 Ka」预设，或者打开 <strong>A4 蒙特卡洛误差带</strong>，观察 20 次随机相屏仿真如何把 Ruze 理论曲线精准包裹在 10–90% 统计带内。
-            </span>
-          </p>
-
-          {/* S5 Tolerance & Blockage & Full 6-Ring Efficiency Chain */}
-          <div className="wide">
-            <MemoS5ToleranceBlockage
-              state={s5}
-              onChange={handleS5Change}
-              s4EtaSpill={s4Metrics.etaS}
-              s4EtaIllum={s4Metrics.etaT}
-            />
-          </div>
-
-          {/* Engineering Case E3: FAST 500m Spherical Radio Telescope (300m Active Paraboloid) */}
-          <div className="wide">
-            <EngineeringCaseCard
-              spec={ENGINEERING_CASES.E3}
-              onApplyPreset={handleApplyE3}
-            />
-          </div>
-
-          {/* D8 Derivation */}
-          <div className="wide">
-            <DerivationTheater
-              spec={CH06_DERIVATIONS.D8}
-              onSyncSandbox={handleSyncSandbox}
-              onCheckpointPass={handlePassD8}
-            />
-          </div>
-
-          {/* Misconceptions M4, M5, M6, M9 */}
-          <MisconceptionCard item={CH06_MISCONCEPTIONS.M4} onTryPreset={handleSyncSandbox} />
-          <MisconceptionCard item={CH06_MISCONCEPTIONS.M5} onTryPreset={handleSyncSandbox} />
-          <MisconceptionCard item={CH06_MISCONCEPTIONS.M6} onTryPreset={handleSyncSandbox} />
-          <MisconceptionCard item={CH06_MISCONCEPTIONS.M9} onTryPreset={handleSyncSandbox} />
-
-          {/* What-If Strip (5 cards spanning S2–S7) */}
-          <div className="wide">
-            <WhatIfStrip items={CH06_WHAT_IF} onApply={handleSyncSandbox} />
-          </div>
-
           {/* Micro-checks 6.4 */}
           <MicroCheckGroup
             section="6.4"
@@ -1124,7 +1029,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
           <div className="bridge wide">
             <div className="take">
               <span className="lb">6.4 带走一句话</span>
-              <p>抛物面总效率是六环连乘；表面公差损失按 <Formula tex="685.8(\varepsilon/\lambda)^2\ \text{dB}" /> 随频率平方大幅增加，决定了反射面天线的最高可用工作频率。</p>
+              <p>馈源照亮口径的边缘越充分，越要留意越过反射面边缘的功率。两种效率的乘积决定了可用增益的一部分。</p>
             </div>
             <div className="next">
               <span className="lb">下一节</span>
@@ -1144,18 +1049,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
 
         {/* ================= 6.5 卡塞格伦双镜、偏置馈电与平面反射/透射阵 ================= */}
         <section className="sec" id="sec-6.5">
-          <div className="eyebrow">
-            <span className="n">6.5</span>
-            <span className="ln" data-l="efficiency">
-              主线三 · 构型演进与系统综合
-            </span>
-            <span>卡塞格伦 M=(e+1)/(e−1) · 偏置零遮挡 · 平面反射阵与透射阵</span>
-          </div>
-          <h2>反射面构型演进：双反射面、偏置抛物面与平面反射阵</h2>
-          <p className="ask">
-            <b>核心追问</b>
-            家用卫星接收天线为何普遍采用非对称的偏置抛物面构型，而大型深空测控站多采用卡塞格伦双反射面构型？又如何将三维曲面“拍平”为可折叠的平面高增益口径？
-          </p>
+          <InquiryLesson id="6.5" />
 
           <p className="hasnote">
             这三种构型分别针对六项效率因子中的关键制约因素进行了结构优化：<strong>卡塞格伦 / 格里高利双镜</strong>把重型低温接收机藏到主镜背后，并用偏心率 <Formula tex="e" /> 的副镜把等效焦距拉长 <Formula tex="M=(e+1)/(e-1)" /> 倍，让溢漏射向极冷的宇宙背景而非 300 K 热地面；<strong>偏置抛物面</strong>直接切出母抛物面无遮挡的一角，把小口径最肉疼的 <Formula tex="\eta_b" /> 拉回 100%；而<strong>平面反射阵 / 透射阵</strong>则用印刷移相单元逐点补偿球面波程差，兼得空间馈电低损耗与平面折叠优势。
@@ -1204,6 +1098,66 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
             </div>
             <div className="next">
               <span className="lb">下一节</span>
+              <p>如果加工误差保持不变，换用更短的波长会怎样？</p>
+              <a href="#ruze-loss" onClick={e=>{e.preventDefault();scrollToEl('ruze-loss')}}>进入 6.6 口径遮挡与面形误差 <ArrowRight size={14}/></a>
+            </div>
+          </div>
+        </section>
+        <section className="sec" id="sec-6.6">
+          <div id="ruze-loss" className="wide section-anchor"><InquiryLesson id="6.6" /></div>
+          <p className="hasnote">
+            即使主反射面与馈源实现最优匹配达到 81.5% 照射溢漏综合效率，真实反射面还要再过四关：离焦相位误差 <Formula tex="\eta_\varphi" />、馈源及支臂遮挡 <Formula tex="\eta_b = [1-(d/D_a)^2]^2" />、面板加工与重力变形引入的 <strong>Ruze 表面公差</strong> <Formula tex="\eta_R = e^{-(4\pi\varepsilon/\lambda)^2}" />，以及欧姆损耗 <Formula tex="\eta_\Omega" />。尤其惊人的是 Ruze 公式预言的<strong>增益频率见顶效应</strong>：频率越升高，分子 <Formula tex="1/\lambda^2" /> 的红利最终会被指数项 <Formula tex="e^{-(4\pi\varepsilon/\lambda)^2}" /> 彻底碾压，在 <Formula tex="f_{\mathrm{pk}} = c/(4\pi\varepsilon)" /> 处掉头急剧下降！
+            <span className="mnote">
+              <b>3 m 抛物面（30 GHz）与 70 m 深空站</b>
+              试着在下方 S5 中点击「70m 深空站 Ka」预设，或者打开 <strong>A4 蒙特卡洛误差带</strong>，观察 20 次随机相屏仿真如何把 Ruze 理论曲线精准包裹在 10–90% 统计带内。
+            </span>
+          </p>
+
+          {/* S5 Tolerance & Blockage & Full 6-Ring Efficiency Chain */}
+          <div className="wide">
+            <MemoS5ToleranceBlockage
+              state={s5}
+              onChange={handleS5Change}
+              s4EtaSpill={s4Metrics.etaS}
+              s4EtaIllum={s4Metrics.etaT}
+            />
+          </div>
+
+          {/* Engineering Case E3: FAST 500m Spherical Radio Telescope (300m Active Paraboloid) */}
+          <div className="wide">
+            <EngineeringCaseCard
+              spec={ENGINEERING_CASES.E3}
+              onApplyPreset={handleApplyE3}
+            />
+          </div>
+
+          {/* D8 Derivation */}
+          <div className="wide">
+            <DerivationTheater
+              spec={CH06_DERIVATIONS.D8}
+              onSyncSandbox={handleSyncSandbox}
+              onCheckpointPass={handlePassD8}
+            />
+          </div>
+
+          {/* Misconceptions M4, M5, M6, M9 */}
+          <MisconceptionCard item={CH06_MISCONCEPTIONS.M4} onTryPreset={handleSyncSandbox} />
+          <MisconceptionCard item={CH06_MISCONCEPTIONS.M5} onTryPreset={handleSyncSandbox} />
+          <MisconceptionCard item={CH06_MISCONCEPTIONS.M6} onTryPreset={handleSyncSandbox} />
+          <MisconceptionCard item={CH06_MISCONCEPTIONS.M9} onTryPreset={handleSyncSandbox} />
+
+          {/* What-If Strip (5 cards spanning S2–S7) */}
+          <div className="wide">
+            <WhatIfStrip items={CH06_WHAT_IF} onApply={handleSyncSandbox} />
+          </div>
+
+          <div className="bridge wide">
+            <div className="take">
+              <span className="lb">6.6 带走一句话</span>
+              <p>表面精度要用波长衡量。在 Ruze 模型中，频率翻倍，同一均方根误差造成的分贝损失变为四倍。</p>
+            </div>
+            <div className="next">
+              <span className="lb">下一节</span>
               <p>至此已建立口径天线的完整分析方法。下面进入 6.W 综合设计实验，完成一份口径天线方案论证并通过物理约束校验，随后完成四道参数化设计练习。</p>
               <a
                 href="#sec-6.W"
@@ -1220,18 +1174,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
 
         {/* ================= 6.W 综合设计实验：抛物面与喇叭天线设计 ================= */}
         <section className="sec" id="sec-6.W">
-          <div className="eyebrow">
-            <span className="n">6.W</span>
-            <span className="ln" data-l="efficiency">
-              Capstone 综合工程设计实验
-            </span>
-            <span>6 节点设计流程 · W1–W3 典型案例 · 物理约束校验 · 练习 C1–C4</span>
-          </div>
-          <h2>综合设计实验：抛物面与喇叭天线工程设计</h2>
-          <p className="ask">
-            <b>工程师角色</b>
-            从需求反推物理口径、挑选最优构型、匹配焦径比与馈源、核算六环效率与 Ruze 表面公差，并导出可归档的《口径天线设计论证单》。
-          </p>
+          <InquiryLesson id="6.7" />
 
           <div className="wide">
             <MemoCh06Workshop onChallengeScore={handleChallengeScore} />
@@ -1265,7 +1208,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
               <span style={{ flex: 1 }} />
               <span className="num c-ok" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 <CheckCircle2 size={14} />
-                预测 {progress.passedGates.length}/3 · 推导 {progress.passedDerivs.length}/8 · 自测 {progress.completedChecks.length}/{CH06_MICRO_CHECKS.length} · 挑战 {Object.values(progress.challengeScores).filter((s) => s >= 60).length}/4
+                练习 {progress.passedGates.length}/3 · 推导 {progress.passedDerivs.length}/8 · 自测 {progress.completedChecks.length}/{CH06_MICRO_CHECKS.length} · 挑战 {Object.values(progress.challengeScores).filter((s) => s >= 60).length}/4
               </span>
             </div>
             <div className="card-b">
@@ -1321,7 +1264,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
             </div>
 
             <p style={{ fontSize: 13, lineHeight: '20px', color: 'var(--c-ink2)', marginTop: 0 }}>
-              本章八座交互仿真实验（S0–S7）与 6.W 物理约束校验模块共享同一套双精度（Float64）计算引擎，严格执行四条铁律。
+              本章交互实验（S1–S7）与 6.W 物理约束校验模块共享同一套双精度（Float64）计算引擎，严格执行四条铁律。
             </p>
 
             <h4 style={{ margin: '16px 0 8px' }}>CODATA 2018 精确常量</h4>
@@ -1342,13 +1285,9 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
               </tbody>
             </table>
 
-            <h4 style={{ margin: '16px 0 8px' }}>S0–S6 实时物理核验快照</h4>
+            <h4 style={{ margin: '16px 0 8px' }}>S1–S6 实时物理核验快照</h4>
             <table className="cmp">
               <tbody>
-                <tr>
-                  <td>S0 阵列→口径 (L=8λ)</td>
-                  <td className="num">N={s0N} · 栅瓣 {s0Snap?.gratingLobes.length ?? 0} 个 · SLL {(s0Snap?.firstSllDb ?? 0).toFixed(2)} dB</td>
-                </tr>
                 <tr>
                   <td>S2 2D FFT 口径实验室</td>
                   <td className="num">{s2Metrics.shape} {s2Metrics.aLambda}λ · SLL {s2Metrics.sllXDb.toFixed(2)} dB · η_t {s2Metrics.etaT.toFixed(3)}</td>

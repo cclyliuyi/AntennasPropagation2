@@ -1,3 +1,5 @@
+import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
+import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Cpu, Layers, Moon, Sun, X } from 'lucide-react';
@@ -51,7 +53,6 @@ import {
   loadGlobalLinkBudget,
   publishLinkBudgetSlot,
 } from '../utils/globalLinkBudgetBus.ts';
-import { S0HeroWavefield } from '../components/ch09/S0HeroWavefield.tsx';
 import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
 import { S1MechanismPanorama } from '../components/ch09/S1MechanismPanorama.tsx';
 import { S2CurvatureHorizon, type S2ExternalPreset } from '../components/ch09/S2CurvatureHorizon.tsx';
@@ -422,9 +423,9 @@ export function Chapter09({ theme, onToggleTheme, onSelectChapter }: Chapter09Pr
           ))}
         </nav>
 
-        <div className="capsule" title="交互预测与随堂自测完成进度">
+        <div className="capsule" title="迁移练习与随堂自测完成进度">
           <b>进度</b>
-          预测 {progress.passedGates.length}/3 · 自测 {progress.completedChecks.length}/{CH09_MICRO_CHECKS.length}
+          练习 {progress.passedGates.length}/3 · 自测 {progress.completedChecks.length}/{CH09_MICRO_CHECKS.length}
         </div>
 
         <button
@@ -479,34 +480,8 @@ export function Chapter09({ theme, onToggleTheme, onSelectChapter }: Chapter09Pr
       {/* ---------- Hero & §9.0 Opening ---------- */}
       <section className="hero-ch01" id="s9-0">
         <div className="hero-ch01-inner">
-          <div className="kicker">第 9 章 · 传播篇开篇 · 约 60 分钟</div>
-          <h1>
-            自由空间与近地传播：
-            <br />
-            视线、反射与绕射
-          </h1>
-          <p className="lead">
-            前八章把电波从馈线送出了天线口面。从这一章开始，我们陪它飞向接收端：
-            真实世界不是空无一物的真空——<strong>地球是圆的、地面会镜面反射、山脊会截断波前</strong>。
-            本章基于统一的物理光学与射线几何模型，依次回答三条主线的三个核心问题，并补全第 3 章预留的链路预算「地面与遮挡」衰减项。
-          </p>
-
-          {/* Cross-chapter Echo Pills */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-            <span className="echo-pill">↩ 3.6 弗里斯公式（自由空间基线）</span>
-            <span className="echo-pill">↩ 4.2 镜像法（地面镜像源）</span>
-            <span className="echo-pill">↩ 5.1 二元阵干涉（直射 + 反射）</span>
-            <button type="button" className="echo-pill" style={{ cursor: 'pointer' }} onClick={() => onSelectChapter(6)}>
-              ↩ 6.1 惠更斯半波带（第 6 章）
-            </button>
-          </div>
-
-          {/* S0 Hero Wavefield */}
-          <ChapterHeroStage
-            stageId="ch09"
-            legacyLabel="2D 地形波场图"
-            legacyView={<S0HeroWavefield onOpenBudget={() => setBudgetOpen(true)} budgetLit={budgetLit} />}
-          />
+          <ChapterOpening chapter={9} />
+          <ChapterHeroStage stageId="ch09" />
 
           {/* Three-Question Learning Contract */}
           <div className="contract" style={{ marginTop: 22 }}>
@@ -545,13 +520,7 @@ export function Chapter09({ theme, onToggleTheme, onSelectChapter }: Chapter09Pr
       <main className="page">
         {/* §9.1 Propagation Mechanisms Overview */}
         <section className="sec" id="s9-1">
-          <div className="sec-h">
-            <span className="sec-num num" data-l="clear">9.1</span>
-              <div>
-                <h2>电波到达接收点的途径：主要传播机制概览</h2>
-                <div className="sec-meta">视线主线 · 频段与距离分工 · 约 8 分钟</div>
-              </div>
-            </div>
+          <InquiryLesson id="9.1" />
 
             <p>
               电波从发射天线出发后，并不会只走一条路。频率从几十千赫跨越到上百吉赫，距离从百米跨到跨洋数千千米，
@@ -571,13 +540,7 @@ export function Chapter09({ theme, onToggleTheme, onSelectChapter }: Chapter09Pr
 
           {/* §9.2 Free Space & Earth Curvature */}
           <section className="sec" id="s9-2">
-            <div className="sec-h">
-              <span className="sec-num" data-l="clear">9.2</span>
-              <div>
-                <h2>自由空间基线与地球曲率：无线电视距与等效地球</h2>
-                <div className="sec-meta">视线主线 · FSPL / 场强 / kₑ = 4/3 · 约 12 分钟</div>
-              </div>
-            </div>
+            <InquiryLesson id="9.2" />
 
             <p>
               回顾第 3 章弗里斯传输公式，自由空间路径损耗 <Formula tex="L_{\mathrm{fs}} = 32.45 + 20\log_{10} f_{\mathrm{MHz}} + 20\log_{10} d_{\mathrm{km}}" /> 给出了“无地球、无障碍”的理想基准；在广播与电磁兼容工程中，也常用等效辐射场强 <Formula tex="E = \dfrac{\sqrt{30\,P_t G_t}}{d}" />（单位 <Formula tex="\mathrm{V/m}" /> 或 <Formula tex="\mathrm{dB\mu V/m}" />）直接表征空间信号强度。
@@ -620,13 +583,7 @@ export function Chapter09({ theme, onToggleTheme, onSelectChapter }: Chapter09Pr
 
           {/* §9.3 Fresnel Zones & Clearance */}
           <section className="sec" id="s9-3">
-            <div className="sec-h">
-              <span className="sec-num" data-l="clear">9.3</span>
-              <div>
-                <h2>看得见不等于通：菲涅耳区与 0.6 r₁ 余隙判据</h2>
-                <div className="sec-meta">视线主线 · 招牌实验 S3 · 贯穿链路 6 GHz / 40 km · 约 15 分钟</div>
-              </div>
-            </div>
+            <InquiryLesson id="9.3" />
 
             <p>
               仅从几何光学射线看，似乎只要收发连线不碰触山顶即可无损通联。但电磁波具有波动性，能量并非集中在一条零宽度的直线上——依据第 6 章的惠更斯-菲涅耳原理，波前上每一点都是次级子波源。以收发两点为焦点，将空间中所有绕射程差为 <Formula tex="n\lambda/2" /> 的点连成一族同心旋转椭球，相邻椭球之间的区域称为各阶<strong>菲涅耳区</strong>，其中第 1、3、5 奇数区与第 2、4、6 偶数区到达接收点的子波相位依次反相 <Formula tex="180^\circ" />。
@@ -691,13 +648,7 @@ export function Chapter09({ theme, onToggleTheme, onSelectChapter }: Chapter09Pr
 
           {/* §9.4 Ground Reflection & Two-Ray Model */}
           <section className="sec" id="s9-4">
-            <div className="sec-h">
-              <span className="sec-num" data-l="bounce">9.4</span>
-              <div>
-                <h2>地面反射、双径干涉与远区 d⁴ 衰减规律</h2>
-                <div className="sec-meta">反射主线 · 伪布鲁斯特角 / 招牌实验 S5 · 约 18 分钟</div>
-              </div>
-            </div>
+            <InquiryLesson id="9.4" />
 
             <p>
               当电波低空掠过大地或水面，地面就像一面不完美的巨型镜子，送来第二条反射路径。
@@ -779,13 +730,7 @@ export function Chapter09({ theme, onToggleTheme, onSelectChapter }: Chapter09Pr
 
           {/* §9.5 Diffraction & Ground Surface Wave */}
           <section className="sec" id="s9-5">
-            <div className="sec-h">
-              <span className="sec-num" data-l="bend">9.5</span>
-              <div>
-                <h2>障碍背后与贴地远行：刃形绕射与地表面波</h2>
-                <div className="sec-meta">绕射主线 · 科纽螺线 / 诺顿适用域 · 约 16 分钟</div>
-              </div>
-            </div>
+            <InquiryLesson id="9.5" />
 
             <p>
               当山脊或高楼把几何视线彻底挡住，电波并没有戛然而止——刃口上方的未遮挡波前按惠更斯原理继续向前展开，
@@ -815,7 +760,10 @@ export function Chapter09({ theme, onToggleTheme, onSelectChapter }: Chapter09Pr
               onSyncSandbox={dispatchSandboxPreset}
             />
 
-            <S7GroundWave externalPreset={s7Preset} />
+            <div id="surface-wave" className="wide section-anchor">
+              <InquiryLesson id="9.6" />
+              <S7GroundWave externalPreset={s7Preset} />
+            </div>
 
             <WhatIfStrip
               items={CH09_WHAT_IF.slice(4, 6)}
@@ -843,13 +791,7 @@ export function Chapter09({ theme, onToggleTheme, onSelectChapter }: Chapter09Pr
 
           {/* §9.W Workshop */}
           <section className="sec" id="s9-w">
-            <div className="sec-h">
-              <span className="sec-num" data-l="clear">9.W</span>
-              <div>
-                <h2>综合设计实验：链路路径勘察与工程练习</h2>
-                <div className="sec-meta">端到端综合 · 物理常见误区辨析器 · Markdown 报告导出</div>
-              </div>
-            </div>
+            <InquiryLesson id="9.7" />
 
             <Ch09Workshop
               onWriteBudget={handleWriteBudget}

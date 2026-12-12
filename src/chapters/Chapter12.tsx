@@ -1,3 +1,5 @@
+import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
+import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Clock, Cpu, Layers, Moon, Sun, X } from 'lucide-react';
@@ -55,7 +57,6 @@ import {
   loadGlobalLinkBudget,
   publishLinkBudgetSlot,
 } from '../utils/globalLinkBudgetBus.ts';
-import { S0StreetWalkHero } from '../components/ch12/S0StreetWalkHero.tsx';
 import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
 import { S1PathLossShadow, type S1ExternalPreset } from '../components/ch12/S1PathLossShadow.tsx';
 import { S2RandomPhasorFading, type S2ExternalPreset } from '../components/ch12/S2RandomPhasorFading.tsx';
@@ -367,8 +368,7 @@ export function Chapter12({ theme, onToggleTheme, onSelectChapter }: Chapter12Pr
     });
   }, [waterfallSlots.fadingShadow, waterfallSlots.fadingSmall]);
 
-  // External preset channels for S0, S1, S2, S3
-  const [s0Zoom, setS0Zoom] = useState<number | null>(null);
+  // External preset channels for S1, S2, S3
   const [s1Preset, setS1Preset] = useState<S1ExternalPreset | null>(null);
   const [s2Preset, setS2Preset] = useState<S2ExternalPreset | null>(null);
   const [s3Preset, setS3Preset] = useState<S3ExternalPreset | null>(null);
@@ -433,10 +433,7 @@ export function Chapter12({ theme, onToggleTheme, onSelectChapter }: Chapter12Pr
 
   const handleSyncSandbox = useCallback((sandboxId: string, preset: Record<string, unknown>, shouldScroll = true) => {
     const nonce = Date.now();
-    if (sandboxId === 'S0') {
-      if (typeof preset.zoomLevel === 'number') setS0Zoom(preset.zoomLevel);
-      if (shouldScroll) scrollToEl('sandbox-S0');
-    } else if (sandboxId === 'S1') {
+    if (sandboxId === 'S1') {
       setS1Preset({ ...(preset as S1ExternalPreset), nonce });
       if (shouldScroll) scrollToEl('sandbox-S1');
     } else if (sandboxId === 'S2') {
@@ -564,46 +561,8 @@ export function Chapter12({ theme, onToggleTheme, onSelectChapter }: Chapter12Pr
       {/* Hero Section 12.0 */}
       <section className="hero-ch01" id="s12-0">
         <div className="hero-inner">
-          <div className="hero-eyebrow">
-            <span className="sec-num">第 12 章</span>
-            <span>复杂环境与移动无线信道：多径、衰落与系统综合</span>
-            <span className="dur">
-              <Clock size={12} /> 约 55 分钟 + 综合设计实验
-            </span>
-          </div>
-          <h1 className="hero-title">
-            多径、阴影与运动信道中的高速移动无线通信
-          </h1>
-          <p className="hero-lead">
-            走出前两章的理想平地与晴空斜路径，进入高楼林立的城市街区：一条接收功率曲线同时包含<strong>百米级路径损耗</strong>、<strong>十米级对数正态阴影</strong>与<strong>半波长级多径快衰落</strong>。本章围绕三条主线建立随机移动信道模型，补全全书端到端链路预算的最后一项，并将十二章核心知识汇聚于统一的端到端无线系统设计台。
-          </p>
-
-          {/* Three Cognition Lanes */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, margin: '14px 0 18px' }}>
-            {CH12_LANES.map((lane) => (
-              <div
-                key={lane.id}
-                className="card"
-                style={{ padding: '10px 12px', borderLeft: `4px solid ${lane.color}` }}
-              >
-                <div style={{ fontSize: '0.76rem', fontWeight: 700, color: lane.color }}>{lane.label}</div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--c-ink-2)', marginTop: 3 }}>{lane.question}</div>
-              </div>
-            ))}
-          </div>
-
-          <ChapterHeroStage
-            stageId="ch12"
-            legacyLabel="2D 街区步行视图"
-            legacyView={
-              <S0StreetWalkHero
-                externalZoom={s0Zoom}
-                onJumpTo={scrollToEl}
-                onOpenWaterfall={() => setWaterfallOpen(true)}
-                fadingLit={fadingLit}
-              />
-            }
-          />
+          <ChapterOpening chapter={12} />
+          <ChapterHeroStage stageId="ch12" />
         </div>
       </section>
 
@@ -611,14 +570,7 @@ export function Chapter12({ theme, onToggleTheme, onSelectChapter }: Chapter12Pr
       <main className="main-col">
         {/* ==================== 12.1 ==================== */}
         <section id="s12-1" className="sec-block">
-          <div className="sec-eyebrow">
-            <span className="sec-num">12.1</span>
-            <span className="lane-pill" style={{ background: 'var(--c-geom)' }}>大尺度主线</span>
-            <EchoBadge label="↩ 3.6 弗里斯公式" />
-            <EchoBadge label="↩ 9.4 双径 d⁴ 律" ch={9} />
-            <EchoBadge label="↩ 10.4 可用度思维" ch={10} />
-          </div>
-          <h2 className="sec-title">大尺度路径损耗与对数正态阴影：没有射线时怎么算覆盖</h2>
+          <InquiryLesson id="12.1" />
           <p className="prose">
             在建筑密集的城市环境中，成千上万次反射、绕射与透射难以逐条确定性追踪。工程上按空间尺度将接收功率变化分解为三层：数百米尺度的<strong>平均路径损耗</strong>、数十米尺度的<strong>阴影慢衰落</strong>以及半波长尺度的<strong>多径快衰落</strong>。本节先聚焦前两层大尺度统计建模：首先用路径损耗指数 <Formula tex="n_L" /> 或经验模型（Okumura–Hata、COST-231、3GPP TR 38.901）刻画接收功率随距离衰减的中值趋势；随后将相同距离下不同街角因建筑、植被遮挡引起的随机起伏建模为<strong>对数正态阴影</strong> <Formula tex="X_\sigma \sim \mathcal{N}(0,\sigma_s^2)" />。其物理根源在于：电磁波穿越多重障碍物时线性功率衰减彼此相乘，换算到分贝域后转化为多个独立随机损耗相加，由中心极限定理必然趋近高斯分布。工程应用需牢记两条底线：经验模型超出标定频段或距离后会迅速失真；且中值仅保证 50% 边缘概率，要实现 90% 小区边缘覆盖，必须在链路预算中显式预留 <Formula tex="1.28\,\sigma_s" /> 的阴影衰落余量。
           </p>
@@ -668,13 +620,7 @@ export function Chapter12({ theme, onToggleTheme, onSelectChapter }: Chapter12Pr
 
         {/* ==================== 12.2 ==================== */}
         <section id="s12-2" className="sec-block">
-          <div className="sec-eyebrow">
-            <span className="sec-num">12.2</span>
-            <span className="lane-pill" style={{ background: 'var(--c-beam)' }}>小尺度主线</span>
-            <EchoBadge label="↩ 5.3 相量求和" />
-            <EchoBadge label="↩ 9.4 干涉尖谷" ch={9} />
-          </div>
-          <h2 className="sec-title">小尺度多径干涉：为何移动半个波长即可能出现 20 dB 深衰落</h2>
+          <InquiryLesson id="12.2" />
           <p className="prose">
             第 5 章阵列天线通过精确配相使各单元辐射场同相叠加；而在移动通信街道中，来自四面八方散射体的多径分量相位彼此随机。当移动终端仅平移<strong>半个波长（<Formula tex="\lambda/2" />，在 3.5 GHz 下仅约 4.3 cm）</strong>时，前后两个相反方向的来波相位差便反转 <Formula tex="180^\circ" />，合成信号可能瞬间从相长峰值跌入深达 <Formula tex="20\text{–}30\ \mathrm{dB}" /> 的相消深谷。
           </p>
@@ -729,12 +675,7 @@ export function Chapter12({ theme, onToggleTheme, onSelectChapter }: Chapter12Pr
 
         {/* ==================== 12.3 ==================== */}
         <section id="s12-3" className="sec-block">
-          <div className="sec-eyebrow">
-            <span className="sec-num">12.3</span>
-            <span className="lane-pill" style={{ background: 'var(--c-beam)' }}>小尺度主线</span>
-            <EchoBadge label="↩ 6.2 傅里叶对偶" ch={6} />
-          </div>
-          <h2 className="sec-title">时延扩展与相干带宽：回波在频率轴上刻下的梳状指纹</h2>
+          <InquiryLesson id="12.3" />
           <p className="prose">
             不同多径不仅到达相位随机，传播路程差还导致不同的到达时延 <Formula tex="\tau_k" />。信道的时延冲激响应 <Formula tex="h(\tau)" /> 与频率传递函数 <Formula tex="H(f)" /> 构成与第 6 章口径场–方向图完全同构的<strong>傅里叶变换对</strong>：只要两条多径存在时延差 <Formula tex="\Delta\tau" />，二者在频轴上每隔 <Formula tex="1/\Delta\tau" /> 便会产生一次反相相消，在通带内刻出周期性的深衰落凹口。因此，多径回波的均方根时延扩展 <Formula tex="\sigma_\tau" /> 越大，频率凹口就越密集，信道幅度保持近似平坦的<strong>相干带宽</strong> <Formula tex="B_c \approx 1/(5\sigma_\tau)" />（0.5 相关定义）就越窄。
           </p>
@@ -782,13 +723,7 @@ export function Chapter12({ theme, onToggleTheme, onSelectChapter }: Chapter12Pr
 
         {/* ==================== 12.4 ==================== */}
         <section id="s12-4" className="sec-block">
-          <div className="sec-eyebrow">
-            <span className="sec-num">12.4</span>
-            <span className="lane-pill" style={{ background: 'var(--c-phase)' }}>系统主线</span>
-            <EchoBadge label="↩ 6.2 傅里叶对偶" ch={6} />
-            <EchoBadge label="↩ 8.1 J₀ 相关与分集" ch={8} />
-          </div>
-          <h2 className="sec-title">多普勒扩展、四象限地图与抗衰落工具箱：系统如何反击</h2>
+          <InquiryLesson id="12.4" />
           <p className="prose">
             当收发端或周围散射体处于相对运动时，来波夹角 <Formula tex="\alpha_k" /> 不同的多径各自引入 <Formula tex="f_m \cos\alpha_k" /> 的多普勒频移（最大多普勒频偏 <Formula tex="f_m = v/\lambda" />），使单频载波在频域展宽为经典的 <strong>Clarke U 形谱</strong>；其傅里叶逆变换正是第 8 章出现过的零阶贝塞尔相关函数 <Formula tex="J_0(2\pi f_m \Delta t)" />，由此界定信道保持近似不变的<strong>相干时间</strong> <Formula tex="T_c \approx 0.423 / f_m" />。
           </p>
@@ -841,14 +776,7 @@ export function Chapter12({ theme, onToggleTheme, onSelectChapter }: Chapter12Pr
 
         {/* ==================== 12.5 ==================== */}
         <section id="s12-5" className="sec-block">
-          <div className="sec-eyebrow">
-            <span className="sec-num">12.5</span>
-            <span className="lane-pill" style={{ background: 'var(--c-phase)' }}>前沿与全书 Capstone</span>
-            <EchoBadge label="↩ 3.5 有效口径" />
-            <EchoBadge label="↩ 9.3/9.5 菲涅耳与绕射" ch={9} />
-            <EchoBadge label="↩ 10.2/10.3 气体与雨衰" ch={10} />
-          </div>
-          <h2 className="sec-title">毫米波、智能反射面（RIS）与全书端到端链路总设计台</h2>
+          <InquiryLesson id="12.5" />
           <p className="prose">
             在 5G/6G 前沿，两个常见工程误解值得澄清：第一，在固定物理口径面积下，载频升至 <Formula tex="28\ \mathrm{GHz}" /> 时自由空间净损耗<strong>不仅不会增大，反而更小</strong>，毫米波通信真正的瓶颈在于人体与建筑拐角的剧烈绕射遮挡，以及极窄波束带来的对准与跟踪开销；第二，无源智能反射面（RIS）并不放大总功率，其级联路径增益服从 <Formula tex="(A / (4\pi d_1 d_2))^2" /> 乘积律，阵面面积须达到第 9 章<strong>第一菲涅耳区半径平方</strong> <Formula tex="r_1^2" /> 才与直射链路持平——但当直射路径被遮挡超过 <Formula tex="25\ \mathrm{dB}" /> 时，一块中等尺寸的 RIS 即可建立可控的绕行反射通道，显著恢复链路可用性。最后，在 <strong>S8 全书总设计台</strong>中，可将十二章建立的全部天线与传播计算模块贯通为一条完整的端到端无线系统。
           </p>
@@ -858,14 +786,17 @@ export function Chapter12({ theme, onToggleTheme, onSelectChapter }: Chapter12Pr
           {/* 实物与应用场景图版：§12.5 可重构智能电磁超表面（RIS） */}
           <AntennaShowcasePlate antennaId="ris-metasurface" />
 
-          <S7MmWaveRis
-            onWriteAtmoToBudget={({ lossDb, label, source }) => {
-              setWaterfallSlots((prev) => ({
-                ...prev,
-                atmoSlot: { lossDb, label, source, lit: true },
-              }));
-            }}
-          />
+          <div id="ris-lab" className="section-anchor">
+            <InquiryLesson id="12.6" />
+            <S7MmWaveRis
+              onWriteAtmoToBudget={({ lossDb, label, source }) => {
+                setWaterfallSlots((prev) => ({
+                  ...prev,
+                  atmoSlot: { lossDb, label, source, lit: true },
+                }));
+              }}
+            />
+          </div>
 
           <DerivationTheater
             spec={CH12_DERIVATIONS.D6}
@@ -888,12 +819,15 @@ export function Chapter12({ theme, onToggleTheme, onSelectChapter }: Chapter12Pr
 
           <IsacTradeoffSandbox onResultChange={setIsacLive} />
 
-          <S8EndToEndDesigner
-            onSyncWaterfall={(slots) => {
-              setWaterfallSlots(slots);
-              setWaterfallOpen(true);
-            }}
-          />
+          <div id="end-to-end" className="section-anchor">
+            <InquiryLesson id="12.7" />
+            <S8EndToEndDesigner
+              onSyncWaterfall={(slots) => {
+                setWaterfallSlots(slots);
+                setWaterfallOpen(true);
+              }}
+            />
+          </div>
 
           <LabExportToolbar
             report={(() => {

@@ -19,7 +19,9 @@ function collectChapterDomIds(chapter: ActiveChapter): Set<string> {
     chapter === 5
       ? path.resolve('public/ch05/index.html')
       : path.resolve(`src/chapters/Chapter${String(chapter).padStart(2, '0')}.tsx`);
-  const content = fs.readFileSync(filePath, 'utf8');
+  const content = fs.readFileSync(filePath, 'utf8') + (chapter === 12
+    ? fs.readFileSync('src/components/ch12/Ch12FullBookReview.tsx', 'utf8')
+    : '');
   const ids = new Set<string>();
   const re = /\bid=["']([^"']+)["']/g;
   let m: RegExpExecArray | null;
@@ -58,7 +60,7 @@ test('T3.2: normalizeSectionToken strips § and splits ranges cleanly', () => {
   assert.equal(normalizeSectionToken('s5-11'), 's5-11');
 });
 
-test('T3.2: 100% of all 106 BOOK_CHAPTERS sections resolve to real chapter DOM IDs', () => {
+test('T3.2: 100% of all BOOK_CHAPTERS sections resolve to real chapter DOM IDs', () => {
   let total = 0;
   const missing: string[] = [];
   for (const ch of BOOK_CHAPTERS) {
@@ -104,9 +106,30 @@ test('T3.2: 100% of APPENDIX_E_GLOSSARY & CHAPTER_METHODOLOGIES sections resolve
 });
 
 test('T3.2: specific key anchors resolve to exact expected DOM IDs', () => {
-  assert.equal(firstExistingId(6, '6.5'), 'sec-6.5'); // Ruze formula
+  assert.equal(firstExistingId(6, '6.5'), 'sec-6.5'); // Reflectarrays
   assert.equal(firstExistingId(5, '5.6'), 's5-6');    // Grating lobe in Ch05 iframe
   assert.equal(firstExistingId(8, '8.4b'), 's8-4b');  // Physics-guided AI lab
-  assert.equal(firstExistingId(11, '11.5'), 's11-5'); // Faraday rotation
-  assert.equal(firstExistingId(1, '1.5'), 'sec-1.5'); // FDTD
+  assert.equal(firstExistingId(11, '11.5'), 's11-5'); // GNSS
+  assert.equal(firstExistingId(1, '1.5'), 'sec-1.5'); // Three field terms
+});
+
+test('Section counts, first-choice targets and search destinations stay aligned', () => {
+  for (const ch of BOOK_CHAPTERS) {
+    assert.equal(ch.sectionCount, ch.sections.length);
+    const targets = ch.sections.map(s=>resolveSectionDomIds(ch.id,s.num)[0]);
+    assert.equal(new Set(targets).size,targets.length, 'Duplicate chapter target '+ch.id);
+    for(const target of targets) assert.ok(ALL_CHAPTER_IDS.get(ch.id)?.has(target),target);
+  }
+  for (const item of BOOK_SEARCH_INDEX) {
+    assert.ok(BOOK_CHAPTERS.find(c=>c.id===item.chapter)?.sections.some(s=>s.num===item.section),item.id);
+  }
+  const expected = {
+    'idx-2-duality':'s2-4','idx-2-poynting':'s2-5','idx-4-ground':'s4-2','idx-6-horn':'sec-6.3',
+    'idx-6-ruze':'ruze-loss','idx-8-meas':'s8-4','idx-8-vna':'vna-lab','idx-9-tworay':'s9-4',
+    'idx-11-faraday':'s11-4','idx-12-e2e':'end-to-end',
+  };
+  for (const [id,target] of Object.entries(expected)) {
+    const item = BOOK_SEARCH_INDEX.find(entry=>entry.id===id)!;
+    assert.equal(firstExistingId(item.chapter,item.section),target);
+  }
 });

@@ -1,3 +1,5 @@
+import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
+import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
 import { AntennaShowcasePlate } from '../components/AntennaShowcasePlate.tsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -48,7 +50,6 @@ import {
 import { Formula } from '../components/Formula.tsx';
 import { DerivationTheater } from '../components/DerivationTheater.tsx';
 import { MicroCheckGroup, MisconceptionCard, WhatIfStrip } from '../components/PedagogyCards.tsx';
-import { S0BreathingHero } from '../components/ch02/S0BreathingHero.tsx';
 import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
 import { S1PhaseClocks } from '../components/ch02/S1PhaseClocks.tsx';
 import { HertzFieldLines, type HertzProbeState } from '../components/ch02/HertzFieldLines.tsx';
@@ -451,32 +452,13 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
         <main className="ch02-main">
           {/* 2.0 Opening */}
           <section id="s2-0" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">2.0</span>
-              <span>开篇 · 约 2 分钟</span>
-            </div>
-            <h1>第 2 章　电磁辐射基础：从麦克斯韦方程到基本振子</h1>
-            <p className="lead">
-              在天线近区，电磁能量在馈源与空间之间周期性往复交换；进入远区后，能量沿径向持续向外辐射。本章从麦克斯韦方程组出发进行完整解析推导，揭示储能近场与辐射远场如何在同一场解中并存与过渡。
-            </p>
-            <p style={{ fontSize: 13.5, color: 'var(--c-ink2)', marginTop: 4 }}>
-              别担心——这一章虽然有全书最长的一条推导（D2），但每一步都只做一件事，而且每一步都有图跟着动、有 <code>[查看数值]</code> 跟着核验。
-            </p>
-            <ChapterHeroStage
-              stageId="ch02"
-              legacyLabel="2D 坡印廷矢量图"
-              legacyView={<S0BreathingHero onJumpSection={jumpTo} />}
-            />
+            <ChapterOpening chapter={2} />
+            <ChapterHeroStage stageId="ch02" />
           </section>
 
           {/* 2.1 Vector Potential A */}
           <section id="s2-1" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">2.1</span>
-              <span style={{ color: CH02_LANES.potential.color }}>{CH02_LANES.potential.label}</span>
-              <span>约 8 分钟</span>
-            </div>
-            <h2>时谐电磁场与矢量磁位 A</h2>
+            <InquiryLesson id="2.1" />
             <p>
               直接从电流解出电场和磁场，要同时对付六个互相纠缠的分量。物理学家绕了个弯：先求一个中间量——矢量磁位 <Formula tex={String.raw`\T{Avec}{\mathbf A}`} />，它只有三个分量，而且在洛伦茨规范下每个直角分量各管各的。
             </p>
@@ -531,12 +513,7 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
 
           {/* 2.2 Electric Infinitesimal Dipole */}
           <section id="s2-2" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">2.2</span>
-              <span style={{ color: CH02_LANES.potential.color }}>{CH02_LANES.potential.label}</span>
-              <span>约 10 分钟</span>
-            </div>
-            <h2>电基本振子：最简单的辐射源</h2>
+            <InquiryLesson id="2.2" />
             <p>
               取一段长度远小于波长的短导线电流元（<Formula tex={String.raw`\ell \ll \lambda`} />）——它是分析一切复杂天线的最基本单元。1887 年，赫兹在实验室验证电磁波存在时使用的正是带端部电容球的短振子。
             </p>
@@ -625,12 +602,7 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
 
           {/* 2.3 Three Terms, Wave Impedance & Field Zones */}
           <section id="s2-3" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">2.3</span>
-              <span style={{ color: CH02_LANES.zones.color }}>{CH02_LANES.zones.label}</span>
-              <span>约 9 分钟</span>
-            </div>
-            <h2>感应近场、辐射近场（菲涅耳区）与远场（夫琅禾费区）边界</h2>
+            <InquiryLesson id="2.3" />
 
             {/* Recovery of 2.2 prediction */}
             <div
@@ -711,12 +683,7 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
 
           {/* 2.4 Magnetic Infinitesimal Dipole & Duality */}
           <section id="s2-4" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">2.4</span>
-              <span style={{ color: CH02_LANES.potential.color }}>①② 对偶主线</span>
-              <span>约 6 分钟</span>
-            </div>
-            <h2>磁基本振子（小电流环）与电磁对偶原理</h2>
+            <InquiryLesson id="2.4" />
             <p>
               把短导线换成一个小电流环，要不要把刚才 D2 的十步推导再来一遍？不用。麦克斯韦方程有一种近乎完美的对称性——只要把 <Formula tex={String.raw`\mathbf E`} /> 和 <Formula tex={String.raw`\mathbf H`} /> 翻个牌，小环的全套解立刻到手。
             </p>
@@ -752,12 +719,7 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
 
           {/* 2.5 Radiated Power, Radiation Resistance & Far-Field Ledger */}
           <section id="s2-5" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">2.5</span>
-              <span style={{ color: CH02_LANES.power.color }}>{CH02_LANES.power.label}</span>
-              <span>约 10 分钟</span>
-            </div>
-            <h2>辐射功率、辐射电阻与远场近似条件</h2>
+            <InquiryLesson id="2.5" />
             <p>
               求得完整场解后，需定量区分天线向空间净辐射的有功功率与近场往复振荡的无功功率。构造复坡印廷矢量 <Formula tex={String.raw`\mathbf S = \frac{1}{2}\mathbf E \times \mathbf H^*`} /> 并在包围天线的任意球面上积分，可以清楚看到两种能流的本质差异：
             </p>
@@ -880,11 +842,7 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
 
           {/* 2.W Workshop */}
           <section id="s2-w" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">2.W</span>
-              <span>综合工程设计实验 · 15–25 分钟</span>
-            </div>
-            <h2>综合设计实验：近场还是远场？</h2>
+            <InquiryLesson id="2.6" />
             <Ch02Workshop />
           </section>
 

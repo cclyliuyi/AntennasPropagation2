@@ -1,3 +1,4 @@
+import { questions } from './chapterQuestions.ts';
 import { Bookmark, BookOpen, CheckCircle2 } from 'lucide-react';
 import {
   getAdjacentChapters,
@@ -31,6 +32,10 @@ export function ChapterFooter({ currentChapter }: ChapterFooterProps) {
     <MathProse>
     <section className="pub-reader-footer" aria-label="教材章节前后翻页与阅读状态">
       <div className="pub-reader-footer-inner">
+        <aside className="chapter-reflection">
+          <div className="edition-kicker">章末思考　/　{meta.numStr}</div>
+          <p>{questions[currentChapter][1]}</p>
+        </aside>
         <div className="pub-reader-footer-status">
           <span>
             《天线与电波传播》 · {meta.volumeLabel} · 第 {meta.id} / 12 章

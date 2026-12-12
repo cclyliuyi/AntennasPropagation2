@@ -86,16 +86,16 @@ export const PEDAGOGY_TIER_METAS: Record<PedagogyTier, PedagogyTierMeta> = {
  * These cover cutting-edge systems, full-wave/AI-physics methods, and cross-chapter capstones.
  */
 const FRONTIER_SECTIONS = new Set<string>([
-  '1.5', // 1D FDTD numerical wave evolution
+  '1.8', // Terahertz and space-based solar power
   '4.7', // Electrically small antennas & Chu-McLean limit
   '5.12', // Wideband true-time-delay & digital beamforming
-  '5.13', // Cross-domain: sonar, radio interferometry & optics
+  '5.13', // Eight analysis methods
   '6.6', // Feed blockage & Ruze surface RMS tolerance (FAST)
   '6.7', // Cassegrain dual-reflector & aperture capstone
   '7.6', // PIFA & mmWave Antenna-in-Package (AiP)
   '8.1', // MIMO spatial multiplexing, SVD & XL-MIMO near-field
-  '8.3', // Adaptive beamforming: MVDR & LMS
-  '8.4', // CEM FDTD/MoM/FEM & physics-guided AI inversion
+  '8.2', // Adaptive beamforming: MVDR & LMS
+  '8.3', // CEM FDTD/MoM/FEM
   '10.5', // GEO/LEO orbital geometry & elevation pass timeline
   '10.7', // Ka-band satellite capstone
   '11.6', // Ionospheric scintillation & space weather
@@ -109,9 +109,9 @@ const FRONTIER_SECTIONS = new Set<string>([
 const GRAD_EXT_SECTIONS = new Set<string>([
   '1.4', // Field detachment mechanics
   '2.5', // Far-field approximation error & radiation vector
-  '2.6', // Small magnetic loop & electromagnetic duality
-  '3.7', // Radar equation & cross-section
-  '4.3', // Mutual impedance & induced EMF method
+  '2.4', // Small magnetic loop & electromagnetic duality
+  '3.7', // Link budget workshop
+  '4.3', // Folded dipoles & baluns
   '4.6', // Helical & log-periodic broadband antennas
   '4.8', // Wire antenna comprehensive capstone
   '5.8', // Dolph-Chebyshev & Taylor sidelobe synthesis
@@ -119,24 +119,24 @@ const GRAD_EXT_SECTIONS = new Set<string>([
   '5.10', // Mutual coupling, phase quantization & engineering errors
   '5.11', // Null-steered array synthesis capstone
   '6.2', // Aperture field 2D Fourier transform duality
-  '6.5', // Reflector illumination & spillover efficiency
+  '6.4', // Reflector illumination & spillover efficiency
   '7.4', // Circular polarization perturbation & dual-feed
   '7.5', // Bandwidth, surface waves & substrate Q trade-offs
   '7.7', // Microstrip capstone
-  '8.2', // ECC, mutual coupling & lossy trap
-  '8.5', // Anechoic chamber, compact range & NF-FF transform
+  '8.6', // VNA calibration
+  '8.4', // Anechoic chamber, compact range & NF-FF transform
   '8.7', // Modern antenna capstone
-  '9.6', // Knife-edge diffraction & Cornu spiral
+  '9.5', // Knife-edge diffraction & Cornu spiral
   '9.7', // Ground wave & terrain capstone
   '10.1', // Refractivity N, super-refraction & tropospheric ducting
-  '10.4', // Brightness temperature & sky noise degradation
+  '10.4', // Satellite link margins and availability
   '11.2', // Cold plasma dispersion & foF2
   '11.3', // Spherical RK4 ray tracing & skip zone
   '11.5', // Geomagnetic Faraday rotation & dual-frequency GNSS correction
   '11.7', // HF trans-oceanic skywave capstone
   '12.3', // Power delay profile & coherence bandwidth
   '12.4', // Doppler spread, Clarke spectrum & coherence time
-  '12.5', // Fading BER & diversity gain / ISAC Pareto
+  '12.5', // System design / ISAC Pareto
 ]);
 
 export interface StorageLike {

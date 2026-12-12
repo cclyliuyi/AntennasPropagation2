@@ -1,3 +1,5 @@
+import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
+import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
 import { AntennaShowcasePlate } from '../components/AntennaShowcasePlate.tsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -59,7 +61,6 @@ import {
   loadGlobalLinkBudget,
   publishLinkBudgetSlot,
 } from '../utils/globalLinkBudgetBus.ts';
-import { S0DuskSkyHero } from '../components/ch11/S0DuskSkyHero.tsx';
 import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
 import {
   S1IonoProfile,
@@ -339,7 +340,6 @@ export function Chapter11({ theme, onToggleTheme, onSelectChapter }: Chapter11Pr
     scrollToEl('sandbox-S6');
   }, []);
 
-  const s0LegacyView = useMemo(() => <S0DuskSkyHero onSelectQuestion={scrollToEl} />, []);
 
   // Unified preset dispatcher for Derivations, Misconceptions & What-Ifs
   const dispatchSandboxPreset = useCallback((sandbox: string, preset: Record<string, unknown>, shouldScroll = true) => {
@@ -499,6 +499,7 @@ export function Chapter11({ theme, onToggleTheme, onSelectChapter }: Chapter11Pr
 
         {/* Chapter-wide Global Local Time Scrubber (Spec §1.3) */}
         <label
+          className="chapter-clock"
           title="全章联动地方时（同步驱动 S1 / S3 / S4 / S5 / S6 剖面）"
           style={{
             display: 'inline-flex',
@@ -597,27 +598,8 @@ export function Chapter11({ theme, onToggleTheme, onSelectChapter }: Chapter11Pr
       ============================================================== */}
       <section className="hero-ch01" id="s11-0">
         <div className="hero-ch01-inner">
-          <div className="eb">
-            <span>第 11 章 · 传播篇</span>
-            <span>·</span>
-            <span>约 45 分钟交互实验 + 综合设计实验</span>
-            <span>·</span>
-            <span>球面 RK4 射线追踪 · 查普曼剖面 · 法拉第旋转与 GNSS 实时计算引擎</span>
-          </div>
-          <h1>
-            电离层与天波传播：
-            <br />
-            借天空作镜
-          </h1>
-          <p className="lead" style={{ maxWidth: 820, margin: '0 0 18px', color: 'var(--c-ink2)', fontSize: 16.5, lineHeight: '28px' }}>
-            第 10 章里，贴近地面的对流层空气让电磁波“略微拐弯”；再往上 60 到 1000 千米，稀薄空气被太阳的紫外线和 X 射线电离，变成了一层能够把短波<strong>整条弹回地面</strong>的天然镜子。沿着一条 <strong>2000 千米短波点对点链路</strong> 与两颗穿越电离层的卫星（<strong>137 MHz 气象卫星</strong>、<strong>1575.42 MHz 导航卫星</strong>），看清同一层天空的三种身份。
-          </p>
-
-          <ChapterHeroStage
-            stageId="ch11"
-            legacyLabel="2D 暮色天穹视图"
-            legacyView={s0LegacyView}
-          />
+          <ChapterOpening chapter={11} />
+          <ChapterHeroStage stageId="ch11" />
 
           <div
             style={{
@@ -649,15 +631,7 @@ export function Chapter11({ theme, onToggleTheme, onSelectChapter }: Chapter11Pr
               11.1 电离层分层结构与演化
           ============================================================== */}
           <section id="s11-1" className="sec">
-            <div className="sec-h">
-              <span className="sec-num" data-l="mirror">11.1</span>
-              <div>
-                <h2>电离层分层结构（D/E/F1/F2）与昼夜、季节及太阳活动周期演化</h2>
-                <div className="sec-meta">
-                  <span>主线① 镜子</span> · <span>LO1</span> · <span>查普曼层 D1 · 剖面生成器 S1</span>
-                </div>
-              </div>
-            </div>
+            <InquiryLesson id="11.1" />
 
             <div className="prose">
               <p>
@@ -742,15 +716,7 @@ export function Chapter11({ theme, onToggleTheme, onSelectChapter }: Chapter11Pr
               11.2 等离子体频率、折射率色散与全反射
           ============================================================== */}
           <section id="s11-2" className="sec">
-            <div className="sec-h">
-              <span className="sec-num" data-l="mirror">11.2</span>
-              <div>
-                <h2>等离子体频率、折射率色散与全反射临界条件</h2>
-                <div className="sec-meta">
-                  <span>主线① 镜子</span> · <span>LO2</span> · <span>推导 D2 · 虚拟测高仪 S2 · 预测 G1</span>
-                </div>
-              </div>
-            </div>
+            <InquiryLesson id="11.2" />
 
             <div className="prose">
               <p>
@@ -811,16 +777,7 @@ export function Chapter11({ theme, onToggleTheme, onSelectChapter }: Chapter11Pr
               11.3 临界频率、MUF、LUF 与寂静区
           ============================================================== */}
           <section id="s11-3" className="sec">
-            <div className="sec-h">
-              <span className="sec-num" data-l="hop">11.3</span>
-              <div>
-                <h2>临界频率、最大可用频率（MUF）、最低可用频率（LUF）与寂静区</h2>
-                <div className="sec-meta">
-                  <span>主线② 跳传</span> · <span>LO3 · LO4</span> · <span>推导 D3 & D4 · 射线追踪 S3 · 选频台 S4 · 预测 G2 & G3</span>
-                  <span className="tag-badge geom">↩ 10.1 折射率与射线弯曲</span>
-                </div>
-              </div>
-            </div>
+            <InquiryLesson id="11.3" />
 
             <div className="prose">
               <p>
@@ -948,16 +905,7 @@ export function Chapter11({ theme, onToggleTheme, onSelectChapter }: Chapter11Pr
               11.4 地磁场与法拉第旋转
           ============================================================== */}
           <section id="s11-4" className="sec">
-            <div className="sec-h">
-              <span className="sec-num" data-l="through">11.4</span>
-              <div>
-                <h2>地磁场与法拉第旋转：为什么卫星线极化波会“转着圈”到达地面？</h2>
-                <div className="sec-meta">
-                  <span>主线③ 穿透</span> · <span>LO5</span> · <span>推导 D5 · 极化演化器 S5</span>
-                  <span className="tag-badge">↩ 3.3 圆极化分解与极化失配</span>
-                </div>
-              </div>
-            </div>
+            <InquiryLesson id="11.4" />
 
             <div className="prose">
               <p>
@@ -1034,16 +982,7 @@ export function Chapter11({ theme, onToggleTheme, onSelectChapter }: Chapter11Pr
               11.5 电离层色散、闪烁与卫星导航（GNSS）双频无电离层组合校正
           ============================================================== */}
           <section id="s11-5" className="sec">
-            <div className="sec-h">
-              <span className="sec-num" data-l="through">11.5</span>
-              <div>
-                <h2>电离层色散、闪烁与卫星导航（GNSS）双频无电离层组合校正</h2>
-                <div className="sec-meta">
-                  <span>主线③ 穿透</span> · <span>LO6 · LO7</span> · <span>推导 D6 · GNSS 校正台 S6 · 相位屏 S7</span>
-                  <span className="tag-badge">↩ 11.2 群速小于 c，相速大于 c</span>
-                </div>
-              </div>
-            </div>
+            <InquiryLesson id="11.5" />
 
             <div className="prose">
               <p>
@@ -1073,6 +1012,9 @@ export function Chapter11({ theme, onToggleTheme, onSelectChapter }: Chapter11Pr
               <div className="insight" style={{ borderLeftColor: 'var(--c-geom)' }}>
                 <strong>单频用户怎么办？</strong>如果手里只有单频接收机，无法做无电离层组合，就只能用导航电文里播发的经验模型（如 Klobuchar 模型）粗略改正——大约只能消掉一半误差；或者接收星基增强系统（SBAS）实时播发的电离层格网改正数。
               </div>
+              </div>
+          <div id="scintillation" className="wide section-anchor"><InquiryLesson id="11.6" /></div>
+          <div className="prose">
               <p>
                 然而，即使升级到双频接收机，也还有一类电离层现象是线性组合消不掉的——<strong>电离层闪烁</strong>。电离层中尺度从几十米到数千米的电子密度不规则体，像一块凹凸不平的毛玻璃，让穿过的波前相位随机起伏，传播到地面后经菲涅耳衍射互相干涉，引起信号幅度与相位的剧烈抖动。它在赤道两侧（日落后）与高纬极区最剧烈，随频率升高而减弱（幅度闪烁大致按 <Formula tex="f^{-1.5}" />），强闪烁可直接导致导航接收机失锁。
               </p>
@@ -1096,15 +1038,7 @@ export function Chapter11({ theme, onToggleTheme, onSelectChapter }: Chapter11Pr
               11.W 综合设计实验：和天空打交道
           ============================================================== */}
           <section id="s11-w" className="sec">
-            <div className="sec-h">
-              <span className="sec-num" data-l="hop">11.W</span>
-              <div>
-                <h2>综合设计实验：和天空打交道</h2>
-                <div className="sec-meta">
-                  <span>综合 Capstone</span> · <span>LO8</span> · <span>6 节点决策画布 · W1–W3 · 达标设计任务 C1–C4</span>
-                </div>
-              </div>
-            </div>
+            <InquiryLesson id="11.7" />
 
             <div className="prose">
               <p>

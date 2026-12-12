@@ -1281,6 +1281,8 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
     const w = Math.max(240, container.clientWidth || 640);
     const h = Math.max(200, container.clientHeight || 400);
     camera.aspect = w / h;
+    // Preserve the horizontal extent of the stage on narrow portrait viewports.
+    camera.zoom = Math.min(1, camera.aspect / 1.65);
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
     requestRender();

@@ -1,3 +1,4 @@
+import { withBaseUrl } from '../utils/assetUrl.ts';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Expand, Image as ImageIcon, X } from 'lucide-react';
 import {
@@ -449,7 +450,7 @@ export const WorkshopVisualShowcase = memo(function WorkshopVisualShowcase({
             {!imgFailed ? (
               <img
                 key={activeSrc}
-                src={activeSrc}
+                src={withBaseUrl(activeSrc)}
                 alt={activeAlt}
                 referrerPolicy="no-referrer"
                 loading="eager"
@@ -540,7 +541,7 @@ export const WorkshopVisualShowcase = memo(function WorkshopVisualShowcase({
               </button>
             </div>
             <img
-              src={activeSrc}
+              src={withBaseUrl(activeSrc)}
               alt={activeAlt}
               referrerPolicy="no-referrer"
               className="ws-lightbox-img"

@@ -1,3 +1,8 @@
+import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
+import { ChapterOpening } from '../publication/ChapterOpening.tsx';
+import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
+import { HertzNotebook } from '../components/HertzNotebook.tsx';
+import { DipolePlate, MatchExample } from '../components/DipolePlate.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -35,7 +40,6 @@ import {
   MainlineKey,
 } from '../data/ch01Data.ts';
 import { Formula } from '../components/Formula.tsx';
-import { S0Hero as RawS0Hero } from '../components/S0Hero.tsx';
 import { S1SpectrumRuler as RawS1SpectrumRuler, S1State } from '../components/S1SpectrumRuler.tsx';
 import { S2VDipole as RawS2VDipole, S2State } from '../components/S2VDipole.tsx';
 import { S3AcceleratingCharge as RawS3AcceleratingCharge, S3State } from '../components/S3AcceleratingCharge.tsx';
@@ -56,7 +60,6 @@ import { EngineeringCaseCard } from '../components/EngineeringCaseCard.tsx';
 import { ENGINEERING_CASES } from '../data/engineeringCasesData.ts';
 import { AntennaShowcasePlate } from '../components/AntennaShowcasePlate.tsx';
 
-const S0Hero = memo(RawS0Hero);
 const S1SpectrumRuler = memo(RawS1SpectrumRuler);
 const S2VDipole = memo(RawS2VDipole);
 const S3AcceleratingCharge = memo(RawS3AcceleratingCharge);
@@ -146,8 +149,6 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
     gamma: 0, // Starts folded as twin-wire transmission line
     armLambda: 0.25,
     s: 0.01,
-    currentMode: 'arrows',
-    animSpeed: 0.6,
     patternScale: 'linear',
     showSamples: false,
   });
@@ -207,7 +208,9 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
     () => computeVDipole(s2.gamma, s2.armLambda),
     [s2.gamma, s2.armLambda],
   );
-  const g2CurrentOk = s2Metrics.rRadOhm >= 48 && s2Metrics.rRadOhm <= 52;
+  const s2Resistance = s2.gamma === 0 ? '有限间距双线模式'
+    : Number.isFinite(s2Metrics.rRadOhm) ? `Rrad = ${s2Metrics.rRadOhm.toFixed(2)} Ω` : '馈点电流节点';
+  const g2CurrentOk = s2.armLambda === 0.25 && s2Metrics.rRadOhm >= 48 && s2Metrics.rRadOhm <= 52;
 
   const g3CurrentOk =
     s3.preset !== 'stationary' && s3.preset !== 'uniform' && s3PeakRatio >= 0.05;
@@ -490,9 +493,9 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
           </span>
         </nav>
 
-        <div className="capsule" title="交互预测与随堂自测完成进度">
+        <div className="capsule" title="迁移练习与随堂自测完成进度">
           <b>进度</b>
-          预测 {progress.passedGates.length}/4 · 自测 {progress.completedChecks.length}/{MICRO_CHECKS.length}
+          练习 {progress.passedGates.length}/4 · 自测 {progress.completedChecks.length}/{MICRO_CHECKS.length}
         </div>
 
         <button
@@ -543,7 +546,10 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
 
       {/* ---------- S0 Full-Bleed Light-Paper Hero ---------- */}
       <div id="sec-hero">
-        <S0Hero freqHz={heroFreqHz} onFreqChange={setHeroFreqHz} />
+        <section className="hero-ch01"><div className="hero-ch01-inner">
+          <ChapterOpening chapter={1} />
+          <ChapterHeroStage stageId="ch01" controlledParam={Math.log10(heroFreqHz)} onParamChange={v => setHeroFreqHz(10 ** v)} />
+        </div></section>
       </div>
 
       {/* ---------- Main Textbook Sections ---------- */}
@@ -583,7 +589,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
               <span className={`a${q1Done ? ' got' : ''}`}>
                 {q1Done
                   ? '✓ 已掌握：波长 λ = c/(f√εr) 与电尺寸 ℓ/λ 决定一切。'
-                  : '待揭晓：在 1.1 用金色比例尺量遍 9 个数量级频谱。'}
+                  : '在 1.1 节试一试，频率升高十倍，波长怎么变？'}
               </span>
             </div>
             <div>
@@ -600,7 +606,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
               <div className="q">能量离开发射机后，哪些被拴在天线身边？飞走的又去了哪？</div>
               <span className={`a${q3Done ? ' got' : ''}`}>
                 {q3Done
-                  ? '✓ 已掌握：kr = 1 划分无功近场与辐射远场；自由空间损耗由 1/r² 与有效口径共同决定。'
+                  ? '✓ 已掌握：电基本振子在 kr = 1 时无功与有功功率的大小相等；自由空间损耗由 1/r² 与有效口径共同决定。'
                   : '待揭晓：在 1.5–1.6 看清三项衰减与完整链路瀑布图。'}
               </span>
             </div>
@@ -629,18 +635,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
 
         {/* ================= 1.1 尺度：频谱与物理波长 ================= */}
         <section className="sec" id="sec-1.1">
-          <div className="eyebrow">
-            <span className="n">1.1</span>
-            <span className="ln" data-l="scale">
-              主线一 · 尺度
-            </span>
-            <span>波长 · 介质缩短 · 电尺寸</span>
-          </div>
-          <h2>为什么 Wi-Fi 天线几厘米，长波电台几百米？</h2>
-          <p className="ask">
-            <b>核心追问</b>
-            在电磁波的世界里，10 厘米算“长”还是算“短”？
-          </p>
+          <InquiryLesson id="1.1" />
 
           <p className="hasnote">
             在真空中，所有电磁波无论频率高低都以同一个速度奔跑：光速{' '}
@@ -828,34 +823,15 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
 
         {/* ================= 1.2 辐射机理（几何条件）：双线张成偶极子 ================= */}
         <section className="sec" id="sec-1.2">
-          <div className="eyebrow">
-            <span className="n">1.2</span>
-            <span className="ln" data-l="escape">
-              主线二 · 辐射机理（几何条件）
-            </span>
-            <span>反向电流抵消 · V 形偶极子 · 辐射电阻</span>
-          </div>
-          <h2>为什么平行双线几乎不辐射，末端张开后却能有效辐射？</h2>
-          <p className="ask">
-            <b>核心追问</b>
-            两根平行导线和一根半波天线，流着同频率的交变电流，差别究竟在哪？
-          </p>
+          <InquiryLesson id="1.2">{(angle, setAngle) => <DipolePlate initialAngle={angle} onAngle={setAngle} onTransfer={gamma => handleSyncSandbox('S2', { gamma, armLambda: 0.25 })} />}</InquiryLesson>
 
-          <p className="hasnote">
-            在双线传输线里，往返两根导线紧贴在一起（间距 <Formula tex="s \ll \lambda" />），电流大小相等、方向相反。站在远处看，两根线激发的电磁场几乎在同一时刻抵达，却正负反相——于是它们在远场互相抵消，能量只能被锁在两根线的夹缝里往前送。
-            <span className="mnote">
-              <b>73.08 Ω vs 73.13 Ω</b>
-              本书计算引擎采用 CODATA 精确真空波阻抗 <Formula tex="\eta_0 = \mu_0 c = 376.7303\ \Omega" />，算得半波振子辐射电阻为{' '}
-              <span className="num">73.08 Ω</span>；许多纸质教材取近似值 <Formula tex="\eta_0 \approx 120\pi = 376.99\ \Omega" />，所以印成{' '}
-              <span className="num">73.13 Ω</span>。两者相差 0.07%，皆源自同一个物理积分。
-              <span className="echo">→ 第 3 章 线天线与输入阻抗</span>
-            </span>
-          </p>
-
+          <h3>把理想模型放回真实的双线</h3>
           <p>
-            请将双线末端逐步向外张开，观察张角 <Formula tex="\T{geom}{\gamma}" />（<span className="num">γ</span> 读作 gamma）从{' '}
-            <span className="num">0°</span> 张到 <span className="num">180°</span> 时，两臂上的电流方向如何由<strong>反向抵消</strong>转变为<strong>同向叠加</strong>，同时观察右侧数值积分所得辐射电阻{' '}
-            <Formula tex="\T{current}{R_{\mathrm{rad}}}" /> 又如何从近乎零一路跃升到 <span className="num">73.08 Ω</span>。
+            第三步的交互图假设自由空间中的细导线具有正弦电流分布。保持馈点电流峰值为 1 A，把辐射强度在整个球面上积分，就能得到总辐射功率，再由
+            <Formula tex="R_{\mathrm{rad}}=2P_{\mathrm{rad}}/|I_{\mathrm{in}}|^2" /> 算出辐射电阻。
+          </p>
+          <p>
+            下面的实验还可以改变臂长。把张角调到 0°，再改变双线间距 <Formula tex="s" />，观察有限间距留下的残余场。这里的切面图按各自峰值归一化，只比较形状。
           </p>
 
           {/* Sandbox S2 */}
@@ -873,27 +849,28 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
           </div>
 
           <div className="insight">
-            <strong>几何本质：</strong>传输线刻意用紧贴的反向电流把场“扣”在两线之间；天线做的恰恰相反——把末端张开成半个波长，让本来互相抵消的两股电流变成同向接力，场线不再回缩，而是甩向整个空间。
+            <strong>为什么有的书写 73.13 Ω？</strong> 半波振子的同一个积分，取真空波阻抗约 376.73 Ω 时得到 73.08 Ω，取近似值 120π Ω 时得到 73.13 Ω。两者相差约 0.07%。
           </div>
 
           {/* Gate G2 */}
           <GateCard
             id="G2"
-            title="把倒 V 天线调到天然匹配 50 Ω 同轴线"
+            title="把 V 形振子的辐射电阻调到 50 Ω 附近"
             task="工程里常用的同轴馈线特征阻抗是 50 Ω，而拉直的 180° 半波振子是 73.08 Ω。在 S2 中固定单臂长 ℓa = 0.25λ，拖动张角 γ，让辐射电阻 Rrad 落进 50 Ω ± 2 Ω 区间。"
             passed={g2Passed}
             statusChips={[
               { label: `张角 γ = ${s2.gamma.toFixed(0)}°` },
               { label: `单臂 ℓa = ${s2.armLambda.toFixed(2)}λ` },
               {
-                label: `Rrad = ${s2Metrics.rRadOhm.toFixed(2)} Ω`,
+                label: s2Resistance,
                 ok: g2CurrentOk,
                 warn: !g2CurrentOk,
               },
             ]}
-            hintText="γ = 180° 时是 73.08 Ω，往下折成“倒 V”形（大概 100°–115° 之间）电阻会自然落到 50 Ω。"
-            passMessage="漂亮！在 γ ≈ 107° 左右，倒 V 偶极子的辐射电阻正好落到 50 Ω，连额外的阻抗匹配网络都省了——这就是业余无线电和野外短波架设最钟爱“倒 V 天线”的真正原因。"
+            hintText="从 90° 开始慢慢增大张角。在 106° 和 107° 时，辐射电阻分别约为 49.78 Ω 和 50.36 Ω。"
+            passMessage="辐射电阻已进入目标区间。能否直接接上 50 Ω 馈线，还要看天线的损耗电阻和输入电抗。"
           />
+          <MatchExample />
 
           {/* Misconceptions M4 & M7 */}
           <MisconceptionCard item={MISCONCEPTIONS.M4} onTryPreset={handleSyncSandbox} />
@@ -910,7 +887,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
           <div className="bridge wide">
             <div className="take">
               <span className="lb">1.2 带走一句话</span>
-              <p>辐射电阻 <Formula tex="R_{\mathrm{rad}}" /> 并非导体欧姆损耗电阻，而是表征天线向自由空间辐射功率能力的等效参数；将平行双线张开，本质上是解除两导线反向电流在远场的相消干涉。</p>
+              <p>辐射电阻 <Formula tex="R_{\mathrm{rad}}" /> 并非导体欧姆损耗电阻，而是表征天线向自由空间辐射功率能力的等效参数；将双线张开会改变电流的空间取向，也改变各个方向上远场叠加的结果。</p>
             </div>
             <div className="next">
               <span className="lb">下一节</span>
@@ -930,18 +907,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
 
         {/* ================= 1.3 辐射机理（源机制）：加速电荷的扭折 ================= */}
         <section className="sec" id="sec-1.3">
-          <div className="eyebrow">
-            <span className="n">1.3</span>
-            <span className="ln" data-l="escape">
-              主线二 · 辐射机理（源机制）
-            </span>
-            <span>光速延迟 · 电场扭折 · 拉莫尔辐射</span>
-          </div>
-          <h2>什么东西动了才会辐射？——加速电荷的扭折</h2>
-          <p className="ask">
-            <b>核心追问</b>
-            匀速运动的电荷能发射电磁波吗？为什么导线里的电流必须“交变”？
-          </p>
+          <InquiryLesson id="1.3" />
 
           <p className="hasnote">
             电磁场的消息不能瞬时传遍宇宙——它最快只能以光速 <Formula tex="c" /> 向外广播。如果一颗电荷一直静止，或一直匀速直线运动，所有远近观察者收到的消息都是彼此自洽的，电场线永远是笔直的放射线，没有任何“折痕”。
@@ -1046,24 +1012,12 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
 
         {/* ================= 1.4 辐射机理（场耦合）：麦克斯韦双向接力 ================= */}
         <section className="sec" id="sec-1.4">
-          <div className="eyebrow">
-            <span className="n">1.4</span>
-            <span className="ln" data-l="escape">
-              主线二 · 辐射机理（场耦合）
-            </span>
-            <span>法拉第感应 · 位移电流 · 波阻抗 η₀</span>
-          </div>
-          <h2>波脱离导线后靠什么飞过真空？——麦克斯韦的双向接力</h2>
-          <p className="ask">
-            <b>核心追问</b>
-            真空里既没有空气分子也没有导体电流，电磁波凭什么自己往前跑？
-          </p>
+          <InquiryLesson id="1.4" />
 
           <p className="hasnote">
-            声音需要空气分子撞来撞去才能传播，所以宇宙真空是死寂的。但电磁波不需要任何介质——它的接力棒就在电场{' '}
-            <Formula tex="\T{efield}{\mathbf{E}}" /> 和磁场 <Formula tex="\T{hfield}{\mathbf{H}}" /> 自己手里：变化的磁场按法拉第定律激发新电场，而变化的电场按麦克斯韦补上的<strong>位移电流</strong>{' '}
-            <Formula tex="\T{efield}{\varepsilon_0 \partial \mathbf{E}/\partial t}" /> 激发新磁场。你推我一把，我推你一把，便以光速{' '}
-            <Formula tex="c = 1/\sqrt{\mu_0\varepsilon_0}" /> 自举前行。
+            在没有自由电荷和传导电流的真空里，法拉第定律把电场的旋度与磁场的时间变化联系起来。安培–麦克斯韦定律中的<strong>位移电流密度</strong>
+            <Formula tex="\T{efield}{\varepsilon_0 \partial \mathbf{E}/\partial t}" /> 则把磁场的旋度与电场的时间变化联系起来。联立这两个关系，得到的波动方程允许场以
+            <Formula tex="c = 1/\sqrt{\mu_0\varepsilon_0}" /> 传播。
             <span className="mnote">
               <b>1865 年的纸上惊雷</b>
               麦克斯韦把位移电流写进安培定律后，只用实验室测出的静电常数 <Formula tex="\varepsilon_0" /> 与静磁常数{' '}
@@ -1072,7 +1026,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
           </p>
 
           <p>
-            下面这个 1D 数值仿真里，左侧红色电流片只管在 <span className="num">x = 0</span> 处震动。你可以切换到<strong>单步 FDTD 蛙跳模式</strong>直观看“法拉第半步”和“安培半步”如何轮流把波推向右方，更可以一键<strong>关掉位移电流</strong>——看看麦克斯韦如果没有写下那一项，宇宙会变成什么样。
+            在下面的一维实验中，电流片位于 x = 0 处。切换到单步模式，看 FDTD 算法怎样错开半个时间步更新电场和磁场。这个先后次序来自离散计算。在真空中沿单一方向传播的均匀平面波里，同一地点的电场与磁场同相。
           </p>
 
           {/* Sandbox S4 */}
@@ -1094,6 +1048,8 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
             在自由飞行的平面电磁波里，电场与磁场不仅步调一致（<strong>同相</strong>，同时达峰、同时过零），它们的振幅比还永远锁定在一个自然常数上：
             <Formula tex="|\T{efield}{E}|/|\T{hfield}{H}| = \sqrt{\mu_0/\varepsilon_0} = 376.73\ \Omega" />。
           </div>
+
+          <HertzNotebook />
 
           {/* Misconception M6 */}
           <MisconceptionCard item={MISCONCEPTIONS.M6} onTryPreset={handleSyncSandbox} />
@@ -1129,18 +1085,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
 
         {/* ================= 1.5 能量传输（近远场）：三项衰减 ================= */}
         <section className="sec" id="sec-1.5">
-          <div className="eyebrow">
-            <span className="n">1.5</span>
-            <span className="ln" data-l="ledger">
-              主线三 · 能量传输（近远场）
-            </span>
-            <span>1/r³ · 1/r² · 1/r · kr = 1 分界</span>
-          </div>
-          <h2>为什么有的能量飞走，有的被拴在天线身边？</h2>
-          <p className="ask">
-            <b>核心追问</b>
-            为什么 NFC 刷卡必须贴到几厘米以内，而广播电台能覆盖整座城市？
-          </p>
+          <InquiryLesson id="1.5" />
 
           <p className="hasnote">
             离一根小天线距离为 <Formula tex="r" /> 的地方，电场其实同时叠着三项：按 <Formula tex="1/r^3" /> 骤降的<strong>准静态项</strong>、按{' '}
@@ -1229,18 +1174,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
 
         {/* ================= 1.6 能量传输（全链路）：从发射机到接收机 ================= */}
         <section className="sec" id="sec-1.6">
-          <div className="eyebrow">
-            <span className="n">1.6</span>
-            <span className="ln" data-l="ledger">
-              主线三 · 能量传输（系统链路）
-            </span>
-            <span>七站链路 · dB 定量核算 · 自由空间损耗</span>
-          </div>
-          <h2>一束电波从发射机到你手机，每一站发生了什么？</h2>
-          <p className="ask">
-            <b>核心追问</b>
-            从 100 mW 发射功率到 -60 dBm 接收信号，整整消失的一亿倍功率主要掉在了哪一站？
-          </p>
+          <InquiryLesson id="1.6" />
 
           <p className="hasnote">
             无线通信的功率跨越动辄十几个数量级（卫星链路里，发出去几十瓦，收回来只有一千万亿分之一瓦）。如果直接做乘除，满屏全是零；工程上统一用<strong>分贝（dB / dBm）</strong>把乘除变成加减，每一站只做一次“加增益”或“扣损耗”。
@@ -1320,18 +1254,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
 
         {/* ================= 1.7 综合设计实验（Capstone） ================= */}
         <section className="sec" id="sec-1.7">
-          <div className="eyebrow">
-            <span className="n">1.7</span>
-            <span className="ln" data-l="ledger">
-              综合设计实验 · Capstone
-            </span>
-            <span>六节点设计流程 · 物理约束校验 · 参数化练习 C1–C3</span>
-          </div>
-          <h2>综合设计实验：面向工程场景的频段选型</h2>
-          <p className="ask">
-            <b>角色切换</b>
-            现在你不是读者，而是射频系统总师。每个场景都没有“标准答案”，只有受物理定律约束的工程权衡。
-          </p>
+          <InquiryLesson id="1.7" />
 
           <p>
             任选一个官方工程案例（岸基对潜通信、智能手表三副天线、车载雷达），也可以输入你自己的候选频率。底层电磁计算引擎将实时核验<strong>天线物理尺寸、自由空间损耗、海水趋肤深度与电小天线 Chu 极限</strong>；若所选参数违背物理约束，系统将给出定量说明并提示修正。完成后可一键导出 Markdown《选频论证单》，再挑战下方的三道开放工程题。
@@ -1382,18 +1305,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
 
         {/* ================= 1.8 前沿视野 ================= */}
         <section className="sec" id="sec-1.8">
-          <div className="eyebrow">
-            <span className="n">1.8</span>
-            <span className="ln" data-l="scale">
-              前沿视野
-            </span>
-            <span>太赫兹 · 太空输电 · 近场通信 · 超表面</span>
-          </div>
-          <h2>当尺度被推向极限：四个今天正在发生的工程前沿</h2>
-          <p className="ask">
-            <b>延展阅读</b>
-            看似天马行空的未来技术，底色依然是这一章那几条简洁的物理尺子。
-          </p>
+          <InquiryLesson id="1.8" />
 
           <div className="fcards wide" style={{ marginTop: 16 }}>
             {FRONTIER_CARDS.map((fc) => (
@@ -1513,7 +1425,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
               <span style={{ flex: 1 }} />
               <span className="num c-ok" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 <CheckCircle2 size={14} />
-                预测 {progress.passedGates.length}/4 · 推导 {progress.passedDerivs.length}/5 · 自测 {progress.completedChecks.length}/{MICRO_CHECKS.length}
+                练习 {progress.passedGates.length}/4 · 推导 {progress.passedDerivs.length}/5 · 自测 {progress.completedChecks.length}/{MICRO_CHECKS.length}
               </span>
             </div>
             <div className="card-b">
@@ -1606,7 +1518,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
                 <tr>
                   <td>S2 V 形振子积分</td>
                   <td className="num">
-                    γ = {s2.gamma.toFixed(0)}° · Rrad = {s2Metrics.rRadOhm.toFixed(2)} Ω
+                    γ = {s2.gamma.toFixed(0)}° · {s2Resistance}
                   </td>
                 </tr>
                 <tr>

@@ -39,12 +39,12 @@ export const HERO3D_CSS = `
 
 .h3d-shell.is-light-canvas {
   --h3d-bg: #faf8f3;
-  --h3d-bar-bg: #f5f2ea;
+  --h3d-bar-bg: #faf8f1;
   --h3d-border: rgba(176, 166, 146, 0.55);
   --h3d-rule: rgba(176, 166, 146, 0.32);
-  --h3d-ink: #1b202a;
+  --h3d-ink: #153f40;
   --h3d-ink2: #424a59;
-  --h3d-ink3: #71798a;
+  --h3d-ink3: #536564;
   --h3d-brass: #966914;
   --h3d-brass-soft: rgba(168, 123, 10, 0.11);
   --h3d-brass-border: rgba(168, 123, 10, 0.48);
@@ -52,7 +52,7 @@ export const HERO3D_CSS = `
   --h3d-formula-bg: rgba(37, 99, 235, 0.08);
   --h3d-btn-bg: #ffffff;
   --h3d-btn-hover: #efeae0;
-  --h3d-btn-active: #f7efd9;
+  --h3d-btn-active: #e2efe9;
   --h3d-card-bg: #ffffff;
   --h3d-track: rgba(120, 113, 98, 0.24);
   --h3d-hud-bg: rgba(251, 249, 244, 0.92);
@@ -143,38 +143,12 @@ export const HERO3D_CSS = `
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-shrink: 0;
+  max-width: 100%;
   flex-wrap: wrap;
 }
 
-.h3d-mode-switch {
-  display: inline-flex;
-  background: var(--h3d-card-bg);
-  border: 1px solid var(--h3d-border);
-  border-radius: 7px;
-  padding: 2px;
-  gap: 2px;
-}
 
-.h3d-mode-switch button {
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: var(--h3d-ink3);
-  font-size: 11.5px;
-  font-family: inherit;
-  padding: 4px 10px;
-  border-radius: 5px;
-  cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease;
-  white-space: nowrap;
-}
 
-.h3d-mode-switch button.is-on {
-  background: var(--h3d-btn-active);
-  color: var(--h3d-ink);
-  font-weight: 600;
-}
 
 .h3d-tool-cluster {
   display: inline-flex;
@@ -589,11 +563,6 @@ export const HERO3D_CSS = `
   font-weight: 400;
 }
 
-.h3d-legacy-host {
-  background: var(--c-panel, #ffffff);
-  color: var(--c-ink, #18181a);
-  padding: 14px;
-}
 
 .h3d-fallback {
   position: absolute;
@@ -609,6 +578,21 @@ export const HERO3D_CSS = `
   color: var(--h3d-ink2);
 }
 
+@media (max-width: 600px) {
+  .h3d-header, .h3d-dock { padding: 12px; gap: 10px; }
+  .h3d-head-tools, .h3d-tool-cluster { flex-wrap: wrap; max-width: 100%; }
+  .h3d-shell .h3d-icon-btn { min-height: 31px; min-width: 30px; }
+  .h3d-shell:not(.is-expanded) .h3d-viewport-wrap { height: clamp(240px, 72vw, 340px); }
+  .h3d-readouts-grid { gap: 4px; }
+  .h3d-readout-cell { padding: 7px 5px; }
+  .h3d-readout-cell .h3d-readout-val, .h3d-readout-cell .h3d-readout-label {
+    white-space: normal; overflow-wrap: anywhere; font-size: 11.5px;
+  }
+  .h3d-shell .h3d-slider-row { gap: 6px; }
+  .h3d-slider-row input { min-width: 0; }
+  .h3d-shell .h3d-orbit-hint { display: none; }
+  .h3d-shell .h3d-status-strip { bottom: 7px; font-size: 10.5px; }
+}
 @media (max-width: 860px) {
   .h3d-dock {
     grid-template-columns: 1fr;

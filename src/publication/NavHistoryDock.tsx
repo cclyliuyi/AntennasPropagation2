@@ -30,7 +30,7 @@ export function NavHistoryDock() {
   } = usePublication();
 
   const [trailOpen, setTrailOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 680px)').matches);
   const dockRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {

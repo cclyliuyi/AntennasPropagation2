@@ -650,7 +650,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         chapterCaseTitle: '自适应波束形成（MVDR 与 LMS）实时抗干扰',
         chapterCaseDetail:
           '无需预知干扰方位，仅凭接收协方差矩阵 $\\boldsymbol{R}$ 或参考误差信号，即可自动在未知干扰来向形成深零陷（§8.3）。',
-        chapterSection: '8.3',
+        chapterSection: '8.2',
         methodId: 'T6',
       },
       {
@@ -726,7 +726,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         chapterCaseTitle: '近地双径干涉、布儒斯特角与 $d^{-4}$ 断点距离',
         chapterCaseDetail:
           '掠射角很小时水平/垂直极化反射系数均趋近 $-1$，超过断点 $d_{\\mathrm{b}}$ 后路径损耗斜率由 20 dB/dec 骤增至 40 dB/dec（§9.4–9.5）。',
-        chapterSection: '9.5',
+        chapterSection: '9.4',
         methodId: 'T1',
       },
       {
@@ -865,7 +865,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         chapterCaseTitle: '地磁场法拉第旋转（O/X 特征波）与双频 GNSS 电离层消除',
         chapterCaseDetail:
           '外加地磁场打破各向同性，将线极化波拆成相速略异的左右旋特征波导致极化面旋转；卫星导航则用 L1/L2 双频线性组合一键剥离电离层一阶测距误差（§11.5）。',
-        chapterSection: '11.5',
+        chapterSection: '11.4',
         methodId: 'T7',
       },
     ],
@@ -941,7 +941,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         chapterCaseTitle: '三级信道分解、分集增益、RIS 确定性重构与端到端 S8 预算',
         chapterCaseDetail:
           '以“路径损耗 + 阴影衰落 + 小尺度衰落”三级串联整本书 12 章物理模型（§12.1, §12.5, §12.7），并用智能超表面 RIS 把随机相位重新拉回相干同相（§12.6）。',
-        chapterSection: '12.5',
+        chapterSection: '12.7',
         methodId: 'T2',
       },
     ],

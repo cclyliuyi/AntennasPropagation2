@@ -1,0 +1,319 @@
+import { FieldPlate } from '../field/FieldPlate.tsx';
+import { byLesson } from '../field/stories.ts';
+import { memo, useState, useRef, type ReactNode } from 'react';
+import { ArrowRight, ArrowLeft, Download } from 'lucide-react';
+import { inquiries } from '../../data/inquiries.ts';
+import { BOOK_CHAPTERS } from '../../data/bookCatalog.ts';
+import { ChapterEtching } from '../../publication/ChapterEtching.tsx';
+import { RichText } from '../RichText.tsx';
+import { Proof } from '../proof/Proof.tsx';
+import { Trace } from './Trace.tsx';
+import { direction, fmt, notebook, predictions, readEntry, writeEntry, type Entry } from './record.ts';
+
+export const phases = ['提出问题', '建立直觉', '动手探索', '数学推导', '实验验证', '反思边界'];
+function exportNotes() {
+  const url = URL.createObjectURL(new Blob([notebook()], { type: 'text/markdown;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '天线与电波传播-探究笔记.md';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+export const InquiryLesson = memo(function InquiryLesson({
+  id,
+  children,
+}: {
+  id: string;
+  children?: (x: number, setX: (value: number) => void) => ReactNode;
+}) {
+  const q = inquiries.get(id)!;
+  const ch = BOOK_CHAPTERS[Number(id.split('.')[0]) - 1];
+  const title = ch.sections.find((s) => s.num === id)!.title;
+  const [step, setStep] = useState(0);
+  const [record, store] = useState(() => readEntry(id));
+  const [saved, confirm] = useState(true);
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState('');
+  const panel = useRef<HTMLDivElement>(null);
+  const x = record.position ?? q.reference;
+  const [inputName, inputUnit = ''] = q.input.split(' / ');
+  const [outputName, outputUnit = ''] = q.output.split(' / ');
+  const answer = direction(q);
+  const prediction = record.prediction;
+  const m = record.measurement;
+  const update = (patch: Partial<Entry>) => {
+    const next = { ...record, ...patch };
+    store(next);
+    confirm(writeEntry(id, next));
+  };
+  const setX = (value: number) => {
+    update({ position: value });
+    setDraft('');
+    setError('');
+  };
+  function go(n: number) {
+    if (n === 2 && children && record.position === undefined) update({ position: q.trial });
+    setStep(n);
+    const root = panel.current!;
+    const top = root.getBoundingClientRect().top;
+    if (top < 54 || top > 155) root.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
+  const pair = (
+    <div className="iq-pair">
+      {[q.reference, q.trial].map((t, i) => (
+        <button type="button" key={t} aria-pressed={x === t} onClick={() => setX(t)}>
+          <span>
+            {i ? 'B' : 'A'}　{fmt(t)}
+          </span>
+          <b>{fmt(q.evaluate(t))}</b>
+        </button>
+      ))}
+    </div>
+  );
+  const plate = byLesson.get(id);
+  const special = (children || plate) && step === 2;
+  return (
+    <div className="wide inquiry" data-lesson={id} data-no-math="true" ref={panel}>
+      <header className="iq-head">
+        <div>
+          <div className="iq-folio">
+            <b>{id}</b>
+            <span />
+            <RichText text={title} />
+          </div>
+          <h2>{q.question}</h2>
+        </div>
+        {step !== 0 && <ChapterEtching id={ch.id} />}
+      </header>
+      <nav className="iq-steps" aria-label={id + ' 学习过程'}>
+        {phases.map((name, i) => (
+          <button
+            type="button"
+            key={name}
+            aria-current={step === i ? 'step' : undefined}
+            onClick={() => go(i)}
+          >
+            <span>0{i + 1}</span>
+            {name}
+            {i === 2 && plate && (
+              <span className="field-dot" aria-label="动态图解">
+                ◉
+              </span>
+            )}
+          </button>
+        ))}
+      </nav>
+      {special && children?.(x, setX)}
+      {special && plate && (
+        <FieldPlate
+          plate={plate}
+          x={x}
+          mode={record.mode ?? plate.steps[0].mode}
+          onChange={(position, mode) => {
+            update({ position, mode });
+            setDraft('');
+            setError('');
+          }}
+        />
+      )}
+      {step === 3 && (
+        <>
+          <Proof q={q} x={x} setX={setX} />
+          <div className="iq-turn">
+            <button type="button" onClick={() => go(2)}>
+              <ArrowLeft size={15} />
+              动手探索
+            </button>
+            <button type="button" onClick={() => go(4)}>
+              实验验证
+              <ArrowRight size={15} />
+            </button>
+          </div>
+        </>
+      )}
+      {!special && step !== 3 && (
+        <div className="iq-panel">
+          {step === 0 ? (
+            <div className="iq-front">
+              <div className="iq-mark">
+                <ChapterEtching id={ch.id} />
+              </div>
+              <div className="iq-known">
+                <span />
+                <span>{q.input}</span>
+                <span>{q.output}</span>
+                <b>A</b>
+                <strong>{fmt(q.reference)}</strong>
+                <strong>{fmt(q.evaluate(q.reference))}</strong>
+                <b>B</b>
+                <strong>{fmt(q.trial)}</strong>
+                <strong>?</strong>
+              </div>
+            </div>
+          ) : (
+            <Trace q={q} x={x} setX={setX} measurement={m} />
+          )}
+          <div className="iq-copy">
+            {step === 0 && (
+              <>
+                <h3>先做一个预测</h3>
+                <details>
+                  <summary>查看条件与提示</summary>
+                  <p>{q.intuition}</p>
+                </details>
+                <p>
+                  将{inputName}从 {fmt(q.reference)} {inputUnit} 调到 {fmt(q.trial)} {inputUnit}，
+                  <strong>{outputName}</strong>会怎样变化？
+                </p>
+                <div className="iq-options">
+                  {predictions.map((v, i) => (
+                    <button
+                      type="button"
+                      key={v}
+                      aria-pressed={prediction === i - 1}
+                      onClick={() => {
+                        update({ prediction: i - 1, position: q.trial });
+                        setDraft('');
+                        setError('');
+                        go(1);
+                      }}
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {step === 1 && (
+              <>
+                <h3>
+                  {prediction === undefined
+                    ? '比较两次读数'
+                    : prediction === answer
+                      ? '预测与模型一致'
+                      : '再看一眼变化的方向'}
+                </h3>
+                <p>{q.intuition}</p>
+                {pair}
+                <p>
+                  {prediction !== undefined && <>你的预测是{predictions[prediction + 1]}。</>}从 A 到
+                  B，模型给出的结果是<b>{predictions[answer + 1]}</b>。点选读数可在图中定位。
+                </p>
+              </>
+            )}
+            {step === 2 && (
+              <>
+                <h3>只改变一个条件</h3>
+                <p>{q.intuition}</p>
+                <p>点选 A，再按「固定对照点」。移到 B，记下差值。把滑块往回调一格，读数变化了多少？</p>
+                {pair}
+              </>
+            )}
+            {step === 4 && (
+              <>
+                <h3>用另一份读数核对</h3>
+                <p>
+                  将{inputName}固定在 {fmt(x)} {inputUnit}
+                  。输入独立计算、仿真或实测的同单位数值，与曲线比较。
+                </p>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const value = Number(draft);
+                    if (!draft.trim() || !Number.isFinite(value) || Math.abs(value) > 1e12) {
+                      setError('请填写有效的有限数值。');
+                      return;
+                    }
+                    update({ measurement: { x, value } });
+                    setDraft('');
+                    setError('');
+                  }}
+                >
+                  <label htmlFor={'compare-' + id}>{q.output}</label>
+                  <div className="iq-row">
+                    <input
+                      type="number"
+                      step="any"
+                      value={draft}
+                      id={'compare-' + id}
+                      placeholder="填写对照值"
+                      onChange={(e) => setDraft(e.target.value)}
+                    />
+                    <button type="submit">核对</button>
+                  </div>
+                </form>
+                <div role="status">
+                  {error ||
+                    (m && (
+                      <>
+                        ◇ {inputName}为 {fmt(m.x)} {inputUnit} 时，记录值为 {fmt(m.value)}，与模型值{' '}
+                        {fmt(q.evaluate(m.x))} 的差为{' '}
+                        <b>
+                          {fmt(m.value - q.evaluate(m.x))} {outputUnit}
+                        </b>
+                        。
+                        <button type="button" onClick={() => update({ measurement: undefined })}>
+                          清除记录
+                        </button>
+                      </>
+                    ))}
+                </div>
+              </>
+            )}
+            {step === 5 && (
+              <>
+                <h3>哪些结论还不能下？</h3>
+                <p>{q.reflection}</p>
+                <textarea
+                  value={record.note ?? ''}
+                  aria-label={id + ' 反思笔记'}
+                  placeholder="写下证据、适用条件，或能区分两种解释的新实验。"
+                  onChange={(e) => update({ note: e.target.value })}
+                />
+                <div className="iq-row">
+                  <button type="button" className="iq-export" onClick={exportNotes}>
+                    <Download size={15} />
+                    导出全书笔记
+                  </button>
+                  <small>{saved && record.note ? '已在本机保存' : ''}</small>
+                </div>
+              </>
+            )}
+            {!saved && <small>本机存储不可用，请在离开前导出笔记。</small>}
+            <div className="iq-turn">
+              {step > 0 && (
+                <button type="button" onClick={() => go(step - 1)}>
+                  <ArrowLeft size={15} />
+                  上一步
+                </button>
+              )}
+              {step < 5 ? (
+                <button type="button" onClick={() => go(step + 1)}>
+                  {step === 0 ? '直接看模型' : step === 1 && plate ? '进入动态图解' : phases[step + 1]}
+                  <ArrowRight size={15} />
+                </button>
+              ) : (
+                <button type="button" onClick={() => go(0)}>
+                  回到问题
+                  <ArrowRight size={15} />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      {special && (
+        <div className="iq-turn">
+          <button type="button" onClick={() => go(1)}>
+            <ArrowLeft size={15} />
+            上一步
+          </button>
+          <button type="button" onClick={() => go(step + 1)}>
+            {phases[step + 1]}
+            <ArrowRight size={15} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+});

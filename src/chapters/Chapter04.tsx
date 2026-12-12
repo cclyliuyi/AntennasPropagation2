@@ -1,3 +1,5 @@
+import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
+import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
 import { AntennaShowcasePlate } from '../components/AntennaShowcasePlate.tsx';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
@@ -44,7 +46,6 @@ import { C0 } from '../kernel/constants.ts';
 import { Formula } from '../components/Formula.tsx';
 import { DerivationTheater } from '../components/DerivationTheater.tsx';
 import { MicroCheckGroup, MisconceptionCard, WhatIfStrip } from '../components/PedagogyCards.tsx';
-import { S0WireLineageHero as RawS0WireLineageHero } from '../components/ch04/S0WireLineageHero.tsx';
 import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
 import { S1DipoleFission as RawS1DipoleFission, type S1State } from '../components/ch04/S1DipoleFission.tsx';
 import { S2GroundImage as RawS2GroundImage, type S2State } from '../components/ch04/S2GroundImage.tsx';
@@ -60,7 +61,6 @@ import { Ch04Challenges as RawCh04Challenges } from '../components/ch04/Ch04Chal
 import { Ch04KnowledgeGraph as RawCh04KnowledgeGraph, type AllActiveChapterId } from '../components/ch04/Ch04KnowledgeGraph.tsx';
 import { MathProse } from '../components/RichText.tsx';
 
-const S0WireLineageHero = memo(RawS0WireLineageHero);
 const S1DipoleFission = memo(RawS1DipoleFission);
 const S2GroundImage = memo(RawS2GroundImage);
 const S3ImpedanceTuner = memo(RawS3ImpedanceTuner);
@@ -79,41 +79,6 @@ interface Chapter04Props {
   onSelectChapter: (ch: AllActiveChapterId) => void;
 }
 
-
-/** Iron Rule #3 (§0.1): Dedicated "它解决的问题" banner under every section heading (4.1–4.6). */
-function ProblemSolvedBanner({ secId }: { secId: string }) {
-  const sec = CH04_SECTIONS.find((s) => s.id === secId);
-  if (!sec?.problemSolved) return null;
-  const lane = CH04_LANES.find((l) => l.key === sec.lane);
-  return (
-    <MathProse>
-    <div
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: '6px 12px',
-        padding: '9px 14px',
-        margin: '0 0 16px',
-        borderRadius: 6,
-        background: 'var(--c-sunk)',
-        borderLeft: `3.5px solid ${lane?.color ?? 'var(--c-beam)'}`,
-        fontSize: 13.2,
-      }}
-    >
-      <span className="tag" style={{ fontSize: 11 }}>
-        它解决的问题
-      </span>
-      <strong style={{ color: 'var(--c-ink)' }}>{sec.problemSolved}</strong>
-      {lane && (
-        <span style={{ marginLeft: 'auto', fontSize: 11, fontFamily: 'var(--f-mono)', color: lane.color }}>
-          {lane.label}
-        </span>
-      )}
-    </div>
-      </MathProse>
-  );
-}
 
 export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Props) {
   const [activeSec, setActiveSec] = useState('s4-0');
@@ -730,19 +695,8 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
           {/* 4.0 Opening: One Wire, Seven Lives                         */}
           {/* ========================================================== */}
           <section id="s4-0" className="ch02-sec">
-            <div className="sec-k">CHAPTER 04 · 线天线 · WIRE ANTENNAS</div>
-            <h1 className="ch-title">线天线：从对称振子到宽带化与小型化</h1>
-            <p className="lead">
-              第 1 章将双线末端张开，建立了电磁波向外辐射的物理图像；第 2 章算出了基本振子的场；第 3 章配齐了方向性、阻抗、极化与带宽这把标尺。
-              从这一章起，你真正开始<b>造天线</b>——同一根金属导线，改变长度、借用地面、对折并联、旁边放几根不接电的金属杆、卷成弹簧、或按等比排成队列，每一种形态都在回答一个具体的工程难题。
-            </p>
-
-            {/* S0 Hero: Three.js Wire Antenna Family Observatory + 7-stage lineage */}
-            <ChapterHeroStage
-              stageId="ch04"
-              legacyLabel="2D 七态谱系图"
-              legacyView={<S0WireLineageHero onJumpSection={jumpTo} />}
-            />
+            <ChapterOpening chapter={4} />
+            <ChapterHeroStage stageId="ch04" />
 
             {/* Three Cognitive Mainlines */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10, marginTop: 14 }}>
@@ -770,9 +724,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
           {/* 4.1 Symmetric Dipole, Lobe Fission & Resonance             */}
           {/* ========================================================== */}
           <section id="s4-1" className="ch02-sec">
-            <div className="sec-k">§4.1 · ① 电流主线</div>
-            <h2>4.1 对称振子：驻波电流分布、方向图裂变与半波振子</h2>
-            <ProblemSolvedBanner secId="s4-1" />
+            <InquiryLesson id="4.1" />
 
             <p>
               先看结构再看公式：把双线末端张开成一条直线，就是对称振子。因为两端开路，导线上的高频电流就像绷紧的琴弦，按正弦驻波分布。
@@ -864,9 +816,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
           {/* 4.2 Ground Image Theory, Monopole & Mounting Height        */}
           {/* ========================================================== */}
           <section id="s4-2" className="ch02-sec">
-            <div className="sec-k">§4.2 · ② 邻居主线</div>
-            <h2>4.2 理想导电地与镜像原理：四分之一波长单极子与架设高度干涉</h2>
-            <ProblemSolvedBanner secId="s4-2" />
+            <InquiryLesson id="4.2" />
 
             <p>
               实际天线总是工作在导电大地或金属机体上方。理想导电平面（PEC）要求界面处的切向总电场严格为零（<Formula tex="E_{\mathrm{tan}} = 0" />）。根据电磁场唯一性定理，可以撤去导体平面，在地下对称位置引入虚拟镜像电流来满足同一边界条件：<strong>水平电流元在界面产生切向电场，故其镜像必须反向（<Formula tex="-I" />）以抵消切向分量；垂直电流元的镜像则必须同向（<Formula tex="+I" />），方能使界面切向电场抵消而法向电场加倍</strong>。
@@ -952,9 +902,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
           {/* 4.3 Folded Dipole & Balun                                  */}
           {/* ========================================================== */}
           <section id="s4-3" className="ch02-sec">
-            <div className="sec-k">§4.3 · ② 邻居主线</div>
-            <h2>4.3 折合振子、平衡-不平衡变换（Balun）与常见馈电结构</h2>
-            <ProblemSolvedBanner secId="s4-3" />
+            <InquiryLesson id="4.3" />
 
             <p>
               当两根等长导线紧邻并联并在两端短接构成<strong>折合振子</strong>时，单臂中点的馈电激励可按线性叠加分解为两种独立模式：一是两臂电流大小相等、方向相反的<strong>传输线模</strong>，它等效为两段终端短路的 <Formula tex="\lambda/4" /> 传输线，在半波谐振处呈开路状态（<Formula tex="I_t = 0" />），既不辐射也不分流；二是两臂电流同向流动的<strong>天线模</strong>，两臂共同承担总辐射电流 <Formula tex="I_a" />，故馈电端仅需提供一半电流 <Formula tex="I_a/2" />，输入电压保持不变，从而使谐振输入阻抗精确升高 4 倍（<Formula tex="Z_{\mathrm{in}} = 4Z_d \approx 292\,\Omega" />，适合高阻抗匹配）。
@@ -995,9 +943,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
           {/* 4.4 Parasitic Arrays & Flagship Yagi-Uda Studio            */}
           {/* ========================================================== */}
           <section id="s4-4" className="ch02-sec">
-            <div className="sec-k">§4.4 · ② 邻居主线 · 旗舰设计台</div>
-            <h2>4.4 寄生与行波线天线：八木-宇田（Yagi-Uda）引向天线</h2>
-            <ProblemSolvedBanner secId="s4-4" />
+            <InquiryLesson id="4.4" />
 
             <p>
               常见的屋顶定向“鱼骨天线”（八木-宇田阵）中，通常只有一根振子连接馈线，其余金属杆均不直接馈电，而是作为<strong>寄生单元</strong>固定在横梁上。无源寄生杆上的电流完全由有源振子通过空间电磁耦合——即<strong>互阻抗 <Formula tex="Z_{21}" /></strong>——感生出来，满足端口短路方程 <Formula tex="Z_{21}I_1 + Z_{22}I_2 = 0" />。
@@ -1096,9 +1042,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
           {/* 4.5 Loop & Helical Antenna                                 */}
           {/* ========================================================== */}
           <section id="s4-5" className="ch02-sec">
-            <div className="sec-k">§4.5 · ③ 几何塑形主线</div>
-            <h2>4.5 环形天线与轴向模螺旋天线：用几何结构“拧”出圆极化</h2>
-            <ProblemSolvedBanner secId="s4-5" />
+            <InquiryLesson id="4.5" />
 
             <p>
               卫星高速过境时姿态会旋转，电离层还会产生法拉第旋转（第 11 章）——如果地面站用线极化八木，极化一转偏 90° 信号就彻底归零。
@@ -1139,9 +1083,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
           {/* 4.6 LPDA & Chu-McLean Physical Limit                       */}
           {/* ========================================================== */}
           <section id="s4-6" className="ch02-sec">
-            <div className="sec-k">§4.6 · ③ 几何塑形主线</div>
-            <h2>4.6 非频变天线（对数周期）与电小天线的物理极限（Chu 极限）</h2>
-            <ProblemSolvedBanner secId="s4-6" />
+            <InquiryLesson id="4.6" />
 
             <p>
               这一节直面带宽的两个极端。第一端：如何把工作带宽拉到 <code className="num">3:1</code> 甚至 <code className="num">10:1</code>？答案是让天线结构<b>自相似</b>——下方 <b>S7</b> 中把振子按等比因子 τ 排成队列并交叉馈电，点击“自动扫频”，直观看发光的“活动区”怎样从长端滑向短端！
@@ -1164,7 +1106,10 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
             </p>
 
             {/* Structure FIRST: S8 */}
-            <S8ChuLimitChart state={s8} onChange={patchS8} />
+            <div id="chu-limit" className="section-anchor">
+              <InquiryLesson id="4.7" />
+              <S8ChuLimitChart state={s8} onChange={patchS8} />
+            </div>
 
             {/* Derivation D7 AFTER S7 & S8 */}
             <DerivationTheater
@@ -1226,8 +1171,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
           {/* 4.W Capstone Workshop + C1–C4 Engineering Challenges       */}
           {/* ========================================================== */}
           <section id="s4-w" className="ch02-sec">
-            <div className="sec-k">§4.W · 综合选型与设计练习</div>
-            <h2>4.W 综合设计实验：给任务挑一副线天线（Capstone &amp; C1–C4 挑战）</h2>
+            <InquiryLesson id="4.8" />
             <p>
               真正的天线工程从没有“唯一标准答案”，只有面对频段、体积、增益、极化与成本的清醒权衡。先在 <b>4.W 选型综合设计实验</b> 中分析三个典型工程案例（并可测试两项物理约束校验），再完成 <b>C1–C4</b> 四道实时判分的设计练习。
             </p>
@@ -1290,11 +1234,10 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
             <h2>4.R 本章回顾：一根导线的完整谱系、35 节点知识图谱与记忆卡片</h2>
             <p>
               回到开篇的那根金属导线：你现在已经算过它的驻波裂变、镜像抬升、对折升阻、寄生互耦、螺旋端射、自相似扫频，并明确了电小天线的带宽物理极限。
-              点击下方谱系图或知识图谱任意节点，随时返回对应仿真实验复盘；也可跳转至<b>第 8 章</b>，了解同一套互阻抗计算模型在 MIMO 阵列互耦分析中的应用。
+              点击下方知识图谱任意节点，随时返回对应仿真实验复盘；也可跳转至<b>第 8 章</b>，了解同一套互阻抗计算模型在 MIMO 阵列互耦分析中的应用。
             </p>
 
             <div style={{ display: 'grid', gap: 20 }}>
-              <S0WireLineageHero compact onJumpSection={jumpTo} />
               <Ch04KnowledgeGraph onJumpSection={jumpTo} onSelectChapter={onSelectChapter} />
             </div>
           </section>

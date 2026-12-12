@@ -1,3 +1,5 @@
+import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
+import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
 import { AntennaShowcasePlate } from '../components/AntennaShowcasePlate.tsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -30,7 +32,6 @@ import {
   WhatIfStrip,
 } from '../components/PedagogyCards.tsx';
 import { ProcessStrip } from '../components/ch08/ProcessStrip.tsx';
-import { S0AntennaLife } from '../components/ch08/S0AntennaLife.tsx';
 import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
 import { S1MimoPipes, S1Preset } from '../components/ch08/S1MimoPipes.tsx';
 import { S2CouplingEccBench, S2Preset } from '../components/ch08/S2CouplingEccBench.tsx';
@@ -271,9 +272,9 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
           </span>
         </nav>
 
-        <div className="capsule" title="交互预测与随堂自测完成进度">
+        <div className="capsule" title="迁移练习与随堂自测完成进度">
           <b>进度</b>
-          预测 {progress.passedGates.length}/3 · 自测 {progress.completedChecks.length}/{CH08_MICRO_CHECKS.length}
+          练习 {progress.passedGates.length}/3 · 自测 {progress.completedChecks.length}/{CH08_MICRO_CHECKS.length}
         </div>
 
         <button
@@ -328,24 +329,8 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
       {/* ---------- Hero & §8.0 Opening ---------- */}
       <section className="hero-ch01" id="s8-0">
         <div className="hero-ch01-inner">
-          <div className="kicker">第 8 章 · 上篇总结 · 约 55 分钟</div>
-          <h1>
-            现代天线工程：
-            <br />
-            MIMO、仿真与微波暗室
-          </h1>
-          <p className="lead">
-            前七章系统建立了天线分析与设计的理论体系，涵盖麦克斯韦方程组辐射机理、基本振子、阵列综合以及口径与微带天线。
-            但工程师把图纸变成手机或基站里的真东西，还要跨过三道坎——<strong>多根天线挤在一起时的互耦与信道自由度</strong>、
-            <strong>解析公式失效后的全波电磁仿真</strong>，以及<strong>把它放进微波暗室、用带不确定度的实测数字验收</strong>。
-          </p>
-
-          {/* Hero Live Visual S0 */}
-          <ChapterHeroStage
-            stageId="ch08"
-            legacyLabel="2D 天线工程视图"
-            legacyView={<S0AntennaLife onJumpSection={scrollToEl} />}
-          />
+          <ChapterOpening chapter={8} />
+          <ChapterHeroStage stageId="ch08" />
 
           {/* Three-Question Learning Contract */}
           <div className="contract" style={{ marginTop: 22 }}>
@@ -384,18 +369,7 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
       <main className="page">
         {/* ================= §8.1 MIMO & ECC ================= */}
         <section className="sec" id="s8-1">
-          <div className="sec-h">
-            <span className="sec-num num" data-l="multi">8.1</span>
-            <div>
-              <h2>MIMO 与空间自由度：分集、复用、端口隔离度与 ECC</h2>
-              <div className="sec-meta">
-                <span>主线：多天线</span>
-                <span>约 12 分钟</span>
-                <span className="echo-pill">↩ 4.4 互阻抗</span>
-                <span className="echo-pill">↩ 3.4 S 参数</span>
-              </div>
-            </div>
-          </div>
+          <InquiryLesson id="8.1" />
 
           <p>
             无线频谱像市中心的土地一样昂贵，发射功率又受到终端功耗与法规上限的严格约束。想要在不加带宽、不加总功率的前提下成倍拉高吞吐率，
@@ -488,17 +462,7 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
 
         {/* ================= §8.2 Adaptive Arrays ================= */}
         <section className="sec" id="s8-2">
-          <div className="sec-h">
-            <span className="sec-num num" data-l="multi">8.2</span>
-            <div>
-              <h2>自适应阵列与智能波束成形入门（MVDR 与 LMS）</h2>
-              <div className="sec-meta">
-                <span>主线：多天线</span>
-                <span>约 8 分钟</span>
-                <span className="echo-pill">↩ 5.11 零陷控制</span>
-              </div>
-            </div>
-          </div>
+          <InquiryLesson id="8.2" />
 
           <p>
             在第 5 章里，如果我们提前知道干扰躲在 <Formula tex="30^\circ" />，可以用零点投影手动画出一个深零陷。
@@ -549,18 +513,7 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
 
         {/* ================= §8.3 CEM Selection & FDTD ================= */}
         <section className="sec" id="s8-3">
-          <div className="sec-h">
-            <span className="sec-num num" data-l="simulate">8.3</span>
-            <div>
-              <h2>计算电磁学选型指南：MoM、FEM、FDTD 与网格收敛</h2>
-              <div className="sec-meta">
-                <span>主线：仿真</span>
-                <span>约 9 分钟</span>
-                <span className="echo-pill">↩ 1.1 麦克斯韦方程耦合</span>
-                <span className="echo-pill">↩ 7.6 整机封装</span>
-              </div>
-            </div>
-          </div>
+          <InquiryLesson id="8.3" />
 
           <p>
             只要给振子套上一层塑料手机壳、旁边塞块锂电池、再握上一只人手，所有解析公式就全部罢工。
@@ -612,19 +565,7 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
 
         {/* ================= §8.4 Anechoic Chamber, CATR & Near-Field ================= */}
         <section className="sec" id="s8-4">
-          <div className="sec-h">
-            <span className="sec-num num" data-l="measure">8.4</span>
-            <div>
-              <h2>天线测量原理：暗室、远场、紧缩场与近场扫描</h2>
-              <div className="sec-meta">
-                <span>主线：测量</span>
-                <span>约 9 分钟</span>
-                <span className="echo-pill">↩ 2.3 / 5.1 远场 2D²/λ</span>
-                <span className="echo-pill">↩ 6.2 傅里叶对偶</span>
-                <span className="echo-pill">↩ 6.4 抛物反射面</span>
-              </div>
-            </div>
-          </div>
+          <InquiryLesson id="8.4" />
 
           <p>
             仿真再漂亮，没有进过暗室的天线都不算交货。一间微波暗室的核心使命只有两件：
@@ -679,18 +620,7 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
 
         {/* ================= §8.4b AI-Era Physics-Guided Inversion ================= */}
         <section className="sec" id="s8-4b">
-          <div className="sec-h">
-            <span className="sec-num num" data-l="simulate">8.4b</span>
-            <div>
-              <h2>AI 时代的电磁代理模型：为什么物理先验与正则化不可替代？</h2>
-              <div className="sec-meta">
-                <span>主线：仿真与反演</span>
-                <span>约 8 分钟</span>
-                <span className="echo-pill">↩ 5.2 空间采样阵流形</span>
-                <span className="echo-pill">↩ T7 物理约束反演</span>
-              </div>
-            </div>
-          </div>
+          <InquiryLesson id="8.4b" />
 
           <p>
             随着人工智能与神经网络代理模型（Surrogate Model）广泛进入天线优化与暗室快速测试，一个直击本质的问题摆在每位电子信息工程师面前：
@@ -710,19 +640,7 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
 
         {/* ================= §8.5 VNA Calibration, Gain Measurement & Uncertainty ================= */}
         <section className="sec" id="s8-5">
-          <div className="sec-h">
-            <span className="sec-num num" data-l="measure">8.5</span>
-            <div>
-              <h2>矢量网络分析仪与 S₁₁、增益比较法实测解读</h2>
-              <div className="sec-meta">
-                <span>主线：测量</span>
-                <span>约 7 分钟</span>
-                <span className="echo-pill">↩ 3.4 史密斯圆图</span>
-                <span className="echo-pill">↩ 3.6 弗里斯公式</span>
-                <span className="echo-pill">↩ 6.3 标准增益喇叭</span>
-              </div>
-            </div>
-          </div>
+          <InquiryLesson id="8.5" />
 
           <p>
             把天线拧到矢量网络分析仪（VNA）上之前，有一件新手最常忘、却能让整个下午的测试全部报废的动作——<strong>校准</strong>。
@@ -746,7 +664,10 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
             onCheckpointPass={handleDerivCheckpoint}
           />
 
-          <S7VnaCalBench />
+          <div id="vna-lab" className="wide section-anchor">
+            <InquiryLesson id="8.6" />
+            <S7VnaCalBench />
+          </div>
 
           <MisconceptionCard item={CH08_MISCONCEPTIONS[8]} onTryPreset={handleSyncSandbox} />
 
@@ -760,17 +681,7 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
 
         {/* ================= 8.W Open Engineering Workshop ================= */}
         <section className="sec" id="s8-w">
-          <div className="sec-h">
-            <span className="sec-num num" data-l="measure">8.W</span>
-            <div>
-              <h2>综合设计实验：把一副天线从图纸带进暗室</h2>
-              <div className="sec-meta">
-                <span>综合设计</span>
-                <span>15–30 分钟</span>
-                <span>3 个工程案例 · 物理约束校验 · Markdown 测试计划书</span>
-              </div>
-            </div>
-          </div>
+          <InquiryLesson id="8.7" />
 
           <p>
             选一个真实的工程案例（手机 2×2 MIMO、28 GHz 封装 AiP、或 1.2 米 Ku 抛物面），填满六张工程决策节点卡，

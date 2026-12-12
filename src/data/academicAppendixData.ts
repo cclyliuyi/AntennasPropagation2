@@ -225,9 +225,9 @@ export const APPENDIX_E_GLOSSARY: GlossaryEntry[] = [
   { id: 'gl-mvp', zh: '推迟磁矢量位', en: 'Retarded Magnetic Vector Potential', symbolTex: '\\boldsymbol{A}(\\boldsymbol{r})', definition: '由体电流分布与推迟格林函数卷积构造的辅助势函数，是连接源与场的桥梁。', chapter: 2, section: '2.1', volume: 'antenna' },
   { id: 'gl-hertz', zh: '赫兹偶极子', en: 'Hertzian Dipole', symbolTex: 'I\\,\\mathrm{d}l', definition: '长度远小于波长且电流均匀分布的理想无穷小线电流辐射元胞。', chapter: 2, section: '2.2', volume: 'antenna' },
   { id: 'gl-farfield', zh: '夫琅禾费远场区', en: 'Fraunhofer Far-Field Region', symbolTex: 'R_{\\mathrm{ff}} = 2D^2/\\lambda', definition: '口径边缘最大二次球面相位误差不超过 π/8（22.5°）的平面波近似辐射区。', chapter: 2, section: '2.3', volume: 'antenna' },
-  { id: 'gl-poynting', zh: '复坡印廷矢量', en: 'Complex Poynting Vector', symbolTex: '\\boldsymbol{S} = \\tfrac{1}{2}\\boldsymbol{E}\\times\\boldsymbol{H}^*', definition: '其实部表征平均有功功率流密度，虚部表征近场周期交换的无功储能密度。', chapter: 2, section: '2.4', volume: 'antenna' },
-  { id: 'gl-duality', zh: '电磁对偶原理', en: 'Electromagnetic Duality Principle', definition: '利用麦克斯韦方程对称性，互换电/磁场与电/磁流源即可直接导出对偶结构场解。', chapter: 2, section: '2.6', volume: 'antenna' },
-  { id: 'gl-reciprocity', zh: '洛伦兹互易定理', en: 'Lorentz Reciprocity Theorem', definition: '在线性各向同性介质中，同一天线作发射与接收时方向图及输入阻抗完全相同。', chapter: 2, section: '2.7', volume: 'antenna' },
+  { id: 'gl-poynting', zh: '复坡印廷矢量', en: 'Complex Poynting Vector', symbolTex: '\\boldsymbol{S} = \\tfrac{1}{2}\\boldsymbol{E}\\times\\boldsymbol{H}^*', definition: '其实部表征平均有功功率流密度，虚部表征近场周期交换的无功储能密度。', chapter: 2, section: '2.5', volume: 'antenna' },
+  { id: 'gl-duality', zh: '电磁对偶原理', en: 'Electromagnetic Duality Principle', definition: '利用麦克斯韦方程对称性，互换电/磁场与电/磁流源即可直接导出对偶结构场解。', chapter: 2, section: '2.4', volume: 'antenna' },
+  { id: 'gl-reciprocity', zh: '洛伦兹互易定理', en: 'Lorentz Reciprocity Theorem', definition: '在线性各向同性介质中，互易天线发射与接收的归一化方向图一致。', chapter: 3, section: '3.5', volume: 'antenna' },
   // Ch 3
   { id: 'gl-hpbw', abbr: 'HPBW', zh: '半功率波束宽度', en: 'Half-Power Beamwidth', symbolTex: '\\theta_{3\\,\\mathrm{dB}}', definition: '主瓣方向图功率下降至峰值一半（−3 dB）的两个方向之间的夹角。', chapter: 3, section: '3.1', volume: 'antenna' },
   { id: 'gl-sll', abbr: 'SLL', zh: '副瓣电平', en: 'Side-Lobe Level', symbolTex: '\\mathrm{SLL}', definition: '最高副瓣峰值功率相对于主瓣峰值功率的对数比值（通常为负 dB 值）。', chapter: 3, section: '3.1', volume: 'antenna' },
@@ -240,9 +240,9 @@ export const APPENDIX_E_GLOSSARY: GlossaryEntry[] = [
   { id: 'gl-friis', zh: '弗里斯传输公式', en: 'Friis Transmission Equation', symbolTex: 'P_{\\mathrm{r}}/P_{\\mathrm{t}}', definition: '定量关联发射功率、收发天线增益、波长与传播距离的自由空间基本链路方程。', chapter: 3, section: '3.6', volume: 'antenna' },
   { id: 'gl-rcs', abbr: 'RCS', zh: '雷达散射截面', en: 'Radar Cross Section', symbolTex: '\\sigma_{\\mathrm{rcs}}', definition: '表征目标向雷达接收方向散射电磁波能力的等效截面积（单位 m² 或 dBsm）。', chapter: 3, section: '3.7', volume: 'antenna' },
   // Ch 4
-  { id: 'gl-rrad', zh: '辐射电阻', en: 'Radiation Resistance', symbolTex: 'R_{\\mathrm{r}}', definition: '将天线向自由空间辐射的有功功率折算为端口等效电阻；半波振子精确基准为 73.08 Ω。', chapter: 4, section: '4.2', volume: 'antenna' },
+  { id: 'gl-rrad', zh: '辐射电阻', en: 'Radiation Resistance', symbolTex: 'R_{\\mathrm{r}}', definition: '将天线向自由空间辐射的有功功率折算为端口等效电阻；半波振子精确基准为 73.08 Ω。', chapter: 4, section: '4.1', volume: 'antenna' },
   { id: 'gl-yagi', zh: '八木—宇田天线', en: 'Yagi-Uda Antenna', definition: '由有源振子、反射器与若干引向器通过互阻抗耦合构成的高增益端射寄生阵列。', chapter: 4, section: '4.4', volume: 'antenna' },
-  { id: 'gl-image', zh: '镜像原理', en: 'Image Theory', definition: '用等效镜像电流源替代理想导电平面边界，将半空间辐射问题化为自由空间叠加。', chapter: 4, section: '4.5', volume: 'antenna' },
+  { id: 'gl-image', zh: '镜像原理', en: 'Image Theory', definition: '用等效镜像电流源替代理想导电平面边界，将半空间辐射问题化为自由空间叠加。', chapter: 4, section: '4.2', volume: 'antenna' },
   { id: 'gl-chu', zh: '电小天线 Chu 极限', en: 'Chu Limit for Electrically Small Antennas', symbolTex: 'Q_{\\min}', definition: '包围球半径满足 ka ≪ 1 时由近场储能锁定的最小辐射品质因数与带宽上限。', chapter: 4, section: '4.7', volume: 'antenna' },
   // Ch 5
   { id: 'gl-af', abbr: 'AF', zh: '阵因子', en: 'Array Factor', symbolTex: '\\mathrm{AF}(\\psi)', definition: '各向同性点源按给定空间排布与复权值叠加形成的空间干涉因子。', chapter: 5, section: '5.2', volume: 'antenna' },
@@ -253,7 +253,7 @@ export const APPENDIX_E_GLOSSARY: GlossaryEntry[] = [
   { id: 'gl-squint', zh: '波束斜视', en: 'Beam Squint', definition: '宽带相控阵采用固定移相器而非真时延时，波束指向随工作频率发生偏移的现象。', chapter: 5, section: '5.10', volume: 'antenna' },
   // Ch 6
   { id: 'gl-huygens', zh: '惠更斯等效原理', en: 'Huygens Equivalence Principle', definition: '闭合面外的电磁场可完全由闭合面上的等效切向面电流与面磁流辐射产生。', chapter: 6, section: '6.1', volume: 'antenna' },
-  { id: 'gl-ap-eff', zh: '口径效率', en: 'Aperture Efficiency', symbolTex: '\\eta_{\\mathrm{ap}}', definition: '口径天线实际有效面积与物理几何面积之比，综合反映照射、溢漏、遮挡与公差损耗。', chapter: 6, section: '6.5', volume: 'antenna' },
+  { id: 'gl-ap-eff', zh: '口径效率', en: 'Aperture Efficiency', symbolTex: '\\eta_{\\mathrm{ap}}', definition: '口径天线实际有效面积与物理几何面积之比，综合反映照射、溢漏、遮挡与公差损耗。', chapter: 6, section: '6.4', volume: 'antenna' },
   { id: 'gl-ruze', zh: 'Ruze 表面误差公式', en: 'Ruze Surface Tolerance Formula', symbolTex: '\\eta_{\\mathrm{rms}}', definition: '定量刻画大口径反射面均方根加工误差 σ 引起增益指数衰落的统计公式。', chapter: 6, section: '6.6', volume: 'antenna' },
   { id: 'gl-cassegrain', zh: '卡塞格伦双反射面', en: 'Cassegrain Dual-Reflector Antenna', definition: '采用抛物面主镜与双曲面副镜的经典大口径构型，具等效长焦与低溢漏噪声优势。', chapter: 6, section: '6.7', volume: 'antenna' },
   // Ch 7
@@ -263,23 +263,23 @@ export const APPENDIX_E_GLOSSARY: GlossaryEntry[] = [
   // Ch 8
   { id: 'gl-mimo', abbr: 'MIMO', zh: '多输入多输出', en: 'Multiple-Input Multiple-Output', definition: '收发两端配置多副天线，利用空间自由度实现空间复用、分集或波束成形。', chapter: 8, section: '8.1', volume: 'antenna' },
   { id: 'gl-svd', abbr: 'SVD', zh: '奇异值分解', en: 'Singular Value Decomposition', symbolTex: '\\boldsymbol{H}=\\boldsymbol{U}\\boldsymbol{\\Sigma}\\boldsymbol{V}^{\\mathrm{H}}', definition: '将耦合多天线信道矩阵对角化为若干独立并行标量子信道的核心线性代数工具。', chapter: 8, section: '8.1', volume: 'antenna' },
-  { id: 'gl-ecc', abbr: 'ECC', zh: '包络相关系数', en: 'Envelope Correlation Coefficient', symbolTex: '\\rho_{\\mathrm{e}}', definition: '衡量多天线辐射方向图或端口散射参数独立程度的指标，工程通常要求低于 0.5。', chapter: 8, section: '8.2', volume: 'antenna' },
-  { id: 'gl-mvdr', abbr: 'MVDR', zh: '最小方差无失真响应', en: 'Minimum Variance Distortionless Response', definition: '保持期望信号方向增益恒定为 1 的前提下最小化总输出干扰噪声功率的自适应波束形成器。', chapter: 8, section: '8.3', volume: 'antenna' },
+  { id: 'gl-ecc', abbr: 'ECC', zh: '包络相关系数', en: 'Envelope Correlation Coefficient', symbolTex: '\\rho_{\\mathrm{e}}', definition: '衡量多天线辐射方向图或端口散射参数独立程度的指标，工程通常要求低于 0.5。', chapter: 8, section: '8.1', volume: 'antenna' },
+  { id: 'gl-mvdr', abbr: 'MVDR', zh: '最小方差无失真响应', en: 'Minimum Variance Distortionless Response', definition: '保持期望信号方向增益恒定为 1 的前提下最小化总输出干扰噪声功率的自适应波束形成器。', chapter: 8, section: '8.2', volume: 'antenna' },
   { id: 'gl-vna', abbr: 'VNA', zh: '矢量网络分析仪', en: 'Vector Network Analyzer', definition: '精确测量射频与天线端口复散射参数（幅度和相位 S 参数）的核心微波仪器。', chapter: 8, section: '8.6', volume: 'antenna' },
   // Ch 9
-  { id: 'gl-fspl', abbr: 'FSPL', zh: '自由空间路径损耗', en: 'Free-Space Path Loss', symbolTex: 'L_{\\mathrm{fs}}', definition: '无遮挡自由空间中全向参考收发天线之间的功率扩散衰减比 (4πR/λ)²。', chapter: 9, section: '9.1', volume: 'propagation' },
+  { id: 'gl-fspl', abbr: 'FSPL', zh: '自由空间路径损耗', en: 'Free-Space Path Loss', symbolTex: 'L_{\\mathrm{fs}}', definition: '无遮挡自由空间中全向参考收发天线之间的功率扩散衰减比 (4πR/λ)²。', chapter: 9, section: '9.2', volume: 'propagation' },
   { id: 'gl-fresnel', zh: '第一菲涅耳区', en: 'First Fresnel Zone', symbolTex: 'r_1', definition: '收发连线周围绕射程差不超过半波长的旋转椭球区域，通常需保持 60% 以上无遮挡余隙。', chapter: 9, section: '9.3', volume: 'propagation' },
   { id: 'gl-brewster', zh: '布儒斯特角', en: 'Brewster Angle', symbolTex: '\\theta_{\\mathrm{B}}', definition: '平行（垂直于地面）极化波斜入射理想介质界面时反射系数降为零的特定入射角。', chapter: 9, section: '9.4', volume: 'propagation' },
-  { id: 'gl-tworay', zh: '双径断点距离', en: 'Two-Ray Breakpoint Distance', symbolTex: 'd_{\\mathrm{b}} = 4h_{\\mathrm{t}}h_{\\mathrm{r}}/\\lambda', definition: '直射与地面反射双径模型路径损耗斜率由 20 dB/dec 陡增至 40 dB/dec 的临界距离。', chapter: 9, section: '9.5', volume: 'propagation' },
+  { id: 'gl-tworay', zh: '双径断点距离', en: 'Two-Ray Breakpoint Distance', symbolTex: 'd_{\\mathrm{b}} = 4h_{\\mathrm{t}}h_{\\mathrm{r}}/\\lambda', definition: '直射与地面反射双径模型路径损耗斜率由 20 dB/dec 陡增至 40 dB/dec 的临界距离。', chapter: 9, section: '9.4', volume: 'propagation' },
   // Ch 10
   { id: 'gl-refract', zh: '大气折射度', en: 'Atmospheric Refractivity', symbolTex: 'N = (n-1)\\times 10^6', definition: '表征对流层折射率偏离真空 1 的百万分率标度，决定射线弯曲与大气波导形成。', chapter: 10, section: '10.1', volume: 'propagation' },
   { id: 'gl-rain', zh: '降雨特征衰减', en: 'Specific Rain Attenuation', symbolTex: '\\gamma_{\\mathrm{R}} = k R^\\alpha', definition: '单位降雨路径上的功率衰减率（dB/km），随频率高于 10 GHz 后急剧攀升。', chapter: 10, section: '10.3', volume: 'propagation' },
   { id: 'gl-xpd', abbr: 'XPD', zh: '交叉极化鉴别率', en: 'Cross-Polarization Discrimination', definition: '同极化接收分量与非球形雨滴引起的正交交叉极化泄漏分量之功率比（dB）。', chapter: 10, section: '10.3', volume: 'propagation' },
   // Ch 11
   { id: 'gl-fof2', abbr: 'foF2', zh: 'F2 层临界频率', en: 'Critical Frequency of F2 Layer', symbolTex: 'f_{\\mathrm{o}}F_2', definition: '垂直入射电波能被电离层 F2 层折返的最高频率，由峰值电子密度决定。', chapter: 11, section: '11.2', volume: 'propagation' },
-  { id: 'gl-muf', abbr: 'MUF', zh: '最高可用频率', en: 'Maximum Usable Frequency', symbolTex: '\\mathrm{MUF} = f_{\\mathrm{c}}\\sec\\phi_0', definition: '给定收发跨距与电离层状态下天波能够斜入射折返的最高工作频率。', chapter: 11, section: '11.4', volume: 'propagation' },
+  { id: 'gl-muf', abbr: 'MUF', zh: '最高可用频率', en: 'Maximum Usable Frequency', symbolTex: '\\mathrm{MUF} = f_{\\mathrm{c}}\\sec\\phi_0', definition: '给定收发跨距与电离层状态下天波能够斜入射折返的最高工作频率。', chapter: 11, section: '11.3', volume: 'propagation' },
   { id: 'gl-tec', abbr: 'TEC', zh: '电子总含量', en: 'Total Electron Content', symbolTex: '\\mathrm{TEC}', definition: '沿电波传播路径单位截面积柱体内的自由电子总数（1 TECU = 10¹⁶ el/m²）。', chapter: 11, section: '11.5', volume: 'propagation' },
-  { id: 'gl-faraday', zh: '法拉第旋转', en: 'Faraday Rotation', definition: '地磁场导致电离层呈磁化各向异性，使穿越其中的线极化波极化面按 f⁻² 持续旋转。', chapter: 11, section: '11.5', volume: 'propagation' },
+  { id: 'gl-faraday', zh: '法拉第旋转', en: 'Faraday Rotation', definition: '地磁场导致电离层呈磁化各向异性，使穿越其中的线极化波极化面按 f⁻² 持续旋转。', chapter: 11, section: '11.4', volume: 'propagation' },
   // Ch 12
   { id: 'gl-rayleigh', zh: '瑞利与莱斯衰落', en: 'Rayleigh & Rician Fading', definition: '无主导直射径时的多径随机相量包络服从瑞利分布；存在强直射径时由莱斯 K 因子刻画。', chapter: 12, section: '12.2', volume: 'propagation' },
   { id: 'gl-bc-tc', zh: '相干带宽与相干时间', en: 'Coherence Bandwidth & Coherence Time', symbolTex: 'B_{\\mathrm{c}},\\ T_{\\mathrm{c}}', definition: '分别与均方根时延扩展及最大多普勒频移成反比，界定频率选择性与快慢衰落边界。', chapter: 12, section: '12.3', volume: 'propagation' },

@@ -12,37 +12,37 @@ const SEC_DOT_CHAPTERS = new Set<ActiveChapter>([1, 6, 7]);
  */
 const SECTION_ALIAS_MAP: Record<string, string[]> = {
   // Chapter 2: DOM has s2-0..s2-5, s2-w, s2-r
-  '2:2.6': ['s2-5', 's2-w'],
+  '2:2.6': ['s2-w'],
   '2:2.7': ['s2-r', 's2-w'],
   // Chapter 3: DOM has s3-0..s3-6, s3-w, s3-r
   '3:3.7': ['s3-w', 's3-r', 's3-6'],
   // Chapter 4: DOM has s4-0..s4-6, s4-w, s4-r
-  '4:4.7': ['s4-6', 's4-w'],
+  '4:4.7': ['chu-limit', 's4-6', 's4-w'],
   '4:4.8': ['s4-w', 's4-r'],
-  // Chapter 6: DOM has sec-6.0..sec-6.5, sec-6.W, sec-6.R
-  '6:6.6': ['sec-6.5', 'sec-6.W'],
+  // Chapter 6: DOM has sec-6.0..sec-6.6, sec-6.W, sec-6.R
+  '6:6.6': ['ruze-loss', 'sec-6.4', 'sec-6.W'],
   '6:6.7': ['sec-6.W', 'sec-6.R'],
   // Chapter 7: DOM has sec-7.0..sec-7.6, sec-7.W, sec-7.R
   '7:7.6': ['sec-7.6', 'sec-7.W'],
   '7:7.7': ['sec-7.W', 'sec-7.R'],
   // Chapter 8: DOM has s8-0..s8-5, s8-4b, s8-w, s8-r
   '8:8.4b': ['s8-4b', 's8-4'],
-  '8:8.6': ['s8-5', 's8-w'],
+  '8:8.6': ['vna-lab', 's8-5', 's8-w'],
   '8:8.7': ['s8-w', 's8-r'],
   // Chapter 9: DOM has s9-0..s9-5, s9-w, s9-r
-  '9:9.6': ['s9-5', 's9-w'],
+  '9:9.6': ['surface-wave', 's9-5', 's9-w'],
   '9:9.7': ['s9-w', 's9-r'],
   // Chapter 10: DOM has s10-0..s10-4, s10-w, s10-r
-  '10:10.5': ['s10-4', 's10-w'],
-  '10:10.6': ['s10-4', 's10-w'],
+  '10:10.5': ['leo-pass', 's10-4', 's10-w'],
+  '10:10.6': ['rain-noise', 's10-4', 's10-w'],
   '10:10.7': ['s10-w', 's10-r'],
   // Chapter 11: DOM has s11-0..s11-5, s11-w, s11-r
-  '11:11.6': ['s11-5', 's11-w'],
+  '11:11.6': ['scintillation', 's11-5', 's11-w'],
   '11:11.7': ['s11-w', 's11-r'],
   // Chapter 12: DOM has s12-0..s12-5
-  '12:12.6': ['s12-5'],
-  '12:12.7': ['s12-5'],
-  '12:12.8': ['s12-5'],
+  '12:12.6': ['ris-lab', 's12-5'],
+  '12:12.7': ['end-to-end', 's12-5'],
+  '12:12.8': ['s12-r', 's12-5'],
 };
 
 /**
@@ -151,7 +151,9 @@ export function findSectionElement(
  * Scroll a section element into view and briefly flash an editorial focus outline (1.8s).
  */
 export function scrollAndFlashSection(el: HTMLElement): void {
-  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const jump = Math.abs(el.getBoundingClientRect().top) > 2 * window.innerHeight ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ behavior: jump ? 'instant' : 'smooth', block: 'start' });
   el.classList.remove('anchor-flash');
   // Force reflow so rapid consecutive jumps to the same section re-trigger the animation
   void el.offsetWidth;

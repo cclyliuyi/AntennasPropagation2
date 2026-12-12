@@ -578,10 +578,10 @@ export const CH12_MISCONCEPTIONS: Record<'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6'
     myth: '“阴影衰落和多径衰落是一回事，都是‘信号不稳’。”',
     truth:
       '尺度差三个量级：阴影由建筑遮挡造成，走出几十米才明显变化，服从对数正态分布；多径快衰落挪半个波长（几厘米）就掉 20 dB，服从瑞利/莱斯分布。对策也截然不同：阴影靠余量与选址，多径靠分集与多载波。',
-    question: '在 S0 里把观察窗从 500 m 连续放大到 2 m，哪一层起伏才开始显形？',
-    actionLabel: '回到 S0 连续变焦对比缓波与毛刺',
-    targetSandbox: 'S0',
-    preset: { zoomLevel: 2 },
+    question: '固定平均功率，改变路径数后，局部深衰落如何变化？',
+    actionLabel: '在 S2 观察小尺度衰落',
+    targetSandbox: 'S2',
+    preset: { nPaths: 8, kDb: -100, thresholdDb: -10, seed: 3 },
   },
   M3: {
     id: 'M3',

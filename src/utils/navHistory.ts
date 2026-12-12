@@ -49,6 +49,7 @@ export const BOOK_ANCHOR_LABELS: Record<string, { label: string; shortLabel: str
   toc: { label: '全书首页 · 总目录', shortLabel: '首页 · 总目录' },
   methodology: { label: '全书首页 · 八大可迁移方法论', shortLabel: '首页 · 方法论' },
   'antenna-atlas': { label: '全书首页 · 天线家族图谱', shortLabel: '首页 · 天线图谱' },
+  studio: { label: '全书首页 · 导学与演练', shortLabel: '首页 · 导学' },
   paths: { label: '全书首页 · 跨章学习路径', shortLabel: '首页 · 跨章路径' },
   benchmarks: { label: '全书首页 · 数值基准与误区', shortLabel: '首页 · 基准误区' },
   practice: { label: '全书首页 · 本科认知训练', shortLabel: '首页 · 认知训练' },
@@ -63,10 +64,11 @@ export const BOOK_ANCHOR_LABELS: Record<string, { label: string; shortLabel: str
 
 const BOOK_ANCHOR_SCAN_ORDER = [
   'cover',
-  'preface',
   'toc',
+  'preface',
   'methodology',
   'antenna-atlas',
+  'studio',
   'paths',
   'benchmarks',
   'practice',

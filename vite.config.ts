@@ -68,7 +68,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+          globPatterns: ['field-engraving.webp', '**/*.{js,css,html,ico,png,svg,woff2}'],
           globIgnores: ['**/*.map'],
           maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           runtimeCaching: [

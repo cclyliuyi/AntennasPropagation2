@@ -1,3 +1,5 @@
+import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
+import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
 import { AntennaShowcasePlate } from '../components/AntennaShowcasePlate.tsx';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
@@ -41,7 +43,6 @@ import {
 } from '../components/PedagogyCards.tsx';
 import { StackupScene } from '../components/ch07/StackupScene.tsx';
 import { TradeoffTable, TradeoffRow } from '../components/ch07/TradeoffTable.tsx';
-import { S0PhoneExplode as RawS0PhoneExplode } from '../components/ch07/S0PhoneExplode.tsx';
 import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
 import { S1PatchDesigner as RawS1PatchDesigner, S1State } from '../components/ch07/S1PatchDesigner.tsx';
 import { S2CavitySimulator as RawS2CavitySimulator, S2State } from '../components/ch07/S2CavitySimulator.tsx';
@@ -58,7 +59,6 @@ import { MathProse } from '../components/RichText.tsx';
 import { EngineeringCaseCard } from '../components/EngineeringCaseCard.tsx';
 import { ENGINEERING_CASES } from '../data/engineeringCasesData.ts';
 
-const S0PhoneExplode = memo(RawS0PhoneExplode);
 const S1PatchDesigner = memo(RawS1PatchDesigner);
 const S2CavitySimulator = memo(RawS2CavitySimulator);
 const S3FeedTuner = memo(RawS3FeedTuner);
@@ -539,9 +539,9 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
           </span>
         </nav>
 
-        <div className="capsule" title="交互预测与随堂自测完成进度">
+        <div className="capsule" title="迁移练习与随堂自测完成进度">
           <b>进度</b>
-          预测 {progress.passedGates.length}/3 · 自测 {progress.completedChecks.length}/{CH07_MICRO_CHECKS.length}
+          练习 {progress.passedGates.length}/3 · 自测 {progress.completedChecks.length}/{CH07_MICRO_CHECKS.length}
         </div>
 
         <button
@@ -592,47 +592,10 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
 
       {/* ---------- S0 Full-Bleed Hero ---------- */}
       <div id="sec-hero">
-        <section className="hero-ch01" aria-label="第 7 章开篇英雄交互：智能手机内部平面天线">
+        <section className="hero-ch01" aria-label="第 7 章开篇 · 微带贴片的结构与辐射">
           <div className="hero-ch01-inner">
-            <div className="eb">
-              <span className="num">CH 07</span>
-              <span>《天线与电波传播》交互式数字教材</span>
-              <span style={{ opacity: 0.4 }}>·</span>
-              <span className="fwd-tag">辐射 · 调谐 · 突破 · 约 45 分钟</span>
-            </div>
-
-            <h1>缝隙天线和微带天线：从磁流元单缝到平面微带</h1>
-            <p className="subtitle-serif">
-              前面几章以<strong>电流元 J</strong> 为主角，本章步入<strong>磁流元 M_s</strong> 天线的世界：先从磁流元最典型的代表——<strong>金属单缝与波导宽边纵缝阵</strong>讲起，再揭开悬念：冰冷的金属波导缝隙怎么会和 PCB 上一块薄铜箔扯上关系？进而层层剖析<strong>微带等效双缝</strong>、腔模驻波、<b>R_edge cos²(πx₀/L)</b> 馈电匹配、<b>Q</b> 值权衡与现代终端落地。
-            </p>
-
-            <div className="row" style={{ gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
-              <button
-                type="button"
-                className="ibtn pri"
-                onClick={() => scrollToEl('sec-7.1')}
-              >
-                进入 7.1 磁流元与波导缝隙阵 <ArrowRight size={14} />
-              </button>
-              <button
-                type="button"
-                className="ibtn"
-                onClick={() => scrollToEl('sec-7.W')}
-              >
-                直达 7.W 电路板综合设计实验
-              </button>
-            </div>
-
-            <ChapterHeroStage
-              stageId="ch07"
-              legacyLabel="2D 手机叠层拆解"
-              legacyView={
-                <S0PhoneExplode
-                  mode="hero"
-                  onJumpToSection={(sec) => scrollToEl(`sec-${sec}`)}
-                />
-              }
-            />
+            <ChapterOpening chapter={7} />
+            <ChapterHeroStage stageId="ch07" />
           </div>
         </section>
       </div>
@@ -762,14 +725,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
 
         {/* ================= 7.1 缝隙天线：磁流元、巴比涅互补与波导宽边纵缝阵 ================= */}
         <section className="sec" id="sec-7.1">
-          <div className="eyebrow">
-            <span className="n">7.1</span>
-            <span className="ln" data-l="radiate">
-              辐射主线 · 磁流元的显性代表：单缝与波导纵缝阵
-            </span>
-            <span>约 10 分钟 · LO1 · 巴比涅互补 × 壁电流开缝 × 色散频扫</span>
-          </div>
-          <h2>缝隙天线：磁流元、巴比涅互补与波导宽边纵缝阵</h2>
+          <InquiryLesson id="7.1" />
 
           <h3 style={{ marginTop: 18 }}>7.1.1 磁流元与巴比涅—布克互补原理：把偶极子“反相刻进金属板”</h3>
           <p className="prose">
@@ -964,7 +920,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
 
           {/* WR-90 Slot Waveguide Interactive Simulator */}
           <div className="wide" style={{ marginTop: 18 }}>
-            <S8SlotWaveguide sandboxId="S8" badgeLabel="S0 · 缝隙阵" state={s8} onChange={handleS8Change} />
+            <S8SlotWaveguide sandboxId="S8" badgeLabel="S8 · 缝隙阵" state={s8} onChange={handleS8Change} />
           </div>
 
           <div style={{ marginTop: 16 }}>
@@ -1005,14 +961,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
 
         {/* ================= 7.2 悬念揭晓：微带贴片作为“等效双缝”与传输线模型 ================= */}
         <section className="sec" id="sec-7.2">
-          <div className="eyebrow">
-            <span className="n">7.2</span>
-            <span className="ln" data-l="radiate">
-              辐射主线 · 从单缝到等效双缝：微带贴片与传输线模型
-            </span>
-            <span>约 9 分钟 · LO1 / LO2</span>
-          </div>
-          <h2>从缝隙到微带：贴片等效双缝与传输线模型</h2>
+          <InquiryLesson id="7.2" />
           <p className="prose">
             悬念揭晓！一块最经典的矩形微带贴片天线只有三层“三明治”结构：底面是整片铜箔地板（<Formula tex="z=0" />），中间是厚度仅 <Formula tex="h\ll\lambda_0" /> 的介质基片（介电常数 <Formula tex="\varepsilon_r" />），顶面蚀刻出一块长 <Formula tex="L" />、宽 <Formula tex="W" /> 的矩形铜贴片（<Formula tex="z=h" />）。虽然铜箔表面一片完整，但当它工作在半波谐振状态时，贴片下方受束缚的电磁场从左右两端开口向外鼓出强烈的<strong>边缘场</strong>——这些边缘场在空气侧等价为<strong>两道相距 <Formula tex="L_{\mathrm{eff}}" />、极化完全同向的面磁流辐射缝</strong>！
           </p>
@@ -1274,14 +1223,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
 
         {/* ================= 7.3 腔模理论与高次模 ================= */}
         <section className="sec" id="sec-7.3">
-          <div className="eyebrow">
-            <span className="n">7.3</span>
-            <span className="ln" data-l="radiate">
-              辐射主线 · 模型层② 腔模理论与薄腔高 Q 本质
-            </span>
-            <span>约 6 分钟 · LO2</span>
-          </div>
-          <h2>腔模理论与高次模：薄介质腔内部的驻波图景</h2>
+          <InquiryLesson id="7.3" />
           <p className="prose">
             7.2 节的传输线双缝模型直观揭示了微带贴片与 7.1 节缝隙天线的血缘关系，但一维传输线既无法分析宽边方向的高次模，也难以严谨回答一个关键疑问：<strong>贴片上下两条非辐射边同样存在竖直电场，为何却几乎不向法线方向辐射？</strong>为此需要升级至<strong>腔模理论（Cavity Model）</strong>——由于基片厚度 <Formula tex="h \ll \lambda" />，将贴片与地板之间的薄介质腔抽象为上下理想电壁、四周理想磁壁的扁平谐振腔，腔内仅存在竖直电场驻波 <Formula tex="E_z(x,y) = E_0 \cos(m\pi x/L)\cos(n\pi y/W)" />。
           </p>
@@ -1353,14 +1295,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
 
         {/* ================= 7.4 馈电技术、阻抗匹配与 Q 值预算 ================= */}
         <section className="sec" id="sec-7.4">
-          <div className="eyebrow">
-            <span className="n">7.4</span>
-            <span className="ln" data-l="tune">
-              调谐主线 · 模型层③ 谐振器电路与 Q 值预算
-            </span>
-            <span>约 10 分钟 · LO3 / LO4</span>
-          </div>
-          <h2>馈电技术、阻抗匹配与 Q 值预算</h2>
+          <InquiryLesson id="7.4" />
           <p className="prose">
             贴片算出来了，也知道它像 7.1 节的缝隙天线一样靠两条等效磁流缝辐射，现在把 50 Ω 同轴线或微带线接上去——问题立刻来了：在 7.2 节算出的边缘输入电阻高达 <b className="num">321 Ω</b>！如果硬从辐射边直接喂进去，超过一半的入射功率会被立刻弹回发射机。幸运的是，贴片内部本身就是半个驻波：沿着长度方向往正中间走，电压按 <Formula tex="\cos(\pi x_0 / L)" /> 下降，输入电阻则按 <Formula tex="\cos^2(\pi x_0 / L)" /> 从 321 Ω 连续降到正中心的 0 Ω——<strong>50 Ω 匹配点天然就藏在贴片里面！</strong>而四种经典馈电方式里的<strong>口径耦合馈电（Aperture-Coupled）</strong>更是妙手：直接在金属地板上切开一道缝隙（7.1 节的磁流单缝！），隔板非接触激励上层微带贴片，让显性缝隙与微带贴片在馈电端再度合流。
           </p>
@@ -1434,14 +1369,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
 
         {/* ================= 7.5 三大工程难题突破 ================= */}
         <section className="sec" id="sec-7.5">
-          <div className="eyebrow">
-            <span className="n">7.5</span>
-            <span className="ln" data-l="tradeoff">
-              突破主线 · 宽带化 × 圆极化 × 小型化
-            </span>
-            <span>约 10 分钟 · LO5</span>
-          </div>
-          <h2>三大工程难题突破：宽带化、圆极化、小型化</h2>
+          <InquiryLesson id="7.5" />
           <p className="prose">
             常规单层矩形微带贴片存在三项固有局限：<strong>阻抗带宽窄（通常为 1%–3%）、常规馈电下仅支持线极化、低频段物理尺寸偏大</strong>。工程上发展出了相应的宽带化、圆极化与小型化技术，但每项性能改善均伴随明确的物理与工艺代价。
           </p>
@@ -1592,14 +1520,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
 
         {/* ================= 7.6 终端与前沿平面天线 ================= */}
         <section className="sec" id="sec-7.6">
-          <div className="eyebrow">
-            <span className="n">7.6</span>
-            <span className="ln" data-l="tradeoff">
-              突破主线 · 终端与毫米波 / 超表面前沿
-            </span>
-            <span>约 6 分钟 · LO6</span>
-          </div>
-          <h2>现代落地全景：手机边框断缝 IFA/PIFA、AiP 与超表面</h2>
+          <InquiryLesson id="7.6" />
           <p className="prose">
             绕回全章起点——当显性金属缝隙（7.1 节）与平面微带贴片（7.2–7.5 节）汇入真实消费终端与前沿系统，二者更是水乳交融：把 7.5 节的短路壁收窄成一根短路脚，就得到了统治手机二十年的<strong>平面倒 F 天线（PIFA）</strong>；而在当代全面屏旗舰手机中，工程师干脆在 CNC 金属中框上直接切开多道纳米注塑<strong>断缝</strong>，配合多点馈电弹片与接地短路臂构成<strong>多频金属边框倒 F / 缝隙复合天线（IFA）</strong>，在极窄净空内兼顾 5G Sub-6 GHz 多频覆盖与 <span className="num">4×4</span> MIMO 解耦。若把频率再拉高十倍到 28 / 39 / 60 GHz，贴片缩到只有 3 毫米大小，则直接封装在射频芯片外壳上（<strong>AiP 封装天线</strong>）；再把大量亚波长单元铺成可编程相位墙，就诞生了改写传统反射定律的<strong>电磁超表面（Metasurface）</strong>。在下方三合一前沿仿真实验里逐一调试：
           </p>
@@ -1632,14 +1553,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
 
         {/* ================= 7.W 综合设计实验 ================= */}
         <section className="sec" id="sec-7.W">
-          <div className="eyebrow">
-            <span className="n">7.W</span>
-            <span className="ln" data-l="tradeoff">
-              Capstone 综合设计实验
-            </span>
-            <span>15–30 分钟 · 6 节点设计论证与练习 C1–C4</span>
-          </div>
-          <h2>综合设计实验：为一块电路板设计天线</h2>
+          <InquiryLesson id="7.7" />
           <p className="prose">
             现在轮到你坐上射频硬件工程师的工位。选择下方任意一个真实工程任务（<strong>W1 2.4 GHz Wi-Fi 模块</strong> / <strong>W2 GNSS L1 陶瓷圆极化</strong> / <strong>W3 28 GHz 5G AiP 阵列</strong>），完成 6 个节点的因果论证。如果你试图违背物理规律（比如既要极小面积又要宽带、从边缘直馈、或者隐瞒 FR-4 效率），底层物理约束校验器会立刻给出定量反驳；全部自洽后，可一键导出带 SVG 尺寸图的《平面天线设计论证单》。
           </p>
@@ -1695,13 +1609,6 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
           <p className="prose">
             回顾开篇展示的手机天线剖视结构：主板角落的印刷 IFA、陶瓷 GNSS 切角贴片、边框里的 28 GHz 毫米波 AiP、整块金属中框与底部净空区——每一毫米布局背后，均对应本章推导过的传输线尺寸、<Formula tex="\cos^2" /> 阻抗匹配、Q 值损耗条和 Chu 体积极限。
           </p>
-
-          <div className="wide" style={{ margin: '18px 0 24px' }}>
-            <S0PhoneExplode
-              mode="review"
-              onJumpToSection={(sec) => scrollToEl(`sec-${sec}`)}
-            />
-          </div>
 
           <div className="wide">
             <Ch07KnowledgeGraph

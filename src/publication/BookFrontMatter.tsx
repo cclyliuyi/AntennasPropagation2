@@ -1,24 +1,21 @@
+import {FieldAtlas} from '../components/field/FieldPlate.tsx';
 import { Suspense, lazy, useMemo, useState } from 'react';
 import { prefetchChapter } from '../utils/chapterPrefetch.ts';
 import {
   ArrowRight,
   Bookmark,
-  BookOpen,
   Check,
   ChevronDown,
   ChevronUp,
-  Moon,
   Presentation,
   Printer,
   RotateCcw,
   Search,
   SlidersHorizontal,
-  Sun,
 } from 'lucide-react';
 import {
   BOOK_CHAPTERS,
   BOOK_IMPRINT,
-  BOOK_VOLUMES,
   GB_TYPOGRAPHY_RULES,
   PHYSICAL_CONSTANTS,
   SEMANTIC_COLOR_LEGEND,
@@ -32,7 +29,10 @@ import {
 } from '../data/bookCatalog.ts';
 import { Formula } from '../components/Formula.tsx';
 import { MathProse } from '../components/RichText.tsx';
-import { BookCoverPlate } from './BookCoverPlate.tsx';
+import { PolarizationPrelude } from './PolarizationPrelude.tsx';
+import { BookOpening } from './BookOpening.tsx';
+import { ChapterEtching } from './ChapterEtching.tsx';
+import { questions } from './chapterQuestions.ts';
 import { PWAInstallButton } from '../components/PWAInstallButton.tsx';
 import {
   STUDY_TRACK_METAS,
@@ -176,7 +176,7 @@ export function BookFrontMatter({
   }, [readerState]);
 
   const hasReadBefore = readerState.visitedChapters.length > 0;
-  const resumeChapterMeta = getChapterMeta(readerState.lastChapter);
+
 
   const indexResults = useMemo(
     () => searchBookIndex(indexQuery, indexCategory),
@@ -216,338 +216,30 @@ export function BookFrontMatter({
 
   return (
     <div className="pub-shell">
-      {/* 3-Zone Editorial Publication Top Bar */}
-      <header className="pub-topbar">
-        <div className="pub-topbar-inner">
-          <a
-            href="#cover"
-            className="pub-brand"
-            onClick={(e) => {
-              e.preventDefault();
-              scrollToSection('cover');
-            }}
-          >
-            <BookOpen size={16} />
-            <span className="pub-brand-title">{BOOK_IMPRINT.title}</span>
-          </a>
-
-          <nav className="pub-nav" aria-label="全书出版物导航">
-            <a
-              href="#preface"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection('preface');
-              }}
-            >
-              前言
-            </a>
-            <a
-              href="#toc"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection('toc');
-              }}
-            >
-              全书目录
-            </a>
-            <a
-              href="#studio"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection('studio');
-              }}
-            >
-              导学与演练
-            </a>
-            <a
-              href="#appendix"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection('appendix');
-              }}
-            >
-              书后附录
-            </a>
-          </nav>
-
-          <div className="pub-topbar-actions">
-            <button
-              type="button"
-              className="ibtn sm ghost"
-              onClick={onOpenSearch}
-              title="全书快速检索（Ctrl+K）"
-              aria-label="全书快速检索"
-            >
-              <Search size={14} />
-              <span>检索</span>
-            </button>
-            <button
-              type="button"
-              className="ibtn sm ghost"
-              onClick={onToggleTheme}
-              title={theme === 'dark' ? '切换浅色纸面主题' : '切换深色阅读主题'}
-              aria-label="切换浅色或深色阅读主题"
-            >
-              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-            </button>
-            <button
-              type="button"
-              className="ibtn pri"
-              onPointerEnter={() => prefetchChapter(hasReadBefore ? readerState.lastChapter : 1)}
-              onFocus={() => prefetchChapter(hasReadBefore ? readerState.lastChapter : 1)}
-              onClick={() => onSelectChapter(hasReadBefore ? readerState.lastChapter : 1)}
-            >
-              {hasReadBefore
-                ? `继续第 ${resumeChapterMeta.id} 章`
-                : '开始阅读'}
-              <ArrowRight size={14} />
-            </button>
-          </div>
-        </div>
-      </header>
-
+      <BookOpening
+        theme={theme} onToggleTheme={onToggleTheme} onOpenSearch={onOpenSearch}
+        navigate={scrollToSection} resume={hasReadBefore ? readerState.lastChapter : null}
+        onSelectChapter={onSelectChapter}
+      />
       <MathProse>
       <main className="pub-main">
-        {/* 1. Editorial Book Cover & Title Spread */}
-        <section id="cover" className="pub-section pub-cover-section">
-          <div className="pub-cover-grid">
-            <div className="pub-cover-copy">
-              <p className="pub-kicker">
-                {BOOK_IMPRINT.series} · {BOOK_IMPRINT.edition}
-              </p>
-              <h1 className="pub-book-title">{BOOK_IMPRINT.title}</h1>
-              <p className="pub-book-english">{BOOK_IMPRINT.englishTitle}</p>
-              <p className="pub-book-subtitle">{BOOK_IMPRINT.subtitle}</p>
-
-              <p className="pub-cover-meta">
-                全两篇 <span className="num">12</span> 章正文 ·{' '}
-                <span className="num">{BOOK_IMPRINT.totalSandboxes}</span> 个交互仿真实验 ·{' '}
-                <span className="num">{BOOK_IMPRINT.totalDerivations}</span> 组分步公式推导 ·{' '}
-                <span className="num">{BOOK_IMPRINT.totalGoldenChecks}+</span> 项数值基准实时校验
-              </p>
-
-              <div className="pub-cover-ctas">
-                <button
-                  type="button"
-                  className="pub-cta-primary"
-                  onPointerEnter={() => prefetchChapter(hasReadBefore ? readerState.lastChapter : 1)}
-                  onFocus={() => prefetchChapter(hasReadBefore ? readerState.lastChapter : 1)}
-                  onClick={() => onSelectChapter(hasReadBefore ? readerState.lastChapter : 1)}
-                >
-                  {hasReadBefore
-                    ? `继续上次阅读：第 ${resumeChapterMeta.id} 章 ${resumeChapterMeta.title}`
-                    : '从第 1 章开始阅读：导论与电磁辐射'}
-                  <ArrowRight size={16} />
+        <FieldAtlas/>
+        {/* Contents */}
+        <section id="toc" className="pub-section pub-ruled-section">
+          <div className="contents-heading">
+            <h2>全书目录 <em lang="en">Contents</em></h2>
+            <div className="contents-filter" role="group" aria-label="按篇筛选目录">
+              {(['all', 'antenna', 'propagation'] as const).map((v, i) => (
+                <button key={v} type="button" aria-pressed={volumeFilter === v}
+                  onClick={() => { setVolumeFilter(v); setExpandedChapter(null); }}>
+                  {['全部', '上篇 · 天线', '下篇 · 电波传播'][i]}
                 </button>
-                <button
-                  type="button"
-                  className="pub-cta-secondary"
-                  onClick={() => scrollToSection('toc')}
-                >
-                  浏览十二章总目录
-                </button>
-              </div>
-
-              <div className="pub-volume-strip">
-                <div className="pub-volume-strip-item">
-                  <span className="pub-volume-roman">上篇 · 第 1—8 章</span>
-                  <strong>天线篇</strong>
-                  <p>辐射原理、参数度量、线天线、相控阵列、口径与微带、现代 MIMO 与测量</p>
-                </div>
-                <div className="pub-volume-strip-item">
-                  <span className="pub-volume-roman">下篇 · 第 9—12 章</span>
-                  <strong>电波传播篇</strong>
-                  <p>自由空间与近地反射绕射、对流层雨衰、电离层天波与复杂移动无线信道</p>
-                </div>
-              </div>
-            </div>
-
-            <BookCoverPlate />
-          </div>
-        </section>
-
-        {/* 2. Preface, Publication Cataloging Info & Three Book Highways */}
-        <section id="preface" className="pub-section pub-ruled-section">
-          <div className="pub-section-head">
-            <span className="pub-sec-kicker">FRONT MATTER · 出版前言与编目说明</span>
-            <h2>写给读者：一本能直接动手验证公式的数字教材</h2>
-          </div>
-
-          <div className="pub-preface-grid">
-            <div className="pub-preface-prose">
-              <p className="pub-dropcap">
-                传统的《天线与电波传播》课程常存在理论与现象脱节的问题：一端是密集的矢量微积分与复变函数推导，另一端则是仅在暗室测试和链路计算中才能观察到的真实电磁现象。本数字教材将全书十二章整合为一套可实时计算的交互式教学系统——每一条曲线、每一幅场图与每一项读数均由双精度物理计算引擎实时求解，而非静态示意图。
-              </p>
-              <p>
-                阅读本书时，建议遵循“观察现象—定性预测—公式推导—误差分析”的学习顺序。上篇八章沿着“单个加速电荷 → 基本振子 → 参数度量体系 → 线天线 → 相控阵干涉 → 连续口径傅里叶变换 → 微带贴片天线 → MIMO 与工程测量”递进展开；下篇四章将电磁波置于真实地球环境中，依次分析近地地形、对流层降雨、高空电离层和城市多径信道，最终在第 12 章汇总为端到端无线系统综合设计实验。
-              </p>
-
-              <div className="pub-guide-list">
-                <div>
-                  <strong>交互仿真实验（S0–S10）</strong>
-                  <span>调节参数滑块或直接拖动图面游标，方向图、极化椭圆与射线轨迹按双精度物理方程同步重算。</span>
-                </div>
-                <div>
-                  <strong>分步公式推导（D1–D10）</strong>
-                  <span>公式中的几何、相位、幅度与辐射功率等物理量采用全书统一色彩标识，并明确标注各步近似的适用条件与误差范围。</span>
-                </div>
-                <div>
-                  <strong>随堂自测与综合设计实验</strong>
-                  <span>各节配备概念自测与工程设计练习，学习进度自动保存于本地浏览器，并汇总至文末学习档案。</span>
-                </div>
-              </div>
-            </div>
-
-            <aside className="pub-imprint-box" aria-label="图书在版编目信息">
-              <h3>数字出版编目（CIP 风格说明）</h3>
-              <dl className="pub-dl">
-                <div>
-                  <dt>书名</dt>
-                  <dd>《天线与电波传播》（交互式数字教材）</dd>
-                </div>
-                <div>
-                  <dt>卷册结构</dt>
-                  <dd>全两篇 · 共 {BOOK_IMPRINT.totalChapters} 章 · {BOOK_IMPRINT.totalSections} 小节</dd>
-                </div>
-                <div>
-                  <dt>时谐约定</dt>
-                  <dd>
-                    <Formula tex="\mathrm{e}^{+\mathrm{j}\omega t},\ \mathrm{e}^{-\mathrm{j}kr}/r" />（全书 12 章统一）
-                  </dd>
-                </div>
-                <div>
-                  <dt>排版规范</dt>
-                  <dd>GB/T 3101 &amp; GB/T 3102.11 量符号正斜体</dd>
-                </div>
-                <div>
-                  <dt>常数基准</dt>
-                  <dd>CODATA 精确值（<Formula tex="\eta_0 = 376.7303\ \Omega" />）</dd>
-                </div>
-                <div>
-                  <dt>参考学时</dt>
-                  <dd>
-                    {trackSummary.totalHours > 0 ? (
-                      <>
-                        当前选定 <span className="num">{trackSummary.totalHours}</span> 学时（{activeTrackMeta.label}）· 适配 48 / 64 学时
-                      </>
-                    ) : (
-                      <>当前选定：{activeTrackMeta.label}（{activeTrackMeta.targetHours} · 适配 48 / 64 学时）</>
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>快捷键</dt>
-                  <dd>任意章节按 <kbd className="num">Ctrl+K</kbd> 唤起全书检索</dd>
-                </div>
-              </dl>
-            </aside>
-          </div>
-
-          {/* Three Cross-Chapter Book Highways */}
-          <div className="pub-highways">
-            <div className="pub-subhead">
-              <h3>贯穿全书十二章的三条核心知识主线</h3>
-              <span>同一套数学与物理方法在不同章节反复衔接呼应，点击章号可直接进入对应章节</span>
-            </div>
-            <div className="pub-highway-grid">
-              {THREE_BOOK_HIGHWAYS.map((hw) => (
-                <article key={hw.id} className="pub-highway-item">
-                  <div
-                    className="pub-highway-bar"
-                    style={{ background: `var(${hw.accentVar})` }}
-                  />
-                  <h4>{hw.title}</h4>
-                  <p>{hw.summary}</p>
-                  <div className="pub-highway-chs">
-                    {hw.chapters.map((chId) => (
-                      <button
-                        key={chId}
-                        type="button"
-                        className="pub-highway-ch-link"
-                        onClick={() => onSelectChapter(chId)}
-                      >
-                        第 {chId} 章
-                      </button>
-                    ))}
-                  </div>
-                </article>
               ))}
             </div>
-          </div>
-        </section>
-
-        {/* 2.5 Whole-Book Cross-Course Methodology Atlas (T1-T8) */}
-        <Suspense fallback={<SectionChunkFallback id="methodology" label="跨课程方法论总谱" />}>
-          <BookMethodologyAtlas onSelectChapter={onSelectChapter} />
-        </Suspense>
-
-        {/* 3. Master 2-Volume, 12-Chapter Table of Contents */}
-        <section id="toc" className="pub-section pub-ruled-section">
-          <div className="pub-toc-header">
-            <div>
-              <span className="pub-sec-kicker">CONTENTS · 两篇十二章总目录</span>
-              <h2>全书目录</h2>
-            </div>
-            <div className="pub-toc-controls">
-              <div className="pub-seg" role="tablist" aria-label="按篇幅筛选目录">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={volumeFilter === 'all'}
-                  className={volumeFilter === 'all' ? 'on' : ''}
-                  onClick={() => setVolumeFilter('all')}
-                >
-                  全书 12 章
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={volumeFilter === 'antenna'}
-                  className={volumeFilter === 'antenna' ? 'on' : ''}
-                  onClick={() => setVolumeFilter('antenna')}
-                >
-                  上篇 · 天线篇
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={volumeFilter === 'propagation'}
-                  className={volumeFilter === 'propagation' ? 'on' : ''}
-                  onClick={() => setVolumeFilter('propagation')}
-                >
-                  下篇 · 传播篇
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Quiet single-line study profile strip; expands detailed track/depth controls on demand */}
-          <div className="pub-toc-config-bar" data-testid="depth-mode-bar">
-            <div className="pub-toc-config-summary">
-              <span>
-                当前模式：<strong>{activeDepthMeta.label}</strong>
-              </span>
-              <span className="pub-track-sep" aria-hidden="true">·</span>
-              <span>
-                学时方案：<strong>{activeTrackMeta.shortLabel}</strong>
-                {trackSummary.totalHours > 0 ? `（${trackSummary.totalHours} 学时）` : ''}
-              </span>
-              {presenterMode && (
-                <>
-                  <span className="pub-track-sep" aria-hidden="true">·</span>
-                  <span className="c-beam">大屏演示模式已开启</span>
-                </>
-              )}
-            </div>
-            <button
-              type="button"
-              className={`ibtn sm ghost pub-toc-config-btn${tocConfigOpen ? ' on' : ''}`}
-              onClick={() => setTocConfigOpen((v) => !v)}
-              aria-expanded={tocConfigOpen}
-            >
-              <SlidersHorizontal size={13} />
-              <span>{tocConfigOpen ? '收起教学配置' : '教学与学时配置'}</span>
-              {tocConfigOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+            <button type="button" className="contents-settings" data-testid="depth-mode-bar"
+              title={`${activeDepthMeta.label} · ${activeTrackMeta.shortLabel}`}
+              aria-expanded={tocConfigOpen} aria-label="教学与学时配置" onClick={() => setTocConfigOpen(!tocConfigOpen)}>
+              <SlidersHorizontal size={16}/><span>{presenterMode ? '演示中' : '阅读设置'}</span>
             </button>
           </div>
 
@@ -615,186 +307,200 @@ export function BookFrontMatter({
             </div>
           )}
 
-          {BOOK_VOLUMES.filter(
-            (v) => volumeFilter === 'all' || volumeFilter === v.id,
-          ).map((vol) => {
-            const chapters = BOOK_CHAPTERS.filter((c) => c.volume === vol.id);
-            return (
-              <div key={vol.id} className="pub-vol-block">
-                <div className="pub-vol-head">
-                  <div className="pub-vol-title-row">
-                    <span className="pub-vol-roman">{vol.roman}</span>
-                    <h3>{vol.title}</h3>
-                    <span className="pub-vol-range">{vol.rangeLabel}</span>
+          <ol className="contents-grid">
+            {BOOK_CHAPTERS.filter(ch => volumeFilter === 'all' || ch.volume === volumeFilter).map(ch => {
+              const st = chapterStats.get(ch.id);
+              const isExpanded = expandedChapter === ch.id;
+              const isLast = hasReadBefore && readerState.lastChapter === ch.id;
+              const hours = getChapterTrackHours(ch.id, studyTrack);
+              return (
+                <li key={ch.id} className="contents-entry" data-long-title={ch.title.length >= 10}>
+                  <button type="button" className="contents-open"
+                    onPointerEnter={() => prefetchChapter(ch.id)}
+                    onFocus={() => prefetchChapter(ch.id)}
+                    onClick={() => onSelectChapter(ch.id)}>
+                    <span className="contents-number">第 {ch.numStr} 章</span>
+                    <ChapterEtching id={ch.id}/>
+                    <strong>{ch.title}</strong>
+                    <span className="contents-question">{questions[ch.id][0]}</span>
+                  </button>
+                  <div className="contents-actions">
+                    <button type="button" onClick={() => setExpandedChapter(isExpanded ? null : ch.id)}
+                      aria-expanded={isExpanded} aria-label={`第 ${ch.id} 章小节目录`}>
+                      {ch.sections.length} 节 {isExpanded ? <ChevronUp size={14}/> : <ChevronDown size={14}/>}
+                    </button>
+                    <span>{ch.sandboxCount} 个实验</span>
+                    <span className="contents-progress">{st?.completed ? '已读完' : isLast ? '上次阅读' : st?.visited ? '已翻阅' : ''}</span>
+                    <button type="button" onClick={() => onToggleBookmark(ch.id)}
+                      aria-pressed={st?.bookmarked} aria-label={`${st?.bookmarked ? '取消收藏' : '收藏'}第 ${ch.id} 章`}>
+                      <Bookmark size={16} fill={st?.bookmarked ? 'currentColor' : 'none'}/>
+                    </button>
                   </div>
-                  <p className="pub-vol-desc">{vol.description}</p>
-                </div>
-
-                <ol className="pub-toc-list">
-                  {chapters.map((ch) => {
-                    const st = chapterStats.get(ch.id);
-                    const isExpanded = expandedChapter === ch.id;
-                    const isLast =
-                      hasReadBefore && readerState.lastChapter === ch.id;
-                    const statusParts: string[] = [];
-                    if (st?.completed) statusParts.push('已读完');
-                    else if (isLast) statusParts.push('上次阅读');
-                    else if (st?.visited) statusParts.push('已翻阅');
-                    else statusParts.push('未开始');
-                    if (st && st.mcDoneCount > 0) {
-                      statusParts.push(`自测 ${st.mcDoneCount} 题`);
-                    }
-                    if (st && st.gatesDoneCount > 0) {
-                      statusParts.push(`达标 ${st.gatesDoneCount} 项`);
-                    }
-
-                    return (
-                      <li
-                        key={ch.id}
-                        className={`pub-toc-item ${isLast ? 'is-last' : ''}`}
-                      >
-                        <div className="pub-toc-row">
-                          <div className="pub-toc-num num">{ch.numStr}</div>
-
-                          <div className="pub-toc-body">
-                            <div className="pub-toc-title-line">
+                  {isExpanded && (
+                    <div className="pub-toc-outline">
+                      <p>{ch.polarisQuestion}</p>
+                      <div className="pub-toc-outline-head">
+                        <span>{hours > 0 ? `建议 ${hours} 学时` : '工程专题速查'} · {ch.derivationCount} 组推导 · 约 {ch.readMinutes} 分钟</span>
+                        <span>自测 {st?.mcDoneCount} 题 · 达标 {st?.gatesDoneCount} 项</span>
+                      </div>
+                      <ul className="pub-toc-sec-grid">
+                        {ch.sections.map((sec) => {
+                          const tier = getSectionTier(ch.id, sec.num, studyTrack);
+                          const tierInfo = formatSectionTierGlyph(tier);
+                          const pTier = classifySectionPedagogyTier(ch.id, sec.num);
+                          const pMeta = PEDAGOGY_TIER_METAS[pTier];
+                          const isEmph = isSectionEmphasizedForDepth(pTier, depthMode);
+                          return (
+                            <li key={sec.num}>
                               <button
                                 type="button"
-                                className="pub-toc-title-btn"
-                                onPointerEnter={() => prefetchChapter(ch.id)}
-                                onFocus={() => prefetchChapter(ch.id)}
-                                onClick={() => onSelectChapter(ch.id)}
+                                className={`pub-toc-sec-link is-tier-${tier}${isEmph ? ' is-depth-focus' : ''}`}
+                                onClick={() => onSelectChapter(ch.id, sec.num)}
+                                title={`${sec.num} ${sec.title}（${pMeta.label} · ${activeTrackMeta.shortLabel}：${tierInfo.label}）`}
                               >
-                                <span className="pub-toc-ch-name">
-                                  第 {ch.id} 章 · {ch.title}
+                                <span
+                                  className={`pub-sec-tier-glyph is-${tier}`}
+                                  aria-label={tierInfo.label}
+                                >
+                                  {tierInfo.glyph}
                                 </span>
-                                <span className="pub-toc-ch-sub">
-                                  {ch.subtitle}
+                                <span className="num">{sec.num}</span>
+                                <span className="pub-toc-sec-title">{sec.title}</span>
+                                <span className={`pub-ptier-text is-${pTier}`}>
+                                  {pMeta.glyph} {pMeta.shortLabel}
                                 </span>
                               </button>
-                            </div>
-
-                            <p className="pub-toc-polaris">{ch.polarisQuestion}</p>
-
-                            <div className="pub-toc-meta">
-                              <span className="pub-toc-hours num">
-                                {(() => {
-                                  const hrs = getChapterTrackHours(ch.id, studyTrack);
-                                  return hrs > 0 ? `建议 ${hrs} 学时` : '工程专题速查';
-                                })()}
-                              </span>
-                              <span className="pub-toc-meta-sep">·</span>
-                              <span>
-                                {ch.sectionCount} 节 · {ch.sandboxCount} 仿真 ·{' '}
-                                {ch.derivationCount} 推导 · 约 {ch.readMinutes} 分钟
-                              </span>
-                              <span className="pub-toc-meta-sep">·</span>
-                              <span
-                                className={
-                                  st?.completed
-                                    ? 'c-ok'
-                                    : isLast
-                                      ? 'c-beam'
-                                      : ''
-                                }
-                              >
-                                {statusParts.join(' · ')}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="pub-toc-actions">
-                            <button
-                              type="button"
-                              className="ibtn sm ghost"
-                              onClick={() => onToggleBookmark(ch.id)}
-                              aria-label={
-                                st?.bookmarked
-                                  ? `取消收藏第 ${ch.id} 章`
-                                  : `收藏第 ${ch.id} 章`
-                              }
-                              title={st?.bookmarked ? '已收藏' : '收藏本章'}
-                            >
-                              <Bookmark
-                                size={14}
-                                fill={st?.bookmarked ? 'currentColor' : 'none'}
-                              />
-                            </button>
-                            <button
-                              type="button"
-                              className="ibtn sm ghost"
-                              onClick={() =>
-                                setExpandedChapter(isExpanded ? null : ch.id)
-                              }
-                              aria-expanded={isExpanded}
-                            >
-                              小节
-                              {isExpanded ? (
-                                <ChevronUp size={13} />
-                              ) : (
-                                <ChevronDown size={13} />
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              className="ibtn sm"
-                              onPointerEnter={() => prefetchChapter(ch.id)}
-                              onFocus={() => prefetchChapter(ch.id)}
-                              onClick={() => onSelectChapter(ch.id)}
-                            >
-                              阅读本章
-                              <ArrowRight size={13} />
-                            </button>
-                          </div>
-                        </div>
-
-                        {isExpanded && (
-                          <div className="pub-toc-outline">
-                            <div className="pub-toc-outline-head">
-                              <span>本章小节目录（共 {ch.sections.length} 节）</span>
-                              <span>叙事形态：{ch.narrativeType}</span>
-                            </div>
-                            <ul className="pub-toc-sec-grid">
-                              {ch.sections.map((sec) => {
-                                const tier = getSectionTier(ch.id, sec.num, studyTrack);
-                                const tierInfo = formatSectionTierGlyph(tier);
-                                const pTier = classifySectionPedagogyTier(ch.id, sec.num);
-                                const pMeta = PEDAGOGY_TIER_METAS[pTier];
-                                const isEmph = isSectionEmphasizedForDepth(pTier, depthMode);
-                                return (
-                                  <li key={sec.num}>
-                                    <button
-                                      type="button"
-                                      className={`pub-toc-sec-link is-tier-${tier}${isEmph ? ' is-depth-focus' : ''}`}
-                                      onClick={() => onSelectChapter(ch.id, sec.num)}
-                                      title={`${sec.num} ${sec.title}（${pMeta.label} · ${activeTrackMeta.shortLabel}：${tierInfo.label}）`}
-                                    >
-                                      <span
-                                        className={`pub-sec-tier-glyph is-${tier}`}
-                                        aria-label={tierInfo.label}
-                                      >
-                                        {tierInfo.glyph}
-                                      </span>
-                                      <span className="num">{sec.num}</span>
-                                      <span className="pub-toc-sec-title">{sec.title}</span>
-                                      <span className={`pub-ptier-text is-${pTier}`}>
-                                        {pMeta.glyph} {pMeta.shortLabel}
-                                      </span>
-                                    </button>
-                                  </li>
-                                );
-                              })}
-                            </ul>
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-            );
-          })}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
         </section>
+
+        {/* Preface and reading conventions */}
+        <section id="preface" className="pub-section pub-ruled-section">
+          <div className="pub-section-head">
+            <span className="pub-sec-kicker">PREFACE　/　写给读者</span>
+            <h2>我们凭什么说，看不见的场存在？</h2>
+          </div>
+          <div className="pub-preface-grid">
+            <div className="pub-preface-prose">
+              <p>
+                把收音机的拉杆天线慢慢转过一个角度。刚才还清晰的人声，忽然淹没在沙沙声里。房间没有变，电台也没有停播。变的只是你手里那根金属杆的方向。
+              </p>
+              <p>
+                你听到的是声音，仪器读到的是电压，课本上画的却是一片铺满空间的矢量。我们怎样从一个端口的读数，推断出整个空间里发生了什么？又有哪些不同的场，会给出同一个读数？
+              </p>
+              <p>
+                读到极化时，先猜一猜，把接收天线转过九十度，信号会不会消失？再分别考虑一束线极化平面波和有墙面反射的房间。每当一幅图让你觉得“看懂了”，请再问一句，换掉哪个条件，眼前的结论就会改变？
+              </p>
+
+              <div className="pub-guide-list">
+                <div>
+                  <strong>先做预测</strong>
+                  <span>动手之前，先在纸上画出你预想的曲线，标出它的峰值和零点。</span>
+                </div>
+                <div>
+                  <strong>再做实验</strong>
+                  <span>一次只改变一个参数。对照实验读数，找出与你的预测相差最大的一处。</span>
+                </div>
+                <div>
+                  <strong>回到推导</strong>
+                  <span>逐步检查推导中的假设，试着解释偏差。换一个边界条件，重新预测。</span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <PolarizationPrelude onExplore={() => onSelectChapter(3, '3.3')} />
+              <details className="pub-imprint-box">
+              <summary>阅读约定与参考学时</summary>
+              <dl className="pub-dl">
+                <div>
+                  <dt>书名</dt>
+                  <dd>《天线与电波传播》（交互式数字教材）</dd>
+                </div>
+                <div>
+                  <dt>卷册结构</dt>
+                  <dd>全两篇 · 共 {BOOK_IMPRINT.totalChapters} 章 · {BOOK_IMPRINT.totalSections} 小节</dd>
+                </div>
+                <div>
+                  <dt>时谐约定</dt>
+                  <dd>
+                    <Formula tex="\mathrm{e}^{+\mathrm{j}\omega t},\ \mathrm{e}^{-\mathrm{j}kr}/r" />（全书 12 章统一）
+                  </dd>
+                </div>
+                <div>
+                  <dt>排版规范</dt>
+                  <dd>GB/T 3101 &amp; GB/T 3102.11 量符号正斜体</dd>
+                </div>
+                <div>
+                  <dt>常数基准</dt>
+                  <dd>自由空间波阻抗（<Formula tex="\eta_0 \approx 376.73\ \Omega" />）</dd>
+                </div>
+                <div>
+                  <dt>参考学时</dt>
+                  <dd>
+                    {trackSummary.totalHours > 0 ? (
+                      <>
+                        当前选定 <span className="num">{trackSummary.totalHours}</span> 学时（{activeTrackMeta.label}）· 适配 48 / 64 学时
+                      </>
+                    ) : (
+                      <>当前选定：{activeTrackMeta.label}（{activeTrackMeta.targetHours} · 适配 48 / 64 学时）</>
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>快捷键</dt>
+                  <dd>任意章节按 <kbd className="num">Ctrl+K</kbd> 唤起全书检索</dd>
+                </div>
+              </dl>
+            </details>
+            </div>
+          </div>
+
+          {/* Three Cross-Chapter Book Highways */}
+          <div className="pub-highways">
+            <div className="pub-subhead">
+              <h3>贯穿全书十二章的三条核心知识主线</h3>
+              <span>同一套数学与物理方法在不同章节反复衔接呼应，点击章号可直接进入对应章节</span>
+            </div>
+            <div className="pub-highway-grid">
+              {THREE_BOOK_HIGHWAYS.map((hw) => (
+                <article key={hw.id} className="pub-highway-item">
+                  <div
+                    className="pub-highway-bar"
+                    style={{ background: `var(${hw.accentVar})` }}
+                  />
+                  <h4>{hw.title}</h4>
+                  <p>{hw.summary}</p>
+                  <div className="pub-highway-chs">
+                    {hw.chapters.map((chId) => (
+                      <button
+                        key={chId}
+                        type="button"
+                        className="pub-highway-ch-link"
+                        onClick={() => onSelectChapter(chId)}
+                      >
+                        第 {chId} 章
+                      </button>
+                    ))}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 2.5 Whole-Book Cross-Course Methodology Atlas (T1-T8) */}
+        <Suspense fallback={<SectionChunkFallback id="methodology" label="跨课程方法论总谱" />}>
+          <BookMethodologyAtlas onSelectChapter={onSelectChapter} />
+        </Suspense>
 
         {/* 3.5 Whole-Book Hardware Specimen & Scenario Atlas (12 Families · 24 Plates) */}
         <Suspense fallback={<SectionChunkFallback id="antenna-atlas" label="全书天线与传播图谱" />}>
@@ -805,7 +511,7 @@ export function BookFrontMatter({
         <section id="studio" className="pub-section pub-ruled-section">
           <div className="pub-section-head">
             <span className="pub-sec-kicker">STUDY & PRACTICE STUDIO · 跨章导学与综合演练工坊</span>
-            <h2>按需切换学习工具，一次专注一件事</h2>
+            <h2>导学与演练</h2>
           </div>
 
           <div className="pub-studio-tabs" role="tablist" aria-label="选择综合演练与导学模块">
@@ -868,7 +574,7 @@ export function BookFrontMatter({
         <section id="index" className="pub-section pub-ruled-section">
           <div className="pub-section-head">
             <span className="pub-sec-kicker">INDEX · 全书核心概念、公式与仿真总索引</span>
-            <h2>按术语、公式或仿真实验直达全书任意章节</h2>
+            <h2>概念、公式与实验索引</h2>
           </div>
 
           <div className="pub-index-controls">
@@ -946,7 +652,7 @@ export function BookFrontMatter({
         <section id="appendix" className="pub-section pub-ruled-section">
           <div className="pub-section-head">
             <span className="pub-sec-kicker">APPENDIX A–F · 书后附录、参考文献、术语表与教师授课指南</span>
-            <h2>物理常数、规范标准、参考文献、术语总表与教师指南</h2>
+            <h2>附录与教师指南</h2>
           </div>
 
           <div className="pub-appendix-grid">
@@ -1213,7 +919,7 @@ export function BookFrontMatter({
             <strong>《{BOOK_IMPRINT.title}》 · 交互式数字教材完整出版物</strong>
             <p>
               上篇 天线篇（第 1—8 章）· 下篇 电波传播篇（第 9—12 章）·
-              全书共 12 章，所有曲线与数值均由客户端双精度计算引擎实时生成。
+              全书共 12 章。封面与章节题图为艺术插画，实验读数请参照各节模型与适用条件。
             </p>
           </div>
           <div className="pub-colophon-meta">

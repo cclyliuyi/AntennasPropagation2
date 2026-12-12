@@ -1,3 +1,5 @@
+import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
+import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
 import { AntennaShowcasePlate } from '../components/AntennaShowcasePlate.tsx';
 import { memo, startTransition, useCallback, useEffect, useMemo, useState } from 'react';
@@ -69,7 +71,6 @@ import {
   subscribeLinkBudget,
   type GlobalLinkBudgetState,
 } from '../utils/globalLinkBudgetBus.ts';
-import { S0AtmoHero as RawS0AtmoHero } from '../components/ch10/S0AtmoHero';
 import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
 import {
   S1RefractionDuct as RawS1RefractionDuct,
@@ -94,7 +95,6 @@ import { LabExportToolbar } from '../components/LabExportToolbar.tsx';
 import { Ch10KnowledgeGraph as RawCh10KnowledgeGraph } from '../components/ch10/Ch10KnowledgeGraph';
 import { MathProse } from '../components/RichText.tsx';
 
-const S0AtmoHero = memo(RawS0AtmoHero);
 const S1RefractionDuct = memo(RawS1RefractionDuct);
 const S2GasSpectrum = memo(RawS2GasSpectrum);
 const S3RainAttenuation = memo(RawS3RainAttenuation);
@@ -568,9 +568,9 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
           ))}
         </nav>
 
-        <div className="capsule" title="交互预测与随堂自测完成进度">
+        <div className="capsule" title="迁移练习与随堂自测完成进度">
           <b>进度</b>
-          预测 {progress.passedGates.length}/3 · 自测 {progress.completedChecks.length}/{CH10_MICROCHECKS.length}
+          练习 {progress.passedGates.length}/3 · 自测 {progress.completedChecks.length}/{CH10_MICROCHECKS.length}
         </div>
 
         <button
@@ -635,32 +635,8 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
       {/* ---------- Hero & §10.0 Opening ---------- */}
       <section className="hero-ch01" id="s10-0">
         <div className="hero-ch01-inner">
-          <div className="eb">
-            <span>第 10 章 · 传播篇</span>
-            <span>·</span>
-            <span>约 45 分钟交互实验 + 综合设计实验</span>
-            <span>·</span>
-            <span>ITU-R P.676 / P.838 / P.618 / P.840 实时计算引擎</span>
-          </div>
-          <h1>
-            大气、对流层与星地传播：
-            <br />
-            穿越云雨的旅程
-          </h1>
-          <p className="subtitle-serif" style={{ marginBottom: 14 }}>
-            第 9 章把空气当成了透明的。<b>它不是。</b>
-          </p>
-          <p className="lead" style={{ maxWidth: 820, margin: '0 0 20px', color: 'var(--c-ink2)', fontSize: 17, lineHeight: '30px' }}>
-            本章进一步引入对流层大气介质效应：分析大气折射与波导弯曲、22 GHz 与 60 GHz 处的气体分子吸收峰，以及降雨同时引起的信号衰减与接收系统噪声温升。
-            我们将点亮全书链路预算瀑布图的第二个灰色槽位——<strong>「大气与雨」</strong>，并第一次让整张瀑布图随低轨卫星过顶实时起伏。
-          </p>
-
-          {/* S0 Full-Bleed Live Hero Scene */}
-          <ChapterHeroStage
-            stageId="ch10"
-            legacyLabel="2D 大气链路图"
-            legacyView={<S0AtmoHero initialFreqGhz={12} showFreqSwitch onOpenProvenance={() => setProvenanceOpen(true)} />}
-          />
+          <ChapterOpening chapter={10} />
+          <ChapterHeroStage stageId="ch10" />
 
           {/* Cross-chapter Link Budget Slot Progress Strip */}
           <div
@@ -768,17 +744,9 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
        * §10.1 对流层折射指数与射线弯曲
        * ======================================================================== */}
       <section className="sec" id="s10-1">
+        <InquiryLesson id="10.1" />
+
         <div className="col">
-          <div className="eyebrow">
-            <span className="num">10.1</span>
-            <span className="ln" data-l="refract">折射主线</span>
-            <span className="fwd-tag">↩ 9.2 k_e = 4/3 的出处</span>
-          </div>
-          <h2>对流层折射指数与射线弯曲：正常折射、超折射与大气波导</h2>
-          <p className="ask">
-            <b>核心问题</b>
-            空气为什么让射线拐弯？拐到什么程度会把电磁波“困”在海面上方贴地飞行几百千米？
-          </p>
 
           <div className="hasnote">
             <p>
@@ -868,17 +836,9 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
        * §10.2 大气气体吸收谱
        * ======================================================================== */}
       <section className="sec" id="s10-2">
+        <InquiryLesson id="10.2" />
+
         <div className="col">
-          <div className="eyebrow">
-            <span className="num">10.2</span>
-            <span className="ln" data-l="absorb">吸收主线</span>
-            <span className="fwd-tag">ITU-R P.676-13 实时计算</span>
-          </div>
-          <h2>大气气体吸收谱：22 GHz 水汽峰与 60 GHz 氧气峰的物理成因</h2>
-          <p className="ask">
-            <b>核心问题</b>
-            万里无云的晴空也会吸收微波吗？为什么偏偏在 22、60、118.75、183 GHz 处拱起一座座吸收高峰？
-          </p>
 
           <p>
             大气复折射率同时包含实部与虚部：实部决定电磁波的相速与射线弯曲，虚部则对应分子谐振吸收并将电磁能量不可逆地转化为热能。当入射波频率与大气极性分子的量子转动或自旋能级跃迁频率一致时，便会出现剧烈的选择性吸收峰。在海平面标准大气（1013.25 hPa、15 ℃、<Formula tex="\rho = 7.5\ \mathrm{g/m^3}" />）下，ITU-R P.676-13 逐线模型实时算得：<Formula tex="22.235\ \mathrm{GHz}" /> 水汽弱峰比衰减为 <strong className="num">{liveProse.g22.total.toFixed(3)} dB/km</strong>，而 <Formula tex="60\ \mathrm{GHz}" /> 氧气吸收带高达 <strong className="num">{liveProse.g60.total.toFixed(2)} dB/km</strong>——每传输 <Formula tex="2\ \mathrm{km}" />，信号功率便衰减为原来的约 <strong className="num">{liveProse.g60TwoKmFactor.toLocaleString()}</strong> 分之一；相比之下，<Formula tex="35\ \mathrm{GHz}" /> 与 <Formula tex="94\ \mathrm{GHz}" /> 大气窗口中的晴空气体比衰减分别仅为 <strong className="num">{liveProse.g35.total.toFixed(3)}</strong> 与 <strong className="num">{liveProse.g94.total.toFixed(3)} dB/km</strong>。
@@ -982,17 +942,9 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
        * §10.3 雨衰、雾雪散射与去极化
        * ======================================================================== */}
       <section className="sec" id="s10-3">
+        <InquiryLesson id="10.3" />
+
         <div className="col">
-          <div className="eyebrow">
-            <span className="num">10.3</span>
-            <span className="ln" data-l="absorb">吸收主线</span>
-            <span className="fwd-tag">ITU-R P.838-3 + P.618 + P.840</span>
-          </div>
-          <h2>雨衰、雾雪散射与交叉极化去极化（XPD）</h2>
-          <p className="ask">
-            <b>核心问题</b>
-            在 10 GHz 以上，一场暴雨到底拿走多少 dB？为什么不能直接拿雨衰率乘路径长度？雨除了削弱信号，还会干什么坏事？
-          </p>
 
           <p>
             气体吸收是稳定可预期的“过路费”；雨不一样——它偶尔才来，来了就可能让链路彻底中断。
@@ -1139,17 +1091,9 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
        * §10.4 卫星通信链路综合
        * ======================================================================== */}
       <section className="sec" id="s10-4">
+        <InquiryLesson id="10.4" />
+
         <div className="col">
-          <div className="eyebrow">
-            <span className="num">10.4</span>
-            <span className="ln" data-l="satlink">星地主线</span>
-            <span className="fwd-tag">↩ 3.6 链路预算 · ↩ 5.5 扫描损失</span>
-          </div>
-          <h2>卫星通信链路综合：LEO 动态仰角、多普勒频移、雨衰余量与可用度</h2>
-          <p className="ask">
-            <b>核心问题</b>
-            当卫星以每秒 7.6 km 飞过头顶、天气又在随机变化时，一张动态链路预算怎么算？“留多少 dB 余量”和“一年断多少分钟”如何换算？
-          </p>
 
           <p>
             地球静止卫星（GEO）挂在 35 786 km 高空相对地面一动不动，链路预算是一张静态的表；
@@ -1166,16 +1110,21 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
         </div>
 
         <div className="wide">
-          <S5LeoPassBudget
-            externalPreset={s5Preset}
-            onOpenProvenance={() => setProvenanceOpen(true)}
-          />
+          <div id="leo-pass" className="section-anchor">
+            <InquiryLesson id="10.5" />
+            <S5LeoPassBudget
+              externalPreset={s5Preset}
+              onOpenProvenance={() => setProvenanceOpen(true)}
+            />
+          </div>
         </div>
 
         <div className="col">
           <WhatIfStrip items={[CH10_WHATIFS[4], CH10_WHATIFS[5]]} onApply={dispatchSandboxPreset} />
 
-          <h3>从衰减值到链路可用度：含雨致噪声温升的余量设计</h3>
+          </div>
+          <div id="rain-noise" className="wide section-anchor"><InquiryLesson id="10.6" /></div>
+          <div className="col">
           <p>
             雨衰是随机变量。“留多少雨衰余量”本质上是在回答一个工程契约问题：<strong>你能接受一年里中断多少分钟？</strong>
             下表为 GEO Ku 12 GHz 下行（仰角 40°、R₀.₀₁ = 50 mm/h 示意预设、T_晴 = 120 K）的实时计算结果：
@@ -1303,16 +1252,9 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
        * §10.W 综合设计实验：给链路买一份“天气保险”
        * ======================================================================== */}
       <section className="sec" id="s10-w">
+        <InquiryLesson id="10.7" />
+
         <div className="col">
-          <div className="eyebrow">
-            <span className="num">10.W</span>
-            <span className="ln" data-l="satlink">综合设计实验</span>
-          </div>
-          <h2>综合设计实验：给链路买一份“天气保险”</h2>
-          <p className="ask">
-            <b>工程综合</b>
-            把 10.1–10.4 的全部工具整合进 6 节点结构化决策画布，完成 W1–W3 工程权衡与 C1–C4 实时自动判分练习，并生成《链路可用度设计书》。
-          </p>
         </div>
 
         <div className="wide">
@@ -1394,12 +1336,11 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
           </div>
           <h2>本章回顾：穿越云雨之后，看懂每一张频谱与可用度曲线</h2>
           <p>
-            回到开篇 S0 的同一幅画面——现在切换 <strong>12 / 20 / 30 GHz</strong>，对比晴空气体、云层与阵雨三段衰减如何随频率剧烈重排：
+            比较 12、20 和 30 GHz 的衰减，将气体吸收、雨衰和天空噪声分别记入预算。
           </p>
         </div>
 
         <div className="wide" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-          <S0AtmoHero initialFreqGhz={20} showFreqSwitch compact onOpenProvenance={() => setProvenanceOpen(true)} />
 
           {/* Reclaimed Three-Question Answers */}
           <div className="q3" style={{ margin: 0 }}>

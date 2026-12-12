@@ -1,9 +1,15 @@
+import fieldStyles from '../styles/field.css?raw';
+import { findSectionElement } from '../utils/sectionAnchorResolver.ts';
+import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
+import { ChapterOpening } from '../publication/ChapterOpening.tsx';
+import readingStyles from '../styles/inquiry.css?raw';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import katex from 'katex';
 import { Bookmark, Moon, Sun } from 'lucide-react';
 import type { ActiveChapter } from '../data/bookCatalog.ts';
 import { ALL_CHAPTER_REVIEW_BUNDLES } from '../data/unifiedBookReviewData.ts';
+import { questions } from '../publication/chapterQuestions.ts';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
 import { usePublication } from '../publication/PublicationContext.tsx';
 import { RichText } from '../components/RichText.tsx';
@@ -854,7 +860,7 @@ export function Chapter05({
   onAnchorHandled,
 }: Chapter05Props) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
-  const iframeReadyRef = useRef(false);
+
   const observerRef = useRef<MutationObserver | null>(null);
   const rafRef = useRef<number | null>(null);
   const {
@@ -974,51 +980,28 @@ export function Chapter05({
     return () => window.removeEventListener('message', onMessage);
   }, [onReturnToBook, onSelectChapter, onOpenSearch]);
 
-  const dispatchCh05SectionJump = useCallback(
-    (section: string) => {
-      const win = iframeRef.current?.contentWindow;
-      const doc = iframeRef.current?.contentDocument;
-      if (win) {
-        win.postMessage({ type: 'em-scroll-section', section }, getSafePostMessageOrigin());
-      } else if (doc) {
-        const clean = section.replace(/^§\s*/, '').split(/[\s–—\-/,]+/)[0] ?? '';
-        const targetId = clean.startsWith('s') ? clean : `s${clean.replace('.', '-')}`;
-        const el =
-          doc.getElementById(targetId) ??
-          doc.querySelector<HTMLElement>(`section[data-n="${clean}"]`);
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    },
-    [],
-  );
-
-  // If iframe is already loaded and a new pendingSection arrives (e.g. Ctrl+K jump within Ch05)
-  useEffect(() => {
-    if (!pendingSection || !iframeReadyRef.current) return;
-    const t = window.setTimeout(() => {
-      dispatchCh05SectionJump(pendingSection);
-      onAnchorHandled?.();
-    }, 40);
-    return () => window.clearTimeout(t);
-  }, [pendingSection, dispatchCh05SectionJump, onAnchorHandled]);
-
+  // Resolve against the mounted portal document so chapter links do not race iframe startup.
   const handleNavigateCh05Section = useCallback((sec: string, sectionId?: string) => {
-    const doc = iframeRef.current?.contentDocument;
-    if (!doc) return;
-    const clean = sec.replace(/^§\s*/, '').split('/')[0];
-    const targetId = sectionId ?? (clean.startsWith('s') ? clean : `s${clean.replace('.', '-')}`);
-    const el = doc.getElementById(targetId);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      el.classList.remove('anchor-flash');
-      void el.offsetWidth;
-      el.classList.add('anchor-flash');
-      window.setTimeout(() => el.classList.remove('anchor-flash'), 1850);
-    }
-  }, []);
+    if (!iframeDoc) return;
+    const el = (sectionId && iframeDoc.getElementById(sectionId)) || findSectionElement(iframeDoc, 5, sec);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'instant', block: 'start' });
+    el.classList.remove('anchor-flash');
+    void el.offsetWidth;
+    el.classList.add('anchor-flash');
+    window.setTimeout(() => el.classList.remove('anchor-flash'), 1850);
+  }, [iframeDoc]);
+
+  useEffect(() => {
+    if (!pendingSection || !iframeDoc) return;
+    const frame = requestAnimationFrame(() => {
+      handleNavigateCh05Section(pendingSection);
+      onAnchorHandled?.();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pendingSection, iframeDoc, handleNavigateCh05Section, onAnchorHandled]);
 
   const handleFrameLoad = () => {
-    iframeReadyRef.current = true;
     const win = iframeRef.current?.contentWindow;
     const doc = iframeRef.current?.contentDocument;
     if (win) {
@@ -1027,12 +1010,6 @@ export function Chapter05({
       win.postMessage({ type: 'em-study-track', studyTrack }, targetOrigin);
       win.postMessage({ type: 'em-depth-mode', depthMode }, targetOrigin);
       win.postMessage({ type: 'em-presenter', enabled: presenterMode }, targetOrigin);
-    }
-    if (pendingSection) {
-      window.setTimeout(() => {
-        dispatchCh05SectionJump(pendingSection);
-        onAnchorHandled?.();
-      }, 120);
     }
     if (!doc || !doc.body) return;
     if (doc.documentElement) {
@@ -1045,6 +1022,9 @@ export function Chapter05({
     ensureAntennaPlateStyles(doc);
     ensureWorkshopVisualStyles(doc);
     ensureHero3DStyles(doc);
+    const css = doc.createElement('style');
+    css.textContent = readingStyles + fieldStyles;
+    doc.head.append(css);
     setIframeDoc(doc);
     setHero3dHost(doc.getElementById('ch05-hero3d-root'));
     setMethodHost(doc.getElementById('ch05-unified-method-root'));
@@ -1261,20 +1241,32 @@ export function Chapter05({
 
       {srsHost &&
         createPortal(
+          <>
           <UnifiedReviewCards
             chapter={5}
             cards={ch05Bundle.cards}
             onNavigateSection={handleNavigateCh05Section}
-          />,
+          />
+          <aside className="ch05-reflection">
+            <strong>章末思考　/　05</strong>
+            <p>{questions[5][1]}</p>
+          </aside>
+          </>,
           srsHost
         )}
 
+      {iframeDoc && Array.from(iframeDoc.querySelectorAll<HTMLElement>('[data-inquiry]')).map(host =>
+        createPortal(<InquiryLesson id={host.dataset.inquiry!} />, host, host.dataset.inquiry)
+      )}
       {hero3dHost &&
         createPortal(
+          <>
+          <ChapterOpening chapter={5} />
           <ChapterHeroStage
             stageId="ch05"
             portalDocument={iframeDoc ?? undefined}
-          />,
+          />
+          </>,
           hero3dHost
         )}
 
