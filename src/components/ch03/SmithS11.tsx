@@ -14,6 +14,8 @@ import {
 } from '../../kernel/metrics/index.ts';
 import { KernelPeek } from '../KernelPeek.tsx';
 import { MathProse } from '../RichText.tsx';
+import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
+import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 
 type LoadModel = 'fixed' | 'series_rlc' | 'parallel_rlc' | 'dummy50';
 
@@ -133,6 +135,12 @@ export function SmithS11({ externalPreset }: SmithS11Props) {
           50 Ω 假负载 (M5)
         </button>
       </div>
+
+      <HardwareSpecimenStrip
+        specimen={SANDBOX_HARDWARE.SmithS11}
+        variant="sandbox"
+        liveStatus={`参考阻抗 Z₀ = ${z0} Ω · 验收门限 VSWR ≤ ${vswrLimit} (|S₁₁| ≤ ${s11LimitDb.toFixed(1)} dB) · 匹配级数 ${elements.length}`}
+      />
 
       {/* Controls */}
       <div className="sbx-c" style={{ display: 'grid', gap: 10 }}>

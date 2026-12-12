@@ -509,7 +509,7 @@ export const relations: Record<string, Relation> = {
     inverse,
     '要覆盖整个传播谱，临界间距为半波长。',
   ),
-  '8.4b': relation(
+  '8.5': relation(
     t`J(u)=(su-b)^2+\alpha u^2`,
     t`J^{\prime}(u)=2[(s^2+\alpha)u-sb]=0`,
     '正则化后的分母',
@@ -517,7 +517,7 @@ export const relations: Record<string, Relation> = {
     (y) => 0.1 / y,
     '取实标量模态，令 u＝gb。提高正则化可抑制噪声，也会压低有用信号。',
   ),
-  '8.5': relation(
+  '8.6': relation(
     t`P_x=KG_x,\quad P_s=KG_s`,
     t`G_x/G_s=P_x/P_s`,
     '线性功率比',
@@ -525,7 +525,7 @@ export const relations: Record<string, Relation> = {
     (y) => 12 + db(y),
     '前两式用线性量。最后一式中增益用 dBi，功率用同一参考的分贝电平。',
   ),
-  '8.6': relation(
+  '8.7': relation(
     t`P_r/P_i=|\Gamma_L|^2\,10^{-2L/10}`,
     t`RL_m=-10\log_{10}(P_r/P_i)`,
     '表观反射功率比',
@@ -533,7 +533,7 @@ export const relations: Record<string, Relation> = {
     (y) => -db(y),
     '电缆单程多损耗 1 dB，表观回波损耗多出 2 dB。',
   ),
-  '8.7': relation(
+  '8.8': relation(
     t`u_c^2=u_1^2+u_2^2+2\operatorname{cov}(X_1,X_2)`,
     t`\operatorname{cov}(X_1,X_2)=0`,
     '合成方差 / dB²',

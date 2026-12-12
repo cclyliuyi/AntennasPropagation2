@@ -263,7 +263,7 @@ export const CROSS_CHAPTER_TASK_PATHS: CrossChapterTaskPath[] = [
       {
         id: 'hm-4',
         chapter: 8,
-        section: '8.6',
+        section: '8.7',
         roleTitle: '执行 VNA 单端口 SOL 校准与暗室增益比对',
         whyNeeded: '剔除测试线缆与定向耦合器系统误差，并按 RSS 合成测量不确定度预算。',
         prerequisiteNote: '前置：§8.4 暗室静区与远场条件',
@@ -361,7 +361,7 @@ export const CROSS_CHAPTER_TASK_PATHS: CrossChapterTaskPath[] = [
       {
         id: 'ai-3',
         chapter: 8,
-        section: '8.4b',
+        section: '8.5',
         roleTitle: '对比黑箱代理外推失稳与 Tikhonov 物理引导反演',
         whyNeeded: '在强噪声窄角采样下，验证物理先验如何守住能量守恒与旁瓣物理一致性。',
         prerequisiteNote: '前置：§8.2 自适应波束形成',

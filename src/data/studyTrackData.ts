@@ -178,10 +178,10 @@ export const STUDY_TRACK_PLANS: Record<ActiveChapter, ChapterTrackPlan> = {
       '8.2': t('required', 'required', 'required'),
       '8.3': t('optional', 'required', 'recommended'),
       '8.4': t('optional', 'recommended', 'required'),
-      '8.4b': t('optional', 'recommended', 'recommended'),
-      '8.5': t('required', 'required', 'required'),
+      '8.5': t('optional', 'recommended', 'recommended'),
       '8.6': t('required', 'required', 'required'),
-      '8.7': t('recommended', 'required', 'required'),
+      '8.7': t('required', 'required', 'required'),
+      '8.8': t('recommended', 'required', 'required'),
     },
   },
   9: {

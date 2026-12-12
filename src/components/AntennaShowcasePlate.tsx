@@ -26,11 +26,11 @@ export const ANTENNA_PLATE_CSS = `
 .ant-plate-wrap {
   margin: 28px 0 34px;
   padding: 20px 24px 20px;
-  background: var(--c-panel, #faf8f4);
-  border: 1px solid var(--c-rule, rgba(28, 25, 23, 0.14));
-  border-top: 2px solid var(--c-ink, #1c1917);
-  border-radius: 4px;
-  color: var(--c-ink, #1c1917);
+  background: var(--c-sheet, var(--c-panel, #fffcf7));
+  border: 1px solid var(--c-binding, var(--c-rule, #dcd8cb));
+  border-top: 2px solid var(--c-pine, #133f40);
+  border-radius: 6px;
+  color: var(--c-ink, #161a1b);
   font-family: var(--f-ui, system-ui, -apple-system, sans-serif);
 }
 .ant-plate-head {
@@ -53,11 +53,11 @@ export const ANTENNA_PLATE_CSS = `
   gap: 6px 10px;
   font-family: var(--f-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 11px;
-  letter-spacing: 0.05em;
-  color: var(--c-ink2, #57534e);
+  letter-spacing: 0.06em;
+  color: var(--c-ink2, #485455);
 }
 .ant-plate-kicker {
-  color: var(--c-beam, #b45309);
+  color: var(--c-copper, #b35223);
   font-weight: 700;
 }
 .ant-plate-heading-row {
@@ -68,11 +68,11 @@ export const ANTENNA_PLATE_CSS = `
 }
 .ant-plate-heading {
   margin: 0;
-  font-family: var(--f-head, var(--f-ui, sans-serif));
-  font-size: 18px;
+  font-family: var(--f-edition, var(--f-head, serif));
+  font-size: 19px;
   line-height: 1.35;
   font-weight: 700;
-  color: var(--c-ink, #1c1917);
+  color: var(--c-pine, #133f40);
   text-wrap: balance;
 }
 .ant-plate-en {
@@ -141,7 +141,7 @@ export const ANTENNA_PLATE_CSS = `
 }
 .ant-plate-media-btn:hover,
 .ant-plate-media-btn:focus-visible {
-  border-color: var(--c-beam, #b45309);
+  border-color: var(--c-copper, #b35223);
   outline: none;
 }
 .ant-plate-img {

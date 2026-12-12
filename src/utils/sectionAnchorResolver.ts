@@ -25,10 +25,11 @@ const SECTION_ALIAS_MAP: Record<string, string[]> = {
   // Chapter 7: DOM has sec-7.0..sec-7.6, sec-7.W, sec-7.R
   '7:7.6': ['sec-7.6', 'sec-7.W'],
   '7:7.7': ['sec-7.W', 'sec-7.R'],
-  // Chapter 8: DOM has s8-0..s8-5, s8-4b, s8-w, s8-r
-  '8:8.4b': ['s8-4b', 's8-4'],
-  '8:8.6': ['vna-lab', 's8-5', 's8-w'],
-  '8:8.7': ['s8-w', 's8-r'],
+  // Chapter 8: DOM has s8-0..s8-6, vna-lab, s8-w, s8-r
+  '8:8.5': ['s8-5'],
+  '8:8.6': ['s8-6'],
+  '8:8.7': ['vna-lab', 's8-6', 's8-w'],
+  '8:8.8': ['s8-w', 's8-r'],
   // Chapter 9: DOM has s9-0..s9-5, s9-w, s9-r
   '9:9.6': ['surface-wave', 's9-5', 's9-w'],
   '9:9.7': ['s9-w', 's9-r'],
@@ -46,8 +47,8 @@ const SECTION_ALIAS_MAP: Record<string, string[]> = {
 };
 
 /**
- * Normalize a section reference like "§5.6–5.7", "8.4b / 8.5", or "6.W"
- * into its primary section token (e.g. "5.6", "8.4b", "6.W").
+ * Normalize a section reference like "§5.6–5.7", "8.5 / 8.6", or "6.W"
+ * into its primary section token (e.g. "5.6", "8.5", "6.W").
  */
 export function normalizeSectionToken(rawSection: string): string {
   const trimmed = rawSection.trim().replace(/^§+\s*/, '');

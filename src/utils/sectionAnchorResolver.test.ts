@@ -55,7 +55,7 @@ function firstExistingId(chapter: ActiveChapter, section: string): string | null
 test('T3.2: normalizeSectionToken strips § and splits ranges cleanly', () => {
   assert.equal(normalizeSectionToken('§5.6'), '5.6');
   assert.equal(normalizeSectionToken('5.6–5.7'), '5.6');
-  assert.equal(normalizeSectionToken(' 8.4b / 8.5 '), '8.4b');
+  assert.equal(normalizeSectionToken(' 8.5 / 8.6 '), '8.5');
   assert.equal(normalizeSectionToken('sec-6.5'), 'sec-6.5');
   assert.equal(normalizeSectionToken('s5-11'), 's5-11');
 });
@@ -108,7 +108,7 @@ test('T3.2: 100% of APPENDIX_E_GLOSSARY & CHAPTER_METHODOLOGIES sections resolve
 test('T3.2: specific key anchors resolve to exact expected DOM IDs', () => {
   assert.equal(firstExistingId(6, '6.5'), 'sec-6.5'); // Reflectarrays
   assert.equal(firstExistingId(5, '5.6'), 's5-6');    // Grating lobe in Ch05 iframe
-  assert.equal(firstExistingId(8, '8.4b'), 's8-4b');  // Physics-guided AI lab
+  assert.equal(firstExistingId(8, '8.5'), 's8-5');    // Physics-guided AI lab
   assert.equal(firstExistingId(11, '11.5'), 's11-5'); // GNSS
   assert.equal(firstExistingId(1, '1.5'), 'sec-1.5'); // Three field terms
 });
@@ -133,3 +133,24 @@ test('Section counts, first-choice targets and search destinations stay aligned'
     assert.equal(firstExistingId(item.chapter,item.section),target);
   }
 });
+
+test('TOC numbering has no lettered a/b suffixes and Chapter 8 rail titles match BOOK_CHAPTERS', async () => {
+  for (const ch of BOOK_CHAPTERS) {
+    for (const sec of ch.sections) {
+      assert.doesNotMatch(
+        sec.num,
+        /[a-z]/i,
+        `Chapter ${ch.id} section ${sec.num} must use sequential numeric numbering without letter suffixes`,
+      );
+    }
+  }
+  const { CH08_SECTIONS } = await import('../data/ch08Data.ts');
+  const ch8Catalog = BOOK_CHAPTERS.find((c) => c.id === 8)!;
+  assert.equal(CH08_SECTIONS.length, ch8Catalog.sections.length);
+  for (let i = 0; i < ch8Catalog.sections.length; i++) {
+    assert.equal(CH08_SECTIONS[i].num, ch8Catalog.sections[i].num);
+    assert.equal(CH08_SECTIONS[i].shortTitle, ch8Catalog.sections[i].title);
+    assert.equal(CH08_SECTIONS[i].title, ch8Catalog.sections[i].title);
+  }
+});
+

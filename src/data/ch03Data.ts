@@ -20,15 +20,15 @@ export interface Ch03SectionMeta {
 }
 
 export const CH03_SECTIONS: Ch03SectionMeta[] = [
-  { id: 's3-0', num: '3.0', shortTitle: '开篇', title: '开篇：二百四十亿公里外的 23 瓦', duration: '约 2 分钟' },
-  { id: 's3-1', num: '3.1', shortTitle: '方向图', title: '方向图：E 面、H 面、3D 球面与 dB 刻度', mainline: 'shape', duration: '约 6 分钟' },
-  { id: 's3-2', num: '3.2', shortTitle: '方向性与增益', title: '方向性系数、辐射效率与增益：能量守恒的第一课', mainline: 'shape', duration: '约 8 分钟' },
-  { id: 's3-3', num: '3.3', shortTitle: '极化与失配', title: '极化：线极化、圆极化、轴比与极化失配损失', mainline: 'ledger', duration: '约 7 分钟' },
-  { id: 's3-4', num: '3.4', shortTitle: '阻抗与带宽', title: '输入阻抗、反射系数 S₁₁、VSWR 与阻抗带宽', mainline: 'ledger', duration: '约 7 分钟' },
-  { id: 's3-5', num: '3.5', shortTitle: '互易与口径', title: '互易定理与接收天线：有效口径、有效长度与噪声温度', mainline: 'link', duration: '约 6 分钟' },
-  { id: 's3-6', num: '3.6', shortTitle: '弗里斯与雷达', title: '弗里斯传输方程与雷达距离方程初探', mainline: 'link', duration: '约 8 分钟' },
-  { id: 's3-w', num: '3.W', shortTitle: '链路综合设计实验', title: '综合设计实验：算清一条链路（含 C1–C4 达标设计任务）', mainline: 'link', duration: '15–30 分钟' },
-  { id: 's3-r', num: '3.R', shortTitle: '本章回顾', title: '本章回顾：规格书全亮与一页纸换算表', duration: '约 3 分钟' },
+  { id: 's3-0', num: '3.0', shortTitle: '开篇：天线性能指标总览', title: '开篇：天线性能指标总览', duration: '约 2 分钟' },
+  { id: 's3-1', num: '3.1', shortTitle: '方向图、HPBW 与副瓣电平', title: '方向图、HPBW 与副瓣电平', mainline: 'shape', duration: '约 6 分钟' },
+  { id: 's3-2', num: '3.2', shortTitle: '方向性系数、效率与增益', title: '方向性系数、效率与增益', mainline: 'shape', duration: '约 8 分钟' },
+  { id: 's3-3', num: '3.3', shortTitle: '极化椭圆、轴比与极化失配', title: '极化椭圆、轴比与极化失配', mainline: 'ledger', duration: '约 7 分钟' },
+  { id: 's3-4', num: '3.4', shortTitle: '输入阻抗、史密斯圆图与 VSWR', title: '输入阻抗、史密斯圆图与 VSWR', mainline: 'ledger', duration: '约 7 分钟' },
+  { id: 's3-5', num: '3.5', shortTitle: '有效面积与天线噪声温度', title: '有效面积与天线噪声温度', mainline: 'link', duration: '约 6 分钟' },
+  { id: 's3-6', num: '3.6', shortTitle: '弗里斯传输公式与链路预算分析', title: '弗里斯传输公式与链路预算分析', mainline: 'link', duration: '约 8 分钟' },
+  { id: 's3-w', num: '3.7', shortTitle: '链路预算综合设计实验（3.W）', title: '链路预算综合设计实验（3.W）', mainline: 'link', duration: '15–30 分钟' },
+  { id: 's3-r', num: '3.R', shortTitle: '本章回顾与一页纸换算表', title: '本章回顾与一页纸换算表', duration: '约 3 分钟' },
 ];
 
 export const CH03_LANES: Record<Ch03MainlineKey, { label: string; question: string; color: string }> = {

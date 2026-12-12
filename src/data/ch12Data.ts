@@ -41,14 +41,15 @@ export interface Ch12SectionMeta {
 }
 
 export const CH12_SECTIONS: Ch12SectionMeta[] = [
-  { id: 's12-0', num: '12.0', shortTitle: '开篇', title: '城市街区接收信号的多尺度观测', duration: '约 2 分钟' },
-  { id: 's12-1', num: '12.1', shortTitle: '大尺度与阴影', title: '大尺度路径损耗（Okumura-Hata、COST-231、3GPP UMi/UMa）与对数正态阴影衰落', lane: 'large', duration: '约 9 分钟' },
-  { id: 's12-2', num: '12.2', shortTitle: '瑞利与莱斯', title: '小尺度多径干涉：瑞利（Rayleigh）衰落与莱斯（Rician）K 因子', lane: 'small', duration: '约 9 分钟' },
-  { id: 's12-3', num: '12.3', shortTitle: '时延与相干带宽', title: '时延扩展与相干带宽：平坦衰落与频率选择性衰落', lane: 'small', duration: '约 10 分钟' },
-  { id: 's12-4', num: '12.4', shortTitle: '多普勒与抗衰落', title: '多普勒扩展、相干时间、四象限信道分类与抗衰落技术', lane: 'system', duration: '约 11 分钟' },
-  { id: 's12-5', num: '12.5', shortTitle: '前沿与总设计台', title: '前沿传播与系统综合：毫米波/太赫兹、智能反射面（RIS）与端到端链路设计', lane: 'system', duration: '约 12 分钟' },
-  { id: 's12-w', num: '12.W', shortTitle: '综合设计实验', title: '综合设计实验：全书端到端无线系统设计（8 节点流程）', lane: 'system', duration: '30–60 分钟' },
-  { id: 's12-r', num: '12.R', shortTitle: '全书回顾', title: '全书回顾：完整链路预算、十二章核心问题与知识总图', duration: '约 5 分钟' },
+  { id: 's12-0', num: '12.0', shortTitle: '开篇：随机多径信道中的统计规律', title: '开篇：随机多径信道中的统计规律', duration: '约 2 分钟' },
+  { id: 's12-1', num: '12.1', shortTitle: '大尺度路径损耗（Hata/3GPP）与对数正态阴影', title: '大尺度路径损耗（Hata/3GPP）与对数正态阴影', lane: 'large', duration: '约 9 分钟' },
+  { id: 's12-2', num: '12.2', shortTitle: '随机相量叠加：瑞利与莱斯小尺度衰落', title: '随机相量叠加：瑞利与莱斯小尺度衰落', lane: 'small', duration: '约 9 分钟' },
+  { id: 's12-3', num: '12.3', shortTitle: '功率延迟分布 PDP 与相干带宽', title: '功率延迟分布 PDP 与相干带宽', lane: 'small', duration: '约 10 分钟' },
+  { id: 's12-4', num: '12.4', shortTitle: '多普勒扩展、相干时间与抗衰落分集', title: '多普勒扩展、相干时间与抗衰落分集', lane: 'system', duration: '约 11 分钟' },
+  { id: 's12-5', num: '12.5', shortTitle: '毫米波、智能反射面与系统设计', title: '毫米波、智能反射面与系统设计', lane: 'system', duration: '约 12 分钟' },
+  { id: 'ris-lab', num: '12.6', shortTitle: '毫米波稀疏信道与智能超表面 RIS', title: '毫米波稀疏信道与智能超表面 RIS', lane: 'system', duration: '约 8 分钟' },
+  { id: 'end-to-end', num: '12.7', shortTitle: '全书端到端无线链路综合设计实验（S8）', title: '全书端到端无线链路综合设计实验（S8）', lane: 'system', duration: '30–60 分钟' },
+  { id: 's12-r', num: '12.8', shortTitle: '全书十二章知识总图与综合回顾', title: '全书十二章知识总图与综合回顾', duration: '约 5 分钟' },
 ];
 
 // ============================================================

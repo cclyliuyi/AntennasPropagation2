@@ -13,6 +13,8 @@ import {
   traceRayFan,
 } from '../../kernel/propIono/index.ts';
 import { MathProse } from '../RichText.tsx';
+import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
+import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 
 interface S3RayTraceSandboxProps {
   globalLayers: ChapmanLayerParams[];
@@ -217,6 +219,12 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
           </button>
         </div>
       </div>
+
+      <HardwareSpecimenStrip
+        specimen={SANDBOX_HARDWARE.S3RayTraceSandbox}
+        variant="sandbox"
+        liveStatus={`短波工作频点 ${freqMhz.toFixed(1)} MHz · 仰角 ${probeElevDeg.toFixed(1)}° · 目标距离 ${targetKm} km`}
+      />
 
       {/* Primary Control Bar */}
       <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--c-rule)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>

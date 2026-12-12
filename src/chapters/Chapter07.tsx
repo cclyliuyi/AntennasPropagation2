@@ -633,11 +633,10 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
                 padding: '12px 15px',
                 borderRadius: 6,
                 border: '1px solid var(--c-rule2)',
-                borderLeft: '3.5px solid var(--c-beam)',
-                background: 'var(--c-sunk)',
+                background: 'var(--c-sheet, var(--c-sunk))',
               }}
             >
-              <div style={{ fontSize: 12, fontFamily: 'var(--f-mono)', color: 'var(--c-beam)', fontWeight: 600, marginBottom: 4 }}>
+              <div style={{ fontSize: 12, fontFamily: 'var(--f-mono)', color: 'var(--c-copper)', fontWeight: 600, marginBottom: 4 }}>
                 支脉 ① · 显性磁流缝（§7.1）
               </div>
               <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--c-ink)', marginBottom: 4 }}>
@@ -652,11 +651,10 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
                 padding: '12px 15px',
                 borderRadius: 6,
                 border: '1px solid var(--c-rule2)',
-                borderLeft: '3.5px solid var(--c-efield)',
-                background: 'var(--c-sunk)',
+                background: 'var(--c-sheet, var(--c-sunk))',
               }}
             >
-              <div style={{ fontSize: 12, fontFamily: 'var(--f-mono)', color: 'var(--c-efield)', fontWeight: 600, marginBottom: 4 }}>
+              <div style={{ fontSize: 12, fontFamily: 'var(--f-mono)', color: 'var(--c-copper)', fontWeight: 600, marginBottom: 4 }}>
                 支脉 ② · 隐性等效缝（§7.2 – §7.6）
               </div>
               <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--c-ink)', marginBottom: 4 }}>

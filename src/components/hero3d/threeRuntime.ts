@@ -50,72 +50,72 @@ export interface StudioPalette {
 export function createStudioPalette(): StudioPalette {
   return {
     copper: new THREE.MeshPhysicalMaterial({
-      color: 0xc97a57,
-      metalness: 0.88,
-      roughness: 0.22,
-      clearcoat: 0.38,
+      color: 0xc86428,
+      metalness: 0.86,
+      roughness: 0.24,
+      clearcoat: 0.36,
       clearcoatRoughness: 0.18,
     }),
     gold: new THREE.MeshPhysicalMaterial({
-      color: 0xdcb872,
-      metalness: 0.9,
-      roughness: 0.2,
-      clearcoat: 0.42,
-      clearcoatRoughness: 0.16,
+      color: 0xd47d42,
+      metalness: 0.88,
+      roughness: 0.22,
+      clearcoat: 0.4,
+      clearcoatRoughness: 0.18,
     }),
     titanium: new THREE.MeshPhysicalMaterial({
-      color: 0xa6b4c4,
-      metalness: 0.78,
+      color: 0x9aa9a8,
+      metalness: 0.76,
       roughness: 0.28,
-      clearcoat: 0.25,
+      clearcoat: 0.24,
       clearcoatRoughness: 0.25,
     }),
     obsidian: new THREE.MeshPhysicalMaterial({
-      color: 0x1d2636,
-      metalness: 0.45,
+      color: 0x13282b,
+      metalness: 0.44,
       roughness: 0.42,
       clearcoat: 0.3,
       clearcoatRoughness: 0.32,
     }),
     ceramic: new THREE.MeshPhysicalMaterial({
-      color: 0xf1ede4,
+      color: 0xf4efe4,
       metalness: 0.06,
       roughness: 0.24,
       clearcoat: 0.55,
       clearcoatRoughness: 0.14,
     }),
     cyanGlow: new THREE.MeshStandardMaterial({
-      color: 0x2563eb,
-      emissive: 0x0ea5e9,
-      emissiveIntensity: 0.78,
+      color: 0x136f6a,
+      emissive: 0x2ea89a,
+      emissiveIntensity: 0.74,
       metalness: 0.18,
       roughness: 0.2,
     }),
     emeraldGlow: new THREE.MeshStandardMaterial({
-      color: 0x0d9488,
-      emissive: 0x14b8a6,
+      color: 0x133f40,
+      emissive: 0x1fa396,
       emissiveIntensity: 0.72,
       metalness: 0.16,
       roughness: 0.22,
     }),
     violetGlow: new THREE.MeshStandardMaterial({
-      color: 0x7c3aed,
-      emissive: 0x8b5cf6,
-      emissiveIntensity: 0.7,
+      color: 0x2b5d5e,
+      emissive: 0x4db8ad,
+      emissiveIntensity: 0.64,
       metalness: 0.18,
       roughness: 0.24,
     }),
     amberGlow: new THREE.MeshStandardMaterial({
-      color: 0xd97706,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 0.85,
+      color: 0xc25824,
+      emissive: 0xe67c3c,
+      emissiveIntensity: 0.82,
       metalness: 0.22,
       roughness: 0.22,
     }),
     crimsonGlow: new THREE.MeshStandardMaterial({
-      color: 0xdc2626,
-      emissive: 0xef4444,
-      emissiveIntensity: 0.82,
+      color: 0xb3471e,
+      emissive: 0xd96432,
+      emissiveIntensity: 0.78,
       metalness: 0.18,
       roughness: 0.24,
     }),
@@ -229,10 +229,10 @@ const BLOWN_GLASS_FRAG = /* glsl */ `
  * Automatically adapts between Dark Obsidian Observatory and Light Warm-Paper Gallery!
  */
 export function createBlownGlassMaterial(opts: BlownGlassOptions = {}): THREE.ShaderMaterial {
-  const coreDark = new THREE.Color(opts.coreColor ?? 0x38bdf8);
-  const rimDark = new THREE.Color(opts.rimColor ?? 0x93c5fd);
-  const coreLight = new THREE.Color(opts.lightCoreColor ?? opts.coreColor ?? 0x60a5fa);
-  const rimLight = new THREE.Color(opts.lightRimColor ?? 0x1d4ed8);
+  const coreDark = new THREE.Color(opts.coreColor ?? 0x1fa396);
+  const rimDark = new THREE.Color(opts.rimColor ?? 0x80ead9);
+  const coreLight = new THREE.Color(opts.lightCoreColor ?? opts.coreColor ?? 0x3ba89e);
+  const rimLight = new THREE.Color(opts.lightRimColor ?? 0x133f40);
 
   const mat = new THREE.ShaderMaterial({
     uniforms: {
@@ -269,11 +269,11 @@ export function createObservatoryFloor(y = -2.0, radius = 5.4): THREE.Group {
   // Translucent museum plinth disc (subtle grounding shadow receiver without harsh dark cutout)
   const discGeo = new THREE.CircleGeometry(radius, 72);
   const discMat = new THREE.MeshStandardMaterial({
-    color: 0x0e172a,
-    roughness: 0.82,
-    metalness: 0.12,
+    color: 0x0a2327,
+    roughness: 0.84,
+    metalness: 0.1,
     transparent: true,
-    opacity: 0.46,
+    opacity: 0.44,
   });
   const disc = new THREE.Mesh(discGeo, discMat);
   disc.name = 'h3d-floor-disc';
@@ -293,9 +293,9 @@ export function createObservatoryFloor(y = -2.0, radius = 5.4): THREE.Group {
     const geo = new THREE.BufferGeometry().setFromPoints(pts);
     const isOuter = idx >= 2;
     const mat = new THREE.LineBasicMaterial({
-      color: idx === 3 ? 0xc8a258 : 0x3b5275,
+      color: idx === 3 ? 0xc46834 : 0x326567,
       transparent: true,
-      opacity: idx === 3 ? 0.42 : isOuter ? 0.3 : 0.2,
+      opacity: idx === 3 ? 0.44 : isOuter ? 0.3 : 0.2,
     });
     const line = new THREE.Line(geo, mat);
     line.name = idx === 3 ? 'h3d-floor-brass-ring' : 'h3d-floor-grid-line';
@@ -316,9 +316,9 @@ export function createObservatoryFloor(y = -2.0, radius = 5.4): THREE.Group {
   }
   const tickGeo = new THREE.BufferGeometry().setFromPoints(tickPts);
   const tickMat = new THREE.LineBasicMaterial({
-    color: 0xc8a258,
+    color: 0xc46834,
     transparent: true,
-    opacity: 0.36,
+    opacity: 0.38,
   });
   const ticks = new THREE.LineSegments(tickGeo, tickMat);
   ticks.name = 'h3d-floor-brass-ring';
@@ -336,7 +336,7 @@ export function createObservatoryFloor(y = -2.0, radius = 5.4): THREE.Group {
   }
   const axesGeo = new THREE.BufferGeometry().setFromPoints(axesPts);
   const axesMat = new THREE.LineBasicMaterial({
-    color: 0x3b5275,
+    color: 0x326567,
     transparent: true,
     opacity: 0.22,
   });
@@ -351,8 +351,8 @@ export function createObservatoryFloor(y = -2.0, radius = 5.4): THREE.Group {
 export function createAmbientFieldStars(count = 110, spread = 18, doc?: Document): THREE.Points {
   const positions = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3);
-  const c1 = new THREE.Color(0x93c5fd);
-  const c2 = new THREE.Color(0xf4d58d);
+  const c1 = new THREE.Color(0x80ead9);
+  const c2 = new THREE.Color(0xffbd8a);
   const tmp = new THREE.Color();
 
   let seed = 1337;
@@ -403,14 +403,14 @@ function createAxisSpriteLabel(doc: Document, text: string, hexColor: string): T
   const ctx = cv.getContext('2d');
   if (ctx) {
     ctx.clearRect(0, 0, cv.width, cv.height);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    ctx.fillStyle = 'rgba(8, 37, 44, 0.84)';
     ctx.beginPath();
     ctx.roundRect(14, 14, 212, 52, 26);
     ctx.fill();
     ctx.strokeStyle = hexColor;
     ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.fillStyle = '#f8fafc';
+    ctx.fillStyle = '#f4f7f5';
     ctx.font = '600 26px "JetBrains Mono", Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -436,9 +436,9 @@ export function createCoordinateTriad(doc: Document, originY = -1.94, length = 1
   group.position.set(-3.15, originY, -2.65);
 
   const axes: Array<{ dir: THREE.Vector3; color: number; hex: string; label: string }> = [
-    { dir: new THREE.Vector3(0, 1, 0), color: 0xd8a94b, hex: '#e6be68', label: '+z (θ=0°)' },
-    { dir: new THREE.Vector3(1, 0, 0), color: 0x2563eb, hex: '#38bdf8', label: '+x (φ=0°)' },
-    { dir: new THREE.Vector3(0, 0, 1), color: 0x0d9488, hex: '#2dd4bf', label: '+y (φ=90°)' },
+    { dir: new THREE.Vector3(0, 1, 0), color: 0xc86428, hex: '#ffac72', label: '+z (θ=0°)' },
+    { dir: new THREE.Vector3(1, 0, 0), color: 0x14877a, hex: '#80ead9', label: '+x (φ=0°)' },
+    { dir: new THREE.Vector3(0, 0, 1), color: 0x526b6b, hex: '#b8ccc9', label: '+y (φ=90°)' },
   ];
 
   for (const ax of axes) {
@@ -510,17 +510,17 @@ const PATTERN_GLASS_FRAG = /* glsl */ `
     float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
     float fresnel = pow(1.0 - ndv, 2.05);
 
-    // Light Gallery Palette (Murano sapphire & amethyst blown glass matching Cover Plate!)
-    vec3 lLow = vec3(0.58, 0.38, 0.92);   // Amethyst sidelobe tint
-    vec3 lMid = vec3(0.20, 0.47, 0.96);   // Cobalt sapphire
-    vec3 lHigh = vec3(0.08, 0.34, 0.86);  // Deep royal sapphire main lobe
-    vec3 lPeak = vec3(0.05, 0.56, 0.64);  // Jewel teal-sapphire tip
+    // Light Gallery Palette (Astra Pine-Teal glass graduating to warm Copper-Orange peak)
+    vec3 lLow = vec3(0.46, 0.56, 0.55);   // Muted slate-pine sidelobe
+    vec3 lMid = vec3(0.11, 0.48, 0.47);   // Deep jade-teal
+    vec3 lHigh = vec3(0.07, 0.30, 0.31);  // Monograph pine-teal main lobe
+    vec3 lPeak = vec3(0.76, 0.34, 0.14);  // Warm copper-orange peak highlight
 
-    // Dark Observatory Palette (Luminous jewel glass with champagne peak)
-    vec3 dLow = vec3(0.36, 0.22, 0.78);   // Deep violet sidelobe
-    vec3 dMid = vec3(0.08, 0.62, 0.94);   // Electric cyan-sapphire
-    vec3 dHigh = vec3(0.16, 0.83, 0.75);  // Seafoam emerald
-    vec3 dPeak = vec3(0.96, 0.83, 0.48);  // Champagne gold peak
+    // Dark Observatory Palette (Luminous pine-jade glass with warm copper-orange crest)
+    vec3 dLow = vec3(0.10, 0.34, 0.36);   // Deep pine sidelobe
+    vec3 dMid = vec3(0.13, 0.62, 0.58);   // Clear pine-teal
+    vec3 dHigh = vec3(0.44, 0.86, 0.78);  // Luminous mint-teal
+    vec3 dPeak = vec3(0.96, 0.58, 0.32);  // Luminous copper-orange peak
 
     float g = clamp(vGain, 0.0, 1.0);
     vec3 colLight = g < 0.38
@@ -532,9 +532,9 @@ const PATTERN_GLASS_FRAG = /* glsl */ `
 
     vec3 baseCol = mix(colDark, colLight, uIsLight);
 
-    // Grating-lobe spatial aliasing alert tint (vermilion-amber blown glass)
+    // Grating-lobe spatial aliasing alert tint (intense burnt copper-orange glass)
     if (vGrating > 0.01) {
-      vec3 gratCol = mix(vec3(0.98, 0.45, 0.14), vec3(0.86, 0.18, 0.16), uIsLight);
+      vec3 gratCol = mix(vec3(0.98, 0.48, 0.20), vec3(0.78, 0.26, 0.12), uIsLight);
       baseCol = mix(baseCol, gratCol, clamp(vGrating, 0.0, 1.0));
     }
 
@@ -542,26 +542,26 @@ const PATTERN_GLASS_FRAG = /* glsl */ `
     float ripple = 0.5 + 0.5 * sin(vRadial * 6.8 - uTime * uWaveSpeed);
     float rippleBoost = smoothstep(0.62, 1.0, ripple) * (0.14 + 0.16 * g);
 
-    // Analytic iso-angle contour hairlines (clean longitudes & latitudes, zero triangle diagonals!)
-    float latGrid = abs( fract(vUv.y * 9.0) - 0.5 );
-    float lonGrid = abs( fract(vUv.x * 16.0) - 0.5 );
-    float isoLine = (1.0 - smoothstep(0.0, 0.032, min(latGrid, lonGrid))) * 0.22;
+    // Precision iso-angle contour hairlines (12x24 meridians & parallels, zero triangle diagonals)
+    float latGrid = abs( fract(vUv.y * 12.0) - 0.5 );
+    float lonGrid = abs( fract(vUv.x * 24.0) - 0.5 );
+    float isoLine = (1.0 - smoothstep(0.0, 0.024, min(latGrid, lonGrid))) * 0.24;
 
-    // Studio softbox dual specular highlights for liquid-glass surface
+    // Studio softbox dual specular highlights for precision blown-glass surface
     vec3 L1 = normalize(vec3(0.52, 0.80, 0.48));
     vec3 L2 = normalize(vec3(-0.58, 0.35, -0.52));
-    float spec1 = pow(max(dot(N, normalize(L1 + V)), 0.0), 52.0);
-    float spec2 = pow(max(dot(N, normalize(L2 + V)), 0.0), 24.0) * 0.35;
-    float spec = (spec1 + spec2) * (0.55 + 0.55 * g);
+    float spec1 = pow(max(dot(N, normalize(L1 + V)), 0.0), 64.0);
+    float spec2 = pow(max(dot(N, normalize(L2 + V)), 0.0), 28.0) * 0.36;
+    float spec = (spec1 + spec2) * (0.58 + 0.56 * g);
 
-    vec3 rimTint = mix(baseCol * 1.32 + vec3(0.12), baseCol * 0.72, uIsLight);
-    vec3 col = mix(baseCol * mix(0.88, 1.08, uIsLight), rimTint, fresnel * 0.85);
-    col += mix(vec3(0.55, 0.88, 1.0), vec3(0.12, 0.32, 0.78), uIsLight) * (rippleBoost + isoLine * 0.65);
-    col += vec3(1.0, 0.99, 0.96) * spec * 0.92;
+    vec3 rimTint = mix(baseCol * 1.34 + vec3(0.10), baseCol * 0.70, uIsLight);
+    vec3 col = mix(baseCol * mix(0.88, 1.05, uIsLight), rimTint, fresnel * 0.86);
+    col += mix(vec3(0.50, 0.92, 0.85), vec3(0.07, 0.26, 0.27), uIsLight) * (rippleBoost + isoLine * 0.72);
+    col += vec3(1.0, 0.99, 0.96) * spec * 0.94;
 
-    float interiorAlpha = uOpacity * (0.20 + 0.26 * g);
-    float rimAlpha = fresnel * uOpacity * (0.72 + 0.38 * g);
-    float alpha = clamp(interiorAlpha + rimAlpha + spec * 0.46 + isoLine * 0.16 + rippleBoost * 0.18, 0.05, 0.93);
+    float interiorAlpha = uOpacity * (0.20 + 0.27 * g);
+    float rimAlpha = fresnel * uOpacity * (0.74 + 0.38 * g);
+    float alpha = clamp(interiorAlpha + rimAlpha + spec * 0.46 + isoLine * 0.18 + rippleBoost * 0.18, 0.05, 0.94);
 
     gl_FragColor = vec4(col, alpha);
   }
@@ -569,18 +569,27 @@ const PATTERN_GLASS_FRAG = /* glsl */ `
 
 /**
  * Reusable parametric 3D radiation pattern surface in textbook spherical coordinates
- * (θ from polar +z / Three +Y, φ in azimuth xz plane) rendered as a refractive-look
- * Murano blown-glass sculpture with analytic normals, flowing wavefronts, and clean iso-contours.
+ * (θ from polar +z / Three +Y, φ in azimuth xz plane) rendered as a high-precision
+ * Murano blown-glass sculpture with analytic normals, flowing wavefronts, clean iso-contours,
+ * and optional crisp E-plane / H-plane principal-cut highlight curves.
  */
 export function createParametricPatternSurface(
-  uSegs = 68,
-  vSegs = 48,
-  options?: { maxTheta?: number; opacity?: number; wireOpacity?: number; additive?: boolean; waveSpeed?: number },
+  uSegs = 120,
+  vSegs = 96,
+  options?: {
+    maxTheta?: number;
+    opacity?: number;
+    wireOpacity?: number;
+    additive?: boolean;
+    waveSpeed?: number;
+    showPrincipalCuts?: boolean;
+  },
 ) {
   const isSoft = detectSoftwareWebGL();
-  const effU = isSoft ? Math.min(42, uSegs) : uSegs;
-  const effV = isSoft ? Math.min(30, vSegs) : vSegs;
+  const effU = isSoft ? Math.min(80, uSegs) : uSegs;
+  const effV = isSoft ? Math.min(64, vSegs) : vSegs;
   const maxTheta = options?.maxTheta ?? Math.PI;
+  const showPrincipalCuts = options?.showPrincipalCuts ?? true;
   const cols = effU + 1;
   const rows = effV + 1;
   const vertCount = cols * rows;
@@ -623,7 +632,7 @@ export function createParametricPatternSurface(
     uniforms: {
       uTime: { value: 0 },
       uIsLight: { value: 0 },
-      uOpacity: { value: options?.opacity ?? 0.76 },
+      uOpacity: { value: options?.opacity ?? 0.78 },
       uWaveSpeed: { value: options?.waveSpeed ?? 2.8 },
     },
     vertexShader: PATTERN_GLASS_VERT,
@@ -633,7 +642,7 @@ export function createParametricPatternSurface(
     depthWrite: false,
   });
   mat.userData.isHeroGlass = true;
-  mat.userData.baseOpacity = options?.opacity ?? 0.76;
+  mat.userData.baseOpacity = options?.opacity ?? 0.78;
 
   // Backward-compatible opacity setter proxy so existing scene updates (e.g. patchPattern.mat.opacity = ...) work seamlessly
   Object.defineProperty(mat, 'opacity', {
@@ -647,6 +656,33 @@ export function createParametricPatternSurface(
   const mesh = new THREE.Mesh(geo, mat);
   // Keep lightweight invisible dummy group as `wire` for backward API compatibility without ugly triangle diagonals
   const wire = new THREE.Group();
+
+  // Crisp E-plane (meridian φ = 0 / π) and H-plane (equatorial θ = π/2) principal-cut highlight loops
+  let eCutGeo: THREE.BufferGeometry | null = null;
+  let hCutGeo: THREE.BufferGeometry | null = null;
+  const eCutCount = rows * 2;
+  const hCutCount = cols;
+  if (showPrincipalCuts) {
+    eCutGeo = new THREE.BufferGeometry();
+    eCutGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(eCutCount * 3), 3));
+    const eCutLine = new THREE.Line(
+      eCutGeo,
+      new THREE.LineBasicMaterial({ color: 0xc96228, transparent: true, opacity: 0.78 }),
+    );
+    eCutLine.name = 'h3d-principal-e-cut';
+    mesh.add(eCutLine);
+
+    if (maxTheta >= Math.PI * 0.85) {
+      hCutGeo = new THREE.BufferGeometry();
+      hCutGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(hCutCount * 3), 3));
+      const hCutLine = new THREE.Line(
+        hCutGeo,
+        new THREE.LineBasicMaterial({ color: 0x1a7f76, transparent: true, opacity: 0.72 }),
+      );
+      hCutLine.name = 'h3d-principal-h-cut';
+      mesh.add(hCutLine);
+    }
+  }
 
   // Precomputed trig tables for fast zero-allocation surface morphing
   const sinT = new Float32Array(rows);
@@ -747,6 +783,33 @@ export function createParametricPatternSurface(
     normAttr.needsUpdate = true;
     gainAttr.needsUpdate = true;
     gratAttr.needsUpdate = true;
+
+    // Sync crisp E-plane & H-plane principal-cut loops slightly outside the glass skin (zero z-fighting)
+    if (eCutGeo) {
+      const ePos = eCutGeo.attributes.position as THREE.BufferAttribute;
+      const oppU = Math.floor(effU / 2);
+      const lift = 1.008;
+      let k = 0;
+      for (let iv = 0; iv <= effV; iv++) {
+        const src = (iv * cols + 0) * 3;
+        ePos.setXYZ(k++, pos[src] * lift, pos[src + 1] * lift, pos[src + 2] * lift);
+      }
+      for (let iv = effV; iv >= 0; iv--) {
+        const src = (iv * cols + oppU) * 3;
+        ePos.setXYZ(k++, pos[src] * lift, pos[src + 1] * lift, pos[src + 2] * lift);
+      }
+      ePos.needsUpdate = true;
+    }
+    if (hCutGeo) {
+      const hPos = hCutGeo.attributes.position as THREE.BufferAttribute;
+      const eqV = Math.round((Math.PI * 0.5 / maxTheta) * effV);
+      const lift = 1.008;
+      for (let iu = 0; iu <= effU; iu++) {
+        const src = (eqV * cols + iu) * 3;
+        hPos.setXYZ(iu, pos[src] * lift, pos[src + 1] * lift, pos[src + 2] * lift);
+      }
+      hPos.needsUpdate = true;
+    }
   };
 
   return { mesh, wire, mat, updateSurface };
@@ -799,6 +862,14 @@ export interface HeroRuntimeHandle {
   dispose: () => void;
 }
 
+export interface ProjectedPoint {
+  x: number;
+  y: number;
+  visible: boolean;
+}
+
+export type Project3DTo2DFn = (x: number, y: number, z: number, out: ProjectedPoint) => void;
+
 export interface HeroRuntimeOptions {
   container: HTMLElement;
   cameraPos: [number, number, number];
@@ -807,6 +878,7 @@ export interface HeroRuntimeOptions {
   getState: () => { param: number; mode: number; playing: boolean };
   initialTheme?: HeroBackdropTheme;
   onContextLost?: () => void;
+  onProjectFrame?: (project: Project3DTo2DFn, width: number, height: number) => void;
 }
 
 /**
@@ -826,6 +898,7 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
     getState,
     initialTheme = 'light',
     onContextLost,
+    onProjectFrame,
   } = opts;
   const doc = container.ownerDocument;
   const win = doc.defaultView ?? window;
@@ -834,8 +907,8 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
     typeof win.matchMedia === 'function' &&
     win.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const width = Math.max(240, container.clientWidth || 640);
-  const height = Math.max(200, container.clientHeight || 400);
+  let viewportW = Math.max(240, container.clientWidth || 640);
+  let viewportH = Math.max(200, container.clientHeight || 400);
 
   const canvas = doc.createElement('canvas');
   canvas.style.width = '100%';
@@ -852,7 +925,7 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
     preserveDrawingBuffer: false,
   });
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(win.devicePixelRatio || 1, 2));
-  renderer.setSize(width, height, false);
+  renderer.setSize(viewportW, viewportH, false);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -864,23 +937,25 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
 
   const scene = new THREE.Scene();
 
-  // Studio IBL environment map (hardware GPU only)
+  // Studio IBL environment map initialized consistently across hardware & software WebGL
   let envTarget: THREE.WebGLRenderTarget | null = null;
-  if (!isSoftwareGl) {
+  try {
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     envTarget = pmrem.fromScene(roomEnv, 0.04);
     scene.environment = envTarget.texture;
-    scene.environmentIntensity = 0.85;
+    scene.environmentIntensity = 0.88;
     roomEnv.dispose();
     pmrem.dispose();
+  } catch {
+    envTarget = null;
   }
 
-  // Four-point museum gallery lighting (key softbox, cool sky rim, warm brass bounce, hemisphere fill)
-  const hemi = new THREE.HemisphereLight(0xdcebff, 0x263248, isSoftwareGl ? 1.35 : 0.92);
+  // Four-point museum gallery lighting (warm paper key, pine-teal rim, copper bounce, neutral fill)
+  const hemi = new THREE.HemisphereLight(0xeef6f3, 0x193133, 0.94);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(0xfff5e4, isSoftwareGl ? 2.4 : 2.35);
+  const keyLight = new THREE.DirectionalLight(0xfff6ea, 2.35);
   keyLight.position.set(6.5, 10, 7.5);
   if (!isSoftwareGl) {
     keyLight.castShadow = true;
@@ -895,11 +970,11 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
   }
   scene.add(keyLight);
 
-  const rimLight = new THREE.DirectionalLight(0x6eb5ff, isSoftwareGl ? 1.4 : 1.25);
+  const rimLight = new THREE.DirectionalLight(0x5ed4c6, 1.2);
   rimLight.position.set(-7.5, 4.5, -6.5);
   scene.add(rimLight);
 
-  const bounceLight = new THREE.DirectionalLight(0xf3d79b, 0.55);
+  const bounceLight = new THREE.DirectionalLight(0xf0b282, 0.55);
   bounceLight.position.set(0, -5, 3);
   scene.add(bounceLight);
 
@@ -914,7 +989,7 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
   const baseCameraVec = new THREE.Vector3(cameraPos[0], cameraPos[1], cameraPos[2]);
   const baseDist = Math.max(2.0, baseCameraVec.distanceTo(baseTargetVec));
 
-  const camera = new THREE.PerspectiveCamera(39, width / height, 0.1, 85);
+  const camera = new THREE.PerspectiveCamera(39, viewportW / viewportH, 0.1, 85);
   camera.position.set(cameraPos[0], cameraPos[1], cameraPos[2]);
 
   const controls = new OrbitControls(camera, canvas);
@@ -978,17 +1053,15 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
     currentTheme = bgTheme;
     const isLight = bgTheme === 'light';
     renderer.toneMappingExposure = isLight ? 1.18 : 1.1;
-    if (!isSoftwareGl) {
-      scene.environmentIntensity = isLight ? 1.02 : 0.82;
-    }
-    hemi.color.setHex(isLight ? 0xffffff : 0xbcd9ff);
-    hemi.groundColor.setHex(isLight ? 0xd9d0be : 0x1a263b);
-    hemi.intensity = isSoftwareGl ? (isLight ? 1.55 : 1.3) : isLight ? 1.15 : 0.88;
-    keyLight.intensity = isSoftwareGl ? 2.4 : isLight ? 2.15 : 2.35;
-    rimLight.color.setHex(isLight ? 0x3b82f6 : 0x60a5fa);
-    rimLight.intensity = isLight ? 0.95 : 1.3;
+    scene.environmentIntensity = isLight ? 1.02 : 0.84;
+    hemi.color.setHex(isLight ? 0xfffcf7 : 0xd2ece7);
+    hemi.groundColor.setHex(isLight ? 0xdcd3c2 : 0x10292c);
+    hemi.intensity = isLight ? 1.15 : 0.9;
+    keyLight.intensity = isLight ? 2.18 : 2.35;
+    rimLight.color.setHex(isLight ? 0x2a8f85 : 0x6ee7d8);
+    rimLight.intensity = isLight ? 0.92 : 1.25;
 
-    palette.obsidian.color.setHex(isLight ? 0x2a3344 : 0x182130);
+    palette.obsidian.color.setHex(isLight ? 0x1c2b2c : 0x112528);
     ambientStars.visible = !isLight;
 
     refreshGlassMaterialRegistry();
@@ -1002,20 +1075,32 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
       if (obj.name === 'h3d-floor-disc') {
         const m = (obj as THREE.Mesh).material as THREE.MeshStandardMaterial;
         if (m && m.color) {
-          m.color.setHex(isLight ? 0xe7e1d3 : 0x0d1526);
-          m.opacity = isLight ? 0.52 : 0.48;
+          m.color.setHex(isLight ? 0xe9e2d4 : 0x0a2327);
+          m.opacity = isLight ? 0.5 : 0.46;
         }
       } else if (obj.name === 'h3d-floor-grid-line') {
         const m = (obj as THREE.Line).material as THREE.LineBasicMaterial;
         if (m && m.color) {
-          m.color.setHex(isLight ? 0x8b95a7 : 0x3b5275);
-          m.opacity = isLight ? 0.28 : 0.24;
+          m.color.setHex(isLight ? 0x5c7574 : 0x326567);
+          m.opacity = isLight ? 0.26 : 0.24;
         }
       } else if (obj.name === 'h3d-floor-brass-ring') {
         const m = (obj as THREE.Line).material as THREE.LineBasicMaterial;
         if (m && m.color) {
-          m.color.setHex(isLight ? 0x9e7a2f : 0xd4ae62);
-          m.opacity = isLight ? 0.45 : 0.38;
+          m.color.setHex(isLight ? 0xb35223 : 0xd97d45);
+          m.opacity = isLight ? 0.44 : 0.4;
+        }
+      } else if (obj.name === 'h3d-principal-e-cut') {
+        const m = (obj as THREE.Line).material as THREE.LineBasicMaterial;
+        if (m && m.color) {
+          m.color.setHex(isLight ? 0xb35223 : 0xffac72);
+          m.opacity = isLight ? 0.86 : 0.82;
+        }
+      } else if (obj.name === 'h3d-principal-h-cut') {
+        const m = (obj as THREE.Line).material as THREE.LineBasicMaterial;
+        if (m && m.color) {
+          m.color.setHex(isLight ? 0x134e4f : 0x80ead9);
+          m.opacity = isLight ? 0.82 : 0.76;
         }
       }
     });
@@ -1195,7 +1280,11 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
 
       controller.update(elapsed, dt, smoothParam, st.mode, currentTheme === 'light');
       renderer.render(scene, camera);
-    } catch {
+      if (onProjectFrame) {
+        onProjectFrame(projectWorldToViewport, viewportW, viewportH);
+      }
+    } catch (err) {
+      console.error('[Hero3D] renderFrame error:', err);
       renderBusy = false;
       return;
     }
@@ -1276,15 +1365,23 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
   };
   canvas.addEventListener('webglcontextlost', handleContextLost);
 
+  const projVec = new THREE.Vector3();
+  const projectWorldToViewport: Project3DTo2DFn = (x, y, z, out) => {
+    projVec.set(x, y, z).project(camera);
+    out.visible = projVec.z >= -1 && projVec.z <= 1;
+    out.x = (projVec.x * 0.5 + 0.5) * viewportW;
+    out.y = (-projVec.y * 0.5 + 0.5) * viewportH;
+  };
+
   const resizeObserver = new win.ResizeObserver(() => {
     if (disposed) return;
-    const w = Math.max(240, container.clientWidth || 640);
-    const h = Math.max(200, container.clientHeight || 400);
-    camera.aspect = w / h;
+    viewportW = Math.max(240, container.clientWidth || 640);
+    viewportH = Math.max(200, container.clientHeight || 400);
+    camera.aspect = viewportW / viewportH;
     // Preserve the horizontal extent of the stage on narrow portrait viewports.
     camera.zoom = Math.min(1, camera.aspect / 1.65);
     camera.updateProjectionMatrix();
-    renderer.setSize(w, h, false);
+    renderer.setSize(viewportW, viewportH, false);
     requestRender();
   });
   resizeObserver.observe(container);

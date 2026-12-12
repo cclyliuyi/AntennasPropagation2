@@ -17,6 +17,8 @@ import {
   formatLength,
 } from '../kernel/index.ts';
 import { MathProse } from './RichText.tsx';
+import { HardwareSpecimenStrip } from './HardwareSpecimenStrip.tsx';
+import { SANDBOX_HARDWARE } from '../data/hardwareRealismCatalog.ts';
 
 export interface S1State {
   freqHz: number;
@@ -139,6 +141,12 @@ export function S1SpectrumRuler({ state, onChange }: S1SpectrumRulerProps) {
         <span className="sp" />
         <span className="fwd-tag">▶ 第 4 / 7 章：介质加载与 Chu 极限</span>
       </div>
+
+      <HardwareSpecimenStrip
+        specimen={SANDBOX_HARDWARE.S1SpectrumRuler}
+        variant="sandbox"
+        liveStatus={`当前频率 ${formatFreq(state.freqHz)} · 真空波长 λ₀ = ${formatLength(lam0)} · 谐振四分之一波长 λ₀/4 = ${formatLength(lam0 / 4)} (${itu.code})`}
+      />
 
       <div className="sb-body cols-2">
         <div className="sb-main" style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>

@@ -7,6 +7,8 @@ import {
   type ArrayInversionResult,
 } from '../kernel/aiPhysics/arrayInversion.ts';
 import { Formula } from './Formula.tsx';
+import { HardwareSpecimenStrip } from './HardwareSpecimenStrip.tsx';
+import { SANDBOX_HARDWARE } from '../data/hardwareRealismCatalog.ts';
 
 interface PresetOption {
   id: string;
@@ -170,6 +172,12 @@ export function PhysicsGuidedInversionSandbox({
           恢复默认
         </button>
       </div>
+
+      <HardwareSpecimenStrip
+        specimen={SANDBOX_HARDWARE.PhysicsGuidedInversionSandbox}
+        variant="sandbox"
+        liveStatus={`实测采样窗口 ±${result.params.obsHalfAngleDeg}° · 样本数 M = ${result.params.sampleCount} · 物理正则化反演 vs. 无约束黑箱外推`}
+      />
 
       <div className="t2-preset-bar" role="group" aria-label="预设实验工况">
         {PRESETS.map((p) => (

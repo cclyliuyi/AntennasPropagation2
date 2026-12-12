@@ -41,14 +41,14 @@ export interface Ch11SectionMeta {
 }
 
 export const CH11_SECTIONS: Ch11SectionMeta[] = [
-  { id: 's11-0', num: '11.0', shortTitle: '开篇', title: '天黑之后，收音机里多出来的电台', duration: '约 2 分钟' },
-  { id: 's11-1', num: '11.1', shortTitle: '分层与演化', title: '电离层分层结构（D/E/F1/F2）与昼夜、季节及太阳活动演化', lane: 'mirror', duration: '约 7 分钟' },
-  { id: 's11-2', num: '11.2', shortTitle: '等离子体色散', title: '等离子体频率 ω_p、折射率色散与全反射临界条件', lane: 'mirror', duration: '约 9 分钟' },
-  { id: 's11-3', num: '11.3', shortTitle: 'MUF/LUF与寂静区', title: '临界频率 f_c、最大可用频率（MUF）、最低可用频率（LUF）与寂静区', lane: 'hop', duration: '约 13 分钟' },
-  { id: 's11-4', num: '11.4', shortTitle: '法拉第旋转', title: '地磁场与法拉第旋转：为什么卫星线极化波会“转着圈”到达地面？', lane: 'through', duration: '约 8 分钟' },
-  { id: 's11-5', num: '11.5', shortTitle: '时延与双频校正', title: '电离层色散、闪烁与卫星导航（GNSS）双频无电离层组合校正', lane: 'through', duration: '约 8 分钟' },
-  { id: 's11-w', num: '11.W', shortTitle: '天空综合设计实验', title: '综合设计实验：和天空打交道（Capstone）', lane: 'hop', duration: '15–30 分钟' },
-  { id: 's11-r', num: '11.R', shortTitle: '本章回顾', title: '本章回顾、昼夜总图与知识图谱', duration: '约 3 分钟' },
+  { id: 's11-0', num: '11.0', shortTitle: '开篇：高层大气中的电离层反射介质', title: '开篇：高层大气中的电离层反射介质', duration: '约 2 分钟' },
+  { id: 's11-1', num: '11.1', shortTitle: '查普曼电离层与 D/E/F1/F2 昼夜分层', title: '查普曼电离层与 D/E/F1/F2 昼夜分层', lane: 'mirror', duration: '约 7 分钟' },
+  { id: 's11-2', num: '11.2', shortTitle: '冷等离子体色散与临界频率 foF2', title: '冷等离子体色散与临界频率 foF2', lane: 'mirror', duration: '约 9 分钟' },
+  { id: 's11-3', num: '11.3', shortTitle: '电离层射线追踪、寂静区与 MUF/LUF', title: '电离层射线追踪、寂静区与 MUF/LUF', lane: 'hop', duration: '约 13 分钟' },
+  { id: 's11-4', num: '11.4', shortTitle: '地磁场与法拉第旋转', title: '地磁场与法拉第旋转', lane: 'through', duration: '约 8 分钟' },
+  { id: 's11-5', num: '11.5', shortTitle: '电离层色散与双频 GNSS 校正', title: '电离层色散与双频 GNSS 校正', lane: 'through', duration: '约 8 分钟' },
+  { id: 'scintillation', num: '11.6', shortTitle: '电离层闪烁与空间天气影响', title: '电离层闪烁与空间天气影响', lane: 'through', duration: '约 6 分钟' },
+  { id: 's11-w', num: '11.7', shortTitle: '短波跨洋通信综合设计实验与知识图谱', title: '短波跨洋通信综合设计实验与知识图谱', lane: 'hop', duration: '15–30 分钟' },
 ];
 
 // ============================================================

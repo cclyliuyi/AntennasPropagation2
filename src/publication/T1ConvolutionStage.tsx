@@ -243,12 +243,12 @@ export function T1ConvolutionStage() {
 
   const lobeColors =
     spatialEval.statusTone === 'cancel'
-      ? { stroke: '#f59e0b', fill: 'rgba(245, 158, 11, 0.22)' }
+      ? { stroke: '#e69b54', fill: 'rgba(245, 158, 11, 0.22)' }
       : spatialEval.statusTone === 'blocked'
-        ? { stroke: '#f87171', fill: 'rgba(248, 113, 113, 0.22)' }
+        ? { stroke: '#f09a7e', fill: 'rgba(240, 154, 126, 0.22)' }
         : spatialEval.statusTone === 'focus'
-          ? { stroke: '#38bdf8', fill: 'rgba(56, 189, 248, 0.26)' }
-          : { stroke: '#60a5fa', fill: 'rgba(96, 165, 250, 0.22)' };
+          ? { stroke: '#80ead9', fill: 'rgba(128, 234, 217, 0.26)' }
+          : { stroke: '#6cdbc9', fill: 'rgba(108, 219, 201, 0.22)' };
 
   return (
     <div className="t1-stage-wrap" data-testid="t1-convolution-stage">
@@ -339,12 +339,12 @@ export function T1ConvolutionStage() {
             >
               <defs>
                 <radialGradient id="t1SourceGlow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#fde68a" stopOpacity="0.95" />
-                  <stop offset="55%" stopColor="#f59e0b" stopOpacity="0.45" />
-                  <stop offset="100%" stopColor="#f59e0b" stopOpacity="0" />
+                  <stop offset="0%" stopColor="#ffe4bc" stopOpacity="0.95" />
+                  <stop offset="55%" stopColor="#e69b54" stopOpacity="0.45" />
+                  <stop offset="100%" stopColor="#e69b54" stopOpacity="0" />
                 </radialGradient>
                 <pattern id="t1Hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                  <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(148,163,184,0.38)" strokeWidth="1.4" />
+                  <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(165, 219, 219,0.38)" strokeWidth="1.4" />
                 </pattern>
               </defs>
 
@@ -356,7 +356,7 @@ export function T1ConvolutionStage() {
                   cy={spaceSvg.cy}
                   r={spaceSvg.maxR * frac}
                   fill="none"
-                  stroke="rgba(148,163,184,0.14)"
+                  stroke="rgba(165, 219, 219,0.14)"
                   strokeDasharray={idx === 2 ? 'none' : '3 4'}
                 />
               ))}
@@ -365,7 +365,7 @@ export function T1ConvolutionStage() {
                 y1={16}
                 x2={spaceSvg.cx}
                 y2={spaceSvg.H - 18}
-                stroke="rgba(148,163,184,0.16)"
+                stroke="rgba(165, 219, 219,0.16)"
                 strokeDasharray="3 4"
               />
               <line
@@ -373,7 +373,7 @@ export function T1ConvolutionStage() {
                 y1={spaceSvg.cy}
                 x2={spaceSvg.W - 32}
                 y2={spaceSvg.cy}
-                stroke="rgba(148,163,184,0.16)"
+                stroke="rgba(165, 219, 219,0.16)"
                 strokeDasharray="3 4"
               />
 
@@ -386,7 +386,7 @@ export function T1ConvolutionStage() {
                     cy={spaceSvg.cy}
                     r={28}
                     fill="none"
-                    stroke="rgba(251, 191, 36, 0.34)"
+                    stroke="rgba(255, 191, 120, 0.34)"
                     strokeWidth="1.2"
                     className={`t1-wave-ring t1-wave-ring-${ring}`}
                   />
@@ -408,7 +408,7 @@ export function T1ConvolutionStage() {
                     y1={spaceSvg.groundY}
                     x2={spaceSvg.W - 44}
                     y2={spaceSvg.groundY}
-                    stroke="#cbd5e1"
+                    stroke="#d8eee8"
                     strokeWidth="2.2"
                   />
                   <text
@@ -416,7 +416,7 @@ export function T1ConvolutionStage() {
                     y={spaceSvg.groundY - 7}
                     textAnchor="end"
                     fontSize="10.5"
-                    fill="#94a3b8"
+                    fill="#a4c6c1"
                     fontFamily="var(--f-mono)"
                   >
                     理想导体反射面 (PEC) · h = {heightLambda.toFixed(2)}λ
@@ -430,7 +430,7 @@ export function T1ConvolutionStage() {
                         y1={spaceSvg.cy + 8}
                         x2={spaceSvg.cx}
                         y2={spaceSvg.mirrorY - 8}
-                        stroke="rgba(167,139,250,0.45)"
+                        stroke="rgba(223, 156, 108,0.45)"
                         strokeDasharray="4 4"
                       />
                       <line
@@ -438,16 +438,16 @@ export function T1ConvolutionStage() {
                         y1={spaceSvg.mirrorY}
                         x2={spaceSvg.cx + 16}
                         y2={spaceSvg.mirrorY}
-                        stroke="#a78bfa"
+                        stroke="#df9c6c"
                         strokeWidth="2.6"
                         strokeDasharray="4 3"
                       />
-                      <circle cx={spaceSvg.cx} cy={spaceSvg.mirrorY} r="4.5" fill="#a78bfa" />
+                      <circle cx={spaceSvg.cx} cy={spaceSvg.mirrorY} r="4.5" fill="#df9c6c" />
                       <text
                         x={spaceSvg.cx + 24}
                         y={spaceSvg.mirrorY + 4}
                         fontSize="11"
-                        fill="#c4b5fd"
+                        fill="#f0c09a"
                         fontFamily="var(--f-ui)"
                       >
                         环境镜像源 −J（反向孪生）
@@ -463,7 +463,7 @@ export function T1ConvolutionStage() {
                   <path
                     d={spaceSvg.dishPath}
                     fill="none"
-                    stroke="#f59e0b"
+                    stroke="#e69b54"
                     strokeWidth="3.2"
                     strokeLinecap="round"
                   />
@@ -478,7 +478,7 @@ export function T1ConvolutionStage() {
                           y1={spaceSvg.cy}
                           x2={spaceSvg.cx + dx}
                           y2={yHit}
-                          stroke="#fbbf24"
+                          stroke="#ffbf78"
                           strokeWidth="1"
                           strokeDasharray="3 3"
                         />
@@ -487,7 +487,7 @@ export function T1ConvolutionStage() {
                           y1={yHit}
                           x2={spaceSvg.cx + dx}
                           y2={32}
-                          stroke="#38bdf8"
+                          stroke="#80ead9"
                           strokeWidth="1.15"
                           strokeDasharray="4 4"
                         />
@@ -498,7 +498,7 @@ export function T1ConvolutionStage() {
                     x={spaceSvg.cx + 114}
                     y={spaceSvg.cy + 34}
                     fontSize="10.5"
-                    fill="#fbbf24"
+                    fill="#ffbf78"
                     fontFamily="var(--f-ui)"
                   >
                     抛物面等程反射平台 (D = 8λ)
@@ -509,9 +509,9 @@ export function T1ConvolutionStage() {
               {envId === 'cutoff-shield' && (
                 <g>
                   {/* Metallic cutoff waveguide / enclosure walls */}
-                  <rect x={162} y={76} width={12} height={216} fill="url(#t1Hatch)" stroke="#94a3b8" strokeWidth="1.4" />
-                  <rect x={366} y={76} width={12} height={216} fill="url(#t1Hatch)" stroke="#94a3b8" strokeWidth="1.4" />
-                  <rect x={162} y={280} width={216} height={12} fill="url(#t1Hatch)" stroke="#94a3b8" strokeWidth="1.4" />
+                  <rect x={162} y={76} width={12} height={216} fill="url(#t1Hatch)" stroke="#a4c6c1" strokeWidth="1.4" />
+                  <rect x={366} y={76} width={12} height={216} fill="url(#t1Hatch)" stroke="#a4c6c1" strokeWidth="1.4" />
+                  <rect x={162} y={280} width={216} height={12} fill="url(#t1Hatch)" stroke="#a4c6c1" strokeWidth="1.4" />
                   {/* Evanescent decay contours inside channel */}
                   {[36, 62, 92].map((r, i) => (
                     <circle
@@ -520,7 +520,7 @@ export function T1ConvolutionStage() {
                       cy={spaceSvg.cy}
                       r={r}
                       fill="none"
-                      stroke="#f87171"
+                      stroke="#f09a7e"
                       strokeWidth="1.3"
                       strokeDasharray="4 4"
                       opacity={0.62 - i * 0.18}
@@ -531,7 +531,7 @@ export function T1ConvolutionStage() {
                     y={64}
                     textAnchor="middle"
                     fontSize="11"
-                    fill="#fca5a5"
+                    fill="#f5b7a1"
                     fontFamily="var(--f-mono)"
                   >
                     f &lt; fc 截止区 · 场强按 e^(-αz) 指数衰减 (-28.2 dB)
@@ -556,17 +556,17 @@ export function T1ConvolutionStage() {
                   y1={spaceSvg.cy}
                   x2={spaceSvg.cx + 18}
                   y2={spaceSvg.cy}
-                  stroke="#fef08a"
+                  stroke="#ffebd0"
                   strokeWidth="3.4"
                   strokeLinecap="round"
                 />
-                <circle cx={spaceSvg.cx} cy={spaceSvg.cy} r="4.8" fill="#ffffff" stroke="#f59e0b" strokeWidth="2" />
+                <circle cx={spaceSvg.cx} cy={spaceSvg.cy} r="4.8" fill="#ffffff" stroke="#e69b54" strokeWidth="2" />
                 <text
                   x={spaceSvg.cx + 26}
                   y={spaceSvg.cy - 8}
                   fontSize="11.5"
                   fontWeight="600"
-                  fill="#fef08a"
+                  fill="#ffebd0"
                   fontFamily="var(--f-ui)"
                 >
                   电流源 J（恒定不变）
@@ -578,7 +578,7 @@ export function T1ConvolutionStage() {
                 x={spaceSvg.cx + 8}
                 y={26}
                 fontSize="10.5"
-                fill="#94a3b8"
+                fill="#a4c6c1"
                 fontFamily="var(--f-mono)"
               >
                 0° 天顶方向
@@ -588,7 +588,7 @@ export function T1ConvolutionStage() {
                 y={spaceSvg.cy - 6}
                 textAnchor="end"
                 fontSize="10"
-                fill="#64748b"
+                fill="#7ca59f"
                 fontFamily="var(--f-mono)"
               >
                 +90°
@@ -732,7 +732,7 @@ export function T1ConvolutionStage() {
                       x2={gx}
                       y1={timeSvg.topY0}
                       y2={timeSvg.botY0 + timeSvg.botH}
-                      stroke="rgba(148,163,184,0.11)"
+                      stroke="rgba(165, 219, 219,0.11)"
                       strokeDasharray="3 4"
                     />
                     <text
@@ -740,7 +740,7 @@ export function T1ConvolutionStage() {
                       y={timeSvg.H - 12}
                       textAnchor="middle"
                       fontSize="10"
-                      fill="#64748b"
+                      fill="#7ca59f"
                       fontFamily="var(--f-mono)"
                     >
                       t={tick}
@@ -754,7 +754,7 @@ export function T1ConvolutionStage() {
                 x={timeSvg.padL}
                 y={16}
                 fontSize="10.5"
-                fill="#94a3b8"
+                fill="#a4c6c1"
                 fontFamily="var(--f-ui)"
               >
                 上栏：过往投入 x(τ) × 倒转记忆核 h(t−τ)（金影面积 = 此刻贡献）
@@ -764,15 +764,15 @@ export function T1ConvolutionStage() {
                 x2={timeSvg.W - timeSvg.padR}
                 y1={timeSvg.topZero}
                 y2={timeSvg.topZero}
-                stroke="rgba(148,163,184,0.28)"
+                stroke="rgba(165, 219, 219,0.28)"
               />
 
               {/* Integrand shaded overlap area x(τ)·h(t-τ) */}
               {timeSvg.integrandPoly && (
                 <path
                   d={timeSvg.integrandPoly}
-                  fill="rgba(251, 191, 36, 0.28)"
-                  stroke="rgba(251, 191, 36, 0.68)"
+                  fill="rgba(255, 191, 120, 0.28)"
+                  stroke="rgba(255, 191, 120, 0.68)"
                   strokeWidth="1.2"
                 />
               )}
@@ -781,7 +781,7 @@ export function T1ConvolutionStage() {
               <polyline
                 points={timeSvg.xFullLine}
                 fill="none"
-                stroke="rgba(52, 211, 153, 0.25)"
+                stroke="rgba(94, 212, 190, 0.25)"
                 strokeWidth="1.4"
                 strokeDasharray="4 4"
               />
@@ -789,7 +789,7 @@ export function T1ConvolutionStage() {
               <polyline
                 points={timeSvg.xPastLine}
                 fill="none"
-                stroke="#34d399"
+                stroke="#58d3be"
                 strokeWidth="2.1"
                 strokeLinejoin="round"
               />
@@ -797,7 +797,7 @@ export function T1ConvolutionStage() {
               <polyline
                 points={timeSvg.hFlippedLine}
                 fill="none"
-                stroke="#fbbf24"
+                stroke="#ffbf78"
                 strokeWidth="1.9"
                 strokeDasharray="5 3"
                 strokeLinejoin="round"
@@ -820,13 +820,13 @@ export function T1ConvolutionStage() {
                 x2={timeSvg.W - timeSvg.padR}
                 y1={206}
                 y2={206}
-                stroke="rgba(148,163,184,0.18)"
+                stroke="rgba(165, 219, 219,0.18)"
               />
               <text
                 x={timeSvg.padL}
                 y={224}
                 fontSize="10.5"
-                fill="#94a3b8"
+                fill="#a4c6c1"
                 fontFamily="var(--f-ui)"
               >
                 下栏：此刻累积状态 y(t)（青色实线）与远方推迟回响 y(t−R/c)（紫虚线）
@@ -838,14 +838,14 @@ export function T1ConvolutionStage() {
                 x2={timeSvg.W - timeSvg.padR}
                 y1={timeSvg.botZero}
                 y2={timeSvg.botZero}
-                stroke="rgba(148,163,184,0.28)"
+                stroke="rgba(165, 219, 219,0.28)"
               />
 
               {/* Full horizon preview of y(t') */}
               <polyline
                 points={timeSvg.yPreviewLine}
                 fill="none"
-                stroke="rgba(56, 189, 248, 0.22)"
+                stroke="rgba(128, 234, 217, 0.22)"
                 strokeWidth="1.4"
                 strokeDasharray="4 4"
               />
@@ -853,7 +853,7 @@ export function T1ConvolutionStage() {
               <polyline
                 points={timeSvg.yRetardedLine}
                 fill="none"
-                stroke="#c084fc"
+                stroke="#e4a474"
                 strokeWidth="1.9"
                 strokeDasharray="5 3"
                 strokeLinejoin="round"
@@ -862,7 +862,7 @@ export function T1ConvolutionStage() {
               <polyline
                 points={timeSvg.yPastLine}
                 fill="none"
-                stroke="#38bdf8"
+                stroke="#80ead9"
                 strokeWidth="2.5"
                 strokeLinejoin="round"
               />
@@ -873,7 +873,7 @@ export function T1ConvolutionStage() {
                 x2={timeSvg.nowPx}
                 y1={timeSvg.topY0}
                 y2={timeSvg.botY0 + timeSvg.botH}
-                stroke="#fbbf24"
+                stroke="#ffbf78"
                 strokeWidth="1.6"
                 strokeDasharray="3 3"
               />
@@ -881,16 +881,16 @@ export function T1ConvolutionStage() {
                 cx={timeSvg.nowPx}
                 cy={timeSvg.nowYpx}
                 r="5.2"
-                fill="#fbbf24"
-                stroke="#0a101d"
+                fill="#ffbf78"
+                stroke="#08252c"
                 strokeWidth="2"
               />
               <circle
                 cx={timeSvg.nowPx}
                 cy={timeSvg.retYpx}
                 r="4"
-                fill="#c084fc"
-                stroke="#0a101d"
+                fill="#e4a474"
+                stroke="#08252c"
                 strokeWidth="1.5"
               />
 
@@ -902,7 +902,7 @@ export function T1ConvolutionStage() {
                     x2={timeSvg.nowPx}
                     y1={timeSvg.botY0 + 20}
                     y2={timeSvg.botY0 + 20}
-                    stroke="#c084fc"
+                    stroke="#e4a474"
                     strokeWidth="1.2"
                   />
                   <text
@@ -910,7 +910,7 @@ export function T1ConvolutionStage() {
                     y={timeSvg.botY0 + 14}
                     textAnchor="middle"
                     fontSize="10"
-                    fill="#d8b4fe"
+                    fill="#f2c6a2"
                     fontFamily="var(--f-mono)"
                   >
                     推迟 R/c = {delayR.toFixed(1)}
@@ -924,7 +924,7 @@ export function T1ConvolutionStage() {
                 textAnchor="middle"
                 fontSize="10.5"
                 fontWeight="600"
-                fill="#fde68a"
+                fill="#ffe4bc"
                 fontFamily="var(--f-mono)"
               >
                 此刻 t = {temporalEval.nowT.toFixed(1)}

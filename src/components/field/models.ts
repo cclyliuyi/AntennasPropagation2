@@ -6,6 +6,36 @@ export function transverse(angle: number) {
   const a = angle * rad;
   return { amplitude: Math.sin(a), power: Math.sin(a) ** 2 };
 }
+
+// Low-velocity harmonically oscillating charge along the vertical z-axis.
+// Returns field-line coordinates relative to the dipole center (canvas +y is down)
+// plus the retarded transverse kink displacement and local E_theta sign.
+export function kinkFieldPoint(
+  thetaDeg: number,
+  r: number,
+  t: number,
+  wavelength = 68,
+  maxAmp = 16,
+  chargeAmp = 13,
+) {
+  const a = thetaDeg * rad;
+  const rawSin = Math.sin(a);
+  const sinT = Math.abs(rawSin) < 1e-12 ? 0 : rawSin;
+  const cosT = Math.cos(a);
+  const chargeY = -chargeAmp * Math.cos(tau * t);
+  const nearWeight = Math.exp(-r / 24);
+  const ramp = 1 - Math.exp(-Math.pow(r / 34, 1.8));
+  const growth = 1 + 0.36 * (r / 210);
+  const phase = tau * (t - r / wavelength);
+  const transverseOffset = -maxAmp * ramp * growth * sinT * Math.sin(phase);
+  const fieldSign = sinT * Math.cos(phase);
+  return {
+    x: r * sinT + transverseOffset * cosT,
+    y: nearWeight * chargeY - r * cosT + transverseOffset * sinT,
+    transverseOffset,
+    fieldSign,
+  };
+}
 export function projection(angle: number, phase: number, sense: 1 | -1) {
   const ex = Math.cos(phase),
     ey = sense * 0.5 * Math.sin(phase);

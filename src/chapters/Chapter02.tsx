@@ -532,7 +532,7 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
             </div>
 
             {/* Pre-derivation prediction checkpoint (Spec §1.3 & §2.2 #2) */}
-            <div className="card" style={{ borderLeft: '3px solid var(--c-phase)' }}>
+            <div className="card">
               <div className="card-h">
                 <span className="tag">推导前预测</span>
                 <span>先猜一次——答案会记下来，在 2.3 节回收</span>

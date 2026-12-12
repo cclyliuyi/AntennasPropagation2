@@ -662,8 +662,8 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         sharedSkeleton: '测量系统自身也是带误差的线性网络；先用已知标准件解出系统误差模型，再从实测数据中数学反演出真实被测件',
         chapterCaseTitle: '全波仿真选型、近远场平面波谱变换与 VNA SOLT 校准',
         chapterCaseDetail:
-          '根据电尺寸与介质复杂度在 FDTD/MoM/FEM 间选型（§8.4），在暗室中借近远场变换与 SOLT 校准剥离馈缆与夹具误差（§8.5–8.6）。',
-        chapterSection: '8.6',
+          '根据电尺寸与介质复杂度在 FDTD/MoM/FEM 间选型（§8.3），在暗室中借近远场变换与 SOLT 校准剥离馈缆与夹具误差（§8.4、§8.6–8.7）。',
+        chapterSection: '8.7',
         methodId: 'T8',
       },
     ],
@@ -672,7 +672,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
       sourcePrototype:
         '在《线性代数》中，SVD 看似只是矩阵分解技巧；在《最优化》中，拉格朗日乘子法用于求二次型极值；在《自动控制》中，梯度迭代实现闭环跟踪。',
       migrationIntoChapter:
-        '第 8 章赋予它们真实的物理生命：SVD 的每个奇异值 $\\sigma_i$ 就是一条物理电磁波空间子信道（§8.1），拉格朗日二次优化解出的就是 MVDR 抗干扰权向量（§8.3），而 VNA 校准则是误差矩阵求逆在工程计量中的经典落地（§8.6）。',
+        '第 8 章赋予它们真实的物理生命：SVD 的每个奇异值 $\\sigma_i$ 就是一条物理电磁波空间子信道（§8.1），拉格朗日二次优化解出的就是 MVDR 抗干扰权向量（§8.2），而 VNA 校准则是误差矩阵求逆在工程计量中的经典落地（§8.7）。',
       breakPoint:
         '类比在“物理互耦与估计误差”处断开：纯数学上把更多天线塞进手机即可提高矩阵维度，但物理上间距缩小时端口互耦 $|S_{21}|$ 与方向图相关性 ECC 剧增，导致信道矩阵病态、条件数暴涨；同样，MVDR 若遭遇指向误差（导向矢量失配），会把有用信号当干扰一起消除。',
       frontierTransfer:

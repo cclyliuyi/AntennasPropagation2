@@ -57,10 +57,10 @@ export const buildCoverScene: HeroSceneBuilder = (scene, palette) => {
   const earthRadius = 5.5;
   const earthCenterY = -6.72;
   const earthGlassMat = createBlownGlassMaterial({
-    coreColor: 0xd8b26e,
-    rimColor: 0xf4d58d,
+    coreColor: 0xcf773d,
+    rimColor: 0xffb47d,
     lightCoreColor: 0xe9dec6,
-    lightRimColor: 0x9c7428,
+    lightRimColor: 0xa74a1f,
     opacity: 0.34,
     rimPower: 2.3,
   });
@@ -144,10 +144,10 @@ export const buildCoverScene: HeroSceneBuilder = (scene, palette) => {
   const dipoleGlassShell = new THREE.Mesh(
     new THREE.LatheGeometry(torusPts, 52, Math.PI * 0.32, Math.PI * 1.52),
     createBlownGlassMaterial({
-      coreColor: 0x38bdf8,
-      rimColor: 0xbae6fd,
-      lightCoreColor: 0x93c5fd,
-      lightRimColor: 0x1e40af,
+      coreColor: 0x2ea89a,
+      rimColor: 0xa8eee2,
+      lightCoreColor: 0x80ead9,
+      lightRimColor: 0x133f40,
       opacity: 0.34,
       rimPower: 2.0,
       pulseSpeed: 2.2,
@@ -162,10 +162,10 @@ export const buildCoverScene: HeroSceneBuilder = (scene, palette) => {
   root.add(arrayGroup);
 
   const barGlassMat = createBlownGlassMaterial({
-    coreColor: 0x60a5fa,
-    rimColor: 0xdbeafe,
-    lightCoreColor: 0xbfdbfe,
-    lightRimColor: 0x1d4ed8,
+    coreColor: 0x3cb3a6,
+    rimColor: 0xd4f6f0,
+    lightCoreColor: 0xb5f0e6,
+    lightRimColor: 0x133f40,
     opacity: 0.42,
     rimPower: 1.85,
   });
@@ -197,8 +197,8 @@ export const buildCoverScene: HeroSceneBuilder = (scene, palette) => {
     arrayGroup.add(copperRing);
 
     const discMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0ea5e9,
+      color: 0x2ea89a,
+      emissive: 0x1fa396,
       emissiveIntensity: 0.55,
       metalness: 0.3,
       roughness: 0.25,
@@ -220,10 +220,10 @@ export const buildCoverScene: HeroSceneBuilder = (scene, palette) => {
   root.add(beamRig);
 
   const waveArcMat = createBlownGlassMaterial({
-    coreColor: 0x818cf8,
-    rimColor: 0xc4b5fd,
-    lightCoreColor: 0x6366f1,
-    lightRimColor: 0x4338ca,
+    coreColor: 0x4ca69c,
+    rimColor: 0xffb985,
+    lightCoreColor: 0x2c7873,
+    lightRimColor: 0x1b4d4d,
     opacity: 0.52,
     rimPower: 1.7,
   });
@@ -402,10 +402,10 @@ export const buildCh01Scene: HeroSceneBuilder = (scene, palette) => {
   const carShell = new THREE.Mesh(
     carBodyGeo,
     createBlownGlassMaterial({
-      coreColor: 0x38bdf8,
-      rimColor: 0x93c5fd,
+      coreColor: 0x2ea89a,
+      rimColor: 0x80ead9,
       lightCoreColor: 0x94a3b8,
-      lightRimColor: 0x1e3a8a,
+      lightRimColor: 0x0e3436,
       opacity: 0.38,
       rimPower: 1.9,
     }),
@@ -498,10 +498,10 @@ export const buildCh01Scene: HeroSceneBuilder = (scene, palette) => {
   const spindleShell = new THREE.Mesh(
     new THREE.LatheGeometry(spindlePts, 36),
     createBlownGlassMaterial({
-      coreColor: 0x38bdf8,
-      rimColor: 0x7dd3fc,
-      lightCoreColor: 0x60a5fa,
-      lightRimColor: 0x1d4ed8,
+      coreColor: 0x2ea89a,
+      rimColor: 0x6ee0d1,
+      lightCoreColor: 0x3cb3a6,
+      lightRimColor: 0x133f40,
       opacity: 0.34,
       rimPower: 2.1,
     }),
@@ -514,13 +514,13 @@ export const buildCh01Scene: HeroSceneBuilder = (scene, palette) => {
   eWaveGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(WAVE_N * 3), 3));
   const eWaveLine = new THREE.Line(
     eWaveGeo,
-    new THREE.LineBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.92 }),
+    new THREE.LineBasicMaterial({ color: 0x1fa396, transparent: true, opacity: 0.92 }),
   );
   const iWaveGeo = new THREE.BufferGeometry();
   iWaveGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(WAVE_N * 3), 3));
   const iWaveLine = new THREE.Line(
     iWaveGeo,
-    new THREE.LineBasicMaterial({ color: 0xd97706, transparent: true, opacity: 0.92 }),
+    new THREE.LineBasicMaterial({ color: 0xb85220, transparent: true, opacity: 0.92 }),
   );
   rulerGroup.add(eWaveLine, iWaveLine);
 
@@ -541,10 +541,10 @@ export const buildCh01Scene: HeroSceneBuilder = (scene, palette) => {
   const snowCap = new THREE.Mesh(
     new THREE.ConeGeometry(0.38, 0.95, 7),
     createBlownGlassMaterial({
-      coreColor: 0xe0f2fe,
-      rimColor: 0x7dd3fc,
+      coreColor: 0xe6f7f4,
+      rimColor: 0x6ee0d1,
       lightCoreColor: 0xffffff,
-      lightRimColor: 0x0284c7,
+      lightRimColor: 0x146d68,
       opacity: 0.55,
       rimPower: 1.7,
     }),
@@ -558,10 +558,10 @@ export const buildCh01Scene: HeroSceneBuilder = (scene, palette) => {
   const towerGlass = new THREE.Mesh(
     new THREE.BoxGeometry(0.72, 2.12, 0.58),
     createBlownGlassMaterial({
-      coreColor: 0x38bdf8,
-      rimColor: 0xbae6fd,
-      lightCoreColor: 0x93c5fd,
-      lightRimColor: 0x1e40af,
+      coreColor: 0x2ea89a,
+      rimColor: 0xa8eee2,
+      lightCoreColor: 0x80ead9,
+      lightRimColor: 0x133f40,
       opacity: 0.45,
       rimPower: 1.9,
     }),
@@ -613,10 +613,10 @@ export const buildCh01Scene: HeroSceneBuilder = (scene, palette) => {
 
   // Propagating Blown-Glass Spherical Wavefront Shells from Left Antenna
   const shellMat = createBlownGlassMaterial({
-    coreColor: 0x38bdf8,
-    rimColor: 0xbae6fd,
-    lightCoreColor: 0x60a5fa,
-    lightRimColor: 0x1d4ed8,
+    coreColor: 0x2ea89a,
+    rimColor: 0xa8eee2,
+    lightCoreColor: 0x3cb3a6,
+    lightRimColor: 0x133f40,
     opacity: 0.28,
     rimPower: 2.3,
   });
@@ -696,25 +696,38 @@ export const buildCh02Scene: HeroSceneBuilder = (scene, palette) => {
   const root = new THREE.Group();
   scene.add(root);
 
-  // Central Rose-Copper Hertzian Dipole with Oscillating Charge Caps
+  // Central Rose-Copper Hertzian Dipole with Oscillating Charge Caps & Coaxial Feed Stem
   const topPole = new THREE.Mesh(new THREE.SphereGeometry(0.155, 24, 24), palette.amberGlow);
   topPole.position.y = 0.48;
   const botPole = new THREE.Mesh(new THREE.SphereGeometry(0.155, 24, 24), palette.cyanGlow);
   botPole.position.y = -0.48;
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.84, 20), palette.copper);
+  const upperRod = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.36, 20), palette.copper);
+  upperRod.position.y = 0.24;
+  const lowerRod = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.36, 20), palette.copper);
+  lowerRod.position.y = -0.24;
   const feedRing = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.018, 12, 24), palette.ceramic);
   feedRing.rotation.x = Math.PI / 2;
-  root.add(topPole, botPole, stem, feedRing);
+  const feedTermTop = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.03, 18), palette.gold);
+  feedTermTop.position.y = 0.058;
+  const feedTermBot = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.03, 18), palette.gold);
+  feedTermBot.position.y = -0.058;
+  const coaxFeed = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.05, 14), palette.obsidian);
+  coaxFeed.rotation.z = Math.PI / 2;
+  coaxFeed.position.set(-0.56, 0, 0);
+  const coaxCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.12, 16), palette.gold);
+  coaxCollar.rotation.z = Math.PI / 2;
+  coaxCollar.position.set(-0.14, 0, 0);
+  root.add(topPole, botPole, upperRod, lowerRod, feedRing, feedTermTop, feedTermBot, coaxFeed, coaxCollar);
 
   // Critical Radian Sphere kr = 1 (r = lambda / 2*pi -> 1.32 world units)
   const KR1_R = 1.32;
   const critSphere = new THREE.Mesh(
     new THREE.SphereGeometry(KR1_R, 48, 32),
     createBlownGlassMaterial({
-      coreColor: 0xa78bfa,
-      rimColor: 0xddd6fe,
-      lightCoreColor: 0xc4b5fd,
-      lightRimColor: 0x6d28d9,
+      coreColor: 0xe68449,
+      rimColor: 0xffd6b3,
+      lightCoreColor: 0xffb985,
+      lightRimColor: 0xb35223,
       opacity: 0.28,
       rimPower: 2.25,
       pulseSpeed: 1.5,
@@ -764,10 +777,10 @@ export const buildCh02Scene: HeroSceneBuilder = (scene, palette) => {
     return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.018, 10, false);
   })();
   const nearGlassMat = createBlownGlassMaterial({
-    coreColor: 0xc084fc,
-    rimColor: 0xf3e8ff,
-    lightCoreColor: 0xa855f7,
-    lightRimColor: 0x6b21a8,
+    coreColor: 0xee965b,
+    rimColor: 0xfff0e0,
+    lightCoreColor: 0xd97036,
+    lightRimColor: 0x9a421a,
     opacity: 0.62,
     rimPower: 1.6,
   });
@@ -784,10 +797,10 @@ export const buildCh02Scene: HeroSceneBuilder = (scene, palette) => {
   const farLoops: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; az: number; phaseOffset: number }[] = [];
   for (let k = 0; k < 3; k++) {
     const ringMat = createBlownGlassMaterial({
-      coreColor: 0x38bdf8,
-      rimColor: 0xbae6fd,
-      lightCoreColor: 0x2563eb,
-      lightRimColor: 0x1e3a8a,
+      coreColor: 0x2ea89a,
+      rimColor: 0xa8eee2,
+      lightCoreColor: 0x13635f,
+      lightRimColor: 0x0e3436,
       opacity: 0.65,
       rimPower: 1.55,
     });
@@ -893,11 +906,26 @@ export const buildCh03Scene: HeroSceneBuilder = (scene, palette) => {
     armillary.add(ring);
   }
 
-  const feedCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 1), palette.copper);
-  armillary.add(feedCrystal);
+  // Precision Pyramidal Waveguide Horn Feed Assembly aimed along +X
+  const hornGroup = new THREE.Group();
+  const wgThroat = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.22), palette.copper);
+  wgThroat.position.x = -0.26;
+  const wgFlange = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.28, 0.34), palette.gold);
+  wgFlange.position.x = -0.42;
+  const hornFlare = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.34, 0.42, 4, 1, true), palette.copper);
+  hornFlare.rotation.set(Math.PI / 4, 0, Math.PI / 2);
+  hornFlare.position.x = 0.1;
+  const hornRim = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.50, 0.50), palette.gold);
+  hornRim.position.x = 0.31;
+  const hornMouthInner = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.44, 0.44), palette.obsidian);
+  hornMouthInner.position.x = 0.308;
+  const hornStand = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.048, 0.52, 16), palette.obsidian);
+  hornStand.position.set(-0.24, -0.34, 0);
+  hornGroup.add(wgThroat, wgFlange, hornFlare, hornRim, hornMouthInner, hornStand);
+  armillary.add(hornGroup);
 
-  // Sculpted 3D Blown-Glass Directional Radiation Lobe firing along +X
-  const pattern = createParametricPatternSurface(60, 42, { opacity: 0.82, waveSpeed: 2.8 });
+  // High-Precision 120x96 3D Blown-Glass Directional Radiation Lobe firing along +X
+  const pattern = createParametricPatternSurface(120, 96, { opacity: 0.84, waveSpeed: 2.8 });
   pattern.mesh.rotation.z = -Math.PI / 2;
   armillary.add(pattern.mesh);
 
@@ -925,7 +953,7 @@ export const buildCh03Scene: HeroSceneBuilder = (scene, palette) => {
   ezGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(HELIX_PTS * 3), 3));
   const ezLine = new THREE.Line(
     ezGeo,
-    new THREE.LineBasicMaterial({ color: 0xd97706, transparent: true, opacity: 0.72 }),
+    new THREE.LineBasicMaterial({ color: 0xb85220, transparent: true, opacity: 0.72 }),
   );
   root.add(eyLine, ezLine);
 
@@ -951,10 +979,10 @@ export const buildCh03Scene: HeroSceneBuilder = (scene, palette) => {
   const analyzerGlass = new THREE.Mesh(
     new THREE.CylinderGeometry(0.96, 0.96, 0.025, 48),
     createBlownGlassMaterial({
-      coreColor: 0x38bdf8,
-      rimColor: 0xbae6fd,
+      coreColor: 0x2ea89a,
+      rimColor: 0xa8eee2,
       lightCoreColor: 0xe2e8f0,
-      lightRimColor: 0x1e40af,
+      lightRimColor: 0x133f40,
       opacity: 0.25,
       rimPower: 1.8,
     }),
@@ -985,7 +1013,15 @@ export const buildCh03Scene: HeroSceneBuilder = (scene, palette) => {
     new THREE.LineBasicMaterial({ color: 0x14b8a6 }),
   );
   const liveTipOrb = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 16), palette.amberGlow);
-  screenGroup.add(ellipseLine, liveTipOrb);
+  // Orthogonal physical copper dipole sensor mounts on the polarization analyzer ring
+  const probeMountV = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 12), palette.copper);
+  probeMountV.position.set(0.04, 1.06, 0);
+  const probeMountH = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 12), palette.gold);
+  probeMountH.rotation.x = Math.PI / 2;
+  probeMountH.position.set(0.04, 0, 1.06);
+  const analyzerStand = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.065, 1.38, 16), palette.obsidian);
+  analyzerStand.position.set(0, -1.65, 0);
+  screenGroup.add(ellipseLine, liveTipOrb, probeMountV, probeMountH, analyzerStand);
 
   const dummyMat = new THREE.Matrix4();
   const upVec = new THREE.Vector3(0, 1, 0);
@@ -1076,16 +1112,26 @@ export const buildCh04Scene: HeroSceneBuilder = (scene, palette) => {
   const root = new THREE.Group();
   scene.add(root);
 
-  // --- MODE 0: Center-Fed Dipole + Glowing 3D Sinusoidal Current Distribution I(z) ---
+  // --- MODE 0: Center-Fed Dipole + Coaxial Sleeve Balun + Standing-Wave Current I(z) ---
   const dipoleGrp = new THREE.Group();
   const dUpper = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 1.25, 8, 18), palette.copper);
   const dLower = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 1.25, 8, 18), palette.copper);
-  const dBalun = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.16, 24), palette.ceramic);
-  const dSpark = new THREE.Mesh(new THREE.SphereGeometry(0.072, 16, 16), palette.amberGlow);
+  const dBalun = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.16, 24), palette.ceramic);
+  const dBalunFlangeT = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.032, 20), palette.gold);
+  dBalunFlangeT.position.y = 0.092;
+  const dBalunFlangeB = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.032, 20), palette.gold);
+  dBalunFlangeB.position.y = -0.092;
+  const dSpark = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 16), palette.amberGlow);
+  const dSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.44, 20), palette.gold);
+  dSleeve.rotation.z = Math.PI / 2;
+  dSleeve.position.set(-0.34, 0, 0);
   const dMast = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 1.9, 16), palette.obsidian);
   dMast.rotation.z = Math.PI / 2;
   dMast.position.set(-1.02, 0, 0);
-  dipoleGrp.add(dUpper, dLower, dBalun, dSpark, dMast);
+  const dSmaNut = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.08, 6), palette.gold);
+  dSmaNut.rotation.z = Math.PI / 2;
+  dSmaNut.position.set(-0.58, 0, 0);
+  dipoleGrp.add(dUpper, dLower, dBalun, dBalunFlangeT, dBalunFlangeB, dSpark, dSleeve, dMast, dSmaNut);
 
   // Standing-wave current beads along dipole arms (color-coded by current polarity!)
   const I_SAMPLES = 44;
@@ -1097,87 +1143,139 @@ export const buildCh04Scene: HeroSceneBuilder = (scene, palette) => {
   dipoleGrp.add(curInst);
   root.add(dipoleGrp);
 
-  // --- MODE 1: Precision 5-Element Yagi-Uda Directional Array ---
+  // --- MODE 1: Precision 5-Element Yagi-Uda Directional Array with Folded Dipole Driven Element ---
   const yagiGrp = new THREE.Group();
-  const yBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 4.3, 18), palette.titanium);
+  const yBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 4.35, 18), palette.titanium);
   yBoom.rotation.z = Math.PI / 2;
   yBoom.position.x = 0.25;
-  yagiGrp.add(yBoom);
+  const yMast = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.062, 2.08, 18), palette.obsidian);
+  yMast.position.set(-0.22, -1.06, 0);
+  const yMastClamp = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.16), palette.gold);
+  yMastClamp.position.set(-0.22, 0, 0);
+  yagiGrp.add(yBoom, yMast, yMastClamp);
 
   const yagiSpecs = [
-    { baseX: -1.45, len: 2.28, mat: palette.titanium }, // Reflector
-    { baseX: -0.68, len: 2.02, mat: palette.gold },     // Driven dipole
-    { baseX: 0.15, len: 1.78, mat: palette.copper },    // Director 1
-    { baseX: 0.95, len: 1.68, mat: palette.copper },    // Director 2
-    { baseX: 1.75, len: 1.58, mat: palette.copper },    // Director 3
+    { baseX: -1.45, len: 2.28, mat: palette.titanium, isDriven: false }, // Reflector
+    { baseX: -0.68, len: 2.02, mat: palette.gold, isDriven: true },      // Folded Driven dipole
+    { baseX: 0.15, len: 1.78, mat: palette.copper, isDriven: false },    // Director 1
+    { baseX: 0.95, len: 1.68, mat: palette.copper, isDriven: false },    // Director 2
+    { baseX: 1.75, len: 1.58, mat: palette.copper, isDriven: false },    // Director 3
   ];
-  const yagiRods: THREE.Mesh[] = [];
+  const yagiRods: THREE.Object3D[] = [];
   const yagiClamps: THREE.Mesh[] = [];
   const yagiHalos: THREE.Mesh[] = [];
   for (const ys of yagiSpecs) {
-    const rod = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, ys.len, 8, 16), ys.mat);
-    rod.rotation.x = Math.PI / 2;
-    rod.position.set(ys.baseX, 0, 0);
+    let rodObj: THREE.Object3D;
+    if (ys.isDriven) {
+      // Authentic folded-dipole stadium loop + feed balun box
+      const loopGroup = new THREE.Group();
+      const halfL = ys.len * 0.5;
+      const loopW = 0.11;
+      const loopPts: THREE.Vector3[] = [];
+      const segs = 40;
+      for (let k = 0; k < segs; k++) {
+        const a = (k / segs) * Math.PI * 2;
+        const z = Math.sin(a) * halfL;
+        const x = Math.cos(a) * loopW * (0.65 + 0.35 * Math.abs(Math.cos(a)));
+        loopPts.push(new THREE.Vector3(x, 0, z));
+      }
+      const foldedLoop = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loopPts, true), 56, 0.026, 10, true),
+        palette.gold,
+      );
+      const balunBox = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.22), palette.obsidian);
+      balunBox.position.set(0.06, -0.02, 0);
+      loopGroup.add(foldedLoop, balunBox);
+      loopGroup.position.set(ys.baseX, 0, 0);
+      rodObj = loopGroup;
+    } else {
+      const rod = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, ys.len, 8, 16), ys.mat);
+      rod.rotation.x = Math.PI / 2;
+      rod.position.set(ys.baseX, 0, 0);
+      rodObj = rod;
+    }
     const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.14), palette.obsidian);
     clamp.position.set(ys.baseX, 0, 0);
     const halo = new THREE.Mesh(
       new THREE.TorusGeometry(0.18, 0.016, 10, 32),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 }),
+      new THREE.MeshBasicMaterial({ color: 0x2ea89a, transparent: true, opacity: 0.72 }),
     );
     halo.rotation.y = Math.PI / 2;
     halo.position.set(ys.baseX, 0, 0);
-    yagiGrp.add(rod, clamp, halo);
-    yagiRods.push(rod);
+    yagiGrp.add(rodObj, clamp, halo);
+    yagiRods.push(rodObj);
     yagiClamps.push(clamp);
     yagiHalos.push(halo);
   }
   root.add(yagiGrp);
 
-  // --- MODE 2: Axial-Mode Helical Antenna + Circularly Polarized Traveling Vortex ---
+  // --- MODE 2: Axial-Mode Helical Antenna with Continuous Copper TubeGeometry Coil ---
   const helixGrp = new THREE.Group();
-  const groundCup = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.96, 0.1, 48), palette.titanium);
+  const groundCup = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.96, 0.12, 48), palette.titanium);
   groundCup.rotation.z = Math.PI / 2;
   groundCup.position.x = -1.68;
-  const cupRim = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.026, 14, 48), palette.gold);
+  const cupRim = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.028, 14, 48), palette.gold);
   cupRim.rotation.y = Math.PI / 2;
-  cupRim.position.x = -1.63;
+  cupRim.position.x = -1.62;
+  const nConnector = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.095, 0.28, 20), palette.gold);
+  nConnector.rotation.z = Math.PI / 2;
+  nConnector.position.set(-1.86, 0, 0);
+  const helixMast = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 1.4, 16), palette.obsidian);
+  helixMast.position.set(-1.68, -1.42, 0);
   const dielectricCore = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16, 0.16, 3.3, 24),
+    new THREE.CylinderGeometry(0.14, 0.14, 3.3, 24),
     createBlownGlassMaterial({
       coreColor: 0x94a3b8,
       rimColor: 0xe2e8f0,
       lightCoreColor: 0xe2e8f0,
       lightRimColor: 0x64748b,
-      opacity: 0.2,
+      opacity: 0.18,
       rimPower: 2.0,
     }),
   );
   dielectricCore.rotation.z = Math.PI / 2;
   dielectricCore.position.x = 0.02;
-  helixGrp.add(groundCup, cupRim, dielectricCore);
+  helixGrp.add(groundCup, cupRim, nConnector, helixMast, dielectricCore);
 
-  // Instanced copper coil segments so turn count N morphs smoothly without geometry rebuilds!
-  const COIL_SEGS = 150;
-  const coilInst = new THREE.InstancedMesh(
-    new THREE.SphereGeometry(0.044, 12, 12),
-    palette.copper,
-    COIL_SEGS,
-  );
+  // 3 dielectric axial spacer rods holding the copper helical turns
+  for (let s = 0; s < 3; s++) {
+    const a = (s * Math.PI * 2) / 3;
+    const spacer = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 3.32, 10), palette.ceramic);
+    spacer.rotation.z = Math.PI / 2;
+    spacer.position.set(0.02, Math.cos(a) * 0.54, Math.sin(a) * 0.54);
+    helixGrp.add(spacer);
+  }
+
+  const buildHelixTubeGeo = (turns: number) => {
+    const pts: THREE.Vector3[] = [];
+    // Smooth lead-in feed wire from ground cup center to start of copper helix
+    pts.push(new THREE.Vector3(-1.62, 0, 0));
+    pts.push(new THREE.Vector3(-1.6, 0.28, 0));
+    const samples = Math.max(96, Math.round(turns * 28));
+    for (let i = 0; i <= samples; i++) {
+      const u = i / samples;
+      const ang = u * turns * Math.PI * 2;
+      pts.push(new THREE.Vector3(-1.58 + u * 3.25, Math.cos(ang) * 0.54, Math.sin(ang) * 0.54));
+    }
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), samples, 0.036, 12, false);
+  };
+  let lastBuiltTurns = 6;
+  const helixCoilMesh = new THREE.Mesh(buildHelixTubeGeo(lastBuiltTurns), palette.copper);
   const vortexInst = new THREE.InstancedMesh(
     new THREE.SphereGeometry(0.032, 10, 10),
     palette.cyanGlow,
     64,
   );
-  helixGrp.add(coilInst, vortexInst);
+  helixGrp.add(helixCoilMesh, vortexInst);
   root.add(helixGrp);
 
-  // Synchronized 3D Blown-Glass Radiation Lobe Surface
-  const lobe = createParametricPatternSurface(60, 42, { opacity: 0.78, waveSpeed: 2.9 });
+  // High-Precision 120x96 Synchronized 3D Blown-Glass Radiation Lobe Surface
+  const lobe = createParametricPatternSurface(120, 96, { opacity: 0.8, waveSpeed: 2.9 });
   root.add(lobe.mesh);
 
   const dummy = new THREE.Matrix4();
-  const cPos = new THREE.Color(0x0ea5e9);
-  const cNeg = new THREE.Color(0xe11d48);
+  const cPos = new THREE.Color(0x1fa396);
+  const cNeg = new THREE.Color(0xb8461c);
   const cTmp = new THREE.Color();
   let lastKey = '';
 
@@ -1235,13 +1333,12 @@ export const buildCh04Scene: HeroSceneBuilder = (scene, palette) => {
       } else {
         lobe.mesh.rotation.set(0, 0, -Math.PI / 2);
         const turns = 4 + Math.max(0, Math.min(1, (param - 0.15) / 0.85)) * 6;
-        for (let i = 0; i < COIL_SEGS; i++) {
-          const u = i / (COIL_SEGS - 1);
-          const ang = u * turns * Math.PI * 2;
-          dummy.makeTranslation(-1.58 + u * 3.25, Math.cos(ang) * 0.54, Math.sin(ang) * 0.54);
-          coilInst.setMatrixAt(i, dummy);
+        if (Math.abs(turns - lastBuiltTurns) > 0.08) {
+          lastBuiltTurns = turns;
+          const oldGeo = helixCoilMesh.geometry;
+          helixCoilMesh.geometry = buildHelixTubeGeo(turns);
+          oldGeo.dispose();
         }
-        coilInst.instanceMatrix.needsUpdate = true;
 
         // Traveling circularly polarized wave vortex emerging along +X
         for (let i = 0; i < 64; i++) {
@@ -1310,18 +1407,32 @@ export const buildCh05Scene: HeroSceneBuilder = (scene, palette) => {
   root.position.y = -1.12;
   scene.add(root);
 
-  // Precision Anodized AESA Backplane, Sapphire Substrate & Champagne-Brass Bezel
+  // Precision Anodized AESA Backplane, Rear T/R Heatsink Fins, Corner Bolts & Substrate
   const frame = new THREE.Mesh(new THREE.BoxGeometry(3.96, 0.16, 3.96), palette.titanium);
   frame.position.y = -0.22;
   const chassis = new THREE.Mesh(new THREE.BoxGeometry(3.78, 0.18, 3.78), palette.obsidian);
   chassis.position.y = -0.14;
+  // 9 rear anodized cooling heatsink fins under T/R module housing
+  for (let fi = -4; fi <= 4; fi++) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.18, 0.05), palette.obsidian);
+    fin.position.set(0, -0.38, fi * 0.38);
+    root.add(fin);
+  }
+  // 4 corner brass mounting bolts on titanium bezel
+  for (const bx of [-1.84, 1.84]) {
+    for (const bz of [-1.84, 1.84]) {
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.06, 6), palette.gold);
+      bolt.position.set(bx, -0.12, bz);
+      root.add(bolt);
+    }
+  }
   const rogersSlab = new THREE.Mesh(
     new THREE.BoxGeometry(3.66, 0.08, 3.66),
     createBlownGlassMaterial({
-      coreColor: 0x0ea5e9,
-      rimColor: 0x7dd3fc,
-      lightCoreColor: 0xbae6fd,
-      lightRimColor: 0x0369a1,
+      coreColor: 0x1fa396,
+      rimColor: 0x6ee0d1,
+      lightCoreColor: 0xa8eee2,
+      lightRimColor: 0x134f4d,
       opacity: 0.36,
       rimPower: 1.9,
     }),
@@ -1342,8 +1453,8 @@ export const buildCh05Scene: HeroSceneBuilder = (scene, palette) => {
   );
   root.add(patchInst, ringInst);
 
-  // High-Resolution 3D Blown-Glass Array Factor Surface
-  const afSurface = createParametricPatternSurface(68, 48, { opacity: 0.84, waveSpeed: 3.1 });
+  // High-Precision 120x96 3D Blown-Glass Array Factor Surface
+  const afSurface = createParametricPatternSurface(120, 96, { opacity: 0.85, waveSpeed: 3.1 });
   afSurface.mesh.position.y = 0.08;
   root.add(afSurface.mesh);
 
@@ -1359,10 +1470,10 @@ export const buildCh05Scene: HeroSceneBuilder = (scene, palette) => {
 
   const phaseRings: THREE.Mesh[] = [];
   const phaseRingMat = createBlownGlassMaterial({
-    coreColor: 0x38bdf8,
-    rimColor: 0xbae6fd,
-    lightCoreColor: 0x2563eb,
-    lightRimColor: 0x1e40af,
+    coreColor: 0x2ea89a,
+    rimColor: 0xa8eee2,
+    lightCoreColor: 0x13635f,
+    lightRimColor: 0x133f40,
     opacity: 0.5,
     rimPower: 1.6,
   });
@@ -1373,6 +1484,20 @@ export const buildCh05Scene: HeroSceneBuilder = (scene, palette) => {
     phaseRings.push(r);
   }
   root.add(beamRig);
+
+  // Copper-Orange Grating-Lobe Alert Vector (visible only when d/λ & scan trigger grating lobe)
+  const gratingRig = new THREE.Group();
+  gratingRig.position.y = 0.08;
+  const gratingSpine = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.016, 0.016, 2.75, 12),
+    palette.amberGlow,
+  );
+  gratingSpine.position.y = 1.38;
+  const gratingTip = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.22, 16), palette.amberGlow);
+  gratingTip.position.y = 2.82;
+  gratingRig.add(gratingSpine, gratingTip);
+  gratingRig.visible = false;
+  root.add(gratingRig);
 
   const dummy = new THREE.Matrix4();
   const cTmp = new THREE.Color();
@@ -1408,6 +1533,12 @@ export const buildCh05Scene: HeroSceneBuilder = (scene, palette) => {
       if (ringInst.instanceColor) ringInst.instanceColor.needsUpdate = true;
 
       beamRig.rotation.z = -steerRad;
+      gratingRig.visible = m.hasGrating;
+      if (m.hasGrating) {
+        const gSin = Math.sin(steerRad) - (steerRad >= 0 ? 1 / m.dLambda : -1 / m.dLambda);
+        const gAngle = Math.asin(Math.max(-0.98, Math.min(0.98, gSin)));
+        gratingRig.rotation.z = -gAngle;
+      }
       for (let i = 0; i < phaseRings.length; i++) {
         const cyc = (elapsed * 0.65 + i / phaseRings.length) % 1;
         phaseRings[i].position.y = 0.65 + cyc * 2.45;
@@ -1489,32 +1620,59 @@ export const buildCh06Scene: HeroSceneBuilder = (scene, palette) => {
     dishAssembly.add(rib);
   }
 
-  // Ground mount mast under rear hub
-  const mountMast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, 2.15, 24), palette.obsidian);
-  mountMast.position.set(-0.22, -1.2, 0);
-  root.add(mountMast);
+  // Ground Az-El Pedestal & Gimbal Yoke under rear hub
+  const mountMast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.22, 1.82, 24), palette.obsidian);
+  mountMast.position.set(-0.22, -1.36, 0);
+  const yokeCross = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.68), palette.titanium);
+  yokeCross.position.set(-0.22, -0.46, 0);
+  const yokeArmL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 0.11), palette.titanium);
+  yokeArmL.position.set(-0.22, -0.22, 0.3);
+  const yokeArmR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 0.11), palette.titanium);
+  yokeArmR.position.set(-0.22, -0.22, -0.3);
+  const yokeBaseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.12, 28), palette.gold);
+  yokeBaseRing.position.set(-0.22, -2.22, 0);
+  root.add(mountMast, yokeCross, yokeArmL, yokeArmR, yokeBaseRing);
 
-  // Tripod Feed Struts & Corrugated Brass Feed Horn at Exact Focus (x = focalLen)
+  // Tripod Feed Struts & Corrugated Scalar Brass Feed Horn at Exact Focus (x = focalLen)
   const feedGroup = new THREE.Group();
   feedGroup.position.set(focalLen, 0, 0);
-  const feedHorn = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.38, 28, 1, true), palette.copper);
+  const feedHorn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.4, 32, 1, true), palette.copper);
   feedHorn.rotation.z = -Math.PI / 2;
-  const feedThroat = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.18, 20), palette.gold);
+  // 3 concentric corrugated choke rings around horn aperture
+  for (let ci = 0; ci < 3; ci++) {
+    const choke = new THREE.Mesh(
+      new THREE.TorusGeometry(0.24 + ci * 0.055, 0.015, 10, 32),
+      ci === 1 ? palette.copper : palette.gold,
+    );
+    choke.rotation.y = Math.PI / 2;
+    choke.position.x = -0.18 + ci * 0.012;
+    feedGroup.add(choke);
+  }
+  const feedThroat = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.22, 20), palette.gold);
   feedThroat.rotation.z = Math.PI / 2;
-  feedThroat.position.x = 0.16;
-  const focalSpark = new THREE.Mesh(new THREE.SphereGeometry(0.065, 16, 16), palette.amberGlow);
+  feedThroat.position.x = 0.2;
+  const focalSpark = new THREE.Mesh(new THREE.SphereGeometry(0.062, 16, 16), palette.amberGlow);
   feedGroup.add(feedHorn, feedThroat, focalSpark);
   dishAssembly.add(feedGroup);
 
   for (let i = 0; i < 3; i++) {
     const a = (i * Math.PI * 2) / 3 + 0.35;
     const pRim = new THREE.Vector3(rimX, Math.cos(a) * (maxDishR * 0.96), Math.sin(a) * (maxDishR * 0.96));
-    const pFeed = new THREE.Vector3(focalLen + 0.12, Math.cos(a) * 0.08, Math.sin(a) * 0.08);
+    const pFeed = new THREE.Vector3(focalLen + 0.14, Math.cos(a) * 0.08, Math.sin(a) * 0.08);
     const strut = new THREE.Mesh(
       new THREE.TubeGeometry(new THREE.LineCurve3(pRim, pFeed), 2, 0.018, 8, false),
       palette.titanium,
     );
     dishAssembly.add(strut);
+    if (i === 0) {
+      // Copper rectangular waveguide feedline routed along primary strut
+      const wgCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(focalLen + 0.24, 0, 0),
+        pFeed.clone().add(new THREE.Vector3(0.06, 0.03, 0.02)),
+        pRim.clone().add(new THREE.Vector3(0.04, -0.05, 0)),
+      ]);
+      dishAssembly.add(new THREE.Mesh(new THREE.TubeGeometry(wgCurve, 16, 0.024, 8, false), palette.copper));
+    }
   }
 
   // Equal-Path-Length (FP + PA = const) Optical Rays & Synchronized Photon Beads!
@@ -1526,7 +1684,7 @@ export const buildCh06Scene: HeroSceneBuilder = (scene, palette) => {
     len1: number;
     totalLen: number;
   }[] = [];
-  const rayMat = new THREE.LineBasicMaterial({ color: 0xdcb872, transparent: true, opacity: 0.45 });
+  const rayMat = new THREE.LineBasicMaterial({ color: 0xd47d42, transparent: true, opacity: 0.45 });
   const xExit = 4.35;
 
   for (let ri = 0; ri < RAY_RINGS.length; ri++) {
@@ -1557,10 +1715,10 @@ export const buildCh06Scene: HeroSceneBuilder = (scene, palette) => {
 
   // Marching Translucent Blown-Glass Equiphase Planar Wavefront Discs
   const planeGlassMat = createBlownGlassMaterial({
-    coreColor: 0x38bdf8,
-    rimColor: 0xbae6fd,
-    lightCoreColor: 0x60a5fa,
-    lightRimColor: 0x1d4ed8,
+    coreColor: 0x2ea89a,
+    rimColor: 0xa8eee2,
+    lightCoreColor: 0x3cb3a6,
+    lightRimColor: 0x133f40,
     opacity: 0.28,
     rimPower: 1.6,
   });
@@ -1572,8 +1730,8 @@ export const buildCh06Scene: HeroSceneBuilder = (scene, palette) => {
     planes.push(disc);
   }
 
-  // Exact Bessel 2*J1(x)/x Far-Field Airy Diffraction Beam Sculpture
-  const airySurface = createParametricPatternSurface(60, 44, { opacity: 0.8, waveSpeed: 3.0 });
+  // High-Precision 120x96 Exact Bessel 2*J1(x)/x Far-Field Airy Diffraction Beam Sculpture
+  const airySurface = createParametricPatternSurface(120, 96, { opacity: 0.82, waveSpeed: 3.0 });
   airySurface.mesh.rotation.z = -Math.PI / 2;
   airySurface.mesh.position.x = 1.35;
   root.add(airySurface.mesh);

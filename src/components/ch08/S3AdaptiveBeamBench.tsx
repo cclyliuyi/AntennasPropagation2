@@ -16,6 +16,8 @@ import {
   steeringVector,
 } from '../../kernel/mimo/index.ts';
 import { MathProse } from '../RichText.tsx';
+import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
+import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 
 export interface S3Preset {
   n?: number;
@@ -213,6 +215,12 @@ export function S3AdaptiveBeamBench({ preset, onGateG2Pass }: S3AdaptiveBeamBenc
           </button>
         </div>
       </div>
+
+      <HardwareSpecimenStrip
+        specimen={SANDBOX_HARDWARE.S3AdaptiveBeamBench}
+        variant="sandbox"
+        liveStatus={`${n} 元微带线阵 · ${ALGO_OPTIONS.find((o) => o.id === algo)?.label ?? algo} · 期望 ${thetaSDeg}° / ${interferers.length} 个干扰源 · 输出 SINR ${result.sinrActive > -90 ? `${result.sinrActive.toFixed(1)} dB` : '发散'}`}
+      />
 
       {/* Algorithm & Array Size Bar */}
       <div className="sb-ctrl" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>

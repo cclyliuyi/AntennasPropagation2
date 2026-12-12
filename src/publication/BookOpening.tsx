@@ -1,12 +1,9 @@
-import { ProofIndex } from '../components/proof/Proof.tsx';
-import { JourneyButton } from "../components/journey/Journey.tsx";
 import { inquiries } from '../data/inquiries.ts';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, Box, Menu, Moon, Search, Sun, X, Bookmark } from 'lucide-react';
+import { ArrowRight, BookOpen, Menu, Moon, Search, Sun, X, Bookmark } from 'lucide-react';
 import { BOOK_IMPRINT, type ActiveChapter } from '../data/bookCatalog.ts';
 import { prefetchChapter } from '../utils/chapterPrefetch.ts';
 import { withBaseUrl } from '../utils/assetUrl.ts';
-import { BookCoverPlate } from './BookCoverPlate.tsx';
 
 const links = [
   ['toc', '全书目录'], ['preface', '前言'], ['methodology', '方法论'],
@@ -24,8 +21,6 @@ interface OpeningProps {
 
 export function BookOpening({ theme, onToggleTheme, onOpenSearch, navigate, resume, onSelectChapter }: OpeningProps) {
   const [menu, setMenu] = useState(false);
-  const [observing, setObserving] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
   const bar = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const chapter = resume ?? 1;
@@ -93,27 +88,13 @@ export function BookOpening({ theme, onToggleTheme, onOpenSearch, navigate, resu
             onFocus={() => prefetchChapter(chapter)} onClick={() => onSelectChapter(chapter)}>
             <BookOpen size={18}/>{resume ? `继续第 ${resume} 章` : '开始阅读'}<ArrowRight size={17}/>
           </button>
-          <JourneyButton />
-          <button type="button" aria-haspopup="dialog" onClick={() => {
-            setObserving(true);
-            dialog.current?.showModal();
-          }}><Box size={18}/>3D 观测台</button>
         </div>
         <div className="edition-facts">
           <span>全书 <b>{BOOK_IMPRINT.totalChapters}</b> 章</span>
           <span><b>{inquiries.size}</b> 组交互探究</span>
-          <ProofIndex enter={onSelectChapter}/>
+          <span><b>{BOOK_IMPRINT.totalChapters}</b> 项综合设计实验</span>
         </div>
       </div>
     </section>
-    <dialog className="edition-dialog" aria-label="三维观测台" ref={dialog}
-      onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation(); }}
-      onCancel={e => { if (e.currentTarget.querySelector('.is-expanded')) e.preventDefault(); }}
-      onClose={() => setObserving(false)} onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
-      <div>
-        <button type="button" className="edition-close" aria-label="关闭观测台" onClick={() => dialog.current?.close()}><X size={21}/></button>
-        {observing && <BookCoverPlate/>}
-      </div>
-    </dialog>
   </>;
 }

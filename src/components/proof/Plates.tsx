@@ -58,22 +58,29 @@ const plates: Record<string, (x: number, y: number) => ReactNode> = {
   '1.3': (x, y) => {
     const a = x * rad,
       o: Point = [124, 107],
-      v: Point = [124, 18],
-      s = point(a, 89 * cos(a));
+      v: Point = [124, 24],
+      s = point(a, 83 * cos(a));
     return (
       <>
-        {ring(...o, 89)}
-        {line(point(a, -96), point(a, 96), pale, 1.5, '5 5')}
+        {ring(...o, 83)}
+        {line(point(a, -92), point(a, 92), pale, 1.5, '5 5')}
+        {/* Physical miniature vertical dipole rod at center */}
+        {line([124, 83], [124, 102], '#c87338', 5)}
+        {line([124, 112], [124, 131], '#c87338', 5)}
+        {line([124, 83], [124, 102], '#ffe1b5', 1.6)}
+        {line([124, 112], [124, 131], '#ffe1b5', 1.6)}
         {pointer(o, v, green)}
-        {pointer(s, v)}
-        {dot(o, pale)}
-        {label(363, 62, '横向加速度', green)}
-        {line([273, 82], [455, 82], fine, 9)}
-        {line([273, 82], [273 + 182 * sin(a), 82], green, 9)}
-        {label(363, 141, '相对强度', gold)}
-        {line([273, 162], [455, 162], fine, 9)}
-        {line([273, 162], [273 + 1.82 * y, 162], gold, 9)}
-        {label(124, 222, '虚线为视线')}
+        {pointer(s, v, gold)}
+        {dot(o, '#0a282e', 4.5)}
+        {dot(o, pale, 2.5)}
+        {label(363, 56, '横向加速度分量  a⊥ = a·sinθ', green)}
+        {line([273, 78], [455, 78], fine, 9)}
+        {line([273, 78], [273 + 182 * sin(a), 78], green, 9)}
+        {label(363, 136, '远区相对强度  U ∝ sin²θ', gold)}
+        {line([273, 158], [455, 158], fine, 9)}
+        {line([273, 158], [273 + 1.82 * y, 158], gold, 9)}
+        {label(124, 224, '振子电荷加速度 a 与观测视线')}
+        {label(363, 224, '当前 θ = ' + x + '°', gold)}
       </>
     );
   },
@@ -87,31 +94,39 @@ const plates: Record<string, (x: number, y: number) => ReactNode> = {
         {curve((u) => [28 + 444 * u, 55 - 32 * cos(tau * u - a)], gold)}
         {curve((u) => [28 + 444 * u, 157 - 26 * (cos(a) + cos(2 * tau * u - a))], pale)}
         {line([28, 157 - 26 * y], [472, 157 - 26 * y], gold, 2.5, '8 5')}
-        {label(112, 228, '电场 / 磁场', green)}
-        {label(276, 228, '瞬时能流')}
-        {label(412, 228, '平均值', gold)}
+        {label(112, 228, '电场 E / 磁场 H', green)}
+        {label(276, 228, '瞬时坡印廷能流 S(t)')}
+        {label(412, 228, '周期均值', gold)}
       </>
     );
   },
   '3.3': (x) => {
     const a = x * rad,
       o: Point = [124, 107],
-      v: Point = [124 + 87 * cos(a), 107 - 43.5 * sin(a)];
+      v: Point = [124 + 87 * cos(a), 107 - 43.5 * sin(a)],
+      ca = cos(a),
+      sa = sin(a);
     return (
       <>
         {ring(...o, 87)}
         <ellipse cx="124" cy="107" rx="87" ry="43.5" fill="none" stroke={green} strokeWidth="2.5" />
         {line([22, 107], [226, 107])}
         {line([124, 8], [124, 205])}
-        {line([124 - 98 * cos(a), 107 + 98 * sin(a)], [124 + 98 * cos(a), 107 - 98 * sin(a)], gold, 3)}
+        {/* Physical copper receiving dipole antenna arms with central feed gap */}
+        {line([124 - 92 * ca, 107 + 92 * sa], [124 - 9 * ca, 107 + 9 * sa], '#c87338', 6)}
+        {line([124 + 9 * ca, 107 - 9 * sa], [124 + 92 * ca, 107 - 92 * sa], '#c87338', 6)}
+        {line([124 - 92 * ca, 107 + 92 * sa], [124 - 9 * ca, 107 + 9 * sa], '#ffe1b5', 2)}
+        {line([124 + 9 * ca, 107 - 9 * sa], [124 + 92 * ca, 107 - 92 * sa], '#ffe1b5', 2)}
+        {dot(o, '#0a282e', 6)}
+        <circle cx="124" cy="107" r="6" fill="none" stroke={gold} strokeWidth="1.5" />
         {ring(366, 107, 87)}
         {line([266, 107], [466, 107])}
         {line([366, 8], [366, 205])}
         {line([366, 107], [242 + v[0], 107], green, 4)}
         {line([242 + v[0], 107], [242 + v[0], v[1]], gold, 4)}
         {pointer([366, 107], [242 + v[0], v[1]], pale)}
-        {label(124, 225, '极化椭圆与接收轴')}
-        {label(366, 225, '复电压的两个分量')}
+        {label(124, 225, '迎面椭圆波与接收偶极子 (ψ=' + x + '°)')}
+        {label(366, 225, '端口复电压的正交分量')}
       </>
     );
   },
@@ -119,7 +134,13 @@ const plates: Record<string, (x: number, y: number) => ReactNode> = {
     const a = x * rad;
     return (
       <>
-        {line([101, 20], [101, 196], pale, 3)}
+        {/* Copper half-wave dipole conductor with central feed gap */}
+        {line([101, 20], [101, 101], '#c87338', 6)}
+        {line([101, 115], [101, 196], '#c87338', 6)}
+        {line([101, 20], [101, 101], '#ffe1b5', 2)}
+        {line([101, 115], [101, 196], '#ffe1b5', 2)}
+        {dot([101, 108], '#0a282e', 5.5)}
+        <circle cx="101" cy="108" r="5.5" fill="none" stroke={gold} strokeWidth="1.5" />
         {curve((u) => [101 + 79 * sin(PI * u), 20 + 176 * u])}
         {seq(11).map((i) => (
           <Fragment key={i}>
@@ -131,8 +152,8 @@ const plates: Record<string, (x: number, y: number) => ReactNode> = {
         {curve((u) => point(tau * u, 94 * cut(0.5, tau * u), 356, 108), gold, 360, gold + '19')}
         {line([356, 108], point(a, 95, 356, 108), pale, 1.5, '4 4')}
         {dot(point(a, 94 * y, 356, 108))}
-        {label(126, 225, '沿线电流', green)}
-        {label(356, 225, '半波振子场幅', gold)}
+        {label(126, 225, '半波铜振子与驻波电流', green)}
+        {label(356, 225, '远区 E 面方向图', gold)}
       </>
     );
   },

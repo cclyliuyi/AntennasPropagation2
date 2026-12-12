@@ -119,7 +119,7 @@ export function T2CoherenceStage() {
                 refY="4"
                 orient="auto"
               >
-                <path d="M 0,1 L 7,4 L 0,7 Z" fill="#fbbf24" />
+                <path d="M 0,1 L 7,4 L 0,7 Z" fill="#ffbf78" />
               </marker>
             </defs>
 
@@ -129,7 +129,7 @@ export function T2CoherenceStage() {
               y1={svg.cy}
               x2={svg.W - 32}
               y2={svg.cy}
-              stroke="rgba(148,163,184,0.16)"
+              stroke="rgba(165, 219, 219,0.16)"
               strokeDasharray="3 4"
             />
             <line
@@ -137,7 +137,7 @@ export function T2CoherenceStage() {
               y1={20}
               x2={svg.cx}
               y2={svg.cy + svg.maxR + 12}
-              stroke="rgba(148,163,184,0.16)"
+              stroke="rgba(165, 219, 219,0.16)"
               strokeDasharray="3 4"
             />
 
@@ -147,7 +147,7 @@ export function T2CoherenceStage() {
               cy={svg.cy}
               r={svg.coherentR}
               fill="none"
-              stroke="rgba(56, 189, 248, 0.25)"
+              stroke="rgba(128, 234, 217, 0.25)"
               strokeDasharray="5 4"
             />
             <text
@@ -155,7 +155,7 @@ export function T2CoherenceStage() {
               y={svg.cy - svg.coherentR + 16}
               textAnchor="end"
               fontSize="10"
-              fill="#7dd3fc"
+              fill="#96efe0"
               fontFamily="var(--f-mono)"
             >
               满相干圆 |E| = N ({res.countN}) → P = N² ({res.maxCoherentPower})
@@ -166,8 +166,8 @@ export function T2CoherenceStage() {
               cx={svg.cx}
               cy={svg.cy}
               r={svg.incoherentR}
-              fill="rgba(148, 163, 184, 0.05)"
-              stroke="rgba(148, 163, 184, 0.42)"
+              fill="rgba(165, 219, 219, 0.05)"
+              stroke="rgba(165, 219, 219, 0.42)"
               strokeDasharray="3 3"
             />
             <text
@@ -175,7 +175,7 @@ export function T2CoherenceStage() {
               y={svg.cy + svg.incoherentR + 14}
               textAnchor="middle"
               fontSize="10"
-              fill="#94a3b8"
+              fill="#a4c6c1"
               fontFamily="var(--f-mono)"
             >
               随机游走期望 √N = {Math.sqrt(res.countN).toFixed(1)}（P = N）
@@ -187,7 +187,7 @@ export function T2CoherenceStage() {
               const y0 = svg.mapY(st.y0);
               const x1 = svg.mapX(st.x1);
               const y1 = svg.mapY(st.y1);
-              const color = st.index % 2 === 0 ? '#38bdf8' : '#34d399';
+              const color = st.index % 2 === 0 ? '#80ead9' : '#58d3be';
               return (
                 <g key={st.index}>
                   <line
@@ -206,7 +206,7 @@ export function T2CoherenceStage() {
             })}
 
             {/* Origin anchor */}
-            <circle cx={svg.cx} cy={svg.cy} r="4" fill="#f8fafc" stroke="#0f172a" strokeWidth="1.5" />
+            <circle cx={svg.cx} cy={svg.cy} r="4" fill="#eef8f5" stroke="#08252c" strokeWidth="1.5" />
 
             {/* Resultant glowing vector */}
             {res.resultantMag > 0.15 ? (
@@ -216,7 +216,7 @@ export function T2CoherenceStage() {
                   y1={svg.cy}
                   x2={svg.mapX(res.resultantX)}
                   y2={svg.mapY(res.resultantY)}
-                  stroke="#fbbf24"
+                  stroke="#ffbf78"
                   strokeWidth="3.2"
                   strokeLinecap="round"
                   markerEnd="url(#t2ResultArrow)"
@@ -226,7 +226,7 @@ export function T2CoherenceStage() {
                   y={Math.max(30, svg.mapY(res.resultantY) - 10)}
                   fontSize="11"
                   fontWeight="600"
-                  fill="#fde68a"
+                  fill="#ffe4bc"
                   fontFamily="var(--f-mono)"
                 >
                   |E_tot| = {res.resultantMag.toFixed(2)}
@@ -239,7 +239,7 @@ export function T2CoherenceStage() {
                 textAnchor="middle"
                 fontSize="11.5"
                 fontWeight="600"
-                fill="#fca5a5"
+                fill="#f5b7a1"
                 fontFamily="var(--f-ui)"
               >
                 矢量完全折返原点 · |E_tot| ≈ 0
@@ -248,7 +248,7 @@ export function T2CoherenceStage() {
 
             {/* Bottom horizontal power comparison gauge */}
             <g transform="translate(36, 358)">
-              <text x="0" y="-6" fontSize="10.5" fill="#94a3b8" fontFamily="var(--f-ui)">
+              <text x="0" y="-6" fontSize="10.5" fill="#a4c6c1" fontFamily="var(--f-ui)">
                 总辐射功率对比（满刻度 N² = {res.maxCoherentPower}）
               </text>
               <text
@@ -256,19 +256,19 @@ export function T2CoherenceStage() {
                 y="-6"
                 textAnchor="end"
                 fontSize="10.5"
-                fill="#fde68a"
+                fill="#ffe4bc"
                 fontFamily="var(--f-mono)"
               >
                 P = {res.powerTotal.toFixed(1)} / {res.maxCoherentPower} ({res.coherenceEfficiencyPct.toFixed(1)}%)
               </text>
-              <rect x="0" y="2" width="468" height="14" rx="3" fill="rgba(148,163,184,0.14)" />
+              <rect x="0" y="2" width="468" height="14" rx="3" fill="rgba(165, 219, 219,0.14)" />
               <rect
                 x="0"
                 y="2"
                 width={(468 * powerFillPct) / 100}
                 height="14"
                 rx="3"
-                fill={res.coherenceEfficiencyPct >= 75 ? '#fbbf24' : '#38bdf8'}
+                fill={res.coherenceEfficiencyPct >= 75 ? '#ffbf78' : '#80ead9'}
               />
               {/* Incoherent N tick */}
               <line
@@ -276,7 +276,7 @@ export function T2CoherenceStage() {
                 y1="-1"
                 x2={(468 * incohMarkerPct) / 100}
                 y2="20"
-                stroke="#f8fafc"
+                stroke="#eef8f5"
                 strokeWidth="1.5"
                 strokeDasharray="2 2"
               />
@@ -285,7 +285,7 @@ export function T2CoherenceStage() {
                 y="32"
                 textAnchor="middle"
                 fontSize="9.5"
-                fill="#cbd5e1"
+                fill="#d8eee8"
                 fontFamily="var(--f-mono)"
               >
                 非相干基准 P=N ({res.incoherentPower})
@@ -668,7 +668,7 @@ export function T3ScalePerspectiveStage() {
               aria-label="无量纲电尺寸对数标尺与沿线驻波分布"
             >
               {/* Regime bands on logarithmic scale */}
-              <text x={rulerSvg.padL} y={32} fontSize="10.5" fill="#94a3b8" fontFamily="var(--f-ui)">
+              <text x={rulerSvg.padL} y={32} fontSize="10.5" fill="#a4c6c1" fontFamily="var(--f-ui)">
                 上栏：对数电尺寸标尺 log₁₀(ℓ / λd)（自然界唯一认可的尺度）
               </text>
 
@@ -679,15 +679,15 @@ export function T3ScalePerspectiveStage() {
                 width={rulerSvg.xLumpedEnd - rulerSvg.padL}
                 height={42}
                 rx="3"
-                fill="rgba(52, 211, 153, 0.14)"
-                stroke="rgba(52, 211, 153, 0.35)"
+                fill="rgba(94, 212, 190, 0.14)"
+                stroke="rgba(94, 212, 190, 0.35)"
               />
               <text
                 x={(rulerSvg.padL + rulerSvg.xLumpedEnd) / 2}
                 y={75}
                 textAnchor="middle"
                 fontSize="11"
-                fill="#6ee7b7"
+                fill="#8ee9d9"
                 fontFamily="var(--f-ui)"
               >
                 集总电路域（KCL/KVL 成立）
@@ -699,8 +699,8 @@ export function T3ScalePerspectiveStage() {
                 y={50}
                 width={Math.max(12, rulerSvg.xTransEnd - rulerSvg.xLumpedEnd)}
                 height={42}
-                fill="rgba(251, 191, 36, 0.18)"
-                stroke="rgba(251, 191, 36, 0.45)"
+                fill="rgba(255, 191, 120, 0.18)"
+                stroke="rgba(255, 191, 120, 0.45)"
               />
 
               {/* Wave & Radiation band */}
@@ -710,15 +710,15 @@ export function T3ScalePerspectiveStage() {
                 width={rulerSvg.padL + rulerSvg.trackW - rulerSvg.xTransEnd}
                 height={42}
                 rx="3"
-                fill="rgba(56, 189, 248, 0.16)"
-                stroke="rgba(56, 189, 248, 0.4)"
+                fill="rgba(128, 234, 217, 0.16)"
+                stroke="rgba(128, 234, 217, 0.4)"
               />
               <text
                 x={(rulerSvg.xTransEnd + rulerSvg.padL + rulerSvg.trackW) / 2}
                 y={75}
                 textAnchor="middle"
                 fontSize="11"
-                fill="#7dd3fc"
+                fill="#96efe0"
                 fontFamily="var(--f-ui)"
               >
                 强波动与辐射域
@@ -729,13 +729,13 @@ export function T3ScalePerspectiveStage() {
                 const tx = rulerSvg.mapLogX(Math.pow(10, exp));
                 return (
                   <g key={exp}>
-                    <line x1={tx} y1={92} x2={tx} y2={100} stroke="#64748b" />
+                    <line x1={tx} y1={92} x2={tx} y2={100} stroke="#7ca59f" />
                     <text
                       x={tx}
                       y={114}
                       textAnchor="middle"
                       fontSize="9.5"
-                      fill="#94a3b8"
+                      fill="#a4c6c1"
                       fontFamily="var(--f-mono)"
                     >
                       {exp === 0 ? '1λ' : exp === -1 ? '0.1λ' : `10^${exp}`}
@@ -752,21 +752,21 @@ export function T3ScalePerspectiveStage() {
                     y1={92}
                     x2={pm.x}
                     y2={pm.y - 4}
-                    stroke="rgba(148,163,184,0.28)"
+                    stroke="rgba(165, 219, 219,0.28)"
                     strokeDasharray="2 2"
                   />
                   <circle
                     cx={pm.x}
                     cy={pm.y}
                     r="3.2"
-                    fill={activePresetId === pm.id ? '#fbbf24' : '#cbd5e1'}
+                    fill={activePresetId === pm.id ? '#ffbf78' : '#d8eee8'}
                   />
                   <text
                     x={pm.x + pm.dx}
                     y={pm.y + 3.5}
                     textAnchor={pm.anchor}
                     fontSize="9.5"
-                    fill={activePresetId === pm.id ? '#fde68a' : '#cbd5e1'}
+                    fill={activePresetId === pm.id ? '#ffe4bc' : '#d8eee8'}
                     fontFamily="var(--f-ui)"
                   >
                     {pm.label}
@@ -781,12 +781,12 @@ export function T3ScalePerspectiveStage() {
                   y1={42}
                   x2={rulerSvg.xCur}
                   y2={106}
-                  stroke="#fbbf24"
+                  stroke="#ffbf78"
                   strokeWidth="2.4"
                 />
                 <polygon
                   points={`${rulerSvg.xCur - 6},42 ${rulerSvg.xCur + 6},42 ${rulerSvg.xCur},50`}
-                  fill="#fbbf24"
+                  fill="#ffbf78"
                 />
                 <text
                   x={Math.min(rulerSvg.W - 72, Math.max(82, rulerSvg.xCur))}
@@ -794,7 +794,7 @@ export function T3ScalePerspectiveStage() {
                   textAnchor="middle"
                   fontSize="11.5"
                   fontWeight="600"
-                  fill="#fde68a"
+                  fill="#ffe4bc"
                   fontFamily="var(--f-mono)"
                 >
                   当前 ℓ/λd = {scaleRes.electricalLength < 0.001 ? scaleRes.electricalLength.toExponential(2) : scaleRes.electricalLength.toFixed(3)}
@@ -807,11 +807,11 @@ export function T3ScalePerspectiveStage() {
                 y1={206}
                 x2={rulerSvg.W - 24}
                 y2={206}
-                stroke="rgba(148,163,184,0.18)"
+                stroke="rgba(165, 219, 219,0.18)"
               />
 
               {/* Bottom panel: Spatial wave distribution along wire */}
-              <text x={rulerSvg.padL} y={226} fontSize="10.5" fill="#94a3b8" fontFamily="var(--f-ui)">
+              <text x={rulerSvg.padL} y={226} fontSize="10.5" fill="#a4c6c1" fontFamily="var(--f-ui)">
                 下栏：沿导体全长 0 → L 的瞬时电压/电流波形（集总域处处相等，波动域出现驻波节腹）
               </text>
               <line
@@ -819,21 +819,21 @@ export function T3ScalePerspectiveStage() {
                 y1={rulerSvg.waveMidY}
                 x2={rulerSvg.padL + rulerSvg.trackW}
                 y2={rulerSvg.waveMidY}
-                stroke="rgba(148,163,184,0.28)"
+                stroke="rgba(165, 219, 219,0.28)"
                 strokeDasharray="4 4"
               />
               <path
                 d={rulerSvg.waveAreaPoly}
-                fill={scaleRes.regime === 'lumped' ? 'rgba(52, 211, 153, 0.14)' : 'rgba(56, 189, 248, 0.16)'}
+                fill={scaleRes.regime === 'lumped' ? 'rgba(94, 212, 190, 0.14)' : 'rgba(128, 234, 217, 0.16)'}
               />
               <polyline
                 points={rulerSvg.instLine}
                 fill="none"
-                stroke={scaleRes.regime === 'lumped' ? '#34d399' : '#38bdf8'}
+                stroke={scaleRes.regime === 'lumped' ? '#58d3be' : '#80ead9'}
                 strokeWidth="2.6"
                 strokeLinejoin="round"
               />
-              <text x={rulerSvg.padL} y={388} fontSize="10" fill="#64748b" fontFamily="var(--f-mono)">
+              <text x={rulerSvg.padL} y={388} fontSize="10" fill="#7ca59f" fontFamily="var(--f-mono)">
                 起点 z = 0
               </text>
               <text
@@ -841,7 +841,7 @@ export function T3ScalePerspectiveStage() {
                 y={388}
                 textAnchor="end"
                 fontSize="10"
-                fill="#64748b"
+                fill="#7ca59f"
                 fontFamily="var(--f-mono)"
               >
                 终点 z = L（累计相位差 {scaleRes.phaseSpreadDeg < 0.1 ? scaleRes.phaseSpreadDeg.toExponential(1) : scaleRes.phaseSpreadDeg.toFixed(0)}°）
@@ -994,7 +994,7 @@ export function T3ScalePerspectiveStage() {
               </defs>
 
               {/* Left panel: Right-Half Impedance Plane */}
-              <text x={smithSvg.zX0} y={48} fontSize="11" fill="#94a3b8" fontFamily="var(--f-ui)">
+              <text x={smithSvg.zX0} y={48} fontSize="11" fill="#a4c6c1" fontFamily="var(--f-ui)">
                 原始视角：无限右半阻抗平面 (r, x)
               </text>
               <rect
@@ -1003,7 +1003,7 @@ export function T3ScalePerspectiveStage() {
                 width={smithSvg.zW}
                 height={smithSvg.zH}
                 fill="rgba(15, 23, 42, 0.55)"
-                stroke="rgba(148,163,184,0.28)"
+                stroke="rgba(165, 219, 219,0.28)"
               />
               {[0.5, 1, 2, 3].map((rVal) => (
                 <line
@@ -1012,7 +1012,7 @@ export function T3ScalePerspectiveStage() {
                   y1={smithSvg.zY0}
                   x2={smithSvg.mapZr(rVal)}
                   y2={smithSvg.zY0 + smithSvg.zH}
-                  stroke={rVal === 1 ? 'rgba(56,189,248,0.45)' : 'rgba(148,163,184,0.16)'}
+                  stroke={rVal === 1 ? 'rgba(128, 234, 217,0.45)' : 'rgba(165, 219, 219,0.16)'}
                   strokeDasharray={rVal === 1 ? 'none' : '3 3'}
                 />
               ))}
@@ -1023,7 +1023,7 @@ export function T3ScalePerspectiveStage() {
                   y1={smithSvg.mapZx(xVal)}
                   x2={smithSvg.zX0 + smithSvg.zW}
                   y2={smithSvg.mapZx(xVal)}
-                  stroke={xVal === 0 ? 'rgba(148,163,184,0.38)' : 'rgba(148,163,184,0.15)'}
+                  stroke={xVal === 0 ? 'rgba(165, 219, 219,0.38)' : 'rgba(165, 219, 219,0.15)'}
                 />
               ))}
               {/* Load point z_L in Z-plane */}
@@ -1031,7 +1031,7 @@ export function T3ScalePerspectiveStage() {
                 cx={smithSvg.mapZr(smithRes.rNorm)}
                 cy={smithSvg.mapZx(smithRes.xNorm)}
                 r="5.5"
-                fill="#38bdf8"
+                fill="#80ead9"
                 stroke="#ffffff"
                 strokeWidth="1.5"
               />
@@ -1041,24 +1041,24 @@ export function T3ScalePerspectiveStage() {
                   cx={smithSvg.mapZr(smithRes.zInRe)}
                   cy={smithSvg.mapZx(smithRes.zInIm)}
                   r="5.5"
-                  fill="#fbbf24"
-                  stroke="#0f172a"
+                  fill="#ffbf78"
+                  stroke="#08252c"
                   strokeWidth="1.5"
                 />
               )}
-              <text x={smithSvg.zX0 + 6} y={smithSvg.zY0 + smithSvg.zH + 18} fontSize="10" fill="#64748b" fontFamily="var(--f-mono)">
+              <text x={smithSvg.zX0 + 6} y={smithSvg.zY0 + smithSvg.zH + 18} fontSize="10" fill="#7ca59f" fontFamily="var(--f-mono)">
                 r = 0 → ∞（无界难画）
               </text>
 
               {/* Center Möbius transformation arrow (in 78px corridor x=196..280) */}
-              <text x={238} y={194} textAnchor="middle" fontSize="9.5" fill="#7dd3fc" fontFamily="var(--f-mono)">
+              <text x={238} y={194} textAnchor="middle" fontSize="9.5" fill="#96efe0" fontFamily="var(--f-mono)">
                 Γ=(z−1)/(z+1)
               </text>
-              <line x1={212} y1={205} x2={258} y2={205} stroke="#38bdf8" strokeWidth="1.8" />
-              <polygon points="256,201 265,205 256,209" fill="#38bdf8" />
+              <line x1={212} y1={205} x2={258} y2={205} stroke="#80ead9" strokeWidth="1.8" />
+              <polygon points="256,201 265,205 256,209" fill="#80ead9" />
 
               {/* Right panel: Unit-Disk Smith Chart */}
-              <text x={smithSvg.sCx} y={48} textAnchor="middle" fontSize="11" fill="#fde68a" fontFamily="var(--f-ui)">
+              <text x={smithSvg.sCx} y={48} textAnchor="middle" fontSize="11" fill="#ffe4bc" fontFamily="var(--f-ui)">
                 换坐标后：史密斯单位圆盘（沿线移动 = 匀速画圆）
               </text>
               <circle
@@ -1066,7 +1066,7 @@ export function T3ScalePerspectiveStage() {
                 cy={smithSvg.sCy}
                 r={smithSvg.sR}
                 fill="rgba(15, 23, 42, 0.7)"
-                stroke="rgba(148,163,184,0.45)"
+                stroke="rgba(165, 219, 219,0.45)"
                 strokeWidth="1.5"
               />
               <g clipPath="url(#t3SmithClip)">
@@ -1076,7 +1076,7 @@ export function T3ScalePerspectiveStage() {
                   y1={smithSvg.sCy}
                   x2={smithSvg.sCx + smithSvg.sR}
                   y2={smithSvg.sCy}
-                  stroke="rgba(148,163,184,0.32)"
+                  stroke="rgba(165, 219, 219,0.32)"
                 />
                 {/* Constant-r circles */}
                 {[0.33, 1, 2].map((rVal) => {
@@ -1089,7 +1089,7 @@ export function T3ScalePerspectiveStage() {
                       cy={smithSvg.sCy}
                       r={rad}
                       fill="none"
-                      stroke={rVal === 1 ? 'rgba(56,189,248,0.48)' : 'rgba(148,163,184,0.18)'}
+                      stroke={rVal === 1 ? 'rgba(128, 234, 217,0.48)' : 'rgba(165, 219, 219,0.18)'}
                     />
                   );
                 })}
@@ -1104,7 +1104,7 @@ export function T3ScalePerspectiveStage() {
                       cy={ccy}
                       r={rad}
                       fill="none"
-                      stroke="rgba(148,163,184,0.16)"
+                      stroke="rgba(165, 219, 219,0.16)"
                     />
                   );
                 })}
@@ -1116,7 +1116,7 @@ export function T3ScalePerspectiveStage() {
                 cy={smithSvg.sCy}
                 r={smithRes.gammaMag * smithSvg.sR}
                 fill="none"
-                stroke="rgba(251, 191, 36, 0.38)"
+                stroke="rgba(255, 191, 120, 0.38)"
                 strokeDasharray="4 3"
               />
 
@@ -1125,7 +1125,7 @@ export function T3ScalePerspectiveStage() {
                 <polyline
                   points={smithSvg.arcLine}
                   fill="none"
-                  stroke="#fbbf24"
+                  stroke="#ffbf78"
                   strokeWidth="2.8"
                   strokeLinecap="round"
                 />
@@ -1136,7 +1136,7 @@ export function T3ScalePerspectiveStage() {
                 cx={smithSvg.mapSr(smithRes.gammaRe)}
                 cy={smithSvg.mapSi(smithRes.gammaIm)}
                 r="5.5"
-                fill="#38bdf8"
+                fill="#80ead9"
                 stroke="#ffffff"
                 strokeWidth="1.5"
               />
@@ -1145,13 +1145,13 @@ export function T3ScalePerspectiveStage() {
                 cx={smithSvg.mapSr(smithRes.gammaRotRe)}
                 cy={smithSvg.mapSi(smithRes.gammaRotIm)}
                 r="6"
-                fill="#fbbf24"
-                stroke="#0f172a"
+                fill="#ffbf78"
+                stroke="#08252c"
                 strokeWidth="1.8"
               />
               {/* Center matched point (z=1) */}
-              <circle cx={smithSvg.sCx} cy={smithSvg.sCy} r="2.8" fill="#34d399" />
-              <text x={smithSvg.sCx} y={smithSvg.sCy + smithSvg.sR + 22} textAnchor="middle" fontSize="10" fill="#94a3b8" fontFamily="var(--f-mono)">
+              <circle cx={smithSvg.sCx} cy={smithSvg.sCy} r="2.8" fill="#58d3be" />
+              <text x={smithSvg.sCx} y={smithSvg.sCy + smithSvg.sR + 22} textAnchor="middle" fontSize="10" fill="#a4c6c1" fontFamily="var(--f-mono)">
                 圆心 = 完美匹配 (Γ=0) · 顺时针转 0.5λ 回原点
               </text>
             </svg>
@@ -1431,7 +1431,7 @@ export function T4FourierDualityStage() {
             aria-label={`${res.leftTitle} 与 ${res.rightTitle} 傅里叶对偶图`}
           >
             {/* Upper plot: Domain A */}
-            <text x={svg.padL} y={20} fontSize="11" fill="#6ee7b7" fontFamily="var(--f-ui)">
+            <text x={svg.padL} y={20} fontSize="11" fill="#8ee9d9" fontFamily="var(--f-ui)">
               原域：{res.leftTitle}（宽 Δ₁ = {res.leftWidth.toFixed(2)}）
             </text>
             <line
@@ -1439,21 +1439,21 @@ export function T4FourierDualityStage() {
               y1={svg.topBase}
               x2={svg.W - svg.padR}
               y2={svg.topBase}
-              stroke="rgba(148,163,184,0.32)"
+              stroke="rgba(165, 219, 219,0.32)"
             />
             <line
               x1={svg.mapXLeft(0)}
               y1={svg.topY0}
               x2={svg.mapXLeft(0)}
               y2={svg.topBase}
-              stroke="rgba(148,163,184,0.16)"
+              stroke="rgba(165, 219, 219,0.16)"
               strokeDasharray="3 3"
             />
-            <path d={svg.leftPoly} fill="rgba(52, 211, 153, 0.2)" />
+            <path d={svg.leftPoly} fill="rgba(94, 212, 190, 0.2)" />
             <polyline
               points={svg.leftLine}
               fill="none"
-              stroke="#34d399"
+              stroke="#58d3be"
               strokeWidth="2.4"
               strokeLinejoin="round"
             />
@@ -1463,7 +1463,7 @@ export function T4FourierDualityStage() {
               y1={svg.topBase + 10}
               x2={svg.mapXLeft(widthParam)}
               y2={svg.topBase + 10}
-              stroke="#fbbf24"
+              stroke="#ffbf78"
               strokeWidth="1.6"
             />
             <text
@@ -1471,7 +1471,7 @@ export function T4FourierDualityStage() {
               y={svg.topBase + 16}
               textAnchor="end"
               fontSize="9.5"
-              fill="#64748b"
+              fill="#7ca59f"
               fontFamily="var(--f-mono)"
             >
               {res.leftAxisLabel}
@@ -1483,11 +1483,11 @@ export function T4FourierDualityStage() {
               y1={198}
               x2={svg.W - svg.padR}
               y2={198}
-              stroke="rgba(148,163,184,0.2)"
+              stroke="rgba(165, 219, 219,0.2)"
             />
 
             {/* Lower plot: Fourier Dual in dB */}
-            <text x={svg.padL} y={216} fontSize="11" fill="#7dd3fc" fontFamily="var(--f-ui)">
+            <text x={svg.padL} y={216} fontSize="11" fill="#96efe0" fontFamily="var(--f-ui)">
               对偶域：{res.rightTitle}（dB 刻度 · 主瓣宽 Δ₂ = {res.rightHalfPowerWidth.toFixed(2)}）
             </text>
 
@@ -1501,7 +1501,7 @@ export function T4FourierDualityStage() {
                     y1={gy}
                     x2={svg.W - svg.padR}
                     y2={gy}
-                    stroke="rgba(148,163,184,0.14)"
+                    stroke="rgba(165, 219, 219,0.14)"
                     strokeDasharray="3 4"
                   />
                   <text
@@ -1509,7 +1509,7 @@ export function T4FourierDualityStage() {
                     y={gy + 3}
                     textAnchor="end"
                     fontSize="9.5"
-                    fill="#64748b"
+                    fill="#7ca59f"
                     fontFamily="var(--f-mono)"
                   >
                     {db === -13.3 ? '-13' : db}
@@ -1524,11 +1524,11 @@ export function T4FourierDualityStage() {
               y1={svg.yMinus3}
               x2={svg.xBwRight}
               y2={svg.yMinus3}
-              stroke="#fbbf24"
+              stroke="#ffbf78"
               strokeWidth="2"
             />
-            <circle cx={svg.xBwLeft} cy={svg.yMinus3} r="3" fill="#fbbf24" />
-            <circle cx={svg.xBwRight} cy={svg.yMinus3} r="3" fill="#fbbf24" />
+            <circle cx={svg.xBwLeft} cy={svg.yMinus3} r="3" fill="#ffbf78" />
+            <circle cx={svg.xBwRight} cy={svg.yMinus3} r="3" fill="#ffbf78" />
 
             {/* Peak sidelobe reference dashed line */}
             <line
@@ -1536,7 +1536,7 @@ export function T4FourierDualityStage() {
               y1={svg.ySll}
               x2={svg.W - svg.padR}
               y2={svg.ySll}
-              stroke="rgba(248, 113, 113, 0.55)"
+              stroke="rgba(240, 154, 126, 0.55)"
               strokeDasharray="5 3"
             />
             <text
@@ -1544,7 +1544,7 @@ export function T4FourierDualityStage() {
               y={Math.max(svg.botTop + 14, svg.ySll - 5)}
               textAnchor="end"
               fontSize="10"
-              fill="#fca5a5"
+              fill="#f5b7a1"
               fontFamily="var(--f-mono)"
             >
               第一副瓣 SLL = {res.peakSidelobeDb.toFixed(1)} dB
@@ -1554,7 +1554,7 @@ export function T4FourierDualityStage() {
             <polyline
               points={svg.rightLine}
               fill="none"
-              stroke="#38bdf8"
+              stroke="#80ead9"
               strokeWidth="2.4"
               strokeLinejoin="round"
             />
@@ -1564,7 +1564,7 @@ export function T4FourierDualityStage() {
               y={svg.H - 12}
               textAnchor="end"
               fontSize="9.5"
-              fill="#64748b"
+              fill="#7ca59f"
               fontFamily="var(--f-mono)"
             >
               {res.rightAxisLabel}

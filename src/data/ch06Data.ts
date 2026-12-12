@@ -13,14 +13,14 @@ export interface Ch06SectionMeta {
 }
 
 export const CH06_SECTIONS: Ch06SectionMeta[] = [
-  { id: 's6-0', num: '6.0', shortTitle: '阵列到口径', title: '开篇：把阵元越排越密', duration: '约 2 分钟' },
-  { id: 's6-1', num: '6.1', shortTitle: '惠更斯与等效', title: '惠更斯原理与等效原理（面电流与等效面磁流）', mainline: 'equivalence', duration: '约 6 分钟' },
-  { id: 's6-2', num: '6.2', shortTitle: '傅里叶对偶', title: '口径场与远场方向图的傅里叶变换对偶（矩形与圆形口径）', mainline: 'fourier', duration: '约 12 分钟' },
-  { id: 's6-3', num: '6.3', shortTitle: '喇叭与最佳口径', title: '喇叭天线：H 面扇形、E 面扇形与角锥最佳喇叭权衡', mainline: 'efficiency', duration: '约 8 分钟' },
-  { id: 's6-4', num: '6.4', shortTitle: '抛物面与效率链', title: '抛物面反射面天线：焦径比、溢漏效率与口面效率博弈', mainline: 'efficiency', duration: '约 10 分钟' },
-  { id: 's6-5', num: '6.5', shortTitle: '双镜·偏置·反射阵', title: '卡塞格伦双反射面、偏置馈电与平面反射阵', mainline: 'efficiency', duration: '约 6 分钟' },
-  { id: 's6-W', num: '6.W', shortTitle: '综合设计实验', title: '综合设计实验：抛物面与口径天线工程设计', mainline: 'efficiency', duration: '15–30 分钟' },
-  { id: 's6-R', num: '6.R', shortTitle: '本章回顾', title: '本章回顾、效率链与全书地图', duration: '约 3 分钟' },
+  { id: 's6-0', num: '6.0', shortTitle: '开篇：从阵列求和到口径积分', title: '开篇：从阵列求和到口径积分', duration: '约 2 分钟' },
+  { id: 's6-1', num: '6.1', shortTitle: '惠更斯原理与口径等效源', title: '惠更斯原理与口径等效源', mainline: 'equivalence', duration: '约 6 分钟' },
+  { id: 's6-2', num: '6.2', shortTitle: '口径场、幅度锥削与二维傅里叶变换', title: '口径场、幅度锥削与二维傅里叶变换', mainline: 'fourier', duration: '约 12 分钟' },
+  { id: 's6-3', num: '6.3', shortTitle: '角锥喇叭与二次相位误差', title: '角锥喇叭与二次相位误差', mainline: 'efficiency', duration: '约 8 分钟' },
+  { id: 's6-4', num: '6.4', shortTitle: '抛物面天线与口径效率', title: '抛物面天线与口径效率', mainline: 'efficiency', duration: '约 10 分钟' },
+  { id: 's6-5', num: '6.5', shortTitle: '双反射面、偏置馈电与反射阵', title: '双反射面、偏置馈电与反射阵', mainline: 'efficiency', duration: '约 6 分钟' },
+  { id: 'ruze-loss', num: '6.6', shortTitle: '馈源遮挡与 Ruze 表面均方根误差', title: '馈源遮挡与 Ruze 表面均方根误差', mainline: 'efficiency', duration: '约 6 分钟' },
+  { id: 's6-W', num: '6.7', shortTitle: '口径天线综合设计实验（6.W）', title: '口径天线综合设计实验（6.W）', mainline: 'efficiency', duration: '15–30 分钟' },
 ];
 
 export const CH06_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 'D7' | 'D8', DerivationSpec> = {

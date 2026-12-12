@@ -12,16 +12,16 @@ export interface SectionMeta {
 }
 
 export const CH01_SECTIONS: SectionMeta[] = [
-  { id: 's1-0', num: '1.0', shortTitle: '开篇', title: '为什么手机里没有伸出几米长的金属杆？', duration: '约 2 分钟' },
-  { id: 's1-1', num: '1.1', shortTitle: '尺度与电尺寸', title: '无线世界的尺子：频谱、介质波长与“电尺寸”决定一切', mainline: 'scale', duration: '约 5 分钟' },
-  { id: 's1-2', num: '1.2', shortTitle: '双线张开', title: '从电路到电磁场：当平行双线慢慢张开', mainline: 'escape', duration: '约 5 分钟' },
-  { id: 's1-3', num: '1.3', shortTitle: '场线扭结', title: '加速电荷与场线“扭结”：辐射的终极物理图像', mainline: 'escape', duration: '约 6 分钟' },
-  { id: 's1-4', num: '1.4', shortTitle: '麦克斯韦耦合', title: '麦克斯韦方程组：位移电流与电磁场的相互激励', mainline: 'escape', duration: '约 4 分钟' },
-  { id: 's1-5', num: '1.5', shortTitle: '1/r 奇迹', title: '1/r 的奇迹：为什么只有辐射场能抵达远方？', mainline: 'ledger', duration: '约 5 分钟' },
-  { id: 's1-6', num: '1.6', shortTitle: '能量传输', title: '无线系统概览：从发射机到接收机的能量传输链路', mainline: 'ledger', duration: '约 4 分钟' },
-  { id: 's1-7', num: '1.7', shortTitle: '选频综合设计实验', title: '工程选频与尺度综合设计实验（Capstone）', mainline: 'scale', duration: '15–25 分钟' },
-  { id: 's1-8', num: '1.8', shortTitle: '前沿观察', title: '前沿：从 6G 太赫兹到太空太阳能无线输电', duration: '约 3 分钟' },
-  { id: 's1-9', num: '1.9', shortTitle: '本章回顾', title: '本章回顾与全书地图', duration: '约 3 分钟' },
+  { id: 's1-0', num: '1.0', shortTitle: '从充电线到手机天线', title: '从充电线到手机天线', duration: '约 2 分钟' },
+  { id: 's1-1', num: '1.1', shortTitle: '频谱、波长与电尺寸', title: '频谱、波长与电尺寸', mainline: 'scale', duration: '约 5 分钟' },
+  { id: 's1-2', num: '1.2', shortTitle: '平行双线张开为对称振子', title: '平行双线张开为对称振子', mainline: 'escape', duration: '约 5 分钟' },
+  { id: 's1-3', num: '1.3', shortTitle: '加速电荷与电场线扭结', title: '加速电荷与电场线扭结', mainline: 'escape', duration: '约 6 分钟' },
+  { id: 's1-4', num: '1.4', shortTitle: '麦克斯韦方程与电磁场耦合', title: '麦克斯韦方程与电磁场耦合', mainline: 'escape', duration: '约 4 分钟' },
+  { id: 's1-5', num: '1.5', shortTitle: '从近场到远场的三项衰减', title: '从近场到远场的三项衰减', mainline: 'ledger', duration: '约 5 分钟' },
+  { id: 's1-6', num: '1.6', shortTitle: '从发射端到接收端的能量传递', title: '从发射端到接收端的能量传递', mainline: 'ledger', duration: '约 4 分钟' },
+  { id: 's1-7', num: '1.7', shortTitle: '工程选频与尺度综合设计实验', title: '工程选频与尺度综合设计实验', mainline: 'scale', duration: '15–25 分钟' },
+  { id: 's1-8', num: '1.8', shortTitle: '从太赫兹到太空太阳能输电', title: '从太赫兹到太空太阳能输电', duration: '约 3 分钟' },
+  { id: 's1-9', num: '1.9', shortTitle: '本章回顾与全书地图', title: '本章回顾与全书地图', duration: '约 3 分钟' },
 ];
 
 export interface DerivationCheckpoint {

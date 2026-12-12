@@ -165,7 +165,7 @@ export function T5ConservationStage() {
                   cy={polarSvg.cy}
                   r={polarSvg.maxR * f}
                   fill="none"
-                  stroke={idx === 0 ? 'rgba(251, 191, 36, 0.55)' : 'rgba(148,163,184,0.14)'}
+                  stroke={idx === 0 ? 'rgba(255, 191, 120, 0.55)' : 'rgba(165, 219, 219,0.14)'}
                   strokeDasharray={idx === 0 ? '5 4' : '3 4'}
                   strokeWidth={idx === 0 ? 1.4 : 1}
                 />
@@ -175,7 +175,7 @@ export function T5ConservationStage() {
                 y1={24}
                 x2={polarSvg.cx}
                 y2={polarSvg.H - 18}
-                stroke="rgba(148,163,184,0.16)"
+                stroke="rgba(165, 219, 219,0.16)"
                 strokeDasharray="3 4"
               />
               <line
@@ -183,7 +183,7 @@ export function T5ConservationStage() {
                 y1={polarSvg.cy}
                 x2={polarSvg.W - 42}
                 y2={polarSvg.cy}
-                stroke="rgba(148,163,184,0.16)"
+                stroke="rgba(165, 219, 219,0.16)"
                 strokeDasharray="3 4"
               />
 
@@ -195,7 +195,7 @@ export function T5ConservationStage() {
                     y1={polarSvg.cy}
                     x2={polarSvg.xL}
                     y2={polarSvg.yL}
-                    stroke="#fbbf24"
+                    stroke="#ffbf78"
                     strokeWidth="1.2"
                     strokeDasharray="4 3"
                   />
@@ -204,7 +204,7 @@ export function T5ConservationStage() {
                     y1={polarSvg.cy}
                     x2={polarSvg.xR}
                     y2={polarSvg.yR}
-                    stroke="#fbbf24"
+                    stroke="#ffbf78"
                     strokeWidth="1.2"
                     strokeDasharray="4 3"
                   />
@@ -214,22 +214,22 @@ export function T5ConservationStage() {
               {/* Polar radiation balloon lobe */}
               <path
                 d={polarSvg.lobePath}
-                fill="rgba(56, 189, 248, 0.26)"
-                stroke="#38bdf8"
+                fill="rgba(128, 234, 217, 0.26)"
+                stroke="#80ead9"
                 strokeWidth="2.5"
                 strokeLinejoin="round"
               />
 
               {/* Antenna phase center */}
-              <circle cx={polarSvg.cx} cy={polarSvg.cy} r="4.5" fill="#fef08a" stroke="#f59e0b" strokeWidth="1.8" />
+              <circle cx={polarSvg.cx} cy={polarSvg.cy} r="4.5" fill="#ffebd0" stroke="#e69b54" strokeWidth="1.8" />
 
-              <text x={polarSvg.cx + polarSvg.isoR + 6} y={polarSvg.cy + 14} fontSize="10" fill="#fde68a" fontFamily="var(--f-mono)">
+              <text x={polarSvg.cx + polarSvg.isoR + 6} y={polarSvg.cy + 14} fontSize="10" fill="#ffe4bc" fontFamily="var(--f-mono)">
                 0 dBi 全向参考球
               </text>
-              <text x={polarSvg.cx} y={24} textAnchor="middle" fontSize="11" fill="#7dd3fc" fontFamily="var(--f-mono)">
+              <text x={polarSvg.cx} y={24} textAnchor="middle" fontSize="11" fill="#96efe0" fontFamily="var(--f-mono)">
                 峰值方向性 D₀ = +{balloon.peakDirectivityDbi.toFixed(1)} dBi（{balloon.peakDirectivityLinear.toFixed(1)}×）
               </text>
-              <text x={20} y={polarSvg.H - 14} fontSize="10.5" fill="#94a3b8" fontFamily="var(--f-ui)">
+              <text x={20} y={polarSvg.H - 14} fontSize="10.5" fill="#a4c6c1" fontFamily="var(--f-ui)">
                 主瓣变尖的每一份增益，都严格来自侧向与背向的“抽空”
               </text>
             </svg>
@@ -326,15 +326,15 @@ export function T5ConservationStage() {
               aria-label="Chu 带宽极限曲线与雨衰热噪声双重打击对比"
             >
               {/* Upper panel: Chu Limit */}
-              <text x={limitsSvg.padL} y={20} fontSize="11" fill="#7dd3fc" fontFamily="var(--f-ui)">
+              <text x={limitsSvg.padL} y={20} fontSize="11" fill="#96efe0" fontFamily="var(--f-ui)">
                 上栏：Chu-Harrington 极限 — 天线电尺寸 ka 越小，带宽上限呈三次方崩塌
               </text>
-              <path d={limitsSvg.forbiddenPoly} fill="rgba(248, 113, 113, 0.14)" />
+              <path d={limitsSvg.forbiddenPoly} fill="rgba(240, 154, 126, 0.14)" />
               <text
                 x={limitsSvg.padL + 110}
                 y={limitsSvg.topY0 + 36}
                 fontSize="10.5"
-                fill="#fca5a5"
+                fill="#f5b7a1"
                 fontFamily="var(--f-ui)"
               >
                 物理禁区（任何无源小天线都无法突破）
@@ -349,17 +349,17 @@ export function T5ConservationStage() {
                       y1={y}
                       x2={limitsSvg.padL + limitsSvg.plotW}
                       y2={y}
-                      stroke="rgba(148,163,184,0.14)"
+                      stroke="rgba(165, 219, 219,0.14)"
                       strokeDasharray="3 4"
                     />
-                    <text x={limitsSvg.padL - 6} y={y + 3} textAnchor="end" fontSize="9.5" fill="#64748b" fontFamily="var(--f-mono)">
+                    <text x={limitsSvg.padL - 6} y={y + 3} textAnchor="end" fontSize="9.5" fill="#7ca59f" fontFamily="var(--f-mono)">
                       {pct}%
                     </text>
                   </g>
                 );
               })}
 
-              <polyline points={limitsSvg.chuLine} fill="none" stroke="#38bdf8" strokeWidth="2.4" />
+              <polyline points={limitsSvg.chuLine} fill="none" stroke="#80ead9" strokeWidth="2.4" />
               {[0.2, 0.5, 0.8, 1.1, 1.4].map((kv) => (
                 <text
                   key={kv}
@@ -367,7 +367,7 @@ export function T5ConservationStage() {
                   y={limitsSvg.topY0 + limitsSvg.topH + 14}
                   textAnchor="middle"
                   fontSize="9.5"
-                  fill="#64748b"
+                  fill="#7ca59f"
                   fontFamily="var(--f-mono)"
                 >
                   ka={kv.toFixed(1)}
@@ -377,8 +377,8 @@ export function T5ConservationStage() {
                 cx={limitsSvg.mapKaX(limits.ka)}
                 cy={limitsSvg.mapFbwY(limits.maxFbwPct)}
                 r="6"
-                fill="#fbbf24"
-                stroke="#0a101d"
+                fill="#ffbf78"
+                stroke="#08252c"
                 strokeWidth="2"
               />
               <text
@@ -386,8 +386,8 @@ export function T5ConservationStage() {
                 y={Math.max(limitsSvg.topY0 + 16, limitsSvg.mapFbwY(limits.maxFbwPct) - 14)}
                 fontSize="10.5"
                 fontWeight="600"
-                fill="#fde68a"
-                stroke="#0a101d"
+                fill="#ffe4bc"
+                stroke="#08252c"
                 strokeWidth="3.5"
                 paintOrder="stroke"
                 fontFamily="var(--f-mono)"
@@ -401,28 +401,28 @@ export function T5ConservationStage() {
                 y1={208}
                 x2={limitsSvg.W - limitsSvg.padR}
                 y2={208}
-                stroke="rgba(148,163,184,0.2)"
+                stroke="rgba(165, 219, 219,0.2)"
               />
 
               {/* Lower panel: Kirchhoff Thermal Noise Double-Hit Bar */}
-              <text x={limitsSvg.padL} y={230} fontSize="11" fill="#fbbf24" fontFamily="var(--f-ui)">
+              <text x={limitsSvg.padL} y={230} fontSize="11" fill="#ffbf78" fontFamily="var(--f-ui)">
                 下栏：基尔霍夫热噪双重打击 — 衰减 L 不仅吃掉信号，还把晴空 30 K 加热成黑体噪声！
               </text>
 
               {/* Stacked bar (scale: 0..22 dB) */}
               <g transform={`translate(${limitsSvg.padL}, 256)`}>
-                <text x="0" y="0" fontSize="10.5" fill="#cbd5e1" fontFamily="var(--f-ui)">
+                <text x="0" y="0" fontSize="10.5" fill="#d8eee8" fontFamily="var(--f-ui)">
                   晴空参考：T_sys = {limits.clearSysTempK.toFixed(0)} K（天线 30 K + 接收机 50 K）
                 </text>
-                <rect x="0" y="10" width="468" height="18" rx="3" fill="rgba(52, 211, 153, 0.25)" stroke="#34d399" />
+                <rect x="0" y="10" width="468" height="18" rx="3" fill="rgba(94, 212, 190, 0.25)" stroke="#58d3be" />
                 <text x="8" y="23" fontSize="10" fill="#a7f3d0" fontFamily="var(--f-mono)">
                   基准链路余量 0 dB 损耗
                 </text>
 
-                <text x="0" y="54" fontSize="10.5" fill="#cbd5e1" fontFamily="var(--f-ui)">
+                <text x="0" y="54" fontSize="10.5" fill="#d8eee8" fontFamily="var(--f-ui)">
                   雨天实测：T_sys 飙升至 {limits.rainSysTempK.toFixed(0)} K → 总 SNR 跌落 {limits.totalSnrDropDb.toFixed(1)} dB
                 </text>
-                <rect x="0" y="64" width="468" height="24" rx="3" fill="rgba(148,163,184,0.12)" />
+                <rect x="0" y="64" width="468" height="24" rx="3" fill="rgba(165, 219, 219,0.12)" />
                 {/* Signal attenuation portion */}
                 <rect
                   x="0"
@@ -430,7 +430,7 @@ export function T5ConservationStage() {
                   width={Math.min(468, (limits.rainLossDb / 20) * 468)}
                   height="24"
                   rx="3"
-                  fill="#38bdf8"
+                  fill="#80ead9"
                 />
                 {/* Extra thermal noise penalty portion */}
                 <rect
@@ -439,12 +439,12 @@ export function T5ConservationStage() {
                   width={Math.max(0, Math.min(468 - (limits.rainLossDb / 20) * 468, (limits.extraNoisePenaltyDb / 20) * 468))}
                   height="24"
                   rx="2"
-                  fill="#f87171"
+                  fill="#f09a7e"
                 />
-                <text x="0" y="108" fontSize="10" fill="#7dd3fc" fontFamily="var(--f-mono)">
+                <text x="0" y="108" fontSize="10" fill="#96efe0" fontFamily="var(--f-mono)">
                   ■ 蓝段：信号衰减 −{limits.rainLossDb.toFixed(1)} dB
                 </text>
-                <text x="195" y="108" fontSize="10" fill="#fca5a5" fontFamily="var(--f-mono)">
+                <text x="195" y="108" fontSize="10" fill="#f5b7a1" fontFamily="var(--f-mono)">
                   ■ 红段：热噪抬升 −{limits.extraNoisePenaltyDb.toFixed(1)} dB
                 </text>
               </g>
@@ -646,7 +646,7 @@ export function T6ParetoStage() {
             aria-label="帕累托最优前沿与物理禁区图"
           >
             {/* Forbidden zone shading */}
-            <path d={svg.forbiddenPoly} fill="rgba(248, 113, 113, 0.14)" />
+            <path d={svg.forbiddenPoly} fill="rgba(240, 154, 126, 0.14)" />
 
             {/* Axes */}
             <line
@@ -654,14 +654,14 @@ export function T6ParetoStage() {
               y1={svg.padT + svg.plotH}
               x2={svg.padL + svg.plotW}
               y2={svg.padT + svg.plotH}
-              stroke="rgba(148,163,184,0.35)"
+              stroke="rgba(165, 219, 219,0.35)"
             />
             <line
               x1={svg.padL}
               y1={svg.padT}
               x2={svg.padL}
               y2={svg.padT + svg.plotH}
-              stroke="rgba(148,163,184,0.35)"
+              stroke="rgba(165, 219, 219,0.35)"
             />
 
             {/* Grid ticks */}
@@ -675,7 +675,7 @@ export function T6ParetoStage() {
                     y1={svg.padT}
                     x2={svg.mapX(xv)}
                     y2={svg.padT + svg.plotH}
-                    stroke="rgba(148,163,184,0.11)"
+                    stroke="rgba(165, 219, 219,0.11)"
                     strokeDasharray="3 4"
                   />
                   <line
@@ -683,7 +683,7 @@ export function T6ParetoStage() {
                     y1={svg.mapY(yv)}
                     x2={svg.padL + svg.plotW}
                     y2={svg.mapY(yv)}
-                    stroke="rgba(148,163,184,0.11)"
+                    stroke="rgba(165, 219, 219,0.11)"
                     strokeDasharray="3 4"
                   />
                   <text
@@ -691,7 +691,7 @@ export function T6ParetoStage() {
                     y={svg.padT + svg.plotH + 16}
                     textAnchor="middle"
                     fontSize="9.5"
-                    fill="#94a3b8"
+                    fill="#a4c6c1"
                     fontFamily="var(--f-mono)"
                   >
                     {mode === 'array-sll' ? `-${xv.toFixed(0)}` : `${xv.toFixed(0)}%`}
@@ -701,7 +701,7 @@ export function T6ParetoStage() {
                     y={svg.mapY(yv) + 3}
                     textAnchor="end"
                     fontSize="9.5"
-                    fill="#94a3b8"
+                    fill="#a4c6c1"
                     fontFamily="var(--f-mono)"
                   >
                     {mode === 'array-sll' ? `${yv.toFixed(1)}°` : `${yv.toFixed(0)}%`}
@@ -716,7 +716,7 @@ export function T6ParetoStage() {
               y={mode === 'array-sll' ? svg.padT + svg.plotH - 20 : svg.padT + 26}
               textAnchor="end"
               fontSize="11"
-              fill="#fca5a5"
+              fill="#f5b7a1"
               fontFamily="var(--f-ui)"
             >
               物理禁区（不可逾越）
@@ -725,7 +725,7 @@ export function T6ParetoStage() {
               x={svg.padL + 14}
               y={mode === 'array-sll' ? svg.padT + 24 : svg.padT + svg.plotH - 18}
               fontSize="10.5"
-              fill="#94a3b8"
+              fill="#a4c6c1"
               fontFamily="var(--f-ui)"
             >
               可改进次优区（浪费口径）
@@ -736,15 +736,15 @@ export function T6ParetoStage() {
               <g key={d.label}>
                 <polygon
                   points={`${svg.mapX(d.x)},${svg.mapY(d.y) - 5} ${svg.mapX(d.x) + 5},${svg.mapY(d.y)} ${svg.mapX(d.x)},${svg.mapY(d.y) + 5} ${svg.mapX(d.x) - 5},${svg.mapY(d.y)}`}
-                  fill="#64748b"
-                  stroke="#cbd5e1"
+                  fill="#7ca59f"
+                  stroke="#d8eee8"
                   strokeWidth="1"
                 />
                 <text
                   x={svg.mapX(d.x) + 8}
                   y={svg.mapY(d.y) + 3}
                   fontSize="9.5"
-                  fill="#94a3b8"
+                  fill="#a4c6c1"
                   fontFamily="var(--f-ui)"
                 >
                   {d.label}
@@ -756,7 +756,7 @@ export function T6ParetoStage() {
             <polyline
               points={svg.frontierLine}
               fill="none"
-              stroke="#38bdf8"
+              stroke="#80ead9"
               strokeWidth="2.8"
               strokeLinejoin="round"
             />
@@ -767,7 +767,7 @@ export function T6ParetoStage() {
               y1={svg.mapY(res.currentPoint.y)}
               x2={svg.mapX(res.currentPoint.x)}
               y2={svg.padT + svg.plotH}
-              stroke="rgba(251, 191, 36, 0.45)"
+              stroke="rgba(255, 191, 120, 0.45)"
               strokeDasharray="3 3"
             />
             <line
@@ -775,15 +775,15 @@ export function T6ParetoStage() {
               y1={svg.mapY(res.currentPoint.y)}
               x2={svg.mapX(res.currentPoint.x)}
               y2={svg.mapY(res.currentPoint.y)}
-              stroke="rgba(251, 191, 36, 0.45)"
+              stroke="rgba(255, 191, 120, 0.45)"
               strokeDasharray="3 3"
             />
             <circle
               cx={svg.mapX(res.currentPoint.x)}
               cy={svg.mapY(res.currentPoint.y)}
               r="6.5"
-              fill="#fbbf24"
-              stroke="#0a101d"
+              fill="#ffbf78"
+              stroke="#08252c"
               strokeWidth="2"
             />
 
@@ -793,7 +793,7 @@ export function T6ParetoStage() {
               y={svg.H - 12}
               textAnchor="middle"
               fontSize="10.5"
-              fill="#cbd5e1"
+              fill="#d8eee8"
               fontFamily="var(--f-ui)"
             >
               {mode === 'array-sll' ? '副瓣抑制深度 SLL (dB，越右越干净)' : '溢漏截获效率 η_sp（越右接得越全）'}
@@ -803,7 +803,7 @@ export function T6ParetoStage() {
               y={svg.padT + svg.plotH / 2}
               textAnchor="middle"
               fontSize="10.5"
-              fill="#cbd5e1"
+              fill="#d8eee8"
               fontFamily="var(--f-ui)"
               transform={`rotate(-90 16 ${svg.padT + svg.plotH / 2})`}
             >
@@ -995,7 +995,7 @@ export function T7OrthogonalModesStage() {
             role="img"
             aria-label="4×4 MIMO SVD 正交子通道注水功率分配图"
           >
-            <text x={svg.padL} y={28} fontSize="11" fill="#94a3b8" fontFamily="var(--f-ui)">
+            <text x={svg.padL} y={28} fontSize="11" fill="#a4c6c1" fontFamily="var(--f-ui)">
               灰底 = 子通道噪声池底 1/(SNR·σᵢ²) · 青水 = 注水分配功率 Pᵢ · 金虚线 = 统一水位 μ
             </text>
 
@@ -1005,7 +1005,7 @@ export function T7OrthogonalModesStage() {
               y1={svg.botY}
               x2={svg.W - svg.padR}
               y2={svg.botY}
-              stroke="rgba(148,163,184,0.45)"
+              stroke="rgba(165, 219, 219,0.45)"
               strokeWidth="1.5"
             />
 
@@ -1028,7 +1028,7 @@ export function T7OrthogonalModesStage() {
                     height={svg.vesselH}
                     rx="4"
                     fill="rgba(15, 23, 42, 0.55)"
-                    stroke={m.active ? 'rgba(56, 189, 248, 0.42)' : 'rgba(148, 163, 184, 0.22)'}
+                    stroke={m.active ? 'rgba(128, 234, 217, 0.42)' : 'rgba(165, 219, 219, 0.22)'}
                   />
 
                   {/* Allocated water P_i */}
@@ -1038,8 +1038,8 @@ export function T7OrthogonalModesStage() {
                       y={waterTopY}
                       width={svg.binW - 4}
                       height={waterH}
-                      fill="rgba(56, 189, 248, 0.36)"
-                      stroke="#38bdf8"
+                      fill="rgba(128, 234, 217, 0.36)"
+                      stroke="#80ead9"
                       strokeWidth="1.4"
                     />
                   )}
@@ -1050,7 +1050,7 @@ export function T7OrthogonalModesStage() {
                     y={floorTopY}
                     width={svg.binW - 4}
                     height={Math.max(4, floorH)}
-                    fill={m.active ? 'rgba(100, 116, 139, 0.48)' : 'rgba(248, 113, 113, 0.24)'}
+                    fill={m.active ? 'rgba(100, 116, 139, 0.48)' : 'rgba(240, 154, 126, 0.24)'}
                   />
 
                   {/* Power label inside water or cutoff label */}
@@ -1073,7 +1073,7 @@ export function T7OrthogonalModesStage() {
                       textAnchor="middle"
                       fontSize="10.5"
                       fontWeight="600"
-                      fill="#fca5a5"
+                      fill="#f5b7a1"
                       fontFamily="var(--f-ui)"
                     >
                       关断 (P=0)
@@ -1086,7 +1086,7 @@ export function T7OrthogonalModesStage() {
                     y={svg.topY - 8}
                     textAnchor="middle"
                     fontSize="10.5"
-                    fill={m.active ? '#7dd3fc' : '#64748b'}
+                    fill={m.active ? '#96efe0' : '#7ca59f'}
                     fontFamily="var(--f-mono)"
                   >
                     σ{m.index}² = {m.lambda.toFixed(2)}
@@ -1099,7 +1099,7 @@ export function T7OrthogonalModesStage() {
                     textAnchor="middle"
                     fontSize="10.5"
                     fontWeight="600"
-                    fill={m.active ? '#f8fafc' : '#64748b'}
+                    fill={m.active ? '#eef8f5' : '#7ca59f'}
                     fontFamily="var(--f-ui)"
                   >
                     正交流 #{m.index}
@@ -1109,7 +1109,7 @@ export function T7OrthogonalModesStage() {
                     y={svg.botY + 34}
                     textAnchor="middle"
                     fontSize="10"
-                    fill={m.active ? '#34d399' : '#64748b'}
+                    fill={m.active ? '#58d3be' : '#7ca59f'}
                     fontFamily="var(--f-mono)"
                   >
                     {m.streamCapacityBpsHz.toFixed(2)} bps/Hz
@@ -1124,7 +1124,7 @@ export function T7OrthogonalModesStage() {
               y1={svg.waterLineY}
               x2={svg.W - svg.padR}
               y2={svg.waterLineY}
-              stroke="#fbbf24"
+              stroke="#ffbf78"
               strokeWidth="2"
               strokeDasharray="6 4"
             />
@@ -1134,7 +1134,7 @@ export function T7OrthogonalModesStage() {
               textAnchor="end"
               fontSize="10.5"
               fontWeight="600"
-              fill="#fde68a"
+              fill="#ffe4bc"
               fontFamily="var(--f-mono)"
             >
               注水线 μ = {res.waterLevelMu.toFixed(2)}
@@ -1402,7 +1402,7 @@ export function T8UncertaintyStage() {
                 y={divSvg.threshY}
                 width={divSvg.plotW}
                 height={Math.max(0, divSvg.padT + divSvg.plotH - divSvg.threshY)}
-                fill="rgba(248, 113, 113, 0.14)"
+                fill="rgba(240, 154, 126, 0.14)"
               />
 
               {/* Horizontal dB grid */}
@@ -1415,10 +1415,10 @@ export function T8UncertaintyStage() {
                       y1={y}
                       x2={divSvg.W - divSvg.padR}
                       y2={y}
-                      stroke="rgba(148,163,184,0.14)"
+                      stroke="rgba(165, 219, 219,0.14)"
                       strokeDasharray="3 4"
                     />
-                    <text x={divSvg.padL - 6} y={y + 3} textAnchor="end" fontSize="9.5" fill="#64748b" fontFamily="var(--f-mono)">
+                    <text x={divSvg.padL - 6} y={y + 3} textAnchor="end" fontSize="9.5" fill="#7ca59f" fontFamily="var(--f-mono)">
                       {db > 0 ? `+${db}` : db}
                     </text>
                   </g>
@@ -1431,7 +1431,7 @@ export function T8UncertaintyStage() {
                 y1={divSvg.threshY}
                 x2={divSvg.W - divSvg.padR}
                 y2={divSvg.threshY}
-                stroke="#f87171"
+                stroke="#f09a7e"
                 strokeWidth="1.6"
                 strokeDasharray="5 3"
               />
@@ -1440,7 +1440,7 @@ export function T8UncertaintyStage() {
                 y={divSvg.threshY - 5}
                 textAnchor="end"
                 fontSize="10"
-                fill="#fca5a5"
+                fill="#f5b7a1"
                 fontFamily="var(--f-mono)"
               >
                 解调中断门限 −{divRes.marginDb} dB（跌破即掉线）
@@ -1450,7 +1450,7 @@ export function T8UncertaintyStage() {
               <polyline
                 points={divSvg.singleLine}
                 fill="none"
-                stroke="#fbbf24"
+                stroke="#ffbf78"
                 strokeWidth="1.7"
                 opacity="0.82"
               />
@@ -1459,19 +1459,19 @@ export function T8UncertaintyStage() {
               <polyline
                 points={divSvg.combinedLine}
                 fill="none"
-                stroke="#38bdf8"
+                stroke="#80ead9"
                 strokeWidth="2.6"
               />
 
               {/* Legend */}
-              <text x={divSvg.padL} y={20} fontSize="10.5" fill="#fde68a" fontFamily="var(--f-ui)">
+              <text x={divSvg.padL} y={20} fontSize="10.5" fill="#ffe4bc" fontFamily="var(--f-ui)">
                 ━ 黄细线：单天线深衰落（本段掉线 {divRes.singleDeepFadeCount} 帧）
               </text>
-              <text x={divSvg.padL + 236} y={20} fontSize="10.5" fill="#7dd3fc" fontFamily="var(--f-ui)">
+              <text x={divSvg.padL + 236} y={20} fontSize="10.5" fill="#96efe0" fontFamily="var(--f-ui)">
                 ━ 青粗线：M={branchesM} 路独立合并（掉线 {divRes.combinedDeepFadeCount} 帧）
               </text>
 
-              <text x={divSvg.padL + divSvg.plotW / 2} y={divSvg.H - 12} textAnchor="middle" fontSize="10" fill="#64748b" fontFamily="var(--f-mono)">
+              <text x={divSvg.padL + divSvg.plotW / 2} y={divSvg.H - 12} textAnchor="middle" fontSize="10" fill="#7ca59f" fontFamily="var(--f-mono)">
                 移动空间 / 时间演化轨迹（单位：波长周期）
               </text>
             </svg>
@@ -1581,10 +1581,10 @@ export function T8UncertaintyStage() {
                       y1={y}
                       x2={ruzeSvg.W - ruzeSvg.padR}
                       y2={y}
-                      stroke={loss === 3 ? 'rgba(251, 191, 36, 0.48)' : 'rgba(148,163,184,0.14)'}
+                      stroke={loss === 3 ? 'rgba(255, 191, 120, 0.48)' : 'rgba(165, 219, 219,0.14)'}
                       strokeDasharray={loss === 3 ? '5 3' : '3 4'}
                     />
-                    <text x={ruzeSvg.padL - 8} y={y + 3} textAnchor="end" fontSize="9.5" fill={loss === 3 ? '#fde68a' : '#64748b'} fontFamily="var(--f-mono)">
+                    <text x={ruzeSvg.padL - 8} y={y + 3} textAnchor="end" fontSize="9.5" fill={loss === 3 ? '#ffe4bc' : '#7ca59f'} fontFamily="var(--f-mono)">
                       {loss === 0 ? '0 dB' : `−${loss} dB`}
                     </text>
                   </g>
@@ -1600,22 +1600,22 @@ export function T8UncertaintyStage() {
                       y1={ruzeSvg.padT}
                       x2={x}
                       y2={ruzeSvg.padT + ruzeSvg.plotH}
-                      stroke="rgba(148,163,184,0.11)"
+                      stroke="rgba(165, 219, 219,0.11)"
                       strokeDasharray="3 4"
                     />
-                    <text x={x} y={ruzeSvg.padT + ruzeSvg.plotH + 16} textAnchor="middle" fontSize="9.5" fill="#94a3b8" fontFamily="var(--f-mono)">
+                    <text x={x} y={ruzeSvg.padT + ruzeSvg.plotH + 16} textAnchor="middle" fontSize="9.5" fill="#a4c6c1" fontFamily="var(--f-mono)">
                       {f} GHz
                     </text>
                   </g>
                 );
               })}
 
-              <text x={ruzeSvg.W - ruzeSvg.padR - 4} y={ruzeSvg.mapL(3) - 6} textAnchor="end" fontSize="10" fill="#fde68a" fontFamily="var(--f-ui)">
+              <text x={ruzeSvg.W - ruzeSvg.padR - 4} y={ruzeSvg.mapL(3) - 6} textAnchor="end" fontSize="10" fill="#ffe4bc" fontFamily="var(--f-ui)">
                 −3 dB 工程半功率红线（σ ≈ λ / 15）
               </text>
 
               {/* Ruze loss cliff curve */}
-              <polyline points={ruzeSvg.curveLine} fill="none" stroke="#f87171" strokeWidth="2.8" />
+              <polyline points={ruzeSvg.curveLine} fill="none" stroke="#f09a7e" strokeWidth="2.8" />
 
               {/* Operating point */}
               <line
@@ -1623,22 +1623,22 @@ export function T8UncertaintyStage() {
                 y1={ruzeSvg.padT}
                 x2={ruzeSvg.curX}
                 y2={ruzeSvg.padT + ruzeSvg.plotH}
-                stroke="rgba(251, 191, 36, 0.45)"
+                stroke="rgba(255, 191, 120, 0.45)"
                 strokeDasharray="3 3"
               />
-              <circle cx={ruzeSvg.curX} cy={ruzeSvg.curY} r="6.5" fill="#fbbf24" stroke="#0a101d" strokeWidth="2" />
+              <circle cx={ruzeSvg.curX} cy={ruzeSvg.curY} r="6.5" fill="#ffbf78" stroke="#08252c" strokeWidth="2" />
               <text
                 x={Math.min(ruzeSvg.W - 118, Math.max(ruzeSvg.padL + 10, ruzeSvg.curX + 10))}
                 y={Math.max(ruzeSvg.padT + 18, ruzeSvg.curY - 10)}
                 fontSize="11"
                 fontWeight="600"
-                fill="#fde68a"
+                fill="#ffe4bc"
                 fontFamily="var(--f-mono)"
               >
                 {ruzeRes.freqGhz} GHz → −{ruzeRes.lossDb.toFixed(1)} dB
               </text>
 
-              <text x={ruzeSvg.padL + ruzeSvg.plotW / 2} y={ruzeSvg.H - 12} textAnchor="middle" fontSize="10.5" fill="#94a3b8" fontFamily="var(--f-ui)">
+              <text x={ruzeSvg.padL + ruzeSvg.plotW / 2} y={ruzeSvg.H - 12} textAnchor="middle" fontSize="10.5" fill="#a4c6c1" fontFamily="var(--f-ui)">
                 工作频率 f (GHz) — 频率翻倍，损耗 dB 数直接乘 4！
               </text>
             </svg>

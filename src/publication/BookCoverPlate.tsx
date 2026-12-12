@@ -58,7 +58,7 @@ export function BookCoverPlate() {
                   <tspan fontFamily="var(--f-serif)" fontStyle="italic">λ</tspan>
                   <tspan>/2 · 73.08 Ω</tspan>
                 </text>
-                <text x="234" y="24" fill="#1d4ed8" fontFamily="var(--f-mono)" fontSize="9.8" opacity="0.92">
+                <text x="234" y="24" fill="#133f40" fontFamily="var(--f-mono)" fontSize="9.8" opacity="0.92">
                   <tspan fontFamily="var(--f-serif)" fontStyle="italic">θ</tspan>
                   <tspan dy="2.2" fontSize="7.2">0</tspan>
                   <tspan dy="-2.2"> = 30°</tspan>

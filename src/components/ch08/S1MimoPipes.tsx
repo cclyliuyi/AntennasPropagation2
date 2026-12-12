@@ -9,6 +9,8 @@ import {
 import { cmatGet } from '../../kernel/core/linalg.ts';
 import { ReconcileCard } from './ReconcileCard.tsx';
 import { MathProse } from '../RichText.tsx';
+import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
+import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 
 export interface S1Preset {
   nt?: number;
@@ -120,6 +122,12 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
           </button>
         </div>
       </div>
+
+      <HardwareSpecimenStrip
+        specimen={SANDBOX_HARDWARE.S1MimoPipes}
+        variant="sandbox"
+        liveStatus={`${nt}×${nr} MIMO 端口配置 · 平均信噪比 ${snrDb} dB · ${mode === 'rician' ? `莱斯 K = ${kDb} dB` : '视距几何矩阵'}`}
+      />
 
       {/* Controls */}
       <div className="sb-ctrl" style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center' }}>

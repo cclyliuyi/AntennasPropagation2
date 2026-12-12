@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOOK_CHAPTERS, BOOK_IMPRINT, BOOK_SEARCH_INDEX } from '../data/bookCatalog.ts';
 import { CH01_SECTIONS } from '../data/ch01Data.ts';
-import { questions } from '../publication/chapterQuestions.ts';
+import { CHAPTER_FLOW_SPINES, questions } from '../publication/chapterQuestions.ts';
 
 test('Contents and chapter 1 rail agree, including the two experiments and review', () => {
   const sections = BOOK_CHAPTERS[0].sections;
@@ -14,11 +14,12 @@ test('Contents and chapter 1 rail agree, including the two experiments and revie
   }
 });
 
-test('Each chapter has a question and a reflection, and counts agree with the catalogue', () => {
+test('Each chapter has a question, reflection, and coherent flow spine agreeing with the catalogue', () => {
   assert.equal(BOOK_CHAPTERS.length, BOOK_IMPRINT.totalChapters);
   for (const ch of BOOK_CHAPTERS) {
     assert.ok(questions[ch.id][0].includes('？'));
     assert.ok(questions[ch.id][1].includes('？'));
+    assert.ok(CHAPTER_FLOW_SPINES[ch.id].includes('→'), `Chapter ${ch.id} flow spine should show progression`);
     assert.equal(ch.sectionCount, ch.sections.length);
   }
   assert.equal(BOOK_IMPRINT.totalSections, BOOK_CHAPTERS.reduce((sum, ch) => sum + ch.sectionCount, 0));

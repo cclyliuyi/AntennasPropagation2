@@ -9,6 +9,8 @@ import {
   HornAnalysis,
 } from '../../kernel/index.ts';
 import { MathProse } from '../RichText.tsx';
+import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
+import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 
 export type HornMode = 'free' | 'optimum' | 'sweep';
 export type HornType = 'pyramidal' | 'e-sectoral' | 'h-sectoral';
@@ -265,6 +267,12 @@ export function S3HornBench({ state, onChange }: S3HornBenchProps) {
           </button>
         </div>
       </div>
+
+      <HardwareSpecimenStrip
+        specimen={SANDBOX_HARDWARE.S3HornBench}
+        variant="sandbox"
+        liveStatus={`标准波导 ${state.waveguide} · 频率 ${state.freqGhz.toFixed(1)} GHz · 口径 ${state.a1Mm.toFixed(0)}×${state.b1Mm.toFixed(0)} mm · 轴长 p = ${state.pMm.toFixed(0)} mm`}
+      />
 
       {/* Mode / Waveguide / Quick Preset Bar */}
       <div className="ctrl" style={{ borderBottom: '1px solid var(--c-rule)', background: 'var(--c-paper)' }}>

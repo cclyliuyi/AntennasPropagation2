@@ -390,3 +390,250 @@ html:not([data-presenter="on"]) :is(.sec,.ch02-sec,.sec-block) > p:not(.ask,.lea
 @media (max-width: 580px) {
   #sb-S2 .sb-main { grid-template-columns: minmax(0, 1fr) !important; }
 }
+
+/* =========================================================
+   Monograph-Wide Visual Unity (Pine-Teal + Copper-Orange + Black Ink)
+   ========================================================= */
+h1, h2, h3, h4,
+.card-h,
+.th-head h4,
+.pub-subhead h3,
+.pub-index-card-title,
+.ant-atlas-title,
+.bma-detail-title,
+.ukg-title,
+.urc-title,
+.umb-title,
+.eng-case-title,
+.ant-plate-heading {
+  font-family: var(--f-edition);
+  color: var(--c-pine);
+}
+
+.eyebrow .n,
+.sb-id,
+.q3 .k,
+.bridge .lb,
+.pub-turn-kicker,
+.pub-sec-kicker,
+.ant-atlas-kicker,
+.ant-plate-kicker,
+.ukg-eyebrow,
+.urc-eyebrow,
+.umb-eyebrow,
+.eng-case-kicker,
+.bma-method-id {
+  color: var(--c-copper) !important;
+}
+
+.ibtn.pri,
+.ibtn.primary,
+.ch-switch button[aria-pressed="true"],
+.ch-switch button.on,
+.ch-switch button.active {
+  background: var(--c-pine);
+  border-color: var(--c-pine);
+  color: var(--c-edition);
+}
+
+.ibtn.pri:hover:not([disabled]),
+.ibtn.primary:hover:not([disabled]) {
+  background: var(--c-copper);
+  border-color: var(--c-copper);
+  color: var(--c-edition);
+  opacity: 1;
+}
+
+.rail a.on i,
+.rail a.done i,
+.lines span.on i {
+  background: var(--c-pine) !important;
+}
+
+.rail a.on i {
+  background: var(--c-copper) !important;
+}
+
+.eyebrow .ln::before {
+  background: var(--c-copper) !important;
+}
+
+/* Uniform highway bars on home page */
+.pub-highway-bar {
+  background: var(--c-pine) !important;
+}
+
+/* Chapter Knowledge Progression Map inside ChapterOpening */
+.chapter-flow-strip {
+  flex: 1 0 100%;
+  width: 100%;
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--c-binding);
+  font-family: var(--f-ui);
+}
+
+.chapter-flow-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 10px;
+}
+
+.chapter-flow-kicker {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+  color: var(--c-copper);
+}
+
+.chapter-flow-summary {
+  font-family: var(--f-ui);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--c-caption);
+  margin: 0;
+}
+
+.chapter-flow-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.chapter-flow-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+body .chapter-opening .chapter-flow-link {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--c-ink);
+  border-radius: 4px;
+  padding: 3px 7px;
+  min-height: 28px;
+  font: 500 12.5px/1.35 var(--f-ui, sans-serif);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+body .chapter-opening .chapter-flow-link:hover {
+  color: var(--c-pine);
+  background: color-mix(in srgb, var(--c-copper) 8%, transparent);
+  text-decoration: none;
+}
+
+.chapter-flow-num {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--c-copper);
+}
+
+.chapter-flow-arrow {
+  color: var(--c-binding);
+  font-size: 11.5px;
+  user-select: none;
+}
+
+/* On-demand Collapsible Reinforcement Drawers (DerivationTheater, Misconception, MicroCheck, Gate) */
+.reinforce-drawer {
+  margin: 14px 0;
+  border: 1px solid var(--c-binding);
+  border-radius: 7px;
+  background: var(--c-sheet);
+  overflow: hidden;
+  transition: border-color 0.16s ease;
+}
+
+.reinforce-drawer:hover {
+  border-color: color-mix(in srgb, var(--c-pine) 45%, var(--c-binding));
+}
+
+.reinforce-drawer.is-open {
+  border-color: color-mix(in srgb, var(--c-pine) 55%, var(--c-binding));
+}
+
+.reinforce-trigger {
+  appearance: none;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 11px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--f-ui);
+  color: var(--c-ink);
+  transition: background-color 0.15s ease;
+}
+
+.reinforce-trigger:hover {
+  background: color-mix(in srgb, var(--c-pine) 4%, var(--c-sheet));
+}
+
+.reinforce-trigger-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.reinforce-kicker {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--c-copper);
+  flex-shrink: 0;
+}
+
+.reinforce-title {
+  font-family: var(--f-edition);
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--c-pine);
+  line-height: 1.4;
+}
+
+.reinforce-meta {
+  font-family: var(--f-mono);
+  font-size: 11.5px;
+  color: var(--c-caption);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.reinforce-meta.is-done {
+  color: var(--c-pine);
+  font-weight: 600;
+}
+
+.reinforce-body {
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--c-binding);
+  background: var(--c-paper);
+}
+

@@ -265,7 +265,7 @@ export const APPENDIX_E_GLOSSARY: GlossaryEntry[] = [
   { id: 'gl-svd', abbr: 'SVD', zh: '奇异值分解', en: 'Singular Value Decomposition', symbolTex: '\\boldsymbol{H}=\\boldsymbol{U}\\boldsymbol{\\Sigma}\\boldsymbol{V}^{\\mathrm{H}}', definition: '将耦合多天线信道矩阵对角化为若干独立并行标量子信道的核心线性代数工具。', chapter: 8, section: '8.1', volume: 'antenna' },
   { id: 'gl-ecc', abbr: 'ECC', zh: '包络相关系数', en: 'Envelope Correlation Coefficient', symbolTex: '\\rho_{\\mathrm{e}}', definition: '衡量多天线辐射方向图或端口散射参数独立程度的指标，工程通常要求低于 0.5。', chapter: 8, section: '8.1', volume: 'antenna' },
   { id: 'gl-mvdr', abbr: 'MVDR', zh: '最小方差无失真响应', en: 'Minimum Variance Distortionless Response', definition: '保持期望信号方向增益恒定为 1 的前提下最小化总输出干扰噪声功率的自适应波束形成器。', chapter: 8, section: '8.2', volume: 'antenna' },
-  { id: 'gl-vna', abbr: 'VNA', zh: '矢量网络分析仪', en: 'Vector Network Analyzer', definition: '精确测量射频与天线端口复散射参数（幅度和相位 S 参数）的核心微波仪器。', chapter: 8, section: '8.6', volume: 'antenna' },
+  { id: 'gl-vna', abbr: 'VNA', zh: '矢量网络分析仪', en: 'Vector Network Analyzer', definition: '精确测量射频与天线端口复散射参数（幅度和相位 S 参数）的核心微波仪器。', chapter: 8, section: '8.7', volume: 'antenna' },
   // Ch 9
   { id: 'gl-fspl', abbr: 'FSPL', zh: '自由空间路径损耗', en: 'Free-Space Path Loss', symbolTex: 'L_{\\mathrm{fs}}', definition: '无遮挡自由空间中全向参考收发天线之间的功率扩散衰减比 (4πR/λ)²。', chapter: 9, section: '9.2', volume: 'propagation' },
   { id: 'gl-fresnel', zh: '第一菲涅耳区', en: 'First Fresnel Zone', symbolTex: 'r_1', definition: '收发连线周围绕射程差不超过半波长的旋转椭球区域，通常需保持 60% 以上无遮挡余隙。', chapter: 9, section: '9.3', volume: 'propagation' },
@@ -286,7 +286,7 @@ export const APPENDIX_E_GLOSSARY: GlossaryEntry[] = [
   { id: 'gl-ris', abbr: 'RIS', zh: '智能超表面', en: 'Reconfigurable Intelligent Surface', definition: '由大量亚波长可编程反射单元组成的近无源平面阵列，可动态重构无线传播环境。', chapter: 12, section: '12.5', volume: 'propagation' },
   { id: 'gl-xlmimo', abbr: 'XL-MIMO', zh: '超大规模多输入多输出阵列', en: 'Extremely Large-Scale MIMO', symbolTex: 'R_{\\mathrm{ff}} = 2D^2/\\lambda', definition: '电口径极大的 6G 阵列系统，其夫琅禾费远场边界推至数十米，终端普遍处于辐射近场。', chapter: 8, section: '8.1', volume: 'antenna' },
   { id: 'gl-beamfocus', zh: '近场球面波束聚焦', en: 'Near-Field Spherical Beam Focusing', definition: '利用精确球面波相位共轭在辐射近场实现三维空间点聚焦，解锁同角度距离维复用。', chapter: 8, section: '8.1', volume: 'antenna' },
-  { id: 'gl-pginv', zh: '物理引导阵流形反演', en: 'Physics-Guided Array Manifold Inversion', symbolTex: '(\\tfrac{1}{M}\\boldsymbol{A}^{\\mathrm{H}}\\boldsymbol{A}+\\lambda\\boldsymbol{I})^{-1}\\tfrac{1}{M}\\boldsymbol{A}^{\\mathrm{H}}\\boldsymbol{y}', definition: '将麦克斯韦空间采样阵流形作为硬约束嵌入反演与代理模型，确保盲区外推满足功率守恒。', chapter: 8, section: '8.4b', volume: 'antenna' },
+  { id: 'gl-pginv', zh: '物理引导阵流形反演', en: 'Physics-Guided Array Manifold Inversion', symbolTex: '(\\tfrac{1}{M}\\boldsymbol{A}^{\\mathrm{H}}\\boldsymbol{A}+\\lambda\\boldsymbol{I})^{-1}\\tfrac{1}{M}\\boldsymbol{A}^{\\mathrm{H}}\\boldsymbol{y}', definition: '将麦克斯韦空间采样阵流形作为硬约束嵌入反演与代理模型，确保盲区外推满足功率守恒。', chapter: 8, section: '8.5', volume: 'antenna' },
   { id: 'gl-isac', abbr: 'ISAC', zh: '通感一体化', en: 'Integrated Sensing and Communication', definition: '通信基站与雷达感知共用硬件阵列、频谱与波形资源，实现香农容量与测距精度联合优化。', chapter: 12, section: '12.5', volume: 'propagation' },
   { id: 'gl-crlb', abbr: 'CRLB', zh: '克拉美—罗下界', en: 'Cramér-Rao Lower Bound', symbolTex: '\\sigma_R = \\frac{c_0}{4\\pi B_{\\mathrm{rms}}\\sqrt{2\\,\\mathrm{SNR}_{\\mathrm{echo}}}}', definition: '无偏参数估计方差的理论下限，用于量化通感一体化雷达测距精度的物理极限。', chapter: 12, section: '12.5', volume: 'propagation' },
   // Newly added antenna & propagation glossary entries (P1)

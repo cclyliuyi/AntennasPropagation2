@@ -31,17 +31,18 @@ export const UNIFIED_REVIEW_CSS = `
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--c-ink3);
+  color: var(--c-copper, #b35223);
+  font-weight: 600;
   margin: 0 0 3px;
 }
 
 .ukg-title,
 .urc-title {
-  font-family: var(--f-head, var(--f-ui));
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--c-ink);
+  font-family: var(--f-edition, var(--f-head, serif));
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.32;
+  color: var(--c-pine, var(--c-ink));
   margin: 0;
 }
 
@@ -692,17 +693,18 @@ export const UNIFIED_REVIEW_CSS = `
 .umb-eyebrow {
   font-family: var(--f-mono);
   font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--c-ink3);
+  letter-spacing: 0.08em;
+  color: var(--c-copper, #b35223);
+  font-weight: 600;
   margin: 0 0 4px;
 }
 
 .umb-title {
-  font-family: var(--f-head, var(--f-ui));
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.32;
-  color: var(--c-ink);
+  font-family: var(--f-edition, var(--f-head, serif));
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.34;
+  color: var(--c-pine, var(--c-ink));
   margin: 0;
   text-wrap: balance;
 }
@@ -1141,9 +1143,9 @@ export const UNIFIED_REVIEW_CSS = `
 .bma-method-btn {
   appearance: none;
   text-align: left;
-  border: 1px solid var(--c-rule);
-  background: var(--c-panel);
-  color: var(--c-ink2);
+  border: 1px solid var(--c-binding, var(--c-rule));
+  background: var(--c-sheet, var(--c-panel));
+  color: var(--c-caption, var(--c-ink2));
   border-radius: 8px;
   padding: 10px 12px;
   cursor: pointer;
@@ -1154,38 +1156,39 @@ export const UNIFIED_REVIEW_CSS = `
 }
 
 .bma-method-btn:hover {
-  border-color: var(--c-rule2);
-  color: var(--c-ink);
+  border-color: var(--c-copper, #a74a1f);
+  color: var(--c-pine, var(--c-ink));
 }
 
 .bma-method-btn.is-active {
-  border-color: var(--c-beam);
-  background: var(--c-sunk);
-  color: var(--c-ink);
+  border-color: var(--c-copper, #a74a1f);
+  background: color-mix(in srgb, var(--c-copper, #a74a1f) 7%, var(--c-sheet, var(--c-sunk)));
+  color: var(--c-pine, var(--c-ink));
+  box-shadow: inset 0 0 0 1px var(--c-copper, #a74a1f);
 }
 
 .bma-method-id {
   font-family: var(--f-mono);
   font-size: 11px;
-  color: var(--c-beam);
+  color: var(--c-copper, #a74a1f);
   font-weight: 600;
 }
 
 .bma-method-label {
   font-size: 13px;
   font-weight: 600;
-  color: var(--c-ink);
+  color: var(--c-pine, var(--c-ink));
   line-height: 1.3;
 }
 
 .bma-method-count {
   font-size: 11.5px;
-  color: var(--c-ink3);
+  color: var(--c-caption, var(--c-ink3));
 }
 
 .bma-detail {
-  background: var(--c-panel);
-  border: 1px solid var(--c-rule);
+  background: var(--c-sheet, var(--c-panel));
+  border: 1px solid var(--c-binding, var(--c-rule));
   border-radius: 10px;
   padding: 18px 20px;
 }
@@ -1210,9 +1213,10 @@ export const UNIFIED_REVIEW_CSS = `
 }
 
 .bma-detail-title {
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--c-ink);
+  font-family: var(--f-edition, var(--f-head, serif));
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--c-pine, var(--c-ink));
   margin: 0;
 }
 
@@ -1267,8 +1271,8 @@ export const UNIFIED_REVIEW_CSS = `
 }
 
 .bma-ch-card:hover {
-  border-color: var(--c-beam);
-  background: var(--c-sunk);
+  border-color: var(--c-copper, #a74a1f);
+  background: color-mix(in srgb, var(--c-copper, #a74a1f) 5%, var(--c-sheet, var(--c-sunk)));
 }
 
 .bma-ch-top {
@@ -1277,19 +1281,19 @@ export const UNIFIED_REVIEW_CSS = `
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
-  color: var(--c-ink3);
+  color: var(--c-caption, var(--c-ink3));
 }
 
 .bma-ch-title {
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--c-ink);
+  color: var(--c-pine, var(--c-ink));
 }
 
 .bma-ch-case {
   font-size: 12px;
   line-height: 1.5;
-  color: var(--c-ink2);
+  color: var(--c-caption, var(--c-ink2));
 }
 
 .bma-course-list {
@@ -1301,9 +1305,9 @@ export const UNIFIED_REVIEW_CSS = `
 
 .bma-course-btn {
   appearance: none;
-  border: 1px solid var(--c-rule);
-  background: var(--c-panel);
-  color: var(--c-ink2);
+  border: 1px solid var(--c-binding, var(--c-rule));
+  background: var(--c-sheet, var(--c-panel));
+  color: var(--c-caption, var(--c-ink2));
   font-family: var(--f-ui);
   font-size: 12.5px;
   padding: 7px 12px;
@@ -1314,15 +1318,15 @@ export const UNIFIED_REVIEW_CSS = `
 }
 
 .bma-course-btn:hover {
-  border-color: var(--c-rule2);
-  color: var(--c-ink);
+  border-color: var(--c-copper, #a74a1f);
+  color: var(--c-pine, var(--c-ink));
 }
 
 .bma-course-btn.is-active {
-  border-color: var(--c-beam);
-  background: var(--c-sunk);
-  color: var(--c-ink);
-  font-weight: 500;
+  border-color: var(--c-copper, #a74a1f);
+  background: color-mix(in srgb, var(--c-copper, #a74a1f) 8%, var(--c-sheet, var(--c-sunk)));
+  color: var(--c-pine, var(--c-ink));
+  font-weight: 600;
 }
 
 /* =========================================================
@@ -1353,17 +1357,18 @@ export const UNIFIED_REVIEW_CSS = `
 .eng-case-kicker {
   font-family: var(--f-mono);
   font-size: 11.5px;
-  letter-spacing: 0.03em;
-  color: var(--c-ink3);
+  letter-spacing: 0.04em;
+  color: var(--c-copper, #b35223);
+  font-weight: 600;
 }
 
 .eng-case-title {
   margin: 0 0 8px;
-  font-family: var(--f-head, var(--f-ui));
-  font-size: 16.5px;
-  font-weight: 600;
+  font-family: var(--f-edition, var(--f-head, serif));
+  font-size: 17.5px;
+  font-weight: 700;
   line-height: 1.4;
-  color: var(--c-ink);
+  color: var(--c-pine, var(--c-ink));
 }
 
 .eng-case-prose {
@@ -1457,7 +1462,7 @@ export const UNIFIED_REVIEW_CSS = `
 .t2-lab-export-kicker {
   font-family: var(--f-mono);
   font-size: 11px;
-  color: var(--c-beam);
+  color: var(--c-copper, #a74a1f);
 }
 
 .t2-lab-export-meta strong {

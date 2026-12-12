@@ -7,6 +7,8 @@ import {
 } from '../../kernel/channel/mmwave';
 import { type PhaseQuantBits, evaluateRisLink } from '../../kernel/channel/ris';
 import { MathProse } from '../RichText.tsx';
+import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
+import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 
 interface S7MmWaveRisProps {
   onWriteAtmoToBudget?: (payload: { lossDb: number; label: string; source: string }) => void;
@@ -169,6 +171,16 @@ export function S7MmWaveRis({ onWriteAtmoToBudget }: S7MmWaveRisProps) {
           </button>
         </div>
       </div>
+
+      <HardwareSpecimenStrip
+        specimen={SANDBOX_HARDWARE.S7MmWaveRis}
+        variant="sandbox"
+        liveStatus={
+          tab === 'mmwave'
+            ? `毫米波标度 ${probeFreqGhz} GHz · 距离 ${distM} m · 口径 ${sideCm}×${sideCm} cm`
+            : `智能反射面 RIS ${nElements} 单元 (${risFreqGhz} GHz) · d₁=${d1M} m / d₂=${d2M} m · ${quantBits}-bit 相位量化`
+        }
+      />
 
       {tab === 'mmwave' ? (
         <div className="ch12-s7-grid" style={{ gap: 14 }}>

@@ -10,6 +10,8 @@ import {
 import { KernelPeek } from '../KernelPeek.tsx';
 import { useElementVisible, usePrefersReducedMotion } from '../../hooks/useElementVisible.ts';
 import { MathProse } from '../RichText.tsx';
+import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
+import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 
 type ViewMode = 'iso' | 'along' | 'facing';
 type RxType = 'linear' | 'RHCP' | 'LHCP' | 'elliptical';
@@ -535,6 +537,12 @@ export function PolarizationViewer({ externalPreset, onWaveChange }: Polarizatio
           </span>
         </div>
       )}
+
+      <HardwareSpecimenStrip
+        specimen={SANDBOX_HARDWARE.PolarizationViewer}
+        variant="sandbox"
+        liveStatus={`幅度比 E₂/E₁ = ${ratio.toFixed(2)} · 相位差 δ = ${deltaDeg}° · 轴比 AR = ${Number.isFinite(wave.arDb) ? `${wave.arDb.toFixed(2)} dB` : '∞ (线极化)'} · 旋向 ${wave.sense}`}
+      />
 
       {/* Main 2-column grid */}
       <div

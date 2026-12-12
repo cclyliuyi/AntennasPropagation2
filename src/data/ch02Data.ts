@@ -37,14 +37,14 @@ export const CH02_LANES: Record<Ch02MainlineKey, { label: string; color: string;
 };
 
 export const CH02_SECTIONS: Ch02SectionMeta[] = [
-  { id: 's2-0', num: '2.0', shortTitle: '近场与远场', title: '开篇：近场储能振荡与远场辐射', duration: '约 2 分钟' },
-  { id: 's2-1', num: '2.1', shortTitle: '矢量位 A', title: '时谐电磁场与矢量磁位 A', mainline: 'potential', duration: '约 8 分钟' },
-  { id: 's2-2', num: '2.2', shortTitle: '电基本振子', title: '电基本振子：最简单的辐射源', mainline: 'potential', duration: '约 10 分钟' },
-  { id: 's2-3', num: '2.3', shortTitle: '三区与波阻抗', title: '感应近场、辐射近场与远场的边界', mainline: 'zones', duration: '约 9 分钟' },
-  { id: 's2-4', num: '2.4', shortTitle: '磁振子与对偶', title: '磁基本振子与电磁对偶原理', mainline: 'potential', duration: '约 6 分钟' },
-  { id: 's2-5', num: '2.5', shortTitle: '功率与近似', title: '辐射功率、辐射电阻与远场近似条件', mainline: 'power', duration: '约 10 分钟' },
-  { id: 's2-w', num: '2.W', shortTitle: '场区综合设计实验', title: '综合设计实验：近场还是远场？', mainline: 'zones', duration: '15–25 分钟' },
-  { id: 's2-r', num: '2.R', shortTitle: '本章回顾', title: '本章回顾与一页纸速查', duration: '约 3 分钟' },
+  { id: 's2-0', num: '2.0', shortTitle: '开篇：源与场之间的桥梁', title: '开篇：源与场之间的桥梁', duration: '约 2 分钟' },
+  { id: 's2-1', num: '2.1', shortTitle: '时谐电磁场、推迟势与矢量磁位', title: '时谐电磁场、推迟势与矢量磁位', mainline: 'potential', duration: '约 8 分钟' },
+  { id: 's2-2', num: '2.2', shortTitle: '赫兹偶极子精确三项场', title: '赫兹偶极子精确三项场', mainline: 'potential', duration: '约 10 分钟' },
+  { id: 's2-3', num: '2.3', shortTitle: '三区划分与远场判据 2D²/λ', title: '三区划分与远场判据 2D²/λ', mainline: 'zones', duration: '约 9 分钟' },
+  { id: 's2-4', num: '2.4', shortTitle: '小电流环与电磁对偶原理', title: '小电流环与电磁对偶原理', mainline: 'potential', duration: '约 6 分钟' },
+  { id: 's2-5', num: '2.5', shortTitle: '复坡印廷矢量、辐射电阻与远场近似', title: '复坡印廷矢量、辐射电阻与远场近似', mainline: 'power', duration: '约 10 分钟' },
+  { id: 's2-w', num: '2.6', shortTitle: '综合设计实验（2.W）· 近场还是远场？', title: '综合设计实验（2.W）· 近场还是远场？', mainline: 'zones', duration: '15–25 分钟' },
+  { id: 's2-r', num: '2.7', shortTitle: '本章回顾与知识图谱（2.R）', title: '本章回顾与知识图谱（2.R）', duration: '约 3 分钟' },
 ];
 
 export const CH02_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 'D7', DerivationSpec> = {

@@ -69,14 +69,14 @@ import type { TerrainPresetId } from '../kernel/propGround/profile.ts';
 const STORAGE_KEY = 'em_ch09_progress_v1';
 
 const CH09_SECTIONS: Array<{ id: string; num: string; title: string; lane: Ch09LaneId }> = [
-  { id: 's9-0', num: '9.0', title: '电磁波离开天线之后', lane: 'clear' },
-  { id: 's9-1', num: '9.1', title: '传播机制概览', lane: 'clear' },
-  { id: 's9-2', num: '9.2', title: '自由空间与地球曲率', lane: 'clear' },
-  { id: 's9-3', num: '9.3', title: '菲涅耳区与余隙', lane: 'clear' },
-  { id: 's9-4', num: '9.4', title: '地面反射与双径模型', lane: 'bounce' },
-  { id: 's9-5', num: '9.5', title: '绕射与地表面波', lane: 'bend' },
-  { id: 's9-w', num: '9.W', title: '路径勘察综合实验', lane: 'clear' },
-  { id: 's9-r', num: '9.R', title: '知识图谱与复习', lane: 'bend' },
+  { id: 's9-0', num: '9.0', title: '开篇：考虑地球表面与地形的传播链路', lane: 'clear' },
+  { id: 's9-1', num: '9.1', title: '电波传播机制概览', lane: 'clear' },
+  { id: 's9-2', num: '9.2', title: '自由空间损耗、几何视距与等效地球半径', lane: 'clear' },
+  { id: 's9-3', num: '9.3', title: '第一菲涅耳区与余隙判据', lane: 'clear' },
+  { id: 's9-4', num: '9.4', title: '地面反射、布儒斯特角与双径干涉', lane: 'bounce' },
+  { id: 's9-5', num: '9.5', title: '刃形绕射与地表面波', lane: 'bend' },
+  { id: 'surface-wave', num: '9.6', title: '贴地传播与地表面波实验', lane: 'bend' },
+  { id: 's9-w', num: '9.7', title: '近地链路综合设计实验（9.W）', lane: 'clear' },
 ];
 
 interface SavedProgress {

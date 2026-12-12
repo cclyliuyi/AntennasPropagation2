@@ -377,8 +377,8 @@ export const AntennaSceneSvg: React.FC<AntennaSceneSvgProps> = ({ sceneId, class
           {/* LEO Satellite upper right */}
           <g transform="translate(462, 102) rotate(-18)">
             <rect x="-18" y="-14" width="36" height="28" rx="3" fill="#475569" stroke="var(--c-ink, #1c1917)" strokeWidth="1.4" />
-            <rect x="-78" y="-10" width="56" height="20" fill="#2563eb" fillOpacity="0.72" stroke="#1e3a8a" strokeWidth="1.2" />
-            <rect x="22" y="-10" width="56" height="20" fill="#2563eb" fillOpacity="0.72" stroke="#1e3a8a" strokeWidth="1.2" />
+            <rect x="-78" y="-10" width="56" height="20" fill="#135f5c" fillOpacity="0.72" stroke="#133f40" strokeWidth="1.2" />
+            <rect x="22" y="-10" width="56" height="20" fill="#135f5c" fillOpacity="0.72" stroke="#133f40" strokeWidth="1.2" />
             <text x="0" y="-22" textAnchor="middle" fill="var(--c-ink, #1c1917)" fontSize="10.5" fontWeight="600">LEO 遥感/测控卫星</text>
           </g>
 
@@ -463,8 +463,8 @@ export const AntennaSceneSvg: React.FC<AntennaSceneSvgProps> = ({ sceneId, class
           <path d="M 320 358 L 292 106 L 348 106 Z" fill="var(--c-phase, #0f766e)" fillOpacity="0.18" stroke="var(--c-phase, #0f766e)" strokeWidth="1.4" />
           <g transform="translate(320, 96)">
             <rect x="-12" y="-8" width="24" height="16" rx="2" fill="#475569" />
-            <rect x="-46" y="-5" width="30" height="10" fill="#2563eb" fillOpacity="0.75" />
-            <rect x="16" y="-5" width="30" height="10" fill="#2563eb" fillOpacity="0.75" />
+            <rect x="-46" y="-5" width="30" height="10" fill="#135f5c" fillOpacity="0.75" />
+            <rect x="16" y="-5" width="30" height="10" fill="#135f5c" fillOpacity="0.75" />
           </g>
           <text x="320" y="72" textAnchor="middle" fill="var(--c-phase, #0f766e)" fontSize="11" fontWeight="700">波束 2：星链宽带回传</text>
 
@@ -843,7 +843,7 @@ export const AntennaSceneSvg: React.FC<AntennaSceneSvgProps> = ({ sceneId, class
         <svg {...commonProps}>
           <defs>
             <linearGradient id="ms-sky" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1e3a8a" stopOpacity="0.16" />
+              <stop offset="0%" stopColor="#133f40" stopOpacity="0.16" />
               <stop offset="100%" stopColor="var(--c-sunk, #f4f1ea)" />
             </linearGradient>
           </defs>
@@ -1221,8 +1221,8 @@ export const AntennaSceneSvg: React.FC<AntennaSceneSvgProps> = ({ sceneId, class
           {/* GEO Satellite top-right */}
           <g transform="translate(556, 98)">
             <rect x="-12" y="-8" width="24" height="16" rx="2" fill="#334155" />
-            <rect x="-44" y="-6" width="28" height="12" fill="#2563eb" fillOpacity="0.7" />
-            <rect x="16" y="-6" width="28" height="12" fill="#2563eb" fillOpacity="0.7" />
+            <rect x="-44" y="-6" width="28" height="12" fill="#135f5c" fillOpacity="0.7" />
+            <rect x="16" y="-6" width="28" height="12" fill="#135f5c" fillOpacity="0.7" />
             <text x="0" y="24" textAnchor="middle" fill="var(--c-ink2, #57534e)" fontSize="9.5" fontWeight="600">同步卫星 35 786 km</text>
           </g>
           {/* Downlink beam */}
@@ -1675,8 +1675,8 @@ export const AntennaSceneSvg: React.FC<AntennaSceneSvgProps> = ({ sceneId, class
             ① 超薄动态超表面（Kymeta 动中通 / Echodyne 雷达）
           </text>
           {/* Satellite & Drone icons */}
-          <circle cx="566" cy="122" r="9" fill="#2563eb" fillOpacity="0.2" stroke="#2563eb" strokeWidth="1.5" />
-          <text x="566" y="106" textAnchor="middle" fill="#2563eb" fontSize="9.5" fontWeight="700">LEO 卫星 / 无人机</text>
+          <circle cx="566" cy="122" r="9" fill="#135f5c" fillOpacity="0.2" stroke="#135f5c" strokeWidth="1.5" />
+          <text x="566" y="106" textAnchor="middle" fill="#135f5c" fontSize="9.5" fontWeight="700">LEO 卫星 / 无人机</text>
           {/* Flat MSA roof terminal */}
           <rect x="372" y="182" width="84" height="14" rx="2" fill="#d97706" stroke="#78350f" strokeWidth="1.2" />
           <path d="M 414 182 L 546 116 L 560 134 Z" fill="var(--c-beam, #c2410c)" fillOpacity="0.2" stroke="var(--c-beam, #c2410c)" strokeWidth="1.6" />
@@ -2006,7 +2006,7 @@ export const AntennaSceneSvg: React.FC<AntennaSceneSvgProps> = ({ sceneId, class
             <line x1="0" y1="0" x2="64" y2="-38" stroke="#0284c7" strokeWidth="2.4" />
             <line x1="64" y1="-38" x2="112" y2="-16" stroke="#d97706" strokeWidth="2.2" />
             <line x1="112" y1="-16" x2="96" y2="22" stroke="#0f766e" strokeWidth="2" />
-            <line x1="96" y1="22" x2="124" y2="8" stroke="#7c3aed" strokeWidth="1.8" />
+            <line x1="96" y1="22" x2="124" y2="8" stroke="#b35223" strokeWidth="1.8" />
             {/* Resultant Vector */}
             <line x1="0" y1="0" x2="124" y2="8" stroke="var(--c-beam, #c2410c)" strokeWidth="2.8" strokeDasharray="5 3" />
             <circle cx="124" cy="8" r="4.5" fill="var(--c-beam, #c2410c)" />
@@ -2046,11 +2046,11 @@ export const AntennaSceneSvg: React.FC<AntennaSceneSvgProps> = ({ sceneId, class
           <line x1="394" y1="194" x2="394" y2="112" stroke="#0284c7" strokeWidth="4.5" />
           <line x1="442" y1="194" x2="442" y2="132" stroke="#d97706" strokeWidth="4.5" />
           <line x1="496" y1="194" x2="496" y2="154" stroke="#0f766e" strokeWidth="4.5" />
-          <line x1="548" y1="194" x2="548" y2="174" stroke="#7c3aed" strokeWidth="4.5" />
+          <line x1="548" y1="194" x2="548" y2="174" stroke="#b35223" strokeWidth="4.5" />
           <text x="394" y="208" textAnchor="middle" fill="#0284c7" fontSize="8.5">直射</text>
           <text x="442" y="208" textAnchor="middle" fill="#d97706" fontSize="8.5">反射</text>
           <text x="496" y="208" textAnchor="middle" fill="#0f766e" fontSize="8.5">绕射</text>
-          <text x="548" y="208" textAnchor="middle" fill="#7c3aed" fontSize="8.5">散射</text>
+          <text x="548" y="208" textAnchor="middle" fill="#b35223" fontSize="8.5">散射</text>
 
           {/* Frequency Selective Transfer Function */}
           <rect x="348" y="246" width="264" height="154" rx="6" fill="var(--c-paper, #fff)" stroke="var(--c-phase, #0f766e)" strokeWidth="1.4" />

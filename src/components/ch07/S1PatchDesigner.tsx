@@ -9,6 +9,8 @@ import {
 } from '../../kernel/index.ts';
 import { KernelPeek } from '../KernelPeek.tsx';
 import { MathProse } from '../RichText.tsx';
+import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
+import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 
 export interface S1State {
   f0Ghz: number;
@@ -161,6 +163,12 @@ export function S1PatchDesigner({
           <RotateCcw size={12} /> 默认 FR-4
         </button>
       </div>
+
+      <HardwareSpecimenStrip
+        specimen={SANDBOX_HARDWARE.S1PatchDesigner}
+        variant="sandbox"
+        liveStatus={`中心频率 ${state.f0Ghz.toFixed(2)} GHz · 基片 εᵣ = ${state.epsR.toFixed(2)}, h = ${state.hMm.toFixed(2)} mm · 贴片尺寸 L = ${design.LMm.toFixed(1)} mm × W = ${design.WMm.toFixed(1)} mm`}
+      />
 
       {/* Substrate quick presets */}
       <div className="ctrl" style={{ borderBottom: '1px solid var(--c-rule)', background: 'var(--c-sunk)' }}>

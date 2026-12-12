@@ -96,6 +96,7 @@ const FRONTIER_SECTIONS = new Set<string>([
   '8.1', // MIMO spatial multiplexing, SVD & XL-MIMO near-field
   '8.2', // Adaptive beamforming: MVDR & LMS
   '8.3', // CEM FDTD/MoM/FEM
+  '8.5', // Physics-guided array manifold inversion
   '10.5', // GEO/LEO orbital geometry & elevation pass timeline
   '10.7', // Ka-band satellite capstone
   '11.6', // Ionospheric scintillation & space weather
@@ -123,9 +124,9 @@ const GRAD_EXT_SECTIONS = new Set<string>([
   '7.4', // Circular polarization perturbation & dual-feed
   '7.5', // Bandwidth, surface waves & substrate Q trade-offs
   '7.7', // Microstrip capstone
-  '8.6', // VNA calibration
   '8.4', // Anechoic chamber, compact range & NF-FF transform
-  '8.7', // Modern antenna capstone
+  '8.7', // VNA calibration
+  '8.8', // Modern antenna capstone
   '9.5', // Knife-edge diffraction & Cornu spiral
   '9.7', // Ground wave & terrain capstone
   '10.1', // Refractivity N, super-refraction & tropospheric ducting
@@ -183,7 +184,7 @@ export function saveLearningDepth(
 }
 
 /**
- * Normalize section labels such as "§8.4b", "11.W", "s11-2" into canonical "chapter.sec" key.
+ * Normalize section labels such as "§8.5", "11.W", "s11-2" into canonical "chapter.sec" key.
  */
 function normalizeSectionKey(chapter: ActiveChapter, sectionNum: string): string {
   const clean = sectionNum.trim().replace(/^§\s*/, '');

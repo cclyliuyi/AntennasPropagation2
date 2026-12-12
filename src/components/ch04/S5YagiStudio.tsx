@@ -5,6 +5,8 @@ import { ModelValidityBadge } from './ModelValidityBadge.tsx';
 import { WireScene, type WireSegment3D } from './WireScene.tsx';
 import { useElementVisible } from '../../hooks/useElementVisible.ts';
 import { MathProse } from '../RichText.tsx';
+import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
+import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 
 export interface S5State {
   elements: YagiElement[];
@@ -246,6 +248,12 @@ export function S5YagiStudio({ state, onChange, onJumpToLineage }: S5YagiStudioP
           {fullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
         </button>
       </div>
+
+      <HardwareSpecimenStrip
+        specimen={SANDBOX_HARDWARE.S5YagiStudio}
+        variant="sandbox"
+        liveStatus={`${elements.length} 单元八木阵 · 方向性 ${res.directivityDbi.toFixed(2)} dBi · 前后比 ${res.fbDb.toFixed(1)} dB · 输入阻抗 ${res.zin.re.toFixed(1)}${res.zin.im >= 0 ? '+' : ''}j${res.zin.im.toFixed(1)} Ω`}
+      />
 
       <div className="sbx-b" style={{ display: 'grid', gap: 12 }}>
         {/* Preset toolbar */}

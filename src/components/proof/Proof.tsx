@@ -8,6 +8,7 @@ import { Formula } from '../Formula.tsx';
 import { fmt, readEntry, writeEntry } from '../lesson/record.ts';
 import { relations } from './relations.ts';
 import { Plate, highlights } from './Plates.tsx';
+import { ApparatusScene, getLessonScene } from './ApparatusScene.tsx';
 
 type Props = { q: Inquiry; x: number; setX: (x: number) => void };
 const ink = ['#87ecdc', '#ffbe7e'];
@@ -19,14 +20,15 @@ function Graph({ q, x, setX, hidden }: Props & { hidden: boolean }) {
   const n = Math.round((q.max - q.min) / q.step);
   const ratio = (v: number) => (v - q.min) / (q.max - q.min);
   const project = (v: number) => 92 + 384 * ratio(v);
+  const panelTitles = ['① 中间量：' + r.label, '② 目标量：' + q.output];
   const graphs = useMemo(
     () =>
       [r.mid, q.evaluate].map((fn, i) => {
         const ys = Array.from({ length: n + 1 }, (_, k) => fn(Number((q.min + k * q.step).toFixed(9))));
         const lo = Math.min(...ys),
           hi = Math.max(...ys),
-          base = 94 + i * 112;
-        const py = (y: number) => base - (76 * (y - lo)) / (hi - lo || 1);
+          base = 104 + i * 112;
+        const py = (y: number) => base - (68 * (y - lo)) / (hi - lo || 1);
         const path = ys.map((y, k) => [92 + (384 * k) / n, py(y)]);
         return { lo, hi, base, py, path, fn };
       }),
@@ -43,7 +45,7 @@ function Graph({ q, x, setX, hidden }: Props & { hidden: boolean }) {
   }
   return (
     <svg
-      viewBox="0 0 500 244"
+      viewBox="0 0 500 264"
       className="dv-graph"
       role="img"
       aria-label={r.label + ' 与 ' + q.output + ' 随 ' + q.input + ' 的变化'}
@@ -57,60 +59,93 @@ function Graph({ q, x, setX, hidden }: Props & { hidden: boolean }) {
     >
       {[0, 0.25, 0.5, 0.75, 1].map((k) => (
         <g key={k}>
-          <path d={'M' + (92 + 384 * k) + ' 14v196'} stroke="#89c4bf4d" strokeDasharray="3 4" />
+          <path d={'M' + (92 + 384 * k) + ' 26v194'} stroke="#89c4bf40" strokeDasharray="3 4" />
           {(!discrete.has(q.id) || Number.isInteger(n * k)) &&
             (q.id !== '10.4' || Number.isInteger(2 * k)) && (
-              <text x={92 + 384 * k} y="235" textAnchor={k === 1 ? 'end' : 'middle'} fill="#c4dad5">
+              <text x={92 + 384 * k} y="238" textAnchor={k === 1 ? 'end' : 'middle'} fill="#c4dad5" fontSize="13">
                 {Number((q.min + k * (q.max - q.min)).toFixed(4))}
               </text>
             )}
         </g>
       ))}
-      {graphs.map(({ lo, hi, base, py, path, fn }, i) =>
-        i && hidden ? (
-          <text key={i} x="275" y="178" fill={ink[i]} textAnchor="middle">
-            先预测结果，再揭晓曲线
+      <text x="284" y="257" textAnchor="middle" fill="#9bc9c4" fontSize="12.5">
+        共用横轴：{q.input}
+      </text>
+      {graphs.map(({ lo, hi, base, py, path, fn }, i) => (
+        <g key={i}>
+          <text x="94" y={base - 78} textAnchor="start" fill={ink[i]} fontSize="13">
+            {panelTitles[i]}
           </text>
-        ) : (
-          <g key={i}>
-            <path d={'M92 ' + (base - 76) + 'v76h384'} fill="none" stroke="#8dcfc878" />
-            <text x="80" y={base - 70} textAnchor="end" fill={ink[i]}>
-              {tiny(hi)}
+          {i && hidden ? (
+            <text x="284" y="182" fill={ink[i]} textAnchor="middle" fontSize="14">
+              先预测结果，再揭晓下方曲线
             </text>
-            <text x="80" y={base + 5} textAnchor="end" fill={ink[i]}>
-              {tiny(lo)}
-            </text>
-            {lo < 0 && hi > 0 && (
-              <path d={'M92 ' + py(0) + 'h384'} stroke="#daeee681" strokeDasharray="5 5" />
-            )}
-            {discrete.has(q.id) ? (
-              path.map(([cx, cy], j) => <circle key={j} {...{ cx, cy }} r="3.5" fill={ink[i]} />)
-            ) : (
-              <polyline points={path.join(' ')} stroke={ink[i]} strokeWidth="2.6" fill="none" />
-            )}
-            <path
-              d={'M' + project(x) + ' ' + (base - 76) + 'v76'}
-              stroke="white"
-              strokeDasharray="5 4"
-            />
-            <circle
-              cx={project(x)}
-              cy={py(fn(x))}
-              r="6"
-              fill={ink[i]}
-              stroke="#0a2c31"
-              strokeWidth="2"
-            />
-          </g>
-        ),
-      )}
+          ) : (
+            <>
+              <path d={'M92 ' + (base - 66) + 'v66h384'} fill="none" stroke="#8dcfc878" />
+              <text x="82" y={base - 60} textAnchor="end" fill={ink[i]} fontSize="13">
+                {tiny(hi)}
+              </text>
+              <text x="82" y={base + 4} textAnchor="end" fill={ink[i]} fontSize="13">
+                {tiny(lo)}
+              </text>
+              {lo < 0 && hi > 0 && (
+                <path d={'M92 ' + py(0) + 'h384'} stroke="#daeee681" strokeDasharray="5 5" />
+              )}
+              {discrete.has(q.id) ? (
+                path.map(([cx, cy], j) => <circle key={j} {...{ cx, cy }} r="3.5" fill={ink[i]} />)
+              ) : (
+                <polyline points={path.join(' ')} stroke={ink[i]} strokeWidth="2.6" fill="none" />
+              )}
+              {[
+                { tag: 'A', vx: q.reference },
+                { tag: 'B', vx: q.trial },
+              ].map((pt) => {
+                const px = project(pt.vx);
+                const pyv = py(fn(pt.vx));
+                return (
+                  <g key={pt.tag}>
+                    <circle
+                      cx={px}
+                      cy={pyv}
+                      r="3.5"
+                      fill="#0a2c31"
+                      stroke={ink[i]}
+                      strokeWidth="1.6"
+                    />
+                    {i === 1 && (
+                      <text x={px} y={Math.max(base - 56, pyv - 8)} textAnchor="middle" fill={ink[i]} fontSize="11">
+                        {pt.tag}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+              <path
+                d={'M' + project(x) + ' ' + (base - 66) + 'v66'}
+                stroke="white"
+                strokeDasharray="5 4"
+              />
+              <circle
+                cx={project(x)}
+                cy={py(fn(x))}
+                r="6"
+                fill={ink[i]}
+                stroke="#0a2c31"
+                strokeWidth="2"
+              />
+            </>
+          )}
+        </g>
+      ))}
     </svg>
   );
 }
 export function Proof({ q, x, setX }: Props) {
   const r = relations[q.id];
-  const has = highlights.includes(q.id);
-  const [diagram, setDiagram] = useState(has);
+  const hasPlate = highlights.includes(q.id);
+  const apparatus = getLessonScene(q.id);
+  const [viewMode, setViewMode] = useState<'scene' | 'graph'>('scene');
   const [active, select] = useState(0);
   const [hidden, hide] = useState(false);
   const [copy, setCopy] = useState('复制公式');
@@ -122,31 +157,58 @@ export function Proof({ q, x, setX }: Props) {
   const [held, hold] = useState<number | null>(null);
   const mid = r.mid(x),
     result = r.finish(mid, x);
-  const titles = ['物理条件', '关键变换', '得到关系'];
-  const notes = [q.intuition, q.argument, r.check];
+  const normX = (x - q.min) / (q.max - q.min || 1);
+  const [inputName, inputUnit = ''] = q.input.split(' / ');
+  const [midName, midUnit = ''] = r.label.split(' / ');
+  const [outputName, outputUnit = ''] = q.output.split(' / ');
+  const stepsMeta = [
+    {
+      num: '01',
+      title: '建立物理出发点',
+      role: '定义与几何/电路关系',
+      tex: r.start,
+      note: q.intuition,
+      bridgeHint: '引入中间量「' + midName + '」进行等价变形',
+    },
+    {
+      num: '02',
+      title: '关键变换与消元',
+      role: '求出中间量：' + r.label,
+      tex: r.bridge,
+      note: q.argument,
+      bridgeHint: '将中间量代入目标观测量，化简为最终工程关系',
+    },
+    {
+      num: '03',
+      title: '得到目标关系式',
+      role: '最终输出：' + q.output,
+      tex: q.tex,
+      note: r.check,
+      bridgeHint: '',
+    },
+  ];
   return (
     <div className="dv">
       <div className="dv-board" data-active={active}>
         <div className="dv-bar">
-          {has ? (
-            <div>
-              {['物理图解', '联动曲线'].map((s, i) => (
-                <button
-                  type="button"
-                  key={i}
-                  aria-pressed={(diagram && !hidden) === (i === 0)}
-                  onClick={() => {
-                    if (!i) hide(false);
-                    setDiagram(i === 0);
-                  }}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <span>联动曲线　·　共用横轴</span>
-          )}
+          <div>
+            {[
+              { id: 'scene' as const, label: hasPlate ? '物理装置与几何' : '物理装置示意' },
+              { id: 'graph' as const, label: '联动变化曲线' },
+            ].map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                aria-pressed={(viewMode === item.id && !(item.id === 'scene' && hidden && hasPlate))}
+                onClick={() => {
+                  if (item.id === 'scene') hide(false);
+                  setViewMode(item.id);
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             aria-pressed={hidden}
@@ -160,8 +222,24 @@ export function Proof({ q, x, setX }: Props) {
           </button>
         </div>
         <div className="dv-plot">
-          {diagram && !hidden ? (
-            <Plate q={q} x={x} step={active} />
+          {viewMode === 'scene' && !(hidden && hasPlate) ? (
+            hasPlate ? (
+              <Plate q={q} x={x} step={active} />
+            ) : (
+              <ApparatusScene
+                lessonId={q.id}
+                x={x}
+                normX={normX}
+                result={result}
+                inputLabel={q.input}
+                inputVal={fmt(x) + (inputUnit ? ' ' + inputUnit : '')}
+                midLabel={r.label}
+                midVal={fmt(mid) + (midUnit ? ' ' + midUnit : '')}
+                outputLabel={q.output}
+                outputVal={fmt(result) + (outputUnit ? ' ' + outputUnit : '')}
+                hideOutput={hidden}
+              />
+            )
           ) : (
             <Graph q={q} x={x} setX={setX} hidden={hidden} />
           )}
@@ -169,13 +247,13 @@ export function Proof({ q, x, setX }: Props) {
         <div className="dv-read">
           {[r.label, q.output].map((s, i) => (
             <div key={s}>
-              <span>{s}</span>
+              <span>{i ? '最终结论 · ' : '中间量 · '}{s}</span>
               <b>{i && hidden ? '?' : fmt(i ? result : mid)}</b>
             </div>
           ))}
         </div>
         <label htmlFor={'dv-' + q.id}>
-          {q.input}
+          调节自变量：{q.input}
           <b>{fmt(x)}</b>
         </label>
         <input
@@ -191,7 +269,7 @@ export function Proof({ q, x, setX }: Props) {
           <div>
             {[q.reference, q.trial].map((v, i) => (
               <button key={v} type="button" aria-pressed={x === v} onClick={() => setX(v)}>
-                {i ? 'B' : 'A'}　{fmt(v)}
+                {i ? '工况 B' : '工况 A'}　{fmt(v)}
               </button>
             ))}
           </div>
@@ -205,14 +283,24 @@ export function Proof({ q, x, setX }: Props) {
         </div>
         {held !== null && (
           <div className="dv-diff">
-            对照 {fmt(held)}　中间量变化 {fmt(mid - r.mid(held))}
-            {!hidden && '　结果变化 ' + fmt(result - q.evaluate(held))}
+            对照点 {fmt(held)}　·　中间量变化 {fmt(mid - r.mid(held))}
+            {!hidden && '　·　结论变化 ' + fmt(result - q.evaluate(held))}
           </div>
         )}
       </div>
       <div className="dv-paper">
-        {[r.start, r.bridge, q.tex].map((tex, i) => (
-          <div className="dv-step" key={i} data-current={i === active}>
+        <div className="dv-premise">
+          <span className="dv-premise-kicker">推演对象 · {apparatus.device}</span>
+          <div className="dv-chain">
+            <span>{inputName}</span>
+            <i>→</i>
+            <span>{midName}</span>
+            <i>→</i>
+            <strong>{outputName}</strong>
+          </div>
+        </div>
+        {stepsMeta.map((st, i) => (
+          <div className="dv-step" key={st.num} data-current={i === active}>
             <button
               type="button"
               className="dv-equation"
@@ -223,21 +311,42 @@ export function Proof({ q, x, setX }: Props) {
               }}
             >
               <span className="dv-title">
-                <b>0{i + 1}</b>
-                {titles[i]}
+                <b>{st.num}</b>
+                {st.title}
+                <em className="dv-role">{st.role}</em>
                 <span>{i === active ? '●' : '○'}</span>
               </span>
               {i === 2 && hidden ? (
-                <span className="dv-mask">点击检验你的推导</span>
+                <span className="dv-mask">点击揭晓最终推导公式</span>
               ) : (
-                <Formula display tex={tex} copyable={false} annotateSymbols={false} />
+                <Formula display tex={st.tex} copyable={false} annotateSymbols={false} />
               )}
             </button>
-            {i === active && <p>{notes[i]}</p>}
+            <p className="dv-note">{st.note}</p>
+            {st.bridgeHint && <div className="dv-bridge-hint">↓ {st.bridgeHint}</div>}
           </div>
         ))}
+        <div className="dv-subst" aria-label="代入当前工况验算">
+          <div className="dv-subst-head">
+            <b>04</b>
+            <span>代入当前工况实时验算</span>
+          </div>
+          <div className="dv-subst-row">
+            <span>
+              {inputName} = <b>{fmt(x)}</b> {inputUnit}
+            </span>
+            <i>⇒</i>
+            <span>
+              {midName} = <b>{fmt(mid)}</b> {midUnit}
+            </span>
+            <i>⇒</i>
+            <span>
+              {outputName} = <strong>{hidden ? '?' : fmt(result)}</strong> {outputUnit}
+            </span>
+          </div>
+        </div>
         <div className="dv-foot">
-          <span>{active + 1} / 3</span>
+          <span>当前聚焦：第 {active + 1} / 3 步</span>
           <button className="dv-copy" type="button" aria-label="复制当前步骤的 LaTeX" onClick={copyStep}>
             {copy}
           </button>
@@ -248,7 +357,7 @@ export function Proof({ q, x, setX }: Props) {
               select((active + 1) % 3);
             }}
           >
-            {active === 2 ? '回看条件' : active === 1 ? '查看结论' : '看下一步'}
+            {active === 2 ? '回看物理出发点' : active === 1 ? '查看最终关系' : '聚焦下一步'}
             <ArrowRight size={16} />
           </button>
         </div>

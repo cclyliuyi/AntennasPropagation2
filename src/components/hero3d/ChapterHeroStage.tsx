@@ -10,6 +10,7 @@ import {
   Play,
   RotateCcw,
   Sun,
+  Tag,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -19,11 +20,14 @@ import {
   type HeroStageId,
 } from '../../utils/heroStagePhysics.ts';
 import { ensureHero3DStyles } from '../../styles/hero3dCss.ts';
+import { getHeroStageAnnotations, type Hero3DAnnotation } from './sceneAnnotations.ts';
 import type {
   HeroBackdropTheme,
   HeroCameraPreset,
   HeroRuntimeHandle,
   HeroSceneBuilder,
+  Project3DTo2DFn,
+  ProjectedPoint,
 } from './threeRuntime.ts';
 
 const PART1_STAGES = new Set<HeroStageId>([
@@ -125,6 +129,7 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
   const [playing, setPlaying] = useState<boolean>(true);
   const [webglFailed, setWebglFailed] = useState<boolean>(false);
   const [axesVisible, setAxesVisible] = useState<boolean>(stageId !== 'cover');
+  const [labelsVisible, setLabelsVisible] = useState<boolean>(stageId !== 'cover');
   const [cameraPreset, setCameraPreset] = useState<HeroCameraPreset>('iso');
   const [backdropTheme, setBackdropTheme] = useState<HeroBackdropTheme>(() =>
     detectHostBookTheme(portalDocument),
@@ -183,8 +188,14 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
     setInternalParam(spec.defaultParam);
     setMode(spec.defaultMode);
     setAxesVisible(stageId !== 'cover');
+    setLabelsVisible(stageId !== 'cover');
     setWebglFailed(false);
   }, [stageId, spec.defaultMode, spec.defaultParam]);
+
+  const annotations = useMemo<Hero3DAnnotation[]>(
+    () => getHeroStageAnnotations(stageId, param, mode),
+    [stageId, param, mode],
+  );
 
   const stateRef = useRef({ param, mode, playing });
   stateRef.current = { param, mode, playing };
@@ -192,9 +203,17 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
   themeRef.current = backdropTheme;
   const axesRef = useRef<boolean>(axesVisible);
   axesRef.current = axesVisible;
+  const labelsVisibleRef = useRef<boolean>(labelsVisible);
+  labelsVisibleRef.current = labelsVisible;
+  const annotationsRef = useRef<Hero3DAnnotation[]>(annotations);
+  annotationsRef.current = annotations;
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const runtimeRef = useRef<HeroRuntimeHandle | null>(null);
+  const annoCardRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const annoDotRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const annoLineRefs = useRef<(SVGLineElement | null)[]>([]);
+  const projScratchRef = useRef<ProjectedPoint>({ x: 0, y: 0, visible: false });
 
   useEffect(() => {
     if (webglFailed) return;
@@ -205,6 +224,81 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
     let cancelled = false;
     let handle: HeroRuntimeHandle | null = null;
     let rafId = 0;
+
+    const handleProjectFrame = (project: Project3DTo2DFn, w: number, h: number) => {
+      if (!labelsVisibleRef.current) return;
+      const items = annotationsRef.current;
+      const pt = projScratchRef.current;
+      const padX = 14;
+      const topSafe = 16;
+      const bottomSafe = Math.max(82, h - 56);
+      const placed: { x: number; y: number; w: number; h: number }[] = [];
+
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        const card = annoCardRefs.current[i];
+        const dot = annoDotRefs.current[i];
+        const line = annoLineRefs.current[i];
+        if (!card || !dot || !line) continue;
+
+        project(item.pos[0], item.pos[1], item.pos[2], pt);
+        const inBounds =
+          pt.visible && pt.x >= -16 && pt.x <= w + 16 && pt.y >= -16 && pt.y <= h + 16;
+
+        if (!inBounds) {
+          card.style.opacity = '0';
+          dot.style.opacity = '0';
+          line.style.opacity = '0';
+          continue;
+        }
+
+        const ax = Math.max(8, Math.min(w - 8, pt.x));
+        const ay = Math.max(8, Math.min(h - 8, pt.y));
+        const cardW = card.offsetWidth || 138;
+        const cardH = card.offsetHeight || (item.sub ? 36 : 24);
+
+        // Place callout outward from viewport center so antenna silhouette stays clear
+        const placeLeft = ax < w * 0.44;
+        const offsetX = placeLeft ? -(cardW + 24) : 24;
+        const offsetY = ay > h * 0.62 ? -(cardH + 14) : -(cardH * 0.5 + 16);
+
+        let lx = Math.max(padX, Math.min(w - cardW - padX, ax + offsetX));
+        let ly = Math.max(topSafe, Math.min(bottomSafe - cardH, ay + offsetY));
+
+        // Lightweight 2D collision nudge so adjacent callouts never overlap
+        for (let pass = 0; pass < 4; pass++) {
+          let nudged = false;
+          for (let j = 0; j < placed.length; j++) {
+            const p = placed[j];
+            const overlapX = lx < p.x + p.w + 8 && lx + cardW + 8 > p.x;
+            const overlapY = ly < p.y + p.h + 6 && ly + cardH + 6 > p.y;
+            if (overlapX && overlapY) {
+              const pushUp = ly <= p.y;
+              ly = pushUp ? p.y - cardH - 7 : p.y + p.h + 7;
+              ly = Math.max(topSafe, Math.min(bottomSafe - cardH, ly));
+              nudged = true;
+            }
+          }
+          if (!nudged) break;
+        }
+        placed.push({ x: lx, y: ly, w: cardW, h: cardH });
+
+        const attachX = lx + cardW * 0.5 < ax ? lx + cardW : lx;
+        const attachY = ly + cardH * 0.5;
+
+        dot.style.opacity = '1';
+        dot.style.transform = `translate3d(${ax.toFixed(1)}px, ${ay.toFixed(1)}px, 0)`;
+
+        card.style.opacity = '1';
+        card.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0)`;
+
+        line.style.opacity = '0.78';
+        line.setAttribute('x1', ax.toFixed(1));
+        line.setAttribute('y1', ay.toFixed(1));
+        line.setAttribute('x2', attachX.toFixed(1));
+        line.setAttribute('y2', attachY.toFixed(1));
+      }
+    };
 
     Promise.all([import('./threeRuntime.ts'), loadSceneBuilder(stageId)])
       .then(([runtimeMod, buildScene]) => {
@@ -220,6 +314,7 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
               getState: () => stateRef.current,
               initialTheme: themeRef.current,
               onContextLost: () => setWebglFailed(true),
+              onProjectFrame: handleProjectFrame,
             });
             runtimeRef.current = handle;
             handle.setAxesVisible(axesRef.current);
@@ -242,8 +337,11 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
   }, [stageId, spec.cameraPos, spec.cameraTarget, webglFailed]);
 
   useEffect(() => {
+    annoCardRefs.current.length = annotations.length;
+    annoDotRefs.current.length = annotations.length;
+    annoLineRefs.current.length = annotations.length;
     runtimeRef.current?.requestRender();
-  }, [param, mode, playing]);
+  }, [param, mode, playing, labelsVisible, annotations]);
 
   useEffect(() => {
     runtimeRef.current?.setAxesVisible(axesVisible);
@@ -340,6 +438,17 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
                 </button>
                 <button
                   type="button"
+                  className={`h3d-icon-btn h3d-cam-btn${labelsVisible ? ' is-on' : ''}`}
+                  onClick={() => setLabelsVisible((v) => !v)}
+                  aria-pressed={labelsVisible}
+                  aria-label="切换三维结构标注显示"
+                  title="显示/隐藏实物部件与电磁场标注"
+                >
+                  <Tag size={12} />
+                  <span>标注</span>
+                </button>
+                <button
+                  type="button"
                   className={`h3d-icon-btn${axesVisible ? ' is-on' : ''}`}
                   onClick={() => setAxesVisible((v) => !v)}
                   aria-pressed={axesVisible}
@@ -414,6 +523,45 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
                 <span className="h3d-reticle-corner is-bl" aria-hidden="true" />
                 <span className="h3d-reticle-corner is-br" aria-hidden="true" />
                 <div ref={canvasHostRef} className="h3d-canvas-host" />
+                {labelsVisible && annotations.length > 0 && (
+                  <div className="h3d-anno-layer" aria-hidden="true">
+                    <svg className="h3d-anno-leaders">
+                      {annotations.map((item, idx) => (
+                        <line
+                          key={item.id}
+                          ref={(el) => {
+                            annoLineRefs.current[idx] = el;
+                          }}
+                          className="h3d-anno-line"
+                          data-accent={item.accent ?? 'pine'}
+                        />
+                      ))}
+                    </svg>
+                    {annotations.map((item, idx) => (
+                      <span
+                        key={`${item.id}-dot`}
+                        ref={(el) => {
+                          annoDotRefs.current[idx] = el;
+                        }}
+                        className="h3d-anno-dot"
+                        data-accent={item.accent ?? 'pine'}
+                      />
+                    ))}
+                    {annotations.map((item, idx) => (
+                      <div
+                        key={`${item.id}-card`}
+                        ref={(el) => {
+                          annoCardRefs.current[idx] = el;
+                        }}
+                        className="h3d-anno-card"
+                        data-accent={item.accent ?? 'pine'}
+                      >
+                        <strong className="h3d-anno-title">{item.label}</strong>
+                        {item.sub && <span className="h3d-anno-sub">{item.sub}</span>}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="h3d-status-strip">
                   <span className="h3d-status-dot" aria-hidden="true" />
                   <span>{computed.statusLine}</span>
@@ -480,7 +628,11 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
                       key={mLabel}
                       type="button"
                       className={`h3d-preset-btn is-mode-pill${mode === mIdx ? ' is-active' : ''}`}
-                      onClick={() => setMode(mIdx)}
+                      onClick={() => {
+                        stateRef.current.mode = mIdx;
+                        setMode(mIdx);
+                        runtimeRef.current?.requestRender();
+                      }}
                     >
                       {mLabel}
                     </button>
@@ -500,8 +652,11 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
                       type="button"
                       className={`h3d-preset-btn${active ? ' is-active' : ''}`}
                       onClick={() => {
+                        if (preset.mode !== undefined) {
+                          stateRef.current.mode = preset.mode;
+                          setMode(preset.mode);
+                        }
                         setParam(preset.param);
-                        if (preset.mode !== undefined) setMode(preset.mode);
                       }}
                     >
                       {preset.label}

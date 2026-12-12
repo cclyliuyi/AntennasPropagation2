@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Eye, Play, CheckCircle2, Calculator, PenLine } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Eye, Play, CheckCircle2, Calculator, PenLine } from 'lucide-react';
 import { DerivationSpec, DerivationStep } from '../data/ch01Data.ts';
 import { usePublication } from '../publication/PublicationContext.tsx';
 import { LEARNING_DEPTH_METAS } from '../utils/learningDepth.ts';
@@ -29,6 +29,7 @@ export const DerivationTheater = memo(function DerivationTheater({
   onOpenCurlSheet,
 }: DerivationTheaterProps) {
   const { depthMode } = usePublication();
+  const [drawerOpen, setDrawerOpen] = useState(() => depthMode === 'grad');
   const [showDetail, setShowDetail] = useState(
     () => LEARNING_DEPTH_METAS[depthMode].defaultShowDerivationDetail,
   );
@@ -45,6 +46,7 @@ export const DerivationTheater = memo(function DerivationTheater({
 
   useEffect(() => {
     setShowDetail(LEARNING_DEPTH_METAS[depthMode].defaultShowDerivationDetail);
+    if (depthMode === 'grad') setDrawerOpen(true);
     setCurIdx(0);
   }, [depthMode]);
 
@@ -118,21 +120,49 @@ export const DerivationTheater = memo(function DerivationTheater({
   return (
     <MathProse>
     <div
-      ref={rootRef}
-      className={`th${showAll ? ' all' : ''}${atEnd ? ' end' : ''}`}
       id={`deriv-${spec.id}`}
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.target instanceof HTMLInputElement) return;
-        if (e.key === 'ArrowRight') {
-          e.preventDefault();
-          go(safeIdx + 1);
-        } else if (e.key === 'ArrowLeft') {
-          e.preventDefault();
-          go(safeIdx - 1);
-        }
-      }}
+      className={`reinforce-drawer${drawerOpen ? ' is-open' : ''}`}
+      data-reinforce="derivation"
     >
+      <button
+        type="button"
+        className="reinforce-trigger"
+        aria-expanded={drawerOpen}
+        onClick={() => setDrawerOpen((v) => !v)}
+      >
+        <span className="reinforce-trigger-left">
+          <span className="reinforce-kicker">进阶数学推导 · {spec.id}</span>
+          <span className="reinforce-title">{spec.title}</span>
+        </span>
+        <span className="reinforce-meta">
+          共 {spec.steps.length} 步 · {drawerOpen ? '收起推导' : '展开推导'}
+          <ChevronDown
+            size={14}
+            style={{
+              transform: drawerOpen ? 'rotate(180deg)' : 'none',
+              transition: 'transform 0.16s ease',
+            }}
+          />
+        </span>
+      </button>
+
+      {drawerOpen && (
+      <div
+        ref={rootRef}
+        className={`th${showAll ? ' all' : ''}${atEnd ? ' end' : ''}`}
+        style={{ margin: 0, border: 0, borderTop: '1px solid var(--c-binding)', borderRadius: 0 }}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.target instanceof HTMLInputElement) return;
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            go(safeIdx + 1);
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            go(safeIdx - 1);
+          }
+        }}
+      >
       <div className="th-head">
         <span className="sb-id">推导 {spec.id}</span>
         <h4>{spec.title}</h4>
@@ -497,6 +527,8 @@ export const DerivationTheater = memo(function DerivationTheater({
           )}
         </button>
       </div>
+      </div>
+      )}
     </div>
     </MathProse>
   );

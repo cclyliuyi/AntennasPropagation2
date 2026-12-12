@@ -11,6 +11,8 @@ import {
 import { C0 } from '../../kernel/constants.ts';
 import { ReconcileCard } from './ReconcileCard.tsx';
 import { MathProse } from '../RichText.tsx';
+import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
+import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 
 export interface S5Preset {
   mode?: 'far_field' | 'catr';
@@ -177,6 +179,12 @@ export function S5AnechoicChamber({ preset, onJumpNearField }: S5AnechoicChamber
           </button>
         </div>
       </div>
+
+      <HardwareSpecimenStrip
+        specimen={SANDBOX_HARDWARE.S5AnechoicChamber}
+        variant="sandbox"
+        liveStatus={`${mode === 'catr' ? '紧缩场 CATR 准直静区' : `远场暗室 R = ${rangeM.toFixed(1)} m (${(ratio * 100).toFixed(0)}% Rff)`} · 频率 ${freqGhz.toFixed(1)} GHz · 壁面反射 ${reflDb} dB`}
+      />
 
       {/* AUT Selector + Sliders */}
       <div className="sb-ctrl" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>

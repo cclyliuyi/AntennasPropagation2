@@ -7,6 +7,8 @@ import {
   type RainPolarization,
 } from '../../kernel/propAtmo/index';
 import { MathProse } from '../RichText.tsx';
+import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
+import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 
 export interface S3ExternalPreset {
   seq: number;
@@ -188,6 +190,12 @@ export function S3RainAttenuation({
           </button>
         </div>
       </div>
+
+      <HardwareSpecimenStrip
+        specimen={SANDBOX_HARDWARE.S3RainAttenuation}
+        variant="sandbox"
+        liveStatus={`频点 ${fGhz.toFixed(1)} GHz · 仰角 ${elDeg}° · 0.01% 雨强 ${r001} mm/h · 极化 ${pol === 'C' ? '圆极化' : pol === 'H' ? '水平极化' : '垂直极化'}`}
+      />
 
       {/* Climate presets & Polarization buttons */}
       <div

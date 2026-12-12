@@ -87,8 +87,10 @@ test('all 35 photorealistic image assets exist on disk and match catalog 1:1', (
   assert.ok(coverImages.length >= 1, 'Expected generated homepage cover Plate I artwork on disk');
   const workshopImages = allDiskImages.filter((f) => f.startsWith('workshop_'));
   assert.ok(workshopImages.length >= 6, 'Expected generated capstone workshop plates on disk');
+  const hwImages = allDiskImages.filter((f) => f.startsWith('hw_'));
+  assert.ok(hwImages.length >= 6, 'Expected generated interactive hardware realism renders on disk');
   const diskImages = allDiskImages.filter(
-    (f) => !f.startsWith('cover_plate_') && !f.startsWith('workshop_'),
+    (f) => !f.startsWith('cover_plate_') && !f.startsWith('workshop_') && !f.startsWith('hw_'),
   );
   assert.equal(
     diskImages.length,

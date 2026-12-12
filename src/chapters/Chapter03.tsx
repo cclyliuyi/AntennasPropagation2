@@ -87,20 +87,20 @@ function DatasheetBanner({ rowIndex }: { rowIndex: number }) {
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'center',
-        gap: '6px 14px',
-        padding: '9px 14px',
+        gap: '6px 12px',
+        padding: '8px 14px',
         margin: '0 0 16px',
         borderRadius: 6,
-        background: 'var(--c-sunk)',
-        borderLeft: '3px solid var(--c-beam)',
+        background: 'var(--c-sheet, var(--c-sunk))',
+        border: '1px solid var(--c-binding, var(--c-rule))',
         fontSize: 12.8,
       }}
     >
-      <span className="tag" style={{ fontSize: 11 }}>
-        规格书第 {rowIndex + 1}/6 行点亮
+      <span style={{ fontFamily: 'var(--f-mono)', fontSize: 11, fontWeight: 600, color: 'var(--c-copper)' }}>
+        规格书 {rowIndex + 1}/6
       </span>
-      <strong style={{ color: 'var(--c-ink)' }}>{row.param}：</strong>
-      <span className="num" style={{ color: 'var(--c-beam)', fontWeight: 600 }}>
+      <strong style={{ color: 'var(--c-pine)' }}>{row.param}：</strong>
+      <span className="num" style={{ color: 'var(--c-ink)', fontWeight: 600 }}>
         {row.value}
       </span>
       <span style={{ color: 'var(--c-ink2)', fontSize: 12 }}>— {row.meaning}</span>
@@ -548,32 +548,23 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
             />
 
             {/* Hard Gate G1: 把账对平 */}
-            <div
-              className="card"
-              style={{
-                marginTop: 16,
-                borderLeft: `4px solid ${g1Passed ? 'var(--c-ok)' : 'var(--c-beam)'}`,
-              }}
-            >
-              <div className="card-h">
-                <span className="tag">交互预测 G1 · 功率守恒核验</span>
-                <span>给 S3 调出合格的最低辐射效率</span>
-                <span style={{ flex: 1 }} />
-                {g1Passed ? (
-                  <span style={{ color: 'var(--c-ok)', fontWeight: 700, fontSize: 12.5 }}>
-                    <CheckCircle2 size={14} style={{ display: 'inline', verticalAlign: '-2px' }} /> 已达标
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    className="ibtn sm"
-                    onClick={() => dispatchPreset('S3', { pinDbm: 30, vswr: 2.0, dDbi: 8, ecdLinear: 0.55 })}
-                  >
-                    载入 G1 初始条件
-                  </button>
-                )}
-              </div>
-              <div className="card-b" style={{ fontSize: 13.5, display: 'grid', gap: 6 }}>
+            <details className="reinforce-drawer" data-reinforce="gate">
+              <summary className="reinforce-trigger" style={{ listStyle: 'none' }}>
+                <span className="reinforce-trigger-left">
+                  <span className="reinforce-kicker">实验挑战 · G1 功率守恒核验</span>
+                  <span className="reinforce-title">给 S3 调出合格的最低辐射效率</span>
+                </span>
+                <span className={`reinforce-meta${g1Passed ? ' is-done' : ''}`}>
+                  {g1Passed ? (
+                    <>
+                      <CheckCircle2 size={13} /> 已达标
+                    </>
+                  ) : (
+                    '展开任务'
+                  )}
+                </span>
+              </summary>
+              <div className="reinforce-body" style={{ fontSize: 13.5, display: 'grid', gap: 8 }}>
                 <div>
                   发射机输出 <strong className="num">P_in = 30 dBm</strong>，天线方向性 <strong className="num">D = 8 dBi</strong>，端口 <strong className="num">VSWR = 2.0</strong>（已失配 −0.51 dB）。
                   法规与链路要求 <strong>EIRP ≥ 36.0 dBm</strong>。请拖动 S3 的辐射效率滑块，找出所需的最低 <Formula tex="e_{cd}" />（答案应 ≥ 71.0%）。
@@ -586,8 +577,19 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
                     </strong>
                   </div>
                 )}
+                {!g1Passed && (
+                  <div>
+                    <button
+                      type="button"
+                      className="ibtn sm"
+                      onClick={() => dispatchPreset('S3', { pinDbm: 30, vswr: 2.0, dDbi: 8, ecdLinear: 0.55 })}
+                    >
+                      载入 G1 初始条件到 S3
+                    </button>
+                  </div>
+                )}
               </div>
-            </div>
+            </details>
 
             <div style={{ display: 'grid', gap: 12, marginTop: 14 }}>
               <MisconceptionCard item={mById('M1')} onTryPreset={(sbx, p) => dispatchPreset(sbx, p)} />
@@ -606,7 +608,6 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
           {/* ==================== 3.3 Polarization ==================== */}
           <section id="s3-3" className="ch02-sec">
             <InquiryLesson id="3.3" />
-            <PolarScanLab />
             <DatasheetBanner rowIndex={2} />
             <p>
               方向图描述了辐射能量的空间分布，<strong>极化</strong>则刻画了远场电场矢量末端在垂直于传播方向的横截面内随时间描出的轨迹。将横截面的瞬时电场分解为正交的 <Formula tex="x, y" /> 两个同频简谐分量后，其幅度比 <Formula tex="E_2/E_1" /> 与相位差 <Formula tex={String.raw`\T{delta}{\delta}`} /> 共同唯一决定了极化椭圆的形状与倾斜角。特别注意：仅满足相位正交（<Formula tex="\delta = \pm 90^\circ" />）只能使椭圆主轴与坐标轴重合，必须同时满足等幅（<Formula tex="E_1 = E_2" />）才能合成真正的圆极化（轴比 <Formula tex="\mathrm{AR} = 1" />，即 <Formula tex="0\,\mathrm{dB}" />）。
@@ -619,38 +620,42 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
               <PolarizationViewer externalPreset={s4Preset} onWaveChange={handleS4Change} />
             </div>
 
+            <details className="reinforce-drawer" data-reinforce="lab">
+              <summary className="reinforce-trigger" style={{ listStyle: 'none' }}>
+                <span className="reinforce-trigger-left">
+                  <span className="reinforce-kicker">拓展实验 · 极化角扫描</span>
+                  <span className="reinforce-title">旋转接收振子并连续记录极化失配曲线</span>
+                </span>
+                <span className="reinforce-meta">按需展开</span>
+              </summary>
+              <div className="reinforce-body">
+                <PolarScanLab />
+              </div>
+            </details>
+
             <DerivationTheater
               spec={CH03_DERIVATIONS.D3}
               onSyncSandbox={dispatchPreset}
             />
 
             {/* Hard Gate G2: 调出一个圆 */}
-            <div
-              className="card"
-              style={{
-                marginTop: 16,
-                borderLeft: `4px solid ${g2Passed ? 'var(--c-ok)' : 'var(--c-beam)'}`,
-              }}
-            >
-              <div className="card-h">
-                <span className="tag">交互预测 G2 · 合成圆极化波</span>
-                <span>分清“相位正交”和“真正圆极化”两个条件</span>
-                <span style={{ flex: 1 }} />
-                {g2Passed ? (
-                  <span style={{ color: 'var(--c-ok)', fontWeight: 700, fontSize: 12.5 }}>
-                    <CheckCircle2 size={14} style={{ display: 'inline', verticalAlign: '-2px' }} /> 已达标
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    className="ibtn sm"
-                    onClick={() => dispatchPreset('S4', { ratio: 0.8, deltaDeg: -40 })}
-                  >
-                    重置 G2 初始状态
-                  </button>
-                )}
-              </div>
-              <div className="card-b" style={{ fontSize: 13.5, display: 'grid', gap: 6 }}>
+            <details className="reinforce-drawer" data-reinforce="gate">
+              <summary className="reinforce-trigger" style={{ listStyle: 'none' }}>
+                <span className="reinforce-trigger-left">
+                  <span className="reinforce-kicker">实验挑战 · G2 合成圆极化波</span>
+                  <span className="reinforce-title">分清“相位正交”和“真正圆极化”两个条件</span>
+                </span>
+                <span className={`reinforce-meta${g2Passed ? ' is-done' : ''}`}>
+                  {g2Passed ? (
+                    <>
+                      <CheckCircle2 size={13} /> 已达标
+                    </>
+                  ) : (
+                    '展开任务'
+                  )}
+                </span>
+              </summary>
+              <div className="reinforce-body" style={{ fontSize: 13.5, display: 'grid', gap: 8 }}>
                 <div>
                   初始波为 <span className="num">E₂/E₁ = 0.80, δ = −40°</span>。
                   <br />
@@ -661,13 +666,24 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
                 {s4Live && (
                   <div className="num" style={{ fontSize: 12.5, color: 'var(--c-ink2)' }}>
                     当前 S4 读数：旋向 = {s4Live.sense} ·{' '}
-                    <strong style={{ color: s4Live.sense === 'RH' && s4Live.arDb <= 1.0 ? 'var(--c-ok)' : 'var(--c-beam)' }}>
+                    <strong style={{ color: s4Live.sense === 'RH' && s4Live.arDb <= 1.0 ? 'var(--c-ok)' : 'var(--c-pine)' }}>
                       AR = {Number.isFinite(s4Live.arDb) ? `${s4Live.arDb.toFixed(2)} dB` : '∞（线极化）'}
                     </strong>
                   </div>
                 )}
+                {!g2Passed && (
+                  <div>
+                    <button
+                      type="button"
+                      className="ibtn sm"
+                      onClick={() => dispatchPreset('S4', { ratio: 0.8, deltaDeg: -40 })}
+                    >
+                      载入 G2 初始条件到 S4
+                    </button>
+                  </div>
+                )}
               </div>
-            </div>
+            </details>
 
             <div style={{ marginTop: 14 }}>
               <MisconceptionCard item={mById('M4')} onTryPreset={(sbx, p) => dispatchPreset(sbx, p)} />
@@ -770,7 +786,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
             <DatasheetBanner rowIndex={4} />
 
             {/* Reciprocity Statement Card */}
-            <div className="card" style={{ marginBottom: 14, borderLeft: '3px solid var(--c-geom)' }}>
+            <div className="card" style={{ marginBottom: 14 }}>
               <div className="card-h">
                 <span className="tag">洛伦兹互易定理（工程推论）</span>
                 <span>为什么规格书从不单列“接收方向图”与“接收增益”？</span>
@@ -835,32 +851,23 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
             </div>
 
             {/* Hard Gate G3: 让链路闭合 */}
-            <div
-              className="card"
-              style={{
-                marginTop: 16,
-                borderLeft: `4px solid ${g3Passed ? 'var(--c-ok)' : 'var(--c-beam)'}`,
-              }}
-            >
-              <div className="card-h">
-                <span className="tag">交互预测 G3 · 链路余量闭合</span>
-                <span>求出 0 dBm 蓝牙在理想自由空间的通信极限距离</span>
-                <span style={{ flex: 1 }} />
-                {g3Passed ? (
-                  <span style={{ color: 'var(--c-ok)', fontWeight: 700, fontSize: 12.5 }}>
-                    <CheckCircle2 size={14} style={{ display: 'inline', verticalAlign: '-2px' }} /> 已达标
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    className="ibtn sm"
-                    onClick={() => dispatchPreset('S7', { preset: 'ble', distanceM: 120 })}
-                  >
-                    载入蓝牙预设到 S7
-                  </button>
-                )}
-              </div>
-              <div className="card-b" style={{ fontSize: 13.5, display: 'grid', gap: 6 }}>
+            <details className="reinforce-drawer" data-reinforce="gate">
+              <summary className="reinforce-trigger" style={{ listStyle: 'none' }}>
+                <span className="reinforce-trigger-left">
+                  <span className="reinforce-kicker">实验挑战 · G3 链路余量闭合</span>
+                  <span className="reinforce-title">求出 0 dBm 蓝牙在理想自由空间的通信极限距离</span>
+                </span>
+                <span className={`reinforce-meta${g3Passed ? ' is-done' : ''}`}>
+                  {g3Passed ? (
+                    <>
+                      <CheckCircle2 size={13} /> 已达标
+                    </>
+                  ) : (
+                    '展开任务'
+                  )}
+                </span>
+              </summary>
+              <div className="reinforce-body" style={{ fontSize: 13.5, display: 'grid', gap: 8 }}>
                 <div>
                   在 S7 中选择<strong>“蓝牙（2.44 GHz）”</strong>预设（<span className="num">P_t = 0 dBm, G_t = 0 dBi, G_r = 0 dBi, 灵敏度 −95 dBm</span>，零附加损耗）。
                   拖动距离滑块找到让余量恰好归零（Margin ≈ 0 dB）的极限距离（精确值约 <span className="num">551 m</span>，进入 <span className="num">[520, 580] m</span> 即达标）。
@@ -868,14 +875,25 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
                 {s7Live && (
                   <div className="num" style={{ fontSize: 12.5, color: 'var(--c-ink2)' }}>
                     当前 S7：f = {(s7Live.input.freqHz / 1e9).toFixed(2)} GHz · d = {s7Live.input.distanceM.toFixed(1)} m ·{' '}
-                    <strong style={{ color: Math.abs(s7Live.result.marginDb) <= 1 ? 'var(--c-ok)' : 'var(--c-beam)' }}>
+                    <strong style={{ color: Math.abs(s7Live.result.marginDb) <= 1 ? 'var(--c-ok)' : 'var(--c-pine)' }}>
                       Margin = {s7Live.result.marginDb >= 0 ? '+' : ''}
                       {s7Live.result.marginDb.toFixed(2)} dB
                     </strong>
                   </div>
                 )}
+                {!g3Passed && (
+                  <div>
+                    <button
+                      type="button"
+                      className="ibtn sm"
+                      onClick={() => dispatchPreset('S7', { preset: 'ble', distanceM: 120 })}
+                    >
+                      载入蓝牙预设到 S7
+                    </button>
+                  </div>
+                )}
               </div>
-            </div>
+            </details>
 
             <div style={{ display: 'grid', gap: 12, marginTop: 14 }}>
               <MisconceptionCard item={mById('M7')} onTryPreset={(sbx, p) => dispatchPreset(sbx, p)} />

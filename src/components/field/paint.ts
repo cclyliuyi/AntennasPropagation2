@@ -1,4 +1,4 @@
-import { arrayField, beam, edgeField, projection, rad, ray, tau } from './models.ts';
+import { arrayField, beam, edgeField, kinkFieldPoint, projection, rad, ray, tau } from './models.ts';
 type C = CanvasRenderingContext2D;
 type Point = [number, number];
 export const W = 780,
@@ -71,6 +71,7 @@ function arrow(c: C, x: number, y: number, a: number, b: number, ink: string, w 
     ink,
   );
 }
+const FONT_STACK = '"IBM Plex Mono","Noto Sans CJK SC","Microsoft YaHei",sans-serif';
 function text(
   c: C,
   s: string,
@@ -80,7 +81,7 @@ function text(
   align: CanvasTextAlign = 'center',
   size = 18,
 ) {
-  c.font = '500 ' + size + 'px "IBM Plex Mono","Noto Sans CJK SC","Microsoft YaHei",sans-serif';
+  c.font = `500 ${size}px ${FONT_STACK}`;
   c.textAlign = align;
   c.textBaseline = 'middle';
   c.fillStyle = ink;
@@ -99,104 +100,205 @@ function back(c: C) {
   glow(c, 390, 172, 490, '#1f63616a');
   gridDots(c);
 }
-// A symmetric angular mask is independent of phase. Draw the radial phase
-// once per frame and multiply by this mask, avoiding seams between sectors.
+
+function drawDipoleMini(c: C, cx: number, cy: number, sy: number) {
+  // Subtle schematic vertical dipole guide rod behind the oscillating charge.
+  path(
+    c,
+    [
+      [cx, cy - 30],
+      [cx, cy - 5],
+    ],
+    '#c8e5df',
+    4.2,
+  );
+  path(
+    c,
+    [
+      [cx, cy + 5],
+      [cx, cy + 30],
+    ],
+    '#c8e5df',
+    4.2,
+  );
+  path(
+    c,
+    [
+      [cx, cy - 30],
+      [cx, cy - 5],
+    ],
+    '#ffbf78',
+    1.6,
+  );
+  path(
+    c,
+    [
+      [cx, cy + 5],
+      [cx, cy + 30],
+    ],
+    '#ffbf78',
+    1.6,
+  );
+  dot(c, cx, cy, 4.2, '#08252c');
+  dot(c, cx, cy, 4.2, '#a9c9c4', 1.2);
+  // Oscillating charge +q
+  glow(c, cx, sy, 38, '#ffd48a80');
+  dot(c, cx, sy, 7.2, white);
+  dot(c, cx, sy, 11.5, '#ffca88cc', 1.3);
+  pillText(c, '+q', cx + 22, sy, '#ffe7be', 'left', 14);
+}
+
+function pillText(
+  c: C,
+  s: string,
+  x: number,
+  y: number,
+  fill: string,
+  align: CanvasTextAlign = 'center',
+  size = 15,
+) {
+  c.save();
+  c.font = `500 ${size}px ${FONT_STACK}`;
+  const tw = c.measureText(s).width;
+  const padX = 7;
+  const h = size + 7;
+  const rx = align === 'left' ? x - padX : align === 'right' ? x - tw - padX : x - tw / 2 - padX;
+  const ry = y - h / 2;
+  c.fillStyle = 'rgba(8, 37, 44, 0.84)';
+  c.beginPath();
+  c.roundRect(rx, ry, tw + padX * 2, h, 4);
+  c.fill();
+  c.restore();
+  text(c, s, x, y, fill, align, size);
+}
+
+// Plate 01 (1.3): Harmonically oscillating charge producing propagating transverse "kink" waves
+// along radial electric field lines (zero kink along acceleration axis, max kink at broadside 90 deg).
 function radiationRenderer() {
-  let mask: HTMLCanvasElement | undefined, layer: HTMLCanvasElement | undefined;
+  const WL = 68;
+  const ANGLES = Array.from({ length: 16 }, (_, i) => i * 22.5);
   return function radiation(c: C, x: number, m: number, t: number) {
     const cx = W / 2,
       cy = 230,
       R = 179;
     const at = (a: number, r: number): Point => [cx + r * sin(a), cy - r * cos(a)];
-    // Signed far-zone field, weighted by the transverse projection in each direction.
-    if (!m) {
-      if (!mask || !layer) {
-        mask = c.canvas.ownerDocument.createElement('canvas');
-        layer = c.canvas.ownerDocument.createElement('canvas');
-        mask.width = layer.width = W;
-        mask.height = layer.height = H;
-        const ctx = mask.getContext('2d')!,
-          img = ctx.createImageData(W, H);
-        for (let v = 0; v < H; v++)
-          for (let u = 0; u < W; u++) {
-            const dx = u + 0.5 - cx,
-              dy = v + 0.5 - cy;
-            img.data[(v * W + u) * 4 + 3] = Math.round((255 * abs(dx)) / hypot(dx, dy));
-          }
-        ctx.putImageData(img, 0, 0);
-      }
-      const g2 = layer.getContext('2d')!;
-      const g = g2.createRadialGradient(cx, cy, 0, cx, cy, 447);
-      for (let k = 0; k <= 300; k++) {
-        const r = (447 * k) / 300;
-        const field = cos(tau * (t - r / 59));
-        const weight = Math.min(1, Math.max(0, (r - 30) / 55)) * Math.max(0, 1 - ((r - 80) / 367) ** 2);
-        g.addColorStop(
-          k / 300,
-          (field > 0 ? 'rgba(95,231,212,' : 'rgba(255,183,113,') +
-            weight * (0.035 + 0.49 * abs(field) ** 3) +
-            ')',
-        );
-      }
-      g2.clearRect(0, 0, W, H);
-      g2.fillStyle = g;
-      g2.fillRect(0, 0, W, H);
-      g2.globalCompositeOperation = 'destination-in';
-      g2.drawImage(mask, 0, 0);
-      g2.globalCompositeOperation = 'source-over';
-      c.drawImage(layer, 0, 0);
-    }
-    for (let r of [59, 119, R]) dot(c, cx, cy, r, grid, 1.1);
+
+    // Reference polar circles and degree ticks
+    for (const r of [68, 136, R]) dot(c, cx, cy, r, grid, 1.05);
     for (let j = 0; j < 360; j += 5)
       path(c, [at(j * rad, R), at(j * rad, R + (j % 30 === 0 ? 10 : 4))], soft, 1);
     for (let a = 0; a < 360; a += 30) path(c, [[cx, cy], at(a * rad, R)], grid, 1, '', [3, 5]);
-    if (!m)
-      for (let j = 0; j < 7; j++) {
-        const r = (j + t) * 59;
-        for (let s of [-1, 1]) {
-          c.save();
-          c.globalAlpha = Math.min(1, r / 80) * Math.max(0, 1 - (r / 390) ** 2);
-          path(
-            c,
-            samples(75, (k) => at(s * (0.12 + 0.76 * k) * PI, r)),
-            '#88ecda9c',
-            1.35,
-          );
-          path(
-            c,
-            samples(75, (k) => at(s * (0.18 + 0.64 * k) * PI, r + 29.5)),
-            '#ffc08080',
-            1,
-          );
-          c.restore();
-        }
+
+    // Draw propagating kink electric field lines (batched into 3 clean strokes for silky 60fps)
+    const maxR = 400;
+    const stepR = 7;
+    c.save();
+    if (m) c.globalAlpha = 0.28;
+    // 1) Straight axial lines (0° & 180° — zero kink)
+    c.beginPath();
+    c.strokeStyle = 'rgba(195,228,223,0.48)';
+    c.lineWidth = 1.45;
+    c.moveTo(cx, cy - 32);
+    c.lineTo(cx, cy - maxR);
+    c.moveTo(cx, cy + 32);
+    c.lineTo(cx, cy + maxR);
+    c.stroke();
+
+    // 2) Off-axis kinked field lines batched into positive (mint) and negative (gold) transverse crests
+    const posPath = new Path2D();
+    const negPath = new Path2D();
+    for (const deg of ANGLES) {
+      const sinAbs = abs(sin(deg * rad));
+      if (sinAbs < 1e-6) continue;
+      let prev = kinkFieldPoint(deg, 14, t, WL, 17, m ? 0 : 13);
+      for (let r1 = 14 + stepR; r1 <= maxR; r1 += stepR) {
+        const cur = kinkFieldPoint(deg, r1, t, WL, 17, m ? 0 : 13);
+        const s = 0.5 * (prev.fieldSign + cur.fieldSign);
+        const target = s >= 0 ? posPath : negPath;
+        target.moveTo(cx + prev.x, cy + prev.y);
+        target.lineTo(cx + cur.x, cy + cur.y);
+        prev = cur;
       }
+    }
+    const radialFade = c.createRadialGradient(cx, cy, 24, cx, cy, maxR);
+    radialFade.addColorStop(0, 'rgba(128,234,217,0.88)');
+    radialFade.addColorStop(0.62, 'rgba(128,234,217,0.72)');
+    radialFade.addColorStop(1, 'rgba(128,234,217,0.06)');
+    c.strokeStyle = radialFade;
+    c.lineWidth = 1.95;
+    c.stroke(posPath);
+
+    const radialFadeNeg = c.createRadialGradient(cx, cy, 24, cx, cy, maxR);
+    radialFadeNeg.addColorStop(0, 'rgba(255,191,120,0.88)');
+    radialFadeNeg.addColorStop(0.62, 'rgba(255,191,120,0.72)');
+    radialFadeNeg.addColorStop(1, 'rgba(255,191,120,0.06)');
+    c.strokeStyle = radialFadeNeg;
+    c.lineWidth = 1.95;
+    c.stroke(negPath);
+
+    // Subtle outward field-line direction arrowheads near r = 106
+    if (!m) {
+      for (const deg of ANGLES) {
+        if (abs(sin(deg * rad)) < 1e-6) continue;
+        const qa = kinkFieldPoint(deg, 100, t, WL, 17, 13);
+        const qb = kinkFieldPoint(deg, 112, t, WL, 17, 13);
+        arrow(c, cx + qa.x, cy + qa.y, cx + qb.x, cy + qb.y, qa.fieldSign >= 0 ? '#9cf2e4' : '#ffcb90', 1.6);
+      }
+    }
+    c.restore();
+
+    // Subtle expanding spherical wavefront shells marking wavelength lambda
+    if (!m) {
+      for (let j = 0; j < 6; j++) {
+        const r = (j + (t % 1)) * WL;
+        if (r < 24 || r > 395) continue;
+        c.save();
+        c.globalAlpha = Math.min(1, r / 68) * Math.max(0, 1 - (r / 395) ** 2) * 0.32;
+        for (const s of [-1, 1]) {
+          path(
+            c,
+            samples(64, (k) => at(s * (0.14 + 0.72 * k) * PI, r)),
+            mint,
+            1.1,
+            '',
+            [4, 6],
+          );
+        }
+        c.restore();
+      }
+    }
+
+    // Mode 1: normalized sin^2(theta) radiation intensity envelope
     if (m) {
       for (let i = 1; i <= 7; i++) {
         path(
           c,
           samples(256, (k) => at(k * tau, (R * sin(k * tau) ** 2 * i) / 7)),
           i === 7 ? mint : '#8ddfc856',
-          i === 7 ? 2.5 : 1,
-          '#70d9b20a',
+          i === 7 ? 2.6 : 1,
+          '#70d9b212',
         );
       }
     }
+
+    // Vertical acceleration axis
     path(
       c,
       [
-        [cx, 24],
-        [cx, 436],
+        [cx, 26],
+        [cx, 434],
       ],
       soft,
-      1,
+      1.1,
       '',
       [5, 6],
     );
-    text(c, '0°', cx, 19);
-    text(c, '180°', cx, 440);
-    text(c, '90°', 605, 230);
-    text(c, '加速度轴', cx - 30, 24, soft, 'right', 17);
+    pillText(c, '0°（轴向零辐射）', cx, 18, soft, 'center', 14.5);
+    pillText(c, '180°', cx, 442, soft, 'center', 14.5);
+    pillText(c, '90°（弯折最强）', 666, 230, mint, 'center', 14.5);
+    pillText(c, '电荷振子轴', cx - 18, 46, soft, 'right', 14);
+
+    // Highlighted observation sightline & transverse E_theta probe
     const a = x * rad;
     const [px, py] = at(a, m ? R * sin(a) ** 2 : R);
     if (m) path(c, [[cx, cy], at(a, R)], gold, 1.2, '', [4, 5]);
@@ -211,49 +313,168 @@ function radiationRenderer() {
     );
     path(
       c,
-      samples(55, (k) => at(a * k, 52)),
+      samples(55, (k) => at(a * k, 48)),
       gold,
       1.5,
     );
-    const E = sin(a) * cos(tau * (t - R / 59));
-    if (!m) arrow(c, px, py, px + 64 * E * cos(a), py + 64 * E * sin(a), white, 3.2);
+    const E = sin(a) * cos(tau * (t - R / WL));
+    if (!m) {
+      // Draw highlighted kink line along the selected observation angle theta = x
+      const probeLinePts = samples(76, (k) => {
+        const pt = kinkFieldPoint(x, 12 + k * 255, t, WL, 17, 13);
+        return [cx + pt.x, cy + pt.y] as Point;
+      });
+      path(c, probeLinePts, 'rgba(255, 240, 214, 0.72)', 2.1);
+      arrow(c, px, py, px + 62 * E * cos(a), py + 62 * E * sin(a), white, 3.2);
+      if (abs(E) > 0.14) {
+        pillText(c, 'Eθ', px + 76 * E * cos(a), py + 76 * E * sin(a), white, 'center', 15);
+      }
+    }
     glow(c, px, py, 24, '#ffc67c80');
-    dot(c, px, py, 5, gold);
-    const sy = m ? cy : cy + 12 * cos(tau * t);
-    glow(c, cx, sy, 46, '#ffe0947a');
-    dot(c, cx, sy, 8, white);
-    dot(c, cx, sy, 13, '#ffecccb5', 1.2);
-    text(c, m ? '强度  ∝  sin²θ' : 'r Eθ', 25, 35, white, 'left', 21);
-    text(c, m ? '外轮廓为归一化强度' : '青 / 正　橙 / 负', 25, 65, soft, 'left', 17);
-    if (m) dot(c, px, py, 6, gold);
-    text(c, 'θ = ' + x + '°', 752, 425, gold, 'right', 22);
+    dot(c, px, py, 5.5, gold);
+
+    // Center schematic dipole & oscillating charge
+    const sy = m ? cy : cy - 13 * cos(tau * t);
+    drawDipoleMini(c, cx, cy, sy);
+
+    // Corner legends
+    text(c, m ? '辐射强度  ∝  sin²θ' : '加速电荷 Kink 场线', 24, 34, white, 'left', 20);
+    text(
+      c,
+      m ? '横向弯折平方 → 8 字形方向图' : '青 / Eθ 正向 · 橙 / Eθ 反向',
+      24,
+      62,
+      soft,
+      'left',
+      15,
+    );
+    text(c, 'θ = ' + x + '°', 754, 426, gold, 'right', 21);
   };
 }
+
+// Draw a recognizable physical half-wave linear dipole receiving antenna along angle (u, -v).
+function drawReceivingDipole(
+  c: C,
+  cx: number,
+  cy: number,
+  u: number,
+  v: number,
+  voltage: number,
+) {
+  const gap = 11;
+  const armLen = 118;
+  const glowAlpha = Math.min(0.65, 0.12 + 0.55 * abs(voltage));
+  // Subtle induced-current aura along dipole arms
+  for (const dir of [-1, 1]) {
+    path(
+      c,
+      [
+        [cx + dir * u * gap, cy - dir * v * gap],
+        [cx + dir * u * armLen, cy - dir * v * armLen],
+      ],
+      `rgba(255, 191, 120, ${glowAlpha.toFixed(3)})`,
+      12,
+    );
+    // Metallic copper dipole arm body
+    path(
+      c,
+      [
+        [cx + dir * u * gap, cy - dir * v * gap],
+        [cx + dir * u * armLen, cy - dir * v * armLen],
+      ],
+      '#c87338',
+      6.4,
+    );
+    // Specular metallic highlight ridge
+    path(
+      c,
+      [
+        [cx + dir * u * (gap + 1), cy - dir * v * (gap + 1)],
+        [cx + dir * u * (armLen - 1), cy - dir * v * (armLen - 1)],
+      ],
+      '#ffe1b5',
+      2.1,
+    );
+    // Rounded dipole tip cap
+    dot(c, cx + dir * u * armLen, cy - dir * v * armLen, 3.6, '#ffcf96');
+  }
+  // Central insulating feed-gap block & twin port terminals
+  dot(c, cx, cy, 8.5, '#08252c');
+  dot(c, cx, cy, 8.5, '#ffbf78', 1.5);
+  dot(c, cx + u * (gap - 2), cy - v * (gap - 2), 2.5, white);
+  dot(c, cx - u * (gap - 2), cy + v * (gap - 2), 2.5, white);
+  // Subtle balanced feeder drop connecting dipole feed port to the waveform meter below
+  path(
+    c,
+    [
+      [cx - 3, cy + 9],
+      [cx - 3, 286],
+    ],
+    'rgba(255, 191, 120, 0.34)',
+    1.2,
+    '',
+    [3, 4],
+  );
+  path(
+    c,
+    [
+      [cx + 3, cy + 9],
+      [cx + 3, 286],
+    ],
+    'rgba(255, 191, 120, 0.34)',
+    1.2,
+    '',
+    [3, 4],
+  );
+}
+
+// Plate 02 (3.3): Two opposite-sense elliptical waves arriving head-on toward a rotatable linear
+// half-wave dipole receiving antenna, with live port voltage / power waveform readouts.
 function polarization(c: C, x: number, m: number, t: number) {
+  // Top physical orientation strip
+  text(
+    c,
+    '迎面入射波（垂直纸面向你）　·　铜色为可旋转半波偶极子接收天线（倾角 ψ = ' + x + '°）',
+    W / 2,
+    20,
+    soft,
+    'center',
+    14.5,
+  );
+
   for (const sense of [1, -1] as const) {
     const cx = sense === 1 ? 202 : 578,
-      cy = 161,
-      r = 130,
+      cy = 165,
+      r = 122,
       ink = sense === 1 ? mint : blue;
     const p = projection(x, t * tau, sense),
       { u, v, voltage } = p;
-    text(c, sense === 1 ? 'A   ↺' : 'B   ↻', cx, 28, ink, 'center', 22);
+
+    // Panel heading + incoming wave symbol (circle with center dot = out of page)
+    text(c, sense === 1 ? 'A · 左旋波 ↺' : 'B · 右旋波 ↻', cx, 49, ink, 'center', 19);
+    dot(c, cx - 134, 62, 10, soft, 1.3);
+    dot(c, cx - 134, 62, 2.8, ink);
+    text(c, '来波方向', cx - 118, 62, soft, 'left', 13);
+
+    // Coordinate crosshairs
     path(
       c,
       [
-        [cx - 164, cy],
-        [cx + 164, cy],
+        [cx - 156, cy],
+        [cx + 156, cy],
       ],
       grid,
     );
     path(
       c,
       [
-        [cx, cy - 108],
-        [cx, cy + 108],
+        [cx, cy - 92],
+        [cx, cy + 92],
       ],
       grid,
     );
+
+    // Polarization ellipse & concentric reference rings
     for (let n = 1; n <= 4; n++) {
       c.beginPath();
       c.ellipse(cx, cy, (r * n) / 4, (r * n) / 8, 0, 0, tau);
@@ -261,25 +482,43 @@ function polarization(c: C, x: number, m: number, t: number) {
       c.lineWidth = n === 4 ? 2 : 1;
       c.stroke();
     }
-    path(
-      c,
-      [
-        [cx - u * 138, cy + v * 138],
-        [cx + u * 138, cy - v * 138],
-      ],
-      gold,
-      2,
-    );
+
+    // Static handedness chevron indicator on top of ellipse so rotation sense is visible even when paused
+    const chX = cx,
+      chY = cy - r / 2;
+    arrow(c, chX + sense * 14, chY, chX - sense * 14, chY, ink, 2);
+
+    // Angle arc psi from horizontal axis to dipole arm
+    if (x > 3 && x < 177) {
+      path(
+        c,
+        samples(36, (k) => {
+          const ang = k * x * rad;
+          return [cx + 42 * cos(ang), cy - 42 * sin(ang)];
+        }),
+        gold,
+        1.4,
+      );
+      text(c, 'ψ', cx + 52 * cos((x * rad) / 2), cy - 52 * sin((x * rad) / 2), gold, 'center', 14);
+    }
+
+    // Physical rotatable linear dipole receiving antenna
+    drawReceivingDipole(c, cx, cy, u, v, voltage);
+
+    // Instantaneous rotating E-field tip trail
     for (let i = 0; i < 36; i++) {
       const q = projection(x, t * tau - i * 0.039, sense);
-      c.globalAlpha = (36 - i) / 60;
+      c.globalAlpha = (36 - i) / 58;
       dot(c, cx + r * q.ex, cy - r * q.ey, 3.5 - i * 0.06, ink);
     }
     c.globalAlpha = 1;
+
     const ax = cx + r * p.ex,
       ay = cy - r * p.ey,
       bx = cx + r * u * voltage,
       by = cy - r * v * voltage;
+
+    // Orthogonal projection drop-line from E(t) tip onto the dipole antenna axis
     path(
       c,
       [
@@ -292,27 +531,28 @@ function polarization(c: C, x: number, m: number, t: number) {
       [4, 4],
     );
     arrow(c, cx, cy, ax, ay, ink, 3);
-    dot(c, cx, cy, 3, white);
-    glow(c, bx, by, 18, '#ffca8277');
+    glow(c, bx, by, 18, '#ffca8288');
     dot(c, bx, by, 5.5, gold);
+
+    // Port voltage / instantaneous power oscilloscope below dipole feeder
     const curve = (z: number): Point => {
       const val = projection(x, z * tau, sense).voltage;
-      return [cx - 146 + 292 * z, (m ? 402 : 362) - (m ? 83 * val ** 2 : 46 * val)];
+      return [cx - 144 + 288 * z, (m ? 404 : 364) - (m ? 80 * val ** 2 : 44 * val)];
     };
     for (let i = 0; i <= 4; i++)
       path(
         c,
         [
-          [cx - 146 + i * 73, 308],
-          [cx - 146 + i * 73, 408],
+          [cx - 144 + i * 72, 310],
+          [cx - 144 + i * 72, 410],
         ],
         grid,
       );
     path(
       c,
       [
-        [cx - 146, m ? 402 : 362],
-        [cx + 146, m ? 402 : 362],
+        [cx - 144, m ? 404 : 364],
+        [cx + 144, m ? 404 : 364],
       ],
       soft,
     );
@@ -321,33 +561,36 @@ function polarization(c: C, x: number, m: number, t: number) {
     path(
       c,
       [
-        [tx, 307],
-        [tx, 409],
+        [tx, 309],
+        [tx, 411],
       ],
       gold,
       1,
     );
     dot(c, tx, ty, 5, gold);
-    text(c, m ? 'v²(t)' : 'v(t)', cx - 145, 432, ink, 'left');
-    text(c, 'T', cx + 145, 432, soft, 'right');
-    if (m)
+    text(c, m ? '偶极子端口功率 ∝ v²(t)' : '偶极子端口电压 v(t)', cx - 144, 434, ink, 'left', 15);
+    text(c, '一周期 T', cx + 144, 434, soft, 'right', 14);
+    if (m) {
+      const avgY = 404 - (80 * p.power) / 2;
       path(
         c,
         [
-          [cx - 146, 402 - (83 * p.power) / 2],
-          [cx + 146, 402 - (83 * p.power) / 2],
+          [cx - 144, avgY],
+          [cx + 144, avgY],
         ],
         white,
-        1,
+        1.2,
         '',
         [6, 5],
       );
+      text(c, '周期平均功率', cx + 140, avgY - 12, white, 'right', 13);
+    }
   }
   path(
     c,
     [
-      [390, 32],
-      [390, 428],
+      [390, 42],
+      [390, 430],
     ],
     grid,
   );

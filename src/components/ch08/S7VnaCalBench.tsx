@@ -16,6 +16,8 @@ import {
   threeAntennaGain,
 } from '../../kernel/mimo/index.ts';
 import { MathProse } from '../RichText.tsx';
+import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
+import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 
 type ConnectedPort = 'none' | 'short' | 'open' | 'load' | 'dut';
 
@@ -182,6 +184,12 @@ export function S7VnaCalBench() {
           </button>
         </div>
       </div>
+
+      <HardwareSpecimenStrip
+        specimen={SANDBOX_HARDWARE.S7VnaCalBench}
+        variant="sandbox"
+        liveStatus={`当前端口：${connected === 'dut' ? '待测天线 DUT' : connected.toUpperCase()} · SOL 校准 ${[calShort, calOpen, calLoad].filter(Boolean).length}/3 · 电缆${cableFlexed ? '已弯折 (+18°)' : '稳定'}`}
+      />
 
       {/* Interactive Port Connection Bar (Short / Open / Load / DUT) */}
       <div className="sb-ctrl" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>

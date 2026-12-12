@@ -107,13 +107,14 @@ const Ch10KnowledgeGraph = memo(RawCh10KnowledgeGraph);
 const STORAGE_KEY = 'em_ch10_progress_v1';
 
 const CH10_SECTIONS: Array<{ id: string; num: string; title: string; lane: Ch10LaneId }> = [
-  { id: 's10-0', num: '10.0', title: '空气不是空的', lane: 'refract' },
-  { id: 's10-1', num: '10.1', title: '对流层折射与波导', lane: 'refract' },
-  { id: 's10-2', num: '10.2', title: '大气气体吸收谱', lane: 'absorb' },
-  { id: 's10-3', num: '10.3', title: '雨衰、云雾与去极化', lane: 'absorb' },
-  { id: 's10-4', num: '10.4', title: '卫星通信链路综合', lane: 'satlink' },
-  { id: 's10-w', num: '10.W', title: '天气保险综合设计实验', lane: 'satlink' },
-  { id: 's10-r', num: '10.R', title: '本章回顾与图谱', lane: 'satlink' },
+  { id: 's10-0', num: '10.0', title: '开篇：对流层大气对电磁波的影响', lane: 'refract' },
+  { id: 's10-1', num: '10.1', title: '大气折射率 N、超折射与波导效应', lane: 'refract' },
+  { id: 's10-2', num: '10.2', title: 'ITU-R P.676 氧气水汽吸收与大气窗口', lane: 'absorb' },
+  { id: 's10-3', num: '10.3', title: '降雨衰减（P.838/P.618）与雨致去极化', lane: 'absorb' },
+  { id: 's10-4', num: '10.4', title: '星地链路、雨衰余量与可用度', lane: 'satlink' },
+  { id: 'leo-pass', num: '10.5', title: '低轨卫星过境与动态仰角', lane: 'satlink' },
+  { id: 'rain-noise', num: '10.6', title: '雨致噪声温升与链路可用度', lane: 'satlink' },
+  { id: 's10-w', num: '10.7', title: 'Ka 频段卫星综合设计实验与知识图谱', lane: 'satlink' },
 ];
 
 interface SavedProgress {

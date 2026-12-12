@@ -19,15 +19,14 @@ export interface Ch07SectionMeta {
 }
 
 export const CH07_SECTIONS: Ch07SectionMeta[] = [
-  { id: 's7-0', num: '7.0', shortTitle: '磁流元开篇', title: '开篇：从电流元到磁流元——缝隙与微带为何是一家人？', duration: '约 2 分钟' },
-  { id: 's7-1', num: '7.1', shortTitle: '缝隙与波导阵', title: '缝隙天线：磁流元、巴比涅互补与波导宽边纵缝阵', mainline: 'radiate', duration: '约 10 分钟' },
-  { id: 's7-2', num: '7.2', shortTitle: '微带等效双缝', title: '从缝隙到微带：贴片等效双缝与传输线模型', mainline: 'radiate', duration: '约 9 分钟' },
-  { id: 's7-3', num: '7.3', shortTitle: '腔模与高次模', title: '腔模理论与高次模：薄介质腔的驻波与高 Q 本质', mainline: 'radiate', duration: '约 6 分钟' },
-  { id: 's7-4', num: '7.4', shortTitle: '馈电与 Q 预算', title: '馈电技术、阻抗匹配与 Q 值预算', mainline: 'tune', duration: '约 10 分钟' },
-  { id: 's7-5', num: '7.5', shortTitle: '三大工程难题', title: '三大工程难题突破：宽带化、圆极化、小型化', mainline: 'tradeoff', duration: '约 10 分钟' },
-  { id: 's7-6', num: '7.6', shortTitle: '终端与超表面', title: '现代落地全景：手机边框断缝 IFA/PIFA、AiP 与超表面', mainline: 'tradeoff', duration: '约 6 分钟' },
-  { id: 's7-w', num: '7.W', shortTitle: '综合设计实验', title: '综合设计实验：为一块电路板设计天线（Capstone）', mainline: 'tradeoff', duration: '15–30 分钟' },
-  { id: 's7-r', num: '7.R', shortTitle: '本章回顾', title: '本章回顾、一页纸与知识图谱', duration: '约 3 分钟' },
+  { id: 's7-0', num: '7.0', shortTitle: '开篇：从电流元到磁流元——缝隙与微带为何是一家人？', title: '开篇：从电流元到磁流元——缝隙与微带为何是一家人？', duration: '约 2 分钟' },
+  { id: 's7-1', num: '7.1', shortTitle: '缝隙天线：巴比涅互补与波导宽边纵缝阵', title: '缝隙天线：巴比涅互补与波导宽边纵缝阵', mainline: 'radiate', duration: '约 10 分钟' },
+  { id: 's7-2', num: '7.2', shortTitle: '从缝隙到微带：贴片等效双缝与传输线模型', title: '从缝隙到微带：贴片等效双缝与传输线模型', mainline: 'radiate', duration: '约 9 分钟' },
+  { id: 's7-3', num: '7.3', shortTitle: '腔模理论、TM 驻波与高 Q 物理本质', title: '腔模理论、TM 驻波与高 Q 物理本质', mainline: 'radiate', duration: '约 6 分钟' },
+  { id: 's7-4', num: '7.4', shortTitle: '四种馈电机制（含口径开缝）与 Q 值预算', title: '四种馈电机制（含口径开缝）与 Q 值预算', mainline: 'tune', duration: '约 10 分钟' },
+  { id: 's7-5', num: '7.5', shortTitle: '宽带化、圆极化切角微扰与小型化', title: '宽带化、圆极化切角微扰与小型化', mainline: 'tradeoff', duration: '约 10 分钟' },
+  { id: 's7-6', num: '7.6', shortTitle: '现代落地全景：边框断缝 IFA/PIFA、AiP 与超表面', title: '现代落地全景：边框断缝 IFA/PIFA、AiP 与超表面', mainline: 'tradeoff', duration: '约 6 分钟' },
+  { id: 's7-w', num: '7.7', shortTitle: '缝隙与微带综合设计实验与知识图谱', title: '缝隙与微带综合设计实验与知识图谱', mainline: 'tradeoff', duration: '15–30 分钟' },
 ];
 
 export interface PhoneAntennaItem {

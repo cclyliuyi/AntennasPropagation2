@@ -38,7 +38,7 @@ test('representative sections classify accurately into undergrad, grad-ext, and 
   assert.equal(classifySectionPedagogyTier(11, '11.5'), 'grad-ext');
   assert.equal(classifySectionPedagogyTier(4, '4.7'), 'frontier');
   assert.equal(classifySectionPedagogyTier(12, '12.6'), 'frontier');
-  assert.equal(classifySectionPedagogyTier(8, '§8.4b'), 'frontier');
+  assert.equal(classifySectionPedagogyTier(8, '§8.5'), 'frontier');
 });
 
 test('learning depth persistence round-trips cleanly and falls back safely', () => {

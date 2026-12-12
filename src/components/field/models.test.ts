@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ray, beam, transverse, arrayField, projection, edgeField, rad, tau } from './models.ts';
+import { ray, beam, transverse, kinkFieldPoint, arrayField, projection, edgeField, rad, tau } from './models.ts';
 import { inquiries } from '../../data/inquiries.ts';
 import { byLesson, plates } from './stories.ts';
 import { writeEntry, notebook } from '../lesson/record.ts';
@@ -34,6 +34,28 @@ test('Radiation has two nulls, mirror symmetry and the same angular normalizatio
     near(transverse(i).power, transverse(180 - i).power);
     near(100 * transverse(i).power, inquiries.get('1.3')!.evaluate(i));
   }
+});
+test('Accelerating-charge kink field lines stay straight on axis and propagate outward at broadside', () => {
+  for (const t of [0, 0.2, 0.45, 0.75]) {
+    for (const r of [40, 120, 200]) {
+      const axisUp = kinkFieldPoint(0, r, t);
+      const axisDown = kinkFieldPoint(180, r, t);
+      near(axisUp.transverseOffset, 0);
+      near(axisDown.transverseOffset, 0);
+      near(axisUp.x, 0);
+      near(axisDown.x, 0);
+    }
+  }
+  const r1 = 100,
+    wl = 68;
+  const p90 = kinkFieldPoint(90, r1, 0.25 + r1 / wl, wl);
+  const p30 = kinkFieldPoint(30, r1, 0.25 + r1 / wl, wl);
+  assert.ok(Math.abs(p90.transverseOffset) > 10);
+  near(p30.transverseOffset / p90.transverseOffset, 0.5, 1e-6);
+  // Outward propagation: advancing t by dt matches advancing r by wl * dt.
+  const a = kinkFieldPoint(90, 110, 0.4, wl);
+  const b = kinkFieldPoint(90, 110 + wl, 0.4 + 1, wl);
+  near(a.fieldSign, b.fieldSign, 1e-8);
 });
 test('Both rotations produce the same time-averaged power over a cycle, not the same voltage', () => {
   for (let ang = 0; ang <= 180; ang += 5)

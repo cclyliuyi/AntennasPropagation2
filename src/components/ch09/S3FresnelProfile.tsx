@@ -11,6 +11,8 @@ import {
 import { TerrainProfile } from './TerrainProfile.tsx';
 import type { GroundBudgetSlot } from './LinkBudgetWaterfall.tsx';
 import { MathProse } from '../RichText.tsx';
+import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
+import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 
 export interface S3ExternalPreset {
   preset?: TerrainPresetId;
@@ -218,6 +220,12 @@ export function S3FresnelProfile({
           </button>
         </div>
       </div>
+
+      <HardwareSpecimenStrip
+        specimen={SANDBOX_HARDWARE.S3FresnelProfile}
+        variant="sandbox"
+        liveStatus={`频点 ${freqGhz.toFixed(1)} GHz · 跨距 ${dKm.toFixed(1)} km · 塔高 ${h1.toFixed(0)} m / ${h2.toFixed(0)} m · 最差净空比 ${(evalData.worst.ratio * 100).toFixed(0)}% r₁`}
+      />
 
       {/* Terrain presets + model toggles */}
       <div className="sb-ctrl" style={{ borderBottom: '1px solid var(--c-rule)' }}>

@@ -1,24 +1,63 @@
 import { FieldPlate } from '../field/FieldPlate.tsx';
 import { byLesson } from '../field/stories.ts';
-import { memo, useState, useRef, type ReactNode } from 'react';
-import { ArrowRight, ArrowLeft, Download } from 'lucide-react';
+import { memo, useEffect, useState, useRef, type ReactNode } from 'react';
+import { ArrowRight, ArrowLeft, ArrowDown } from 'lucide-react';
 import { inquiries } from '../../data/inquiries.ts';
 import { BOOK_CHAPTERS } from '../../data/bookCatalog.ts';
+import { getLessonHardware } from '../../data/hardwareRealismCatalog.ts';
+import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
 import { ChapterEtching } from '../../publication/ChapterEtching.tsx';
 import { RichText } from '../RichText.tsx';
 import { Proof } from '../proof/Proof.tsx';
+import { ApparatusScene } from '../proof/ApparatusScene.tsx';
 import { Trace } from './Trace.tsx';
-import { direction, fmt, notebook, predictions, readEntry, writeEntry, type Entry } from './record.ts';
+import { direction, fmt, predictions, readEntry, writeEntry, type Entry } from './record.ts';
 
-export const phases = ['提出问题', '建立直觉', '动手探索', '数学推导', '实验验证', '反思边界'];
-function exportNotes() {
-  const url = URL.createObjectURL(new Blob([notebook()], { type: 'text/markdown;charset=utf-8' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = '天线与电波传播-探究笔记.md';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+export const phases = ['提出问题', '建立直觉', '动手探索', '数学推导', '实验验证'];
+
+function findFollowingLab(panelEl: HTMLElement | null): HTMLElement | null {
+  if (!panelEl) return null;
+  const host = panelEl.closest<HTMLElement>('[data-inquiry]') ?? panelEl;
+  const section = host.closest<HTMLElement>('section, article.section-anchor, [id^="s"]');
+  if (!section) return null;
+
+  const isLabCandidate = (el: HTMLElement): boolean => {
+    if (el === panelEl || el === host) return false;
+    if (el.matches('.inquiry, [data-inquiry], .reinforce-drawer, .deriv-card, .mc-card, .micro-check')) {
+      return false;
+    }
+    if (
+      el.matches(
+        '.sb, .sbx, .sandbox, .sandbox-card, .ch05-sandbox, .workshop-shell, .t2-shell, .lab-card, [id^="sb-"], [id^="sbx-"], [id^="sandbox-"], [id^="vna-lab"]'
+      )
+    ) {
+      return true;
+    }
+    if (el.querySelector('[data-hardware-specimen="sandbox"]')) return true;
+    const interactive = el.querySelector<HTMLElement>('canvas, input[type="range"], [role="slider"]');
+    if (
+      interactive &&
+      !interactive.closest('.inquiry, [data-inquiry], .reinforce-drawer, .deriv-card, .mc-card')
+    ) {
+      return true;
+    }
+    return false;
+  };
+
+  let cursor: HTMLElement | null = host;
+  while (cursor && cursor !== section) {
+    let sib = cursor.nextElementSibling as HTMLElement | null;
+    while (sib) {
+      if (sib.matches('.inquiry, [data-inquiry], h2, .sec-head')) return null;
+      if (isLabCandidate(sib)) return sib;
+      if (sib.querySelector('.inquiry, [data-inquiry]')) return null;
+      sib = sib.nextElementSibling as HTMLElement | null;
+    }
+    cursor = cursor.parentElement;
+  }
+  return null;
 }
+
 export const InquiryLesson = memo(function InquiryLesson({
   id,
   children,
@@ -28,13 +67,27 @@ export const InquiryLesson = memo(function InquiryLesson({
 }) {
   const q = inquiries.get(id)!;
   const ch = BOOK_CHAPTERS[Number(id.split('.')[0]) - 1];
-  const title = ch.sections.find((s) => s.num === id)!.title;
+  const title = ch.sections.find((s) => s.num === id)?.title ?? q.question;
+  const specimen = getLessonHardware(id);
   const [step, setStep] = useState(0);
   const [record, store] = useState(() => readEntry(id));
   const [saved, confirm] = useState(true);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
+  const [hasFollowingLab, setHasFollowingLab] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  const labRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const lab = findFollowingLab(panel.current);
+    labRef.current = lab;
+    setHasFollowingLab(Boolean(lab));
+  }, [id]);
+
+  const activePhases = hasFollowingLab ? phases.slice(0, 4) : phases;
+  const lastStepIndex = activePhases.length - 1;
+  const safeStep = Math.min(step, lastStepIndex);
+
   const x = record.position ?? q.reference;
   const [inputName, inputUnit = ''] = q.input.split(' / ');
   const [outputName, outputUnit = ''] = q.output.split(' / ');
@@ -52,11 +105,20 @@ export const InquiryLesson = memo(function InquiryLesson({
     setError('');
   };
   function go(n: number) {
-    if (n === 2 && children && record.position === undefined) update({ position: q.trial });
-    setStep(n);
-    const root = panel.current!;
-    const top = root.getBoundingClientRect().top;
-    if (top < 54 || top > 155) root.scrollIntoView({ block: 'start', behavior: 'instant' });
+    const clamped = Math.max(0, Math.min(n, lastStepIndex));
+    if (clamped === 2 && children && record.position === undefined) update({ position: q.trial });
+    setStep(clamped);
+    const root = panel.current;
+    if (root) {
+      const top = root.getBoundingClientRect().top;
+      if (top < 54 || top > 155) root.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }
+  function jumpToFollowingLab() {
+    const target = labRef.current ?? findFollowingLab(panel.current);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
   const pair = (
     <div className="iq-pair">
@@ -71,7 +133,7 @@ export const InquiryLesson = memo(function InquiryLesson({
     </div>
   );
   const plate = byLesson.get(id);
-  const special = (children || plate) && step === 2;
+  const special = (children || plate) && safeStep === 2;
   return (
     <div className="wide inquiry" data-lesson={id} data-no-math="true" ref={panel}>
       <header className="iq-head">
@@ -83,14 +145,14 @@ export const InquiryLesson = memo(function InquiryLesson({
           </div>
           <h2>{q.question}</h2>
         </div>
-        {step !== 0 && <ChapterEtching id={ch.id} />}
+        {safeStep !== 0 && <ChapterEtching id={ch.id} />}
       </header>
       <nav className="iq-steps" aria-label={id + ' 学习过程'}>
-        {phases.map((name, i) => (
+        {activePhases.map((name, i) => (
           <button
             type="button"
             key={name}
-            aria-current={step === i ? 'step' : undefined}
+            aria-current={safeStep === i ? 'step' : undefined}
             onClick={() => go(i)}
           >
             <span>0{i + 1}</span>
@@ -103,6 +165,9 @@ export const InquiryLesson = memo(function InquiryLesson({
           </button>
         ))}
       </nav>
+      {safeStep === 0 && (
+        <HardwareSpecimenStrip specimen={specimen} variant="inquiry" />
+      )}
       {special && children?.(x, setX)}
       {special && plate && (
         <FieldPlate
@@ -116,7 +181,7 @@ export const InquiryLesson = memo(function InquiryLesson({
           }}
         />
       )}
-      {step === 3 && (
+      {safeStep === 3 && (
         <>
           <Proof q={q} x={x} setX={setX} />
           <div className="iq-turn">
@@ -124,19 +189,36 @@ export const InquiryLesson = memo(function InquiryLesson({
               <ArrowLeft size={15} />
               动手探索
             </button>
-            <button type="button" onClick={() => go(4)}>
-              实验验证
-              <ArrowRight size={15} />
-            </button>
+            {hasFollowingLab ? (
+              <button
+                type="button"
+                className="iq-jump-lab"
+                onClick={jumpToFollowingLab}
+              >
+                进入下方实景实验台
+                <ArrowDown size={15} />
+              </button>
+            ) : (
+              <button type="button" onClick={() => go(4)}>
+                实验验证
+                <ArrowRight size={15} />
+              </button>
+            )}
           </div>
         </>
       )}
-      {!special && step !== 3 && (
+      {!special && safeStep !== 3 && (
         <div className="iq-panel">
-          {step === 0 ? (
+          {safeStep === 0 ? (
             <div className="iq-front">
-              <div className="iq-mark">
-                <ChapterEtching id={ch.id} />
+              <div className="iq-front-scene">
+                <ApparatusScene
+                  lessonId={q.id}
+                  x={q.reference}
+                  normX={(q.reference - q.min) / (q.max - q.min || 1)}
+                  result={q.evaluate(q.reference)}
+                  compact
+                />
               </div>
               <div className="iq-known">
                 <span />
@@ -151,10 +233,10 @@ export const InquiryLesson = memo(function InquiryLesson({
               </div>
             </div>
           ) : (
-            <Trace q={q} x={x} setX={setX} measurement={m} />
+            <Trace q={q} x={x} setX={setX} measurement={m} step={safeStep} />
           )}
           <div className="iq-copy">
-            {step === 0 && (
+            {safeStep === 0 && (
               <>
                 <h3>先做一个预测</h3>
                 <details>
@@ -184,7 +266,7 @@ export const InquiryLesson = memo(function InquiryLesson({
                 </div>
               </>
             )}
-            {step === 1 && (
+            {safeStep === 1 && (
               <>
                 <h3>
                   {prediction === undefined
@@ -201,7 +283,7 @@ export const InquiryLesson = memo(function InquiryLesson({
                 </p>
               </>
             )}
-            {step === 2 && (
+            {safeStep === 2 && (
               <>
                 <h3>只改变一个条件</h3>
                 <p>{q.intuition}</p>
@@ -209,7 +291,7 @@ export const InquiryLesson = memo(function InquiryLesson({
                 {pair}
               </>
             )}
-            {step === 4 && (
+            {safeStep === 4 && (
               <>
                 <h3>用另一份读数核对</h3>
                 <p>
@@ -260,36 +342,17 @@ export const InquiryLesson = memo(function InquiryLesson({
                 </div>
               </>
             )}
-            {step === 5 && (
-              <>
-                <h3>哪些结论还不能下？</h3>
-                <p>{q.reflection}</p>
-                <textarea
-                  value={record.note ?? ''}
-                  aria-label={id + ' 反思笔记'}
-                  placeholder="写下证据、适用条件，或能区分两种解释的新实验。"
-                  onChange={(e) => update({ note: e.target.value })}
-                />
-                <div className="iq-row">
-                  <button type="button" className="iq-export" onClick={exportNotes}>
-                    <Download size={15} />
-                    导出全书笔记
-                  </button>
-                  <small>{saved && record.note ? '已在本机保存' : ''}</small>
-                </div>
-              </>
-            )}
-            {!saved && <small>本机存储不可用，请在离开前导出笔记。</small>}
+            {!saved && <small>本机存储不可用，当前记录仅保存在本次会话中。</small>}
             <div className="iq-turn">
-              {step > 0 && (
-                <button type="button" onClick={() => go(step - 1)}>
+              {safeStep > 0 && (
+                <button type="button" onClick={() => go(safeStep - 1)}>
                   <ArrowLeft size={15} />
                   上一步
                 </button>
               )}
-              {step < 5 ? (
-                <button type="button" onClick={() => go(step + 1)}>
-                  {step === 0 ? '直接看模型' : step === 1 && plate ? '进入动态图解' : phases[step + 1]}
+              {safeStep < lastStepIndex ? (
+                <button type="button" onClick={() => go(safeStep + 1)}>
+                  {safeStep === 0 ? '直接看模型' : safeStep === 1 && plate ? '进入动态图解' : activePhases[safeStep + 1]}
                   <ArrowRight size={15} />
                 </button>
               ) : (
@@ -308,8 +371,8 @@ export const InquiryLesson = memo(function InquiryLesson({
             <ArrowLeft size={15} />
             上一步
           </button>
-          <button type="button" onClick={() => go(step + 1)}>
-            {phases[step + 1]}
+          <button type="button" onClick={() => go(safeStep + 1)}>
+            {activePhases[safeStep + 1]}
             <ArrowRight size={15} />
           </button>
         </div>
@@ -317,3 +380,4 @@ export const InquiryLesson = memo(function InquiryLesson({
     </div>
   );
 });
+

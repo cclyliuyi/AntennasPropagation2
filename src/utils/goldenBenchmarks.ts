@@ -510,7 +510,7 @@ export function runLiveGoldenBenchmarks(forceRecompute = false): GoldenBenchmark
     makeEntry({
       id: 'CH08-G02',
       chapter: 8,
-      section: '8.5',
+      section: '8.4',
       name: '28 GHz 口径 D = 20 cm 阵列夫琅禾费远场距离 R_ff',
       inputsSummary: 'D = 0.20 m, f = 28 GHz (λ = 10.71 mm)',
       formulaTex: 'R_{\\mathrm{ff}} = \\frac{2D^2}{\\lambda}',

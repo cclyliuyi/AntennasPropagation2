@@ -618,9 +618,9 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
           />
         </section>
 
-        {/* ================= §8.4b AI-Era Physics-Guided Inversion ================= */}
-        <section className="sec" id="s8-4b">
-          <InquiryLesson id="8.4b" />
+        {/* ================= §8.5 AI-Era Physics-Guided Inversion ================= */}
+        <section className="sec" id="s8-5">
+          <InquiryLesson id="8.5" />
 
           <p>
             随着人工智能与神经网络代理模型（Surrogate Model）广泛进入天线优化与暗室快速测试，一个直击本质的问题摆在每位电子信息工程师面前：
@@ -638,9 +638,9 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
           <PhysicsGuidedInversionSandbox onResultChange={setInvLive} />
         </section>
 
-        {/* ================= §8.5 VNA Calibration, Gain Measurement & Uncertainty ================= */}
-        <section className="sec" id="s8-5">
-          <InquiryLesson id="8.5" />
+        {/* ================= §8.6 VNA Calibration, Gain Measurement & Uncertainty ================= */}
+        <section className="sec" id="s8-6">
+          <InquiryLesson id="8.6" />
 
           <p>
             把天线拧到矢量网络分析仪（VNA）上之前，有一件新手最常忘、却能让整个下午的测试全部报废的动作——<strong>校准</strong>。
@@ -665,23 +665,23 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
           />
 
           <div id="vna-lab" className="wide section-anchor">
-            <InquiryLesson id="8.6" />
+            <InquiryLesson id="8.7" />
             <S7VnaCalBench />
           </div>
 
           <MisconceptionCard item={CH08_MISCONCEPTIONS[8]} onTryPreset={handleSyncSandbox} />
 
           <MicroCheckGroup
-            section="8.5"
-            checks={checksBySec('8.5')}
+            section="8.6"
+            checks={checksBySec('8.6')}
             completedIds={completedMap}
             onComplete={handleCheckComplete}
           />
         </section>
 
-        {/* ================= 8.W Open Engineering Workshop ================= */}
+        {/* ================= §8.8 Open Engineering Workshop ================= */}
         <section className="sec" id="s8-w">
-          <InquiryLesson id="8.7" />
+          <InquiryLesson id="8.8" />
 
           <p>
             选一个真实的工程案例（手机 2×2 MIMO、28 GHz 封装 AiP、或 1.2 米 Ku 抛物面），填满六张工程决策节点卡，

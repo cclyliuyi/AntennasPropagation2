@@ -1,5 +1,5 @@
 import { memo, useState, type ReactNode } from 'react';
-import { CheckCircle2, AlertTriangle, Sparkles, ArrowRight, RotateCcw, Eye } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ArrowRight, RotateCcw, Eye } from 'lucide-react';
 import { MisconceptionItem, MicroCheckSpec, WhatIfItem } from '../data/ch01Data.ts';
 import { dipolePattern, solveYagi } from '../kernel/wire/index.ts';
 import { MathProse } from './RichText.tsx';
@@ -55,59 +55,83 @@ export const GateCard = memo(function GateCard({
   passMessage,
   extraAction,
 }: GateCardProps) {
+  const [open, setOpen] = useState(false);
+
   return (
     <MathProse>
-    <div className={`card gate${passed ? ' pass' : ''}`} id={`gate-${id}`}>
-      <div className="card-h">
-        <span className="tag">{id}</span>
-        <span>迁移练习 · {title}</span>
-        <span style={{ flex: 1 }} />
-        {passed ? (
-          <span className="c-ok" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 500 }}>
-            <CheckCircle2 size={14} /> 已达标
-          </span>
-        ) : (
-          <span>在上方仿真实验中完成操作</span>
-        )}
-      </div>
-      <div className="card-b">
-        <p className="q" style={{ margin: '0 0 10px', fontFamily: 'var(--f-body)', fontSize: 16 }}>
-          {task}
-        </p>
-        <div className="row" style={{ marginBottom: 8 }}>
-          {statusChips.map((chip) => (
-            <span
-              key={chip.label}
-              className={`tag-badge num${chip.ok ? ' ok' : chip.warn ? ' warn' : ''}`}
-            >
-              {chip.label}
-            </span>
-          ))}
-        </div>
-        {!passed && hintText && (
-          <div style={{ fontSize: 13, color: 'var(--c-ink2)', background: 'var(--c-sunk)', padding: '8px 12px', borderRadius: 6 }}>
-            提示：{hintText}
-          </div>
-        )}
-        {passed && (
-          <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--c-rule)' }}>
-            <p style={{ margin: 0, fontFamily: 'var(--f-body)', fontSize: 16, lineHeight: '28px', color: 'var(--c-ink)' }}>
-              {passMessage}
-            </p>
-            {extraAction && (
-              <button
-                type="button"
-                className="ibtn sm"
-                style={{ marginTop: 10 }}
-                onClick={extraAction.onClick}
+    <div
+      className={`reinforce-drawer${open ? ' is-open' : ''}${passed ? ' pass' : ''}`}
+      id={`gate-${id}`}
+      data-reinforce="gate"
+    >
+      <button
+        type="button"
+        className="reinforce-trigger"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="reinforce-trigger-left">
+          <span className="reinforce-kicker">实验挑战 · {id}</span>
+          <span className="reinforce-title">{title}</span>
+        </span>
+        <span className={`reinforce-meta${passed ? ' is-done' : ''}`}>
+          {passed ? (
+            <>
+              <CheckCircle2 size={13} /> 已达标
+            </>
+          ) : (
+            open ? '收起任务' : '展开任务'
+          )}
+          <ChevronDown
+            size={14}
+            style={{
+              transform: open ? 'rotate(180deg)' : 'none',
+              transition: 'transform 0.16s ease',
+            }}
+          />
+        </span>
+      </button>
+
+      {open && (
+        <div className="reinforce-body">
+          <p className="q" style={{ margin: '0 0 10px', fontFamily: 'var(--f-body)', fontSize: 15.5, color: 'var(--c-ink)' }}>
+            {task}
+          </p>
+          <div className="row" style={{ marginBottom: 8 }}>
+            {statusChips.map((chip) => (
+              <span
+                key={chip.label}
+                className={`tag-badge num${chip.ok ? ' ok' : chip.warn ? ' warn' : ''}`}
               >
-                <Sparkles size={13} />
-                {extraAction.label}
-              </button>
-            )}
+                {chip.label}
+              </span>
+            ))}
           </div>
-        )}
-      </div>
+          {!passed && hintText && (
+            <div style={{ fontSize: 13, color: 'var(--c-ink2)', background: 'var(--c-sunk)', padding: '8px 12px', borderRadius: 6 }}>
+              提示：{hintText}
+            </div>
+          )}
+          {passed && (
+            <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid var(--c-rule)' }}>
+              <p style={{ margin: 0, fontFamily: 'var(--f-body)', fontSize: 15.5, lineHeight: '28px', color: 'var(--c-ink)' }}>
+                {passMessage}
+              </p>
+              {extraAction && (
+                <button
+                  type="button"
+                  className="ibtn sm"
+                  style={{ marginTop: 10 }}
+                  onClick={extraAction.onClick}
+                >
+                  <ArrowRight size={13} />
+                  {extraAction.label}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
     </MathProse>
   );
@@ -119,36 +143,58 @@ interface MisconceptionCardProps {
 }
 
 export const MisconceptionCard = memo(function MisconceptionCard({ item, onTryPreset }: MisconceptionCardProps) {
+  const [open, setOpen] = useState(false);
+
   return (
     <MathProse>
-    <div className="card miscon" id={`miscon-${item.id}`}>
-      <div className="card-h">
-        <span className="tag">{item.id}</span>
-        <AlertTriangle size={13} style={{ color: 'var(--c-warn)' }} />
-        <span>你可能以为……</span>
-      </div>
-      <div className="card-b">
-        <p className="myth" style={{ fontFamily: 'var(--f-body)', fontSize: 16, margin: '0 0 8px', fontWeight: 600 }}>
-          {item.myth}
-        </p>
-        <PresenterAnswerShield label="揭晓物理真相">
-          <p className="truth" style={{ margin: '0 0 8px', color: 'var(--c-ink2)', fontSize: 14, lineHeight: '24px' }}>
-            <strong style={{ color: 'var(--c-ink)' }}>物理真相：</strong>
-            {item.truth}
+    <div
+      className={`reinforce-drawer${open ? ' is-open' : ''}`}
+      id={`miscon-${item.id}`}
+      data-reinforce="misconception"
+    >
+      <button
+        type="button"
+        className="reinforce-trigger"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="reinforce-trigger-left">
+          <span className="reinforce-kicker">易错辨析 · {item.id}</span>
+          <span className="reinforce-title">{item.myth}</span>
+        </span>
+        <span className="reinforce-meta">
+          {open ? '收起辨析' : '查看真相'}
+          <ChevronDown
+            size={14}
+            style={{
+              transform: open ? 'rotate(180deg)' : 'none',
+              transition: 'transform 0.16s ease',
+            }}
+          />
+        </span>
+      </button>
+
+      {open && (
+        <div className="reinforce-body">
+          <PresenterAnswerShield label="揭晓物理真相">
+            <p className="truth" style={{ margin: '0 0 8px', color: 'var(--c-ink)', fontSize: 14, lineHeight: '25px' }}>
+              <strong style={{ color: 'var(--c-pine)' }}>物理真相：</strong>
+              {item.truth}
+            </p>
+          </PresenterAnswerShield>
+          <p style={{ margin: '0 0 12px', color: 'var(--c-ink2)', fontSize: 13, lineHeight: '21px' }}>
+            反证思考：{item.question}
           </p>
-        </PresenterAnswerShield>
-        <p style={{ margin: '0 0 12px', color: 'var(--c-ink3)', fontSize: 13, lineHeight: '20px' }}>
-          反证思考：{item.question}
-        </p>
-        <button
-          type="button"
-          className="ibtn sm"
-          onClick={() => onTryPreset(item.targetSandbox, item.preset)}
-        >
-          <ArrowRight size={13} />
-          {item.actionLabel}
-        </button>
-      </div>
+          <button
+            type="button"
+            className="ibtn sm"
+            onClick={() => onTryPreset(item.targetSandbox, item.preset)}
+          >
+            <ArrowRight size={13} />
+            {item.actionLabel}
+          </button>
+        </div>
+      )}
     </div>
     </MathProse>
   );
@@ -160,60 +206,81 @@ interface WhatIfStripProps {
 }
 
 export const WhatIfStrip = memo(function WhatIfStrip({ items, onApply }: WhatIfStripProps) {
+  const [open, setOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const active = items.find((w) => w.id === activeId);
 
   return (
     <MathProse>
-    <div className="card" style={{ margin: '20px 0' }}>
-      <div className="card-h">
-        <span className="tag">WHAT-IF</span>
-        <span>极限情形探究 · 选择问题查看极端参数下的物理现象</span>
-      </div>
-      <div className="card-b">
-        <div className="row" style={{ gap: 8 }}>
-          {items.map((w) => (
-            <button
-              key={w.id}
-              type="button"
-              className={`ibtn sm${activeId === w.id ? ' pri' : ''}`}
-              onClick={() => {
-                setActiveId(w.id);
-                onApply(w.targetSandbox, w.preset);
+    <div className={`reinforce-drawer${open ? ' is-open' : ''}`} data-reinforce="whatif">
+      <button
+        type="button"
+        className="reinforce-trigger"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="reinforce-trigger-left">
+          <span className="reinforce-kicker">极限情形 · WHAT-IF</span>
+          <span className="reinforce-title">点击极端参数预设，观察边界物理现象</span>
+        </span>
+        <span className="reinforce-meta">
+          {items.length} 组情形 · {open ? '收起' : '展开'}
+          <ChevronDown
+            size={14}
+            style={{
+              transform: open ? 'rotate(180deg)' : 'none',
+              transition: 'transform 0.16s ease',
+            }}
+          />
+        </span>
+      </button>
+
+      {open && (
+        <div className="reinforce-body">
+          <div className="row" style={{ gap: 8 }}>
+            {items.map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                className={`ibtn sm${activeId === w.id ? ' pri' : ''}`}
+                onClick={() => {
+                  setActiveId(w.id);
+                  onApply(w.targetSandbox, w.preset);
+                }}
+              >
+                {w.question}
+              </button>
+            ))}
+          </div>
+          {active && (
+            <div
+              style={{
+                marginTop: 12,
+                padding: 12,
+                background: 'var(--c-sunk)',
+                borderRadius: 6,
+                fontSize: 13,
+                lineHeight: '22px',
+                display: 'grid',
+                gap: 6,
               }}
             >
-              {w.question}
-            </button>
-          ))}
+              <div>
+                <strong style={{ color: 'var(--c-pine)' }}>现象（已同步至 {active.targetSandbox}）：</strong>
+                {active.phenomenon}
+              </div>
+              <div>
+                <strong style={{ color: 'var(--c-pine)' }}>原因：</strong>
+                {active.why}
+              </div>
+              <div>
+                <strong style={{ color: 'var(--c-copper)' }}>工程代价：</strong>
+                {active.tradeoff}
+              </div>
+            </div>
+          )}
         </div>
-        {active && (
-          <div
-            style={{
-              marginTop: 12,
-              padding: 12,
-              background: 'var(--c-sunk)',
-              borderRadius: 6,
-              fontSize: 13,
-              lineHeight: '22px',
-              display: 'grid',
-              gap: 6,
-            }}
-          >
-            <div>
-              <strong style={{ color: 'var(--c-ink)' }}>现象（已同步至 {active.targetSandbox}）：</strong>
-              {active.phenomenon}
-            </div>
-            <div>
-              <strong style={{ color: 'var(--c-ink)' }}>原因：</strong>
-              {active.why}
-            </div>
-            <div>
-              <strong style={{ color: 'var(--c-geom)' }}>工程代价：</strong>
-              {active.tradeoff}
-            </div>
-          </div>
-        )}
-      </div>
+      )}
     </div>
     </MathProse>
   );
@@ -227,25 +294,51 @@ interface MicroCheckGroupProps {
 }
 
 export const MicroCheckGroup = memo(function MicroCheckGroup({ section, checks, completedIds, onComplete }: MicroCheckGroupProps) {
+  const [open, setOpen] = useState(false);
   if (checks.length === 0) return null;
   const passedCount = checks.filter((c) => completedIds[c.id]).length;
+  const allPassed = passedCount === checks.length;
 
   return (
-    <div className="card" id={`mc-${section}`}>
-      <div className="card-h">
-        <span className="tag">随堂自测 {section}</span>
-        <span>快速自测（{passedCount} / {checks.length}）</span>
-      </div>
-      <div className="card-b" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {checks.map((mc) => (
-          <SingleMicroCheck
-            key={mc.id}
-            spec={mc}
-            passed={!!completedIds[mc.id]}
-            onResult={(ok) => onComplete(mc.id, ok)}
+    <div
+      className={`reinforce-drawer${open ? ' is-open' : ''}`}
+      id={`mc-${section}`}
+      data-reinforce="microcheck"
+    >
+      <button
+        type="button"
+        className="reinforce-trigger"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className="reinforce-trigger-left">
+          <span className="reinforce-kicker">随堂强化自测 · §{section}</span>
+          <span className="reinforce-title">检验本节核心概念（按需作答）</span>
+        </span>
+        <span className={`reinforce-meta${allPassed ? ' is-done' : ''}`}>
+          {passedCount} / {checks.length} 已完成 · {open ? '收起自测' : '开始自测'}
+          <ChevronDown
+            size={14}
+            style={{
+              transform: open ? 'rotate(180deg)' : 'none',
+              transition: 'transform 0.16s ease',
+            }}
           />
-        ))}
-      </div>
+        </span>
+      </button>
+
+      {open && (
+        <div className="reinforce-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {checks.map((mc) => (
+            <SingleMicroCheck
+              key={mc.id}
+              spec={mc}
+              passed={!!completedIds[mc.id]}
+              onResult={(ok) => onComplete(mc.id, ok)}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 });
