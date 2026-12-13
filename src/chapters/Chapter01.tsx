@@ -59,6 +59,7 @@ import { MathProse } from '../components/RichText.tsx';
 import { EngineeringCaseCard } from '../components/EngineeringCaseCard.tsx';
 import { ENGINEERING_CASES } from '../data/engineeringCasesData.ts';
 import { AntennaShowcasePlate } from '../components/AntennaShowcasePlate.tsx';
+import { getChapterMeta } from '../data/bookCatalog.ts';
 
 const S1SpectrumRuler = memo(RawS1SpectrumRuler);
 const S2VDipole = memo(RawS2VDipole);
@@ -115,6 +116,7 @@ interface Chapter01Props {
 }
 
 export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Props) {
+  const ch1Meta = getChapterMeta(1);
 
   // Active & visited sections for topbar and left rail
   const [activeSec, setActiveSec] = useState<string>('1.0');
@@ -561,12 +563,12 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
             <span className="ln" data-l="scale">
               电尺寸 · 辐射机理 · 能量传输
             </span>
-            <span>约 45 分钟 · 零前置积分</span>
+            <span>约 {ch1Meta.readMinutes} 分钟 · 零前置积分</span>
           </div>
           <h2>从充电线到手机天线：三个问题开启全书</h2>
           <p className="ask">
             <b>本章目标</b>
-            借助直观物理图像、尺度标尺与六个交互仿真实验，系统建立电磁波的电尺寸概念，理解电磁波离开导线的辐射机理以及无线链路中的能量传输过程。
+            借助直观物理图像、尺度标尺与 {ch1Meta.sandboxCount} 个交互仿真实验，系统建立电磁波的电尺寸概念，理解电磁波离开导线的辐射机理以及无线链路中的能量传输过程。
           </p>
 
           <p className="lead hasnote">

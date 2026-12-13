@@ -1,6 +1,7 @@
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { PolarScanLab } from "../components/ch03/PolarScanLab.tsx";
+import { Ch03ParameterOverviewTable } from '../components/ch03/Ch03ParameterOverviewTable.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -69,6 +70,7 @@ import { Ch03Workshop } from '../components/ch03/Ch03Workshop.tsx';
 import { Ch03Challenges } from '../components/ch03/Ch03Challenges.tsx';
 import { Ch03KnowledgeGraph, type AllActiveChapterId } from '../components/ch03/Ch03KnowledgeGraph.tsx';
 import { MathProse } from '../components/RichText.tsx';
+import { useChapterProgress } from '../utils/chapterProgress.ts';
 
 interface Chapter03Props {
   theme: 'light' | 'dark';
@@ -111,7 +113,7 @@ function DatasheetBanner({ rowIndex }: { rowIndex: number }) {
 
 export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Props) {
   const [activeSec, setActiveSec] = useState('s3-0');
-  const [mcDone, setMcDone] = useState<Record<string, boolean>>({});
+  const { mcDoneMap: mcDone, hasGate, markCheckPassed, markGatePassed } = useChapterProgress(3);
 
   // Drawers (dB Unit Table shortcut 'D', Live 14/14 Golden Benchmark drawer)
   const [dbSheetOpen, setDbSheetOpen] = useState(false);
@@ -135,16 +137,19 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
   // Three Hard Learning Gates (G1, G2, G3) — Spec §11.1
   // ========================================================
   // G1 ("把账对平"): Pin=30 dBm, D=8 dBi, VSWR=2 (|Γ|≈1/3), EIRP ≥ 36 dBm ⇒ e_cd ≥ 71.0%
-  const [g1Passed, setG1Passed] = useState(false);
+  const g1Passed = hasGate('G1');
+  const setG1Passed = useCallback((v: boolean) => { if (v) markGatePassed('G1'); }, [markGatePassed]);
   const [s3Live, setS3Live] = useState<EfficiencyChainResult | null>(null);
 
   // G2 ("调出一个圆"): Step 1 observe δ=-90° at E2/E1=0.8 gives AR≈1.94 dB (not circle); Step 2 tune AR ≤ 1.0 dB RHCP
   const [g2Step1Seen, setG2Step1Seen] = useState(false);
-  const [g2Passed, setG2Passed] = useState(false);
+  const g2Passed = hasGate('G2');
+  const setG2Passed = useCallback((v: boolean) => { if (v) markGatePassed('G2'); }, [markGatePassed]);
   const [s4Live, setS4Live] = useState<PolarizationEllipseResult | null>(null);
 
   // G3 ("让链路闭合"): Bluetooth 2.44 GHz, Pt=0 dBm, Gt=0 dBi, Gr=0 dBi, sens=-95 dBm ⇒ d ∈ [520, 580] m
-  const [g3Passed, setG3Passed] = useState(false);
+  const g3Passed = hasGate('G3');
+  const setG3Passed = useCallback((v: boolean) => { if (v) markGatePassed('G3'); }, [markGatePassed]);
   const [s7Live, setS7Live] = useState<{ input: LinkBudgetInput; result: LinkBudgetResult } | null>(null);
 
   const handleS3Change = useCallback((res: EfficiencyChainResult) => {
@@ -241,9 +246,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
     }
   }, []);
 
-  const handleMcComplete = useCallback((id: string, ok: boolean) => {
-    if (ok) setMcDone((prev) => ({ ...prev, [id]: true }));
-  }, []);
+  const handleMcComplete = markCheckPassed;
 
   // Live 14/14 Golden Benchmark Self-Check (G-01..G-14 from Spec §9.3)
   const benchmarks = useMemo(() => {
@@ -302,7 +305,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
       <header className="topbar">
         <div className="brand">
           <span>天线与电波传播</span>
-          <small>第 3 章 · 天线的度量衡</small>
+          <small>第 3 章 · 天线的电参数</small>
         </div>
 
         <ChapterNavControl currentChapter={3} />
@@ -486,6 +489,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
           <section id="s3-0" className="ch02-sec">
             <ChapterOpening chapter={3} />
             <ChapterHeroStage stageId="ch03" />
+            <Ch03ParameterOverviewTable onJumpSection={jumpTo} />
           </section>
 
           {/* ==================== 3.1 Pattern ==================== */}
@@ -968,7 +972,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
           {/* ==================== 3.R Recap & Knowledge Graph ==================== */}
           <section id="s3-r" className="ch02-sec">
             <div className="sec-kicker">
-              <span className="num">3.R</span>
+              <span className="num">3.8</span>
               <span>全章收口</span>
               <span>约 3 分钟</span>
             </div>

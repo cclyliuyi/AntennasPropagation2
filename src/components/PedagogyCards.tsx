@@ -368,6 +368,8 @@ function SingleMicroCheck({
   onResult: (ok: boolean) => void;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
+  const [mcqAttempts, setMcqAttempts] = useState(0);
+  const [wrongPicks, setWrongPicks] = useState<string[]>([]);
   const [numVal, setNumVal] = useState('');
   const [numRes, setNumRes] = useState<boolean | null>(null);
   const [sortMap, setSortMap] = useState<Record<string, 'lumped' | 'distributed'>>({});
@@ -405,6 +407,7 @@ function SingleMicroCheck({
   const renderCheck = () => {
   if (spec.kind === 'mcq') {
     const isCorrect = picked === spec.answer;
+    const revealed = isCorrect || mcqAttempts >= 2;
     return (
       <div className="ck">
         <p className="q">
@@ -417,21 +420,35 @@ function SingleMicroCheck({
             const letter = opt.trim().charAt(0);
             const isMine = picked === letter;
             const isRight = letter === spec.answer;
-            const cls = picked
+            const wasWrong = wrongPicks.includes(letter);
+            const cls = revealed
               ? isRight
                 ? 'right' + (isMine ? ' mine' : '')
-                : isMine
+                : isMine || wasWrong
                   ? 'wrong mine'
                   : ''
-              : '';
+              : wasWrong
+                ? 'wrong mine'
+                : '';
             return (
               <button
                 key={opt}
                 type="button"
                 className={cls}
+                disabled={revealed}
                 onClick={() => {
+                  if (revealed) return;
+                  const nextAttempts = mcqAttempts + 1;
                   setPicked(letter);
-                  onResult(letter === spec.answer);
+                  setMcqAttempts(nextAttempts);
+                  if (letter === spec.answer) {
+                    onResult(true);
+                  } else {
+                    setWrongPicks((prev) => (prev.includes(letter) ? prev : [...prev, letter]));
+                    if (nextAttempts >= 2) {
+                      onResult(false);
+                    }
+                  }
                 }}
               >
                 {opt}
@@ -439,7 +456,12 @@ function SingleMicroCheck({
             );
           })}
         </div>
-        {picked && (
+        {picked && !revealed && (
+          <p className="fb no">
+            再试一次（第 1 次尝试未命中）：{spec.feedback?.[picked] ?? '请回到物理图像再核对一次关键量级或方向关系，你有一次重新选择的机会。'}
+          </p>
+        )}
+        {picked && revealed && (
           <PresenterAnswerShield label="揭晓随堂自测解析">
             <p className={`fb ${isCorrect ? 'ok' : 'no'}`}>
               {spec.feedback?.[picked] ?? spec.explanation}

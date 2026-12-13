@@ -1403,9 +1403,9 @@ export const buildCh04Scene: HeroSceneBuilder = (scene, palette) => {
  *    Phase-Piston AESA Tile + Equiphase Wavefronts + Blown-Glass Grating Lobe
  * ========================================================================== */
 export const buildCh05Scene: HeroSceneBuilder = (scene, palette) => {
-  scene.add(createObservatoryFloor(-1.96, 5.8));
+  scene.add(createObservatoryFloor(-1.12, 5.8));
   const root = new THREE.Group();
-  root.position.y = -1.12;
+  root.position.y = -0.45;
   scene.add(root);
 
   // Precision Anodized AESA Backplane, Rear T/R Heatsink Fins, Corner Bolts & Substrate

@@ -378,8 +378,8 @@ html:not([data-presenter="on"]) :is(.sec,.ch02-sec,.sec-block) > p:not(.ask,.lea
 .polar-prelude label { margin-top: 12px; }
 .polar-prelude #polar-angle { width: 100%; accent-color: var(--c-pine); display: block; }
 .polar-prelude button { cursor: pointer; min-height: 34px; }
-.polar-stops button { padding: 0 8px; font-variant-numeric: tabular-nums; border-radius: 5px; }
-.polar-stops button[aria-pressed=true] { background: var(--c-pine); color: var(--c-edition); }
+.polar-stops button { padding: 0 8px; font-variant-numeric: tabular-nums; border-radius: 5px; border: 1px solid transparent; }
+.polar-stops button[aria-pressed=true] { background: color-mix(in srgb, var(--c-copper) 10%, var(--c-sheet)); color: var(--c-copper); border-color: var(--c-copper); font-weight: 600; }
 .polar-prelude > button { display: flex; align-items: center; gap: 9px; font-weight: 600; }
 .polar-prelude button:hover { text-decoration: underline; }
 .pub-preface-grid .pub-imprint-box { background: transparent; margin-top: 14px; font-size: 14px; padding: 12px 16px; }

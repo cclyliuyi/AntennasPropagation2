@@ -88,6 +88,8 @@ export interface ChapterRawCounts {
   completed: boolean;
   mcDoneCount: number;
   gatesDoneCount: number;
+  inquiriesDoneCount?: number;
+  inquiriesTotalCount?: number;
   masteredCards: number;
   totalCards: number;
   transferDone: boolean;
@@ -97,13 +99,15 @@ export function computeChapterMastery(
   chapter: ActiveChapter,
   counts: ChapterRawCounts,
 ): ChapterMasteryBreakdown {
-  const checksDone = Math.max(0, counts.mcDoneCount + counts.gatesDoneCount);
+  const inquiriesDone = Math.max(0, counts.inquiriesDoneCount ?? 0);
+  const checksDone = Math.max(0, counts.mcDoneCount + counts.gatesDoneCount + inquiriesDone);
   let v = 0;
   if (counts.completed) v = 1.0;
   else if (counts.visited && (checksDone > 0 || counts.masteredCards > 0 || counts.transferDone)) {
-    v = 0.5;
+    v = 0.4;
   } else if (counts.visited) {
-    v = 0.25;
+    // Passive scroll/visit alone contributes strictly < 10% overall (0.10 * 0.25 = 2.5%)
+    v = 0.08;
   }
 
   const totalCards = Math.max(0, counts.totalCards);
@@ -115,7 +119,8 @@ export function computeChapterMastery(
 
   const t = counts.transferDone ? 1.0 : 0;
 
-  const score = 0.25 * v + 0.30 * r + 0.25 * m + 0.20 * t;
+  // Emphasize real interactive engagement & assessment (m: 0.40, r: 0.30, t: 0.20, v: 0.10)
+  const score = 0.10 * v + 0.30 * r + 0.40 * m + 0.20 * t;
 
   return {
     chapter,
@@ -273,7 +278,7 @@ export function buildLiveDiagnostics(
   const rawCounts = {} as Record<ActiveChapter, ChapterRawCounts>;
 
   for (const ch of BOOK_CHAPTERS) {
-    const act = readChapterActivity(ch.id, readerState);
+    const act = readChapterActivity(ch.id, readerState, storage ?? undefined);
     const bundle = ALL_CHAPTER_REVIEW_BUNDLES[ch.id];
     const totalCards = bundle ? bundle.cards.length : 0;
     const masteredSet = loadMasteredIds(ch.id, storage);
@@ -289,6 +294,8 @@ export function buildLiveDiagnostics(
       completed: act.completed,
       mcDoneCount: act.mcDoneCount,
       gatesDoneCount: act.gatesDoneCount,
+      inquiriesDoneCount: act.inquiriesDoneCount,
+      inquiriesTotalCount: act.inquiriesTotalCount,
       masteredCards,
       totalCards,
       transferDone: transferSet.has(ch.id),

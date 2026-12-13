@@ -91,11 +91,11 @@ export function getHeroStageAnnotations(
       const scanRad = (param * Math.PI) / 180;
       const dLambda = mode === 0 ? 0.5 : mode === 1 ? 0.85 : 1.0;
       const hasGrating = dLambda * (1 + Math.abs(Math.sin(scanRad))) >= 1.0 - 1e-4;
-      const baseY = -1.04;
+      const baseY = -0.37;
       const beamX = 2.65 * Math.sin(scanRad);
       const beamY = baseY + 2.65 * Math.cos(scanRad);
       const list: Hero3DAnnotation[] = [
-        { id: 'array', label: '8×8 有源相控阵面', sub: '微带单元 + T/R 散热背板', pos: [-1.75, -1.12, 1.35], accent: 'copper' },
+        { id: 'array', label: '8×8 有源相控阵面', sub: '微带单元 + T/R 散热背板', pos: [-1.75, -0.45, 1.35], accent: 'copper' },
         { id: 'main', label: `电子扫描主瓣 (${param.toFixed(0)}°)`, sub: '含 E/H 主平面切线', pos: [beamX, beamY, 0.15], accent: 'pine' },
         { id: 'wave', label: '等相平面波前', sub: '递进移相 Δφ', pos: [1.35 * Math.sin(scanRad) + 0.45, baseY + 1.45 * Math.cos(scanRad), 0.55], accent: 'ink' },
       ];

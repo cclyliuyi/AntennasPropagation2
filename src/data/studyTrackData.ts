@@ -103,6 +103,7 @@ export const STUDY_TRACK_PLANS: Record<ActiveChapter, ChapterTrackPlan> = {
       '3.5': t('required', 'required', 'required'),
       '3.6': t('required', 'required', 'required'),
       '3.7': t('optional', 'recommended', 'recommended'),
+      '3.8': t('required', 'required', 'optional'),
     },
   },
   4: {
@@ -118,6 +119,7 @@ export const STUDY_TRACK_PLANS: Record<ActiveChapter, ChapterTrackPlan> = {
       '4.6': t('optional', 'recommended', 'recommended'),
       '4.7': t('optional', 'required', 'required'),
       '4.8': t('recommended', 'required', 'required'),
+      '4.9': t('required', 'required', 'optional'),
     },
   },
   5: {
@@ -153,6 +155,7 @@ export const STUDY_TRACK_PLANS: Record<ActiveChapter, ChapterTrackPlan> = {
       '6.5': t('required', 'required', 'required'),
       '6.6': t('optional', 'required', 'required'),
       '6.7': t('optional', 'recommended', 'required'),
+      '6.8': t('required', 'required', 'optional'),
     },
   },
   7: {
@@ -167,6 +170,7 @@ export const STUDY_TRACK_PLANS: Record<ActiveChapter, ChapterTrackPlan> = {
       '7.5': t('optional', 'required', 'required'),
       '7.6': t('optional', 'recommended', 'required'),
       '7.7': t('recommended', 'required', 'required'),
+      '7.8': t('required', 'required', 'optional'),
     },
   },
   8: {
@@ -182,6 +186,7 @@ export const STUDY_TRACK_PLANS: Record<ActiveChapter, ChapterTrackPlan> = {
       '8.6': t('required', 'required', 'required'),
       '8.7': t('required', 'required', 'required'),
       '8.8': t('recommended', 'required', 'required'),
+      '8.9': t('required', 'required', 'optional'),
     },
   },
   9: {
@@ -196,6 +201,7 @@ export const STUDY_TRACK_PLANS: Record<ActiveChapter, ChapterTrackPlan> = {
       '9.5': t('required', 'required', 'required'),
       '9.6': t('required', 'required', 'required'),
       '9.7': t('optional', 'recommended', 'recommended'),
+      '9.8': t('required', 'required', 'optional'),
     },
   },
   10: {
@@ -210,6 +216,7 @@ export const STUDY_TRACK_PLANS: Record<ActiveChapter, ChapterTrackPlan> = {
       '10.5': t('optional', 'recommended', 'recommended'),
       '10.6': t('required', 'required', 'required'),
       '10.7': t('recommended', 'required', 'required'),
+      '10.8': t('required', 'required', 'optional'),
     },
   },
   11: {
@@ -224,6 +231,7 @@ export const STUDY_TRACK_PLANS: Record<ActiveChapter, ChapterTrackPlan> = {
       '11.5': t('required', 'required', 'required'),
       '11.6': t('optional', 'recommended', 'recommended'),
       '11.7': t('recommended', 'required', 'required'),
+      '11.8': t('required', 'required', 'optional'),
     },
   },
   12: {

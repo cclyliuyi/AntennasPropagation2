@@ -62,6 +62,7 @@ import { Ch02CurlCheatSheet } from '../components/ch02/Ch02CurlCheatSheet.tsx';
 import { Ch02Workshop } from '../components/ch02/Ch02Workshop.tsx';
 import { Ch02KnowledgeGraph } from '../components/ch02/Ch02KnowledgeGraph.tsx';
 import { MathProse } from '../components/RichText.tsx';
+import { useChapterProgress } from '../utils/chapterProgress.ts';
 
 export type ActiveChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
@@ -74,10 +75,13 @@ interface Chapter02Props {
 
 export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Props) {
   const [activeSec, setActiveSec] = useState('s2-0');
-  const [g1Passed, setG1Passed] = useState(false);
-  const [g2Passed, setG2Passed] = useState(false);
-  const [g3Passed, setG3Passed] = useState(false);
-  const [mcDone, setMcDone] = useState<Record<string, boolean>>({});
+  const { mcDoneMap: mcDone, hasGate, markCheckPassed, markGatePassed } = useChapterProgress(2);
+  const g1Passed = hasGate('G1');
+  const g2Passed = hasGate('G2');
+  const g3Passed = hasGate('G3');
+  const setG1Passed = useCallback((v: boolean) => { if (v) markGatePassed('G1'); }, [markGatePassed]);
+  const setG2Passed = useCallback((v: boolean) => { if (v) markGatePassed('G2'); }, [markGatePassed]);
+  const setG3Passed = useCallback((v: boolean) => { if (v) markGatePassed('G3'); }, [markGatePassed]);
   const [prediction, setPrediction] = useState<string | null>(null);
 
   // Spherical curl cheat sheet & floating recipe card & live kernel benchmark drawer
@@ -160,9 +164,7 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
     }
   }, []);
 
-  const handleMcComplete = useCallback((id: string, ok: boolean) => {
-    if (ok) setMcDone((prev) => ({ ...prev, [id]: true }));
-  }, []);
+  const handleMcComplete = markCheckPassed;
 
   // Live [查看数值] evaluator for every core step of D2 (Iron Rule #1)
   const renderD2StepEval = useCallback(
@@ -849,7 +851,7 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
           {/* 2.R Chapter Review */}
           <section id="s2-r" className="ch02-sec">
             <div className="sec-kicker">
-              <span className="num">2.R</span>
+              <span className="num">2.7</span>
               <span>本章回顾 · 约 3 分钟</span>
             </div>
             <h2>本章回顾、一页纸速查与知识图谱</h2>

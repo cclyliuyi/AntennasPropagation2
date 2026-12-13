@@ -479,8 +479,8 @@ export const HERO_STAGE_SPECS: Record<HeroStageId, HeroStageSpec> = {
       { id: 'steer', label: '+28° 精准电扫', param: 28, mode: 0 },
       { id: 'grate', label: '+42° 栅瓣显现', param: 42, mode: 2 },
     ],
-    cameraPos: [3.6, 3.2, 6.6],
-    cameraTarget: [0, 0.8, 0],
+    cameraPos: [3.5, 2.55, 6.85],
+    cameraTarget: [0, 0.55, 0],
   },
   ch06: {
     id: 'ch06',

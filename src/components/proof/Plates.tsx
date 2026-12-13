@@ -3,10 +3,15 @@ import { cut, arc } from '../journey/physics.ts';
 import { rad, tau } from '../field/models.ts';
 import type { Inquiry } from '../../data/inquiries.ts';
 const { sin, cos, PI, sqrt, hypot, abs } = Math;
-const green = '#81e6d4',
-  gold = '#ffbe7e',
-  pale = '#d5eae4',
-  fine = '#a6d7d457';
+const green = 'var(--sc-teal, #0f6b67)',
+  gold = 'var(--sc-copper, #b84b18)',
+  pale = 'var(--sc-ink, #173a3b)',
+  fine = 'var(--sc-grid, rgba(19, 63, 64, 0.18))',
+  copperDeep = 'var(--sc-copper-deep, #8f3b13)',
+  copperLight = 'var(--sc-copper-light, #f4ba86)',
+  dotBg = 'var(--sc-dot-bg, #fffcf7)',
+  greenSoft = 'var(--sc-teal-soft, rgba(15, 107, 103, 0.12))',
+  goldSoft = 'var(--sc-copper-soft, rgba(184, 75, 24, 0.12))';
 type Point = [number, number];
 const point = (a: number, r: number, cx = 124, cy = 107): Point => [cx + r * sin(a), cy - r * cos(a)];
 const seq = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -65,13 +70,13 @@ const plates: Record<string, (x: number, y: number) => ReactNode> = {
         {ring(...o, 83)}
         {line(point(a, -92), point(a, 92), pale, 1.5, '5 5')}
         {/* Physical miniature vertical dipole rod at center */}
-        {line([124, 83], [124, 102], '#c87338', 5)}
-        {line([124, 112], [124, 131], '#c87338', 5)}
-        {line([124, 83], [124, 102], '#ffe1b5', 1.6)}
-        {line([124, 112], [124, 131], '#ffe1b5', 1.6)}
+        {line([124, 83], [124, 102], copperDeep, 5)}
+        {line([124, 112], [124, 131], copperDeep, 5)}
+        {line([124, 83], [124, 102], copperLight, 1.6)}
+        {line([124, 112], [124, 131], copperLight, 1.6)}
         {pointer(o, v, green)}
         {pointer(s, v, gold)}
-        {dot(o, '#0a282e', 4.5)}
+        {dot(o, dotBg, 4.5)}
         {dot(o, pale, 2.5)}
         {label(363, 56, '横向加速度分量  a⊥ = a·sinθ', green)}
         {line([273, 78], [455, 78], fine, 9)}
@@ -113,11 +118,11 @@ const plates: Record<string, (x: number, y: number) => ReactNode> = {
         {line([22, 107], [226, 107])}
         {line([124, 8], [124, 205])}
         {/* Physical copper receiving dipole antenna arms with central feed gap */}
-        {line([124 - 92 * ca, 107 + 92 * sa], [124 - 9 * ca, 107 + 9 * sa], '#c87338', 6)}
-        {line([124 + 9 * ca, 107 - 9 * sa], [124 + 92 * ca, 107 - 92 * sa], '#c87338', 6)}
-        {line([124 - 92 * ca, 107 + 92 * sa], [124 - 9 * ca, 107 + 9 * sa], '#ffe1b5', 2)}
-        {line([124 + 9 * ca, 107 - 9 * sa], [124 + 92 * ca, 107 - 92 * sa], '#ffe1b5', 2)}
-        {dot(o, '#0a282e', 6)}
+        {line([124 - 92 * ca, 107 + 92 * sa], [124 - 9 * ca, 107 + 9 * sa], copperDeep, 6)}
+        {line([124 + 9 * ca, 107 - 9 * sa], [124 + 92 * ca, 107 - 92 * sa], copperDeep, 6)}
+        {line([124 - 92 * ca, 107 + 92 * sa], [124 - 9 * ca, 107 + 9 * sa], copperLight, 2)}
+        {line([124 + 9 * ca, 107 - 9 * sa], [124 + 92 * ca, 107 - 92 * sa], copperLight, 2)}
+        {dot(o, dotBg, 6)}
         <circle cx="124" cy="107" r="6" fill="none" stroke={gold} strokeWidth="1.5" />
         {ring(366, 107, 87)}
         {line([266, 107], [466, 107])}
@@ -135,11 +140,11 @@ const plates: Record<string, (x: number, y: number) => ReactNode> = {
     return (
       <>
         {/* Copper half-wave dipole conductor with central feed gap */}
-        {line([101, 20], [101, 101], '#c87338', 6)}
-        {line([101, 115], [101, 196], '#c87338', 6)}
-        {line([101, 20], [101, 101], '#ffe1b5', 2)}
-        {line([101, 115], [101, 196], '#ffe1b5', 2)}
-        {dot([101, 108], '#0a282e', 5.5)}
+        {line([101, 20], [101, 101], copperDeep, 6)}
+        {line([101, 115], [101, 196], copperDeep, 6)}
+        {line([101, 20], [101, 101], copperLight, 2)}
+        {line([101, 115], [101, 196], copperLight, 2)}
+        {dot([101, 108], dotBg, 5.5)}
         <circle cx="101" cy="108" r="5.5" fill="none" stroke={gold} strokeWidth="1.5" />
         {curve((u) => [101 + 79 * sin(PI * u), 20 + 176 * u])}
         {seq(11).map((i) => (
@@ -149,7 +154,7 @@ const plates: Record<string, (x: number, y: number) => ReactNode> = {
         ))}
         {ring(356, 108, 94)}
         {line([356, 10], [356, 206])}
-        {curve((u) => point(tau * u, 94 * cut(0.5, tau * u), 356, 108), gold, 360, gold + '19')}
+        {curve((u) => point(tau * u, 94 * cut(0.5, tau * u), 356, 108), gold, 360, goldSoft)}
         {line([356, 108], point(a, 95, 356, 108), pale, 1.5, '4 4')}
         {dot(point(a, 94 * y, 356, 108))}
         {label(126, 225, '半波铜振子与驻波电流', green)}
@@ -261,7 +266,7 @@ const plates: Record<string, (x: number, y: number) => ReactNode> = {
           ],
           green,
           160,
-          green + '20',
+          greenSoft,
         )}
         {pointer([124, 109], [124 + 57 * a, 109 - 57 * a], green)}
         {pointer([124, 109], [124 + 57 * b, 109 + 57 * b])}
@@ -287,7 +292,7 @@ const plates: Record<string, (x: number, y: number) => ReactNode> = {
           cy="109"
           rx="225"
           ry={5 * sqrt(250)}
-          fill={green + '13'}
+          fill={greenSoft}
           stroke={green}
           strokeWidth="2"
         />

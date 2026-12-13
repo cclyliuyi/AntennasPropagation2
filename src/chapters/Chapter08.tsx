@@ -37,8 +37,9 @@ import { S1MimoPipes, S1Preset } from '../components/ch08/S1MimoPipes.tsx';
 import { S2CouplingEccBench, S2Preset } from '../components/ch08/S2CouplingEccBench.tsx';
 import { S3AdaptiveBeamBench, S3Preset } from '../components/ch08/S3AdaptiveBeamBench.tsx';
 import { S4CemLab, S4Preset } from '../components/ch08/S4CemLab.tsx';
-import { S5AnechoicChamber, S5Preset } from '../components/ch08/S5AnechoicChamber.tsx';
-import { S6NearFieldTransform, S6Preset } from '../components/ch08/S6NearFieldTransform.tsx';
+import type { S5Preset } from '../components/ch08/S5AnechoicChamber.tsx';
+import type { S6Preset } from '../components/ch08/S6NearFieldTransform.tsx';
+import { VirtualAnechoicChamberLab } from '../components/ch08/VirtualAnechoicChamberLab.tsx';
 import { S7VnaCalBench } from '../components/ch08/S7VnaCalBench.tsx';
 import { Ch08Workshop } from '../components/ch08/Ch08Workshop.tsx';
 import { NearFieldFocusingSandbox } from '../components/NearFieldFocusingSandbox.tsx';
@@ -584,15 +585,15 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
 
           <AntennaShowcasePlate antennaId="anechoic-chamber" />
 
+          <VirtualAnechoicChamberLab
+            s5Preset={s5Preset}
+            s6Preset={s6Preset}
+          />
+
           <DerivationTheater
             spec={CH08_DERIVATIONS.D5}
             onSyncSandbox={handleSyncSandbox}
             onCheckpointPass={handleDerivCheckpoint}
-          />
-
-          <S5AnechoicChamber
-            preset={s5Preset}
-            onJumpNearField={() => scrollToEl('sb-s6')}
           />
 
           <MisconceptionCard item={CH08_MISCONCEPTIONS[6]} onTryPreset={handleSyncSandbox} />
@@ -603,8 +604,6 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
             onSyncSandbox={handleSyncSandbox}
             onCheckpointPass={handleDerivCheckpoint}
           />
-
-          <S6NearFieldTransform preset={s6Preset} />
 
           <MisconceptionCard item={CH08_MISCONCEPTIONS[7]} onTryPreset={handleSyncSandbox} />
 
@@ -695,7 +694,7 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
             report={{
               labId: 'ch08',
               chapterNum: 8,
-              sectionLabel: '§8.W',
+              sectionLabel: '§8.8',
               labTitle: 'MIMO 互耦、物理引导反演与暗室测量规划',
               scenarioName: `${(nfLive?.params.freqGhz ?? 28).toFixed(1)} GHz ${nfLive?.params.nElements ?? 64} 元阵列近场聚焦（${(nfLive?.params.focalRangeM ?? 2.0).toFixed(1)} m）与物理引导反演`,
               objective: '综合评估大口径高频阵列夫琅禾费远场距离、无耗 S 参数 ECC 陷阱，以及稀疏角度采样下的物理引导阵流形反演稳定性。',
@@ -776,7 +775,7 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
         {/* ================= 8.R Review & Antenna Volume Finale ================= */}
         <section className="sec" id="s8-r">
           <div className="sec-h">
-            <span className="sec-num num" data-l="multi">8.R</span>
+            <span className="sec-num num" data-l="multi">8.9</span>
             <div>
               <h2>本章小结与上篇知识总图（第 1–8 章）</h2>
               <div className="sec-meta">

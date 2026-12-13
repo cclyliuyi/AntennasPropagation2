@@ -9,3 +9,4 @@ export * from './range.ts';
 export * from './nfff.ts';
 export * from './vnacal.ts';
 export * from './gainmeas.ts';
+export * from './virtualChamber.ts';

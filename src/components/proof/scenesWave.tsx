@@ -1,13 +1,20 @@
 import type { ReactNode } from 'react';
 import type { SceneKind } from './lessonScenes.ts';
 
-export const MINT = '#80ead9';
-export const COPPER = '#ffbf78';
-export const COPPER_DEEP = '#c87338';
-export const COPPER_LIGHT = '#ffe2ba';
-export const PALE = '#d8eee8';
-export const MIST = '#8db4b0';
-export const GRID = 'rgba(155, 206, 200, 0.22)';
+export const MINT = 'var(--sc-teal, #0f6b67)';
+export const COPPER = 'var(--sc-copper, #b84b18)';
+export const COPPER_DEEP = 'var(--sc-copper-deep, #8f3b13)';
+export const COPPER_LIGHT = 'var(--sc-copper-light, #f4ba86)';
+export const PALE = 'var(--sc-ink, #173a3b)';
+export const MIST = 'var(--sc-muted, #526868)';
+export const GRID = 'var(--sc-grid, rgba(19, 63, 64, 0.16))';
+export const BOX_BG = 'var(--sc-box, #f2ede2)';
+export const BOX_ALT = 'var(--sc-box-alt, #e8e2d4)';
+export const DOT_BG = 'var(--sc-dot-bg, #fffcf7)';
+export const TEAL_SOFT = 'var(--sc-teal-soft, rgba(15, 107, 103, 0.11))';
+export const TEAL_MID = 'var(--sc-teal-mid, rgba(15, 107, 103, 0.2))';
+export const COPPER_SOFT = 'var(--sc-copper-soft, rgba(184, 75, 24, 0.12))';
+export const ACCENT_LINE = 'var(--sc-accent-line, #173a3b)';
 
 export interface SceneRenderProps {
   kind: SceneKind;
@@ -50,7 +57,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           {/* Physical copper wire */}
           <line x1={x0} y1="104" x2={x1} y2="104" stroke={COPPER_DEEP} strokeWidth="8" strokeLinecap="round" />
           <line x1={x0} y1="104" x2={x1} y2="104" stroke={COPPER_LIGHT} strokeWidth="2.4" strokeLinecap="round" />
-          <circle cx="250" cy="104" r="5.5" fill="#08252c" stroke={COPPER} strokeWidth="1.8" />
+          <circle cx="250" cy="104" r="5.5" fill={DOT_BG} stroke={COPPER} strokeWidth="1.8" />
           {/* Wire length dimension bracket */}
           <line x1={x0} y1="158" x2={x1} y2="158" stroke={COPPER} strokeWidth="1.6" />
           <line x1={x0} y1="150" x2={x0} y2="166" stroke={COPPER} strokeWidth="1.6" />
@@ -89,7 +96,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           {/* Parallel feed transmission line */}
           <line x1="36" y1="106" x2="188" y2="106" stroke={MIST} strokeWidth="2.2" />
           <line x1="36" y1="118" x2="188" y2="118" stroke={MIST} strokeWidth="2.2" />
-          <circle cx="54" cy="112" r="13" fill="#0d2e34" stroke={COPPER} strokeWidth="1.8" />
+          <circle cx="54" cy="112" r="13" fill={BOX_BG} stroke={COPPER} strokeWidth="1.8" />
           <text x="54" y="116" textAnchor="middle" fill={COPPER} fontSize="13">~</text>
           <text x="98" y="142" textAnchor="middle" fill={MIST} fontSize="11.5">双线馈电</text>
           {/* V-arms */}
@@ -97,7 +104,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           <line x1="196" y1="106" x2={ux} y2={uyTop} stroke={COPPER_LIGHT} strokeWidth="2" strokeLinecap="round" />
           <line x1="196" y1="118" x2={ux} y2={uyBot} stroke={COPPER_DEEP} strokeWidth="6.5" strokeLinecap="round" />
           <line x1="196" y1="118" x2={ux} y2={uyBot} stroke={COPPER_LIGHT} strokeWidth="2" strokeLinecap="round" />
-          <circle cx="196" cy="112" r="6" fill="#08252c" stroke={COPPER} strokeWidth="1.8" />
+          <circle cx="196" cy="112" r="6" fill={DOT_BG} stroke={COPPER} strokeWidth="1.8" />
           {/* Vertical radiating projection vs horizontal cancelling component */}
           <line x1={ux} y1={uyTop} x2={ux} y2={uyBot} stroke={MINT} strokeWidth="2" strokeDasharray="4 3" />
           <text x="218" y="28" textAnchor="middle" fill={COPPER} fontSize="12.5">张角 γ = {x}°</text>
@@ -148,7 +155,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           <line x1="188" y1="112" x2={sx} y2={sy} stroke={COPPER} strokeWidth="2" strokeDasharray="5 4" />
           <circle cx={sx} cy={sy} r="5.5" fill={COPPER} />
           {/* Transverse E_theta vector */}
-          <line x1={sx} y1={sy} x2={sx + 44 * s * cos(th)} y2={sy + 44 * s * sin(th)} stroke="#fff4e0" strokeWidth="2.6" />
+          <line x1={sx} y1={sy} x2={sx + 44 * s * cos(th)} y2={sy + 44 * s * sin(th)} stroke={ACCENT_LINE} strokeWidth="2.6" />
           <text x="392" y="54" textAnchor="middle" fill={PALE} fontSize="12.5">观测角 θ = {x}°</text>
           <text x="392" y="78" textAnchor="middle" fill={MINT} fontSize="12">横向投影 a⊥ = a·sinθ</text>
           <text x="392" y="102" textAnchor="middle" fill={MIST} fontSize="11.5">轴向 0°/180° 场线笔直无辐射</text>
@@ -174,7 +181,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
       return (
         <>
           {/* PEC Conductor Wall */}
-          <rect x="44" y="34" width="32" height="148" fill="#174548" stroke={MIST} strokeWidth="2" />
+          <rect x="44" y="34" width="32" height="148" fill={BOX_ALT} stroke={MIST} strokeWidth="2" />
           {[46, 66, 86, 106, 126, 146, 166].map((y) => (
             <line key={y} x1="48" y1={y} x2="72" y2={y - 10} stroke={GRID} strokeWidth="1.4" />
           ))}
@@ -186,8 +193,8 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           <polyline points={poly(hPts)} fill="none" stroke={MINT} strokeWidth="2.5" />
           {/* Movable probe position */}
           <line x1={px} y1="46" x2={px} y2="176" stroke={PALE} strokeWidth="1.4" strokeDasharray="3 3" />
-          <circle cx={px} cy={eY} r="5" fill={COPPER} stroke="#08252c" strokeWidth="1.5" />
-          <circle cx={px} cy={hY} r="5.5" fill={MINT} stroke="#08252c" strokeWidth="1.5" />
+          <circle cx={px} cy={eY} r="5" fill={COPPER} stroke={DOT_BG} strokeWidth="1.5" />
+          <circle cx={px} cy={hY} r="5.5" fill={MINT} stroke={DOT_BG} strokeWidth="1.5" />
           <text x="256" y="28" textAnchor="middle" fill={MINT} fontSize="12">实线 |H|/H0 = 2|cos(2πx/λ)|　·　虚线 |E|/E0 = 2|sin(2πx/λ)|</text>
           <text x={px} y="194" textAnchor="middle" fill={COPPER} fontSize="11.5">探针 x = {x.toFixed(2)}λ</text>
           <text x="432" y="136" textAnchor="end" fill={MIST} fontSize="11">E 与 H 波节波腹错开 λ/4</text>
@@ -201,8 +208,8 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
       const px = 178 + 30 + t * 218;
       return (
         <>
-          <circle cx="178" cy="112" r="50" fill="rgba(255,191,120,0.11)" stroke={COPPER} strokeDasharray="4 4" strokeWidth="1.6" />
-          <circle cx="178" cy="112" r="110" fill="rgba(128,234,217,0.06)" stroke={MINT} strokeDasharray="5 5" strokeWidth="1.4" />
+          <circle cx="178" cy="112" r="50" fill={COPPER_SOFT} stroke={COPPER} strokeDasharray="4 4" strokeWidth="1.6" />
+          <circle cx="178" cy="112" r="110" fill={TEAL_SOFT} stroke={MINT} strokeDasharray="5 5" strokeWidth="1.4" />
           <circle cx="178" cy="112" r="176" fill="none" stroke={GRID} strokeWidth="1.2" />
           {/* Current element */}
           <line x1="178" y1="84" x2="178" y2="140" stroke={COPPER} strokeWidth="5.5" strokeLinecap="round" />
@@ -210,7 +217,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           <text x="158" y="116" textAnchor="end" fill={COPPER} fontSize="12.5">I·dl</text>
           {/* Radial probe */}
           <line x1="178" y1="112" x2="452" y2="112" stroke={GRID} strokeWidth="1.5" />
-          <circle cx={px} cy="112" r="6" fill={MINT} stroke="#08252c" strokeWidth="1.8" />
+          <circle cx={px} cy="112" r="6" fill={MINT} stroke={DOT_BG} strokeWidth="1.8" />
           <line x1={px} y1="112" x2={px} y2="74" stroke={MINT} strokeWidth="2.4" />
           <text x={px} y="64" textAnchor="middle" fill={MINT} fontSize="11.5">r = {x.toFixed(2)}λ</text>
           <text x="178" y="180" textAnchor="middle" fill={COPPER} fontSize="11.5">
@@ -233,7 +240,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
       return (
         <>
           {/* Source box */}
-          <rect x="30" y="76" width="66" height="72" rx="6" fill="#12383d" stroke={PALE} strokeWidth="1.8" />
+          <rect x="30" y="76" width="66" height="72" rx="6" fill={BOX_BG} stroke={PALE} strokeWidth="1.8" />
           <text x="63" y="108" textAnchor="middle" fill={PALE} fontSize="12">信号源</text>
           <text x="63" y="128" textAnchor="middle" fill={MINT} fontSize="11.5">Pi = 1 W</text>
           {/* Transmission line */}
@@ -248,7 +255,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           <path d={`M${256 - reflW - 8} 150 L${256 - reflW + 4} 144 L${256 - reflW + 4} 156 Z`} fill={COPPER} />
           <text x="184" y="174" textAnchor="middle" fill={COPPER} fontSize="12">反射功率 |Γ|²Pi = {reflFrac.toFixed(2)} W</text>
           {/* Antenna port */}
-          <rect x="278" y="72" width="44" height="80" rx="5" fill="#0d2f34" stroke={COPPER} strokeWidth="2" />
+          <rect x="278" y="72" width="44" height="80" rx="5" fill={BOX_BG} stroke={COPPER} strokeWidth="2" />
           <text x="300" y="116" textAnchor="middle" fill={COPPER} fontSize="12">端口</text>
           {/* Accepted power entering antenna */}
           <line x1="330" y1="112" x2={330 + accW} y2="112" stroke={MINT} strokeWidth={2 + 5 * accFrac} />
@@ -268,15 +275,15 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
       return (
         <>
           {/* 10 cm chassis box */}
-          <rect x="64" y="64" width={boxW} height="94" rx="8" fill="rgba(128,234,217,0.08)" stroke={MINT} strokeWidth="2" strokeDasharray="6 4" />
+          <rect x="64" y="64" width={boxW} height="94" rx="8" fill={TEAL_SOFT} stroke={MINT} strokeWidth="2" strokeDasharray="6 4" />
           <text x={64 + boxW / 2} y="48" textAnchor="middle" fill={MINT} fontSize="12.5">机壳允许长度 = 10 cm</text>
           {/* Quarter-wave monopole rod */}
           <line x1="64" y1="112" x2={64 + rodW} y2="112" stroke={fits ? MINT : COPPER_DEEP} strokeWidth="8" strokeLinecap="round" />
-          <line x1="64" y1="112" x2={64 + rodW} y2="112" stroke={fits ? '#e6fffb' : COPPER_LIGHT} strokeWidth="2.4" strokeLinecap="round" />
-          <circle cx="64" cy="112" r="6" fill="#08252c" stroke={COPPER} strokeWidth="2" />
+          <line x1="64" y1="112" x2={64 + rodW} y2="112" stroke={fits ? DOT_BG : COPPER_LIGHT} strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="64" cy="112" r="6" fill={DOT_BG} stroke={COPPER} strokeWidth="2" />
           {/* Overflow callout if rod exceeds 10 cm */}
           {!fits && (
-            <line x1={64 + boxW} y1="112" x2={64 + rodW} y2="112" stroke="#ff9d5c" strokeWidth="3" strokeDasharray="5 3" />
+            <line x1={64 + boxW} y1="112" x2={64 + rodW} y2="112" stroke={COPPER} strokeWidth="3" strokeDasharray="5 3" />
           )}
           <text x="250" y="186" textAnchor="middle" fill={fits ? MINT : COPPER} fontSize="13">
             当前 λ/4 = {result.toFixed(1)} cm　·　{fits ? '✓ 可直接容纳于 10 cm 空间' : '✕ 超出 10 cm 机壳，需弯折或加载'}
@@ -357,7 +364,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           ))}
           {/* Distance ruler R */}
           <line x1="94" y1="112" x2={rx} y2="112" stroke={COPPER} strokeWidth="2" strokeDasharray="5 4" />
-          <circle cx={rx} cy="112" r="7" fill={MINT} stroke="#08252c" strokeWidth="2" />
+          <circle cx={rx} cy="112" r="7" fill={MINT} stroke={DOT_BG} strokeWidth="2" />
           <text x={(94 + rx) / 2} y="98" textAnchor="middle" fill={PALE} fontSize="12">距离 R = {x} m</text>
           <text x={rx} y="142" textAnchor="middle" fill={MINT} fontSize="12">场点时刻 t</text>
           <text x="250" y="204" textAnchor="middle" fill={COPPER} fontSize="12.5">
@@ -375,7 +382,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
       return (
         <>
           {/* Anechoic chamber wall outline */}
-          <rect x="40" y="34" width="420" height="146" rx="6" fill="rgba(16, 52, 56, 0.38)" stroke={GRID} strokeWidth="1.5" strokeDasharray="4 4" />
+          <rect x="40" y="34" width="420" height="146" rx="6" fill={BOX_BG} stroke={GRID} strokeWidth="1.5" strokeDasharray="4 4" />
           {/* Antenna aperture on left */}
           <line x1="88" y1={107 - apHalf} x2="88" y2={107 + apHalf} stroke={COPPER_DEEP} strokeWidth="7" strokeLinecap="round" />
           <line x1="88" y1={107 - apHalf} x2="88" y2={107 + apHalf} stroke={COPPER_LIGHT} strokeWidth="2.2" strokeLinecap="round" />
@@ -406,7 +413,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           {/* Radiation rings around loop */}
           <ellipse cx="186" cy="112" rx={rLoop + 48} ry={rLoop * 0.55 + 26} fill="none" stroke={GRID} strokeDasharray="4 4" />
           {/* Copper circular loop */}
-          <ellipse cx="186" cy="112" rx={rLoop} ry={rLoop * 0.58} fill="rgba(255,191,120,0.12)" stroke={COPPER_DEEP} strokeWidth="6" />
+          <ellipse cx="186" cy="112" rx={rLoop} ry={rLoop * 0.58} fill={COPPER_SOFT} stroke={COPPER_DEEP} strokeWidth="6" />
           <ellipse cx="186" cy="112" rx={rLoop} ry={rLoop * 0.58} fill="none" stroke={COPPER_LIGHT} strokeWidth="2" />
           {/* Magnetic dipole moment arrow m = I*A */}
           <line x1="186" y1="112" x2="186" y2="38" stroke={MINT} strokeWidth="2.8" />
@@ -415,7 +422,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           <text x="186" y="194" textAnchor="middle" fill={COPPER} fontSize="12.5">圆环面积 A = {x.toFixed(1)} cm²</text>
           {/* Power scaling bar on right */}
           <text x="386" y="66" textAnchor="middle" fill={PALE} fontSize="12">远场相对功率 ∝ A²</text>
-          <rect x="330" y="84" width="112" height="16" rx="4" fill="#103338" stroke={GRID} />
+          <rect x="330" y="84" width="112" height="16" rx="4" fill={BOX_BG} stroke={GRID} />
           <rect x="330" y="84" width={min(112, max(6, (result / 16) * 112))} height="16" rx="4" fill={MINT} />
           <text x="386" y="124" textAnchor="middle" fill={COPPER} fontSize="13">{result.toFixed(2)} × P0</text>
         </>
@@ -471,14 +478,14 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           <line x1={cx - 12} y1={cy} x2={cx + R + 16} y2={cy} stroke={GRID} />
           <line x1={cx} y1={cy - R - 10} x2={cx} y2={cy + R + 10} stroke={GRID} />
           {/* Main lobe */}
-          <polygon points={poly(lobePts)} fill="rgba(128,234,217,0.16)" stroke={MINT} strokeWidth="2.4" />
+          <polygon points={poly(lobePts)} fill={TEAL_SOFT} stroke={MINT} strokeWidth="2.4" />
           {/* Current dB level circle */}
           <circle cx={cx} cy={cy} r={cutR} fill="none" stroke={COPPER} strokeWidth="2.2" strokeDasharray="5 4" />
           <circle cx={cx + cutR} cy={cy} r="5.5" fill={COPPER} />
           {/* Right side dual meter: Power dB vs Field Amplitude */}
           <text x="386" y="54" textAnchor="middle" fill={COPPER} fontSize="12.5">功率电平 L = {x.toFixed(1)} dB</text>
           <text x="386" y="78" textAnchor="middle" fill={MINT} fontSize="12.5">相对场幅 |E|/|E0| = {(amp * 100).toFixed(1)}%</text>
-          <rect x="320" y="96" width="132" height="14" rx="4" fill="#103338" stroke={GRID} />
+          <rect x="320" y="96" width="132" height="14" rx="4" fill={BOX_BG} stroke={GRID} />
           <rect x="320" y="96" width={132 * amp} height="14" rx="4" fill={MINT} />
           <text x="386" y="138" textAnchor="middle" fill={PALE} fontSize="11.5">功率 ∝ |E|² → 系数为 20·lg</text>
           <text x="386" y="160" textAnchor="middle" fill={MIST} fontSize="11">−3 dB 处场幅为 70.7%，−6 dB 处为 50%</text>
@@ -494,22 +501,22 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
       return (
         <>
           {/* Accepted input power bar */}
-          <rect x="34" y="84" width="68" height="52" rx="5" fill="#143c41" stroke={PALE} strokeWidth="1.8" />
+          <rect x="34" y="84" width="68" height="52" rx="5" fill={BOX_BG} stroke={PALE} strokeWidth="1.8" />
           <text x="68" y="106" textAnchor="middle" fill={PALE} fontSize="12">接受功率</text>
           <text x="68" y="124" textAnchor="middle" fill={MINT} fontSize="11.5">Pa 100%</text>
           {/* Antenna node */}
-          <rect x="148" y="74" width="84" height="72" rx="6" fill="#0d2e34" stroke={COPPER} strokeWidth="2" />
+          <rect x="148" y="74" width="84" height="72" rx="6" fill={BOX_BG} stroke={COPPER} strokeWidth="2" />
           <text x="190" y="104" textAnchor="middle" fill={PALE} fontSize="12">天线端口</text>
           <text x="190" y="124" textAnchor="middle" fill={COPPER} fontSize="11.5">η = {x}%</text>
           <line x1="102" y1="110" x2="148" y2="110" stroke={PALE} strokeWidth="4" />
           {/* Radiated power branch (up-right) feeding D=8 beam */}
           <path d={`M 232 94 C 276 94 276 74 324 74`} fill="none" stroke={MINT} strokeWidth={radH * 0.35 + 2} />
-          <path d="M 332 74 Q 418 32 458 74 Q 418 116 332 74 Z" fill="rgba(128,234,217,0.18)" stroke={MINT} strokeWidth="2" />
+          <path d="M 332 74 Q 418 32 458 74 Q 418 116 332 74 Z" fill={TEAL_SOFT} stroke={MINT} strokeWidth="2" />
           <text x="396" y="78" textAnchor="middle" fill={MINT} fontSize="12">辐射 (D=8)</text>
           <text x="282" y="54" textAnchor="middle" fill={MINT} fontSize="11.5">Prad = {x}%</text>
           {/* Ohmic heat loss branch (down-right) */}
           <path d={`M 232 128 C 272 128 272 162 310 162`} fill="none" stroke={COPPER} strokeWidth={lossH * 0.32 + 1.8} strokeDasharray="5 3" />
-          <rect x="312" y="144" width="158" height="36" rx="5" fill="rgba(255,191,120,0.12)" stroke={COPPER} strokeWidth="1.6" />
+          <rect x="312" y="144" width="158" height="36" rx="5" fill={COPPER_SOFT} stroke={COPPER} strokeWidth="1.6" />
           <text x="391" y="166" textAnchor="middle" fill={COPPER} fontSize="11.5">导体/介质热损耗 {100 - x}%</text>
           <text x="250" y="206" textAnchor="middle" fill={PALE} fontSize="12">
             方向性形状不变 (D = 8)，效率下降使增益 G = ηD 变为 {result.toFixed(2)} dBi
@@ -527,13 +534,13 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
         <>
           <line x1="72" y1={cy} x2="300" y2={cy} stroke={GRID} />
           <line x1={cx} y1="36" x2={cx} y2="188" stroke={GRID} />
-          <ellipse cx={cx} cy={cy} rx="92" ry="46" fill="rgba(128,234,217,0.08)" stroke={MINT} strokeWidth="2.2" />
+          <ellipse cx={cx} cy={cy} rx="92" ry="46" fill={TEAL_SOFT} stroke={MINT} strokeWidth="2.2" />
           {/* Rotatable copper receiving dipole */}
           <line x1={cx - 86 * ca} y1={cy + 86 * sa} x2={cx - 10 * ca} y2={cy + 10 * sa} stroke={COPPER_DEEP} strokeWidth="6.5" strokeLinecap="round" />
           <line x1={cx + 10 * ca} y1={cy - 10 * sa} x2={cx + 86 * ca} y2={cy - 86 * sa} stroke={COPPER_DEEP} strokeWidth="6.5" strokeLinecap="round" />
           <line x1={cx - 86 * ca} y1={cy + 86 * sa} x2={cx - 10 * ca} y2={cy + 10 * sa} stroke={COPPER_LIGHT} strokeWidth="2" strokeLinecap="round" />
           <line x1={cx + 10 * ca} y1={cy - 10 * sa} x2={cx + 86 * ca} y2={cy - 86 * sa} stroke={COPPER_LIGHT} strokeWidth="2" strokeLinecap="round" />
-          <circle cx={cx} cy={cy} r="6.5" fill="#08252c" stroke={COPPER} strokeWidth="1.8" />
+          <circle cx={cx} cy={cy} r="6.5" fill={DOT_BG} stroke={COPPER} strokeWidth="1.8" />
           <text x="394" y="74" textAnchor="middle" fill={MINT} fontSize="12.5">轴比 AR = 2 椭圆来波</text>
           <text x="394" y="102" textAnchor="middle" fill={COPPER} fontSize="12.5">接收振子倾角 ψ = {x}°</text>
           <text x="394" y="132" textAnchor="middle" fill={PALE} fontSize="12">接收相对功率 = {result.toFixed(1)}%</text>
@@ -557,13 +564,13 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
       return (
         <>
           {/* Source & Load */}
-          <rect x="20" y="132" width="46" height="44" rx="5" fill="#13383d" stroke={PALE} strokeWidth="1.6" />
+          <rect x="20" y="132" width="46" height="44" rx="5" fill={BOX_BG} stroke={PALE} strokeWidth="1.6" />
           <text x="43" y="158" textAnchor="middle" fill={PALE} fontSize="11.5">馈源</text>
           {/* Parallel transmission line conductors */}
           <line x1={x0} y1="148" x2={x1} y2="148" stroke={MIST} strokeWidth="2.8" />
           <line x1={x0} y1="168" x2={x1} y2="168" stroke={MIST} strokeWidth="2.8" />
           {/* Antenna load Z_A at right */}
-          <rect x={x1} y="130" width="68" height="48" rx="5" fill="#0d2f34" stroke={COPPER} strokeWidth="2" />
+          <rect x={x1} y="130" width="68" height="48" rx="5" fill={BOX_BG} stroke={COPPER} strokeWidth="2" />
           <text x={x1 + 34} y="150" textAnchor="middle" fill={COPPER} fontSize="11.5">天线负载</text>
           <text x={x1 + 34} y="168" textAnchor="middle" fill={PALE} fontSize="10.5">Z_A</text>
           {/* Incident & reflected wave direction hints */}
@@ -603,13 +610,13 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
             );
           })}
           {/* Effective capture aperture disk (oblique ellipse) */}
-          <ellipse cx="290" cy="112" rx={capR * 0.42} ry={capR} fill="rgba(128,234,217,0.16)" stroke={MINT} strokeWidth="2.4" />
+          <ellipse cx="290" cy="112" rx={capR * 0.42} ry={capR} fill={TEAL_SOFT} stroke={MINT} strokeWidth="2.4" />
           {/* Physical thin copper dipole inside capture disk */}
           <line x1="290" y1="78" x2="290" y2="105" stroke={COPPER_DEEP} strokeWidth="5.5" strokeLinecap="round" />
           <line x1="290" y1="119" x2="290" y2="146" stroke={COPPER_DEEP} strokeWidth="5.5" strokeLinecap="round" />
           <line x1="290" y1="78" x2="290" y2="105" stroke={COPPER_LIGHT} strokeWidth="1.8" strokeLinecap="round" />
           <line x1="290" y1="119" x2="290" y2="146" stroke={COPPER_LIGHT} strokeWidth="1.8" strokeLinecap="round" />
-          <circle cx="290" cy="112" r="5" fill="#08252c" stroke={COPPER} strokeWidth="1.8" />
+          <circle cx="290" cy="112" r="5" fill={DOT_BG} stroke={COPPER} strokeWidth="1.8" />
           <text x="108" y="28" textAnchor="middle" fill={MINT} fontSize="12">入射平面波能流密度 S</text>
           <text x="398" y="78" textAnchor="middle" fill={COPPER} fontSize="12.5">频率 f = {x.toFixed(1)} GHz</text>
           <text x="398" y="106" textAnchor="middle" fill={MINT} fontSize="12.5">Ae = {result.toFixed(1)} cm²</text>
@@ -630,7 +637,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           <circle cx="62" cy="112" r="8" fill={COPPER} />
           <text x="62" y="140" textAnchor="middle" fill={COPPER} fontSize="12">发射源 Tx</text>
           {/* Expanding solid-angle cone */}
-          <polygon points={`62,112 ${r2X},${112 - coneH2} ${r2X},${112 + coneH2}`} fill="rgba(128,234,217,0.09)" stroke={MINT} strokeWidth="1.5" />
+          <polygon points={`62,112 ${r2X},${112 - coneH2} ${r2X},${112 + coneH2}`} fill={TEAL_SOFT} stroke={MINT} strokeWidth="1.5" />
           {/* Reference sphere R0 = 100 m */}
           <path d={`M 186 ${112 - coneH1} Q 198 112 186 ${112 + coneH1}`} fill="none" stroke={PALE} strokeWidth="2.4" />
           <text x="186" y="154" textAnchor="middle" fill={PALE} fontSize="11.5">R0 = 100 m (0 dB)</text>
@@ -653,7 +660,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
       return (
         <>
           {/* Left vertical dB margin gauge */}
-          <rect x="46" y="46" width="26" height="130" rx="4" fill="#103338" stroke={GRID} strokeWidth="1.5" />
+          <rect x="46" y="46" width="26" height="130" rx="4" fill={BOX_BG} stroke={GRID} strokeWidth="1.5" />
           <rect x="46" y={176 - gaugeH} width="26" height={gaugeH} rx="4" fill={COPPER} />
           <text x="59" y="34" textAnchor="middle" fill={COPPER} fontSize="11.5">+{x} dB</text>
           <text x="59" y="198" textAnchor="middle" fill={MIST} fontSize="11">链路余量</text>
@@ -690,12 +697,12 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           <line x1="132" y1="34" x2="132" y2="104" stroke={COPPER_LIGHT} strokeWidth="2" strokeLinecap="round" />
           <line x1="132" y1="120" x2="132" y2="190" stroke={COPPER_DEEP} strokeWidth="6.5" strokeLinecap="round" />
           <line x1="132" y1="120" x2="132" y2="190" stroke={COPPER_LIGHT} strokeWidth="2" strokeLinecap="round" />
-          <circle cx="132" cy="112" r="6" fill="#08252c" stroke={COPPER} strokeWidth="1.8" />
-          <polyline points={poly(cPts)} fill="rgba(128,234,217,0.14)" stroke={MINT} strokeWidth="2.2" />
+          <circle cx="132" cy="112" r="6" fill={DOT_BG} stroke={COPPER} strokeWidth="1.8" />
+          <polyline points={poly(cPts)} fill={TEAL_SOFT} stroke={MINT} strokeWidth="2.2" />
           <text x="150" y="208" textAnchor="middle" fill={MINT} fontSize="11.5">沿臂正弦电流 I(z)</text>
           <circle cx="342" cy="112" r="68" fill="none" stroke={GRID} strokeDasharray="3 4" />
-          <ellipse cx="378" cy="112" rx="35" ry="50" fill="rgba(255,191,120,0.14)" stroke={COPPER} strokeWidth="2" />
-          <ellipse cx="306" cy="112" rx="35" ry="50" fill="rgba(255,191,120,0.14)" stroke={COPPER} strokeWidth="2" />
+          <ellipse cx="378" cy="112" rx="35" ry="50" fill={COPPER_SOFT} stroke={COPPER} strokeWidth="2" />
+          <ellipse cx="306" cy="112" rx="35" ry="50" fill={COPPER_SOFT} stroke={COPPER} strokeWidth="2" />
           <line x1="342" y1="112" x2={px} y2={py} stroke={MINT} strokeWidth="2" />
           <circle cx={px} cy={py} r="5" fill={MINT} />
           <text x="342" y="208" textAnchor="middle" fill={COPPER} fontSize="11.5">E 面方向图 (θ = {x}°)</text>
@@ -713,7 +720,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
         <>
           {/* PEC ground plane */}
           <line x1="34" y1={gY} x2="466" y2={gY} stroke={MINT} strokeWidth="2.8" />
-          <rect x="34" y={gY} width="432" height="62" fill="rgba(16, 52, 56, 0.45)" />
+          <rect x="34" y={gY} width="432" height="62" fill={BOX_ALT} />
           <text x="454" y={gY + 18} textAnchor="end" fill={MINT} fontSize="11.5">理想导电地面 (PEC)</text>
           {/* Real horizontal dipole above ground (+I) */}
           <circle cx="144" cy={gY - hPx} r="7.5" fill={COPPER} />
@@ -738,7 +745,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           <rect x="76" y="64" width="348" height="44" rx="22" fill="none" stroke={COPPER_DEEP} strokeWidth="7.5" />
           <rect x="76" y="64" width="348" height="44" rx="22" fill="none" stroke={COPPER_LIGHT} strokeWidth="2.2" />
           {/* Central feed gap on bottom arm */}
-          <rect x="238" y="102" width="24" height="12" fill="#0d2b30" />
+          <rect x="238" y="102" width="24" height="12" fill={DOT_BG} />
           <circle cx="240" cy="108" r="4" fill={MINT} />
           <circle cx="260" cy="108" r="4" fill={MINT} />
           <line x1="240" y1="112" x2="240" y2="146" stroke={MINT} strokeWidth="2" />
@@ -765,7 +772,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           {/* Driven dipole */}
           <line x1="172" y1="48" x2="172" y2="174" stroke={COPPER_DEEP} strokeWidth="7" strokeLinecap="round" />
           <line x1="172" y1="48" x2="172" y2="174" stroke={COPPER_LIGHT} strokeWidth="2.2" strokeLinecap="round" />
-          <circle cx="172" cy="111" r="6" fill="#08252c" stroke={COPPER} strokeWidth="2" />
+          <circle cx="172" cy="111" r="6" fill={DOT_BG} stroke={COPPER} strokeWidth="2" />
           <text x="172" y="196" textAnchor="middle" fill={COPPER} fontSize="12">有源振子 (0°)</text>
           {/* Parasitic element at d = lambda/4 */}
           <line x1="280" y1="54" x2="280" y2="168" stroke={MINT} strokeWidth="5.5" strokeLinecap="round" />
@@ -774,10 +781,10 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           <line x1="176" y1="111" x2="274" y2="111" stroke={PALE} strokeWidth="1.4" strokeDasharray="4 3" />
           <text x="226" y="102" textAnchor="middle" fill={PALE} fontSize="11.5">d = λ/4</text>
           {/* Forward beam lobe */}
-          <ellipse cx={280 + 68 * fwdScale} cy="111" rx={68 * fwdScale} ry={34 * fwdScale} fill="rgba(128,234,217,0.22)" stroke={MINT} strokeWidth="2.2" />
+          <ellipse cx={280 + 68 * fwdScale} cy="111" rx={68 * fwdScale} ry={34 * fwdScale} fill={TEAL_MID} stroke={MINT} strokeWidth="2.2" />
           <text x="412" y="54" textAnchor="middle" fill={MINT} fontSize="12">前向强度 {result.toFixed(2)} U1</text>
           {/* Backward beam lobe */}
-          <ellipse cx={172 - 54 * bwdScale} cy="111" rx={54 * bwdScale} ry={28 * bwdScale} fill="rgba(255,191,120,0.14)" stroke={COPPER} strokeWidth="1.6" strokeDasharray="4 3" />
+          <ellipse cx={172 - 54 * bwdScale} cy="111" rx={54 * bwdScale} ry={28 * bwdScale} fill={COPPER_SOFT} stroke={COPPER} strokeWidth="1.6" strokeDasharray="4 3" />
           <text x="82" y="54" textAnchor="middle" fill={MIST} fontSize="11.5">后向辐射</text>
         </>
       );
@@ -802,7 +809,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           {/* Right: Unrolled single-turn right triangle */}
           <polygon
             points={`248,166 436,166 436,${166 - pitchPx}`}
-            fill="rgba(128,234,217,0.12)"
+            fill={TEAL_SOFT}
             stroke={MINT}
             strokeWidth="2.2"
           />
@@ -861,7 +868,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
       return (
         <>
           {/* Chu bounding sphere */}
-          <circle cx="176" cy="112" r={sphereR} fill="rgba(255,191,120,0.10)" stroke={COPPER} strokeWidth="2.2" strokeDasharray="5 4" />
+          <circle cx="176" cy="112" r={sphereR} fill={COPPER_SOFT} stroke={COPPER} strokeWidth="2.2" strokeDasharray="5 4" />
           {/* Stored reactive energy field loops inside sphere */}
           <ellipse cx={176 - sphereR * 0.36} cy="112" rx={sphereR * 0.34} ry={sphereR * 0.54} fill="none" stroke={MINT} strokeWidth="1.4" opacity="0.7" />
           <ellipse cx={176 + sphereR * 0.36} cy="112" rx={sphereR * 0.34} ry={sphereR * 0.54} fill="none" stroke={MINT} strokeWidth="1.4" opacity="0.7" />

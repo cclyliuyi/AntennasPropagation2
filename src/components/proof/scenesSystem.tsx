@@ -1,5 +1,21 @@
 import type { ReactNode } from 'react';
-import { COPPER, COPPER_DEEP, COPPER_LIGHT, GRID, MINT, MIST, PALE, type SceneRenderProps } from './scenesWave.tsx';
+import {
+  ACCENT_LINE,
+  BOX_ALT,
+  BOX_BG,
+  COPPER,
+  COPPER_DEEP,
+  COPPER_LIGHT,
+  COPPER_SOFT,
+  DOT_BG,
+  GRID,
+  MINT,
+  MIST,
+  PALE,
+  TEAL_MID,
+  TEAL_SOFT,
+  type SceneRenderProps,
+} from './scenesWave.tsx';
 
 const { sin, cos, abs, min, max, sqrt, PI } = Math;
 
@@ -25,7 +41,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
           <circle cx={x2} cy={y2} r="5.5" fill={COPPER} />
           <text x="152" y="204" textAnchor="middle" fill={PALE} fontSize="12">两等幅相量夹角 Δ = {x}°</text>
           <text x="386" y="76" textAnchor="middle" fill={PALE} fontSize="12">合成相对功率</text>
-          <rect x="322" y="94" width="128" height="16" rx="4" fill="#103338" stroke={GRID} />
+          <rect x="322" y="94" width="128" height="16" rx="4" fill={BOX_BG} stroke={GRID} />
           <rect x="322" y="94" width={128 * (result / 100)} height="16" rx="4" fill={COPPER} />
           <text x="386" y="136" textAnchor="middle" fill={COPPER} fontSize="14">{result.toFixed(1)}%</text>
         </>
@@ -49,7 +65,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
           <line x1="60" y1={cy} x2="324" y2={cy} stroke={GRID} />
           <line x1={cx} y1="32" x2={cx} y2={cy} stroke={GRID} strokeDasharray="4 4" />
           {/* Element pattern envelope */}
-          <polyline points={poly(envPts)} fill="rgba(128,234,217,0.08)" stroke={MINT} strokeWidth="2" strokeDasharray="5 4" />
+          <polyline points={poly(envPts)} fill={TEAL_SOFT} stroke={MINT} strokeWidth="2" strokeDasharray="5 4" />
           {/* Steered narrow AF beam clipped by element envelope */}
           <line x1={cx} y1={cy} x2={bx} y2={by} stroke={COPPER} strokeWidth="3" />
           <circle cx={bx} cy={by} r="5.5" fill={COPPER} />
@@ -71,7 +87,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
             return (
               <g key={ex}>
                 <line x1={ex} y1="166" x2={ex} y2="146" stroke={COPPER} strokeWidth="4" strokeLinecap="round" />
-                <circle cx={ex} cy="166" r="4.5" fill="#0d2e34" stroke={MINT} strokeWidth="1.5" />
+                <circle cx={ex} cy="166" r="4.5" fill={BOX_BG} stroke={MINT} strokeWidth="1.5" />
               </g>
             );
           })}
@@ -89,7 +105,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
         <>
           <line x1="44" y1="138" x2="456" y2="138" stroke={GRID} strokeWidth="2" />
           {/* Visible region window [-270, +270] */}
-          <rect x="88" y="114" width="324" height="48" rx="4" fill="rgba(128,234,217,0.12)" stroke={MINT} strokeWidth="2" />
+          <rect x="88" y="114" width="324" height="48" rx="4" fill={TEAL_SOFT} stroke={MINT} strokeWidth="2" />
           <text x="250" y="102" textAnchor="middle" fill={MINT} fontSize="12">可见区窗口 ψ ∈ [−270°, +270°] (d = 0.75λ)</text>
           <line x1={px} y1="68" x2={px} y2="168" stroke={COPPER} strokeWidth="2.6" />
           <circle cx={px} cy="138" r="6" fill={COPPER} />
@@ -114,7 +130,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
           <line x1="196" y1={113 - projHalf} x2="196" y2={113 + projHalf} stroke={MINT} strokeWidth="5" strokeLinecap="round" />
           <text x="196" y="206" textAnchor="middle" fill={MINT} fontSize="11.5">投影 L·cosθ</text>
           {/* Widening beam cone */}
-          <path d={`M 232 113 L 444 ${113 - beamHalf} Q 458 113 444 ${113 + beamHalf} Z`} fill="rgba(255,191,120,0.16)" stroke={COPPER} strokeWidth="2" />
+          <path d={`M 232 113 L 444 ${113 - beamHalf} Q 458 113 444 ${113 + beamHalf} Z`} fill={COPPER_SOFT} stroke={COPPER} strokeWidth="2" />
           <text x="352" y="42" textAnchor="middle" fill={PALE} fontSize="12.5">扫描角 θ = {x}° → 展宽 {result.toFixed(2)}×</text>
         </>
       );
@@ -155,7 +171,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
           {Array.from({ length: count }, (_, i) => (
             <circle key={i} cx={80 + i * step} cy="166" r="4.5" fill={COPPER} />
           ))}
-          <path d={`M 250 158 L ${250 - beamW} 44 Q 250 28 ${250 + beamW} 44 Z`} fill="rgba(128,234,217,0.18)" stroke={MINT} strokeWidth="2" />
+          <path d={`M 250 158 L ${250 - beamW} 44 Q 250 28 ${250 + beamW} 44 Z`} fill={TEAL_SOFT} stroke={MINT} strokeWidth="2" />
           <text x="250" y="198" textAnchor="middle" fill={COPPER} fontSize="12.5">
             N = {x} 元半波阵 → 理想方向性 Dmax = {result.toFixed(1)} dBi
           </text>
@@ -193,7 +209,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
         <>
           <line x1="130" y1={cy} x2="370" y2={cy} stroke={GRID} />
           <line x1={cx} y1="22" x2={cx} y2="202" stroke={GRID} />
-          <circle cx={cx} cy={cy} r={R} fill="rgba(128,234,217,0.10)" stroke={MINT} strokeWidth="2.2" />
+          <circle cx={cx} cy={cy} r={R} fill={TEAL_SOFT} stroke={MINT} strokeWidth="2.2" />
           {/* Vertical slice at current u */}
           <line x1={ux} y1={cy - vh} x2={ux} y2={cy + vh} stroke={COPPER} strokeWidth="3.5" />
           <circle cx={ux} cy={cy - vh} r="5" fill={COPPER} />
@@ -215,7 +231,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
           {/* Highlight one quantization half-sector */}
           <path
             d={`M ${cx} ${cy} L ${cx + R} ${cy} A ${R} ${R} 0 0 0 ${cx + R * cos(sectorRad)} ${cy - R * sin(sectorRad)} Z`}
-            fill="rgba(255,191,120,0.28)"
+            fill={COPPER_SOFT}
             stroke={COPPER}
             strokeWidth="1.6"
           />
@@ -243,7 +259,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
           <line x1={ox} y1="100" x2={leftX} y2="100" stroke={COPPER} strokeWidth="3.5" />
           <text x={(ox + leftX) / 2} y="88" textAnchor="middle" fill={COPPER} fontSize="12">反相支路 2 (−{x.toFixed(2)})</text>
           {/* Residual vector */}
-          <line x1={ox} y1="146" x2={resX} y2="146" stroke="#fff2dd" strokeWidth="4.5" />
+          <line x1={ox} y1="146" x2={resX} y2="146" stroke={ACCENT_LINE} strokeWidth="4.5" />
           <circle cx={resX} cy="146" r="5.5" fill={COPPER} />
           <text x="250" y="188" textAnchor="middle" fill={PALE} fontSize="12.5">
             残留合成场 (1 − a) = {(1 - x).toFixed(2)}　·　零点残余功率 = {result.toFixed(2)}%
@@ -291,7 +307,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
           {[-2, -1, 0, 1, 2].map((k) => {
             const cx = 250 + k * repPx;
             if (cx < 58 || cx > 442) return null;
-            return <path key={k} d={`M ${cx - 14} 166 Q ${cx} 112 ${cx + 14} 166`} fill="rgba(128,234,217,0.22)" stroke={MINT} strokeWidth="2.2" />;
+            return <path key={k} d={`M ${cx - 14} 166 Q ${cx} 112 ${cx + 14} 166`} fill={TEAL_MID} stroke={MINT} strokeWidth="2.2" />;
           })}
           <text x="250" y="198" textAnchor="middle" fill={MINT} fontSize="12">方向余弦重复周期 Δu = λ/d = {result.toFixed(2)}</text>
         </>
@@ -306,7 +322,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       return (
         <>
           {/* Closed Huygens surface enclosing internal antenna */}
-          <ellipse cx="144" cy="112" rx="92" ry="68" fill="rgba(16, 52, 56, 0.55)" stroke={MINT} strokeWidth="2.2" strokeDasharray="6 4" />
+          <ellipse cx="144" cy="112" rx="92" ry="68" fill={BOX_ALT} stroke={MINT} strokeWidth="2.2" strokeDasharray="6 4" />
           <text x="144" y="116" textAnchor="middle" fill={MIST} fontSize="12">内部置零 (E=H=0)</text>
           {/* Surface normal n_hat */}
           <line x1={sx} y1={sy} x2={sx + 74} y2={sy} stroke={PALE} strokeWidth="2.2" />
@@ -347,8 +363,8 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       return (
         <>
           {/* Waveguide throat + flared horn walls */}
-          <rect x="44" y="100" width="38" height="24" fill="#13383d" stroke={MIST} strokeWidth="1.8" />
-          <polygon points={`82,100 288,${112 - halfW} 288,${112 + halfW} 82,124`} fill="rgba(255,191,120,0.11)" stroke={COPPER} strokeWidth="2.4" />
+          <rect x="44" y="100" width="38" height="24" fill={BOX_BG} stroke={MIST} strokeWidth="1.8" />
+          <polygon points={`82,100 288,${112 - halfW} 288,${112 + halfW} 82,124`} fill={COPPER_SOFT} stroke={COPPER} strokeWidth="2.4" />
           {/* Flat aperture plane */}
           <line x1="288" y1={112 - halfW} x2="288" y2={112 + halfW} stroke={MIST} strokeWidth="1.5" strokeDasharray="4 3" />
           {/* Spherical wavefront lagging behind at edges */}
@@ -366,17 +382,17 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
         <>
           <path d="M 150 36 Q 74 112 150 188" fill="none" stroke={COPPER_DEEP} strokeWidth="7" strokeLinecap="round" />
           <path d="M 150 36 Q 74 112 150 188" fill="none" stroke={COPPER_LIGHT} strokeWidth="2.2" strokeLinecap="round" />
-          <polygon points="210,104 230,98 230,126 210,120" fill="#143c41" stroke={COPPER} strokeWidth="1.8" />
+          <polygon points="210,104 230,98 230,126 210,120" fill={BOX_BG} stroke={COPPER} strokeWidth="1.8" />
           {[58, 86, 138, 166].map((ry) => {
             const dx = 112 + Math.pow((ry - 112) / 76, 2) * 38;
             return (
               <g key={ry}>
-                <line x1="210" y1="112" x2={dx} y2={ry} stroke="rgba(255,191,120,0.48)" strokeWidth="1.4" />
+                <line x1="210" y1="112" x2={dx} y2={ry} stroke={COPPER} strokeOpacity="0.55" strokeWidth="1.4" />
                 <line x1={dx} y1={ry} x2="316" y2={ry} stroke={MINT} strokeWidth="1.8" />
               </g>
             );
           })}
-          <path d={`M 322 112 L 456 ${112 - beamHalf} Q 470 112 456 ${112 + beamHalf} Z`} fill="rgba(128,234,217,0.18)" stroke={MINT} strokeWidth="2" />
+          <path d={`M 322 112 L 456 ${112 - beamHalf} Q 470 112 456 ${112 + beamHalf} Z`} fill={TEAL_SOFT} stroke={MINT} strokeWidth="2" />
           <text x="250" y="206" textAnchor="middle" fill={PALE} fontSize="12">
             10λ 抛物面 · 口径效率 ηa = {x}% → 增益 G = {result.toFixed(1)} dBi
           </text>
@@ -390,9 +406,9 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       return (
         <>
           {/* Front-view circular dish aperture */}
-          <circle cx={cx} cy={cy} r={R} fill="rgba(128,234,217,0.16)" stroke={MINT} strokeWidth="2.4" />
+          <circle cx={cx} cy={cy} r={R} fill={TEAL_SOFT} stroke={MINT} strokeWidth="2.4" />
           {/* Central subreflector blockage shadow */}
-          <circle cx={cx} cy={cy} r={max(3, br)} fill="#08252c" stroke={COPPER} strokeWidth="2.4" />
+          <circle cx={cx} cy={cy} r={max(3, br)} fill={DOT_BG} stroke={COPPER} strokeWidth="2.4" />
           <text x="378" y="76" textAnchor="middle" fill={COPPER} fontSize="12.5">遮挡直径比 b/D = {x.toFixed(2)}</text>
           <text x="378" y="106" textAnchor="middle" fill={MINT} fontSize="12.5">轴向功率保留 = {result.toFixed(1)}%</text>
           <text x="378" y="138" textAnchor="middle" fill={MIST} fontSize="11">有效面积缩为 1 − (b/D)²，功率再平方</text>
@@ -431,15 +447,15 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       return (
         <>
           {/* Left: Metal screen with cutout slot */}
-          <rect x="46" y="42" width="166" height="132" rx="4" fill="#174548" stroke={MIST} strokeWidth="1.8" />
-          <rect x="121" y="64" width="16" height="88" fill="#08252c" stroke={MINT} strokeWidth="2" />
+          <rect x="46" y="42" width="166" height="132" rx="4" fill={BOX_ALT} stroke={MIST} strokeWidth="1.8" />
+          <rect x="121" y="64" width="16" height="88" fill={DOT_BG} stroke={MINT} strokeWidth="2" />
           <text x="129" y="196" textAnchor="middle" fill={MINT} fontSize="12">导体屏缝隙 Zs = {result.toFixed(0)} Ω</text>
           {/* Equivalence arrow */}
           <text x="250" y="114" textAnchor="middle" fill={PALE} fontSize="18">⇄</text>
           <text x="250" y="136" textAnchor="middle" fill={MIST} fontSize="11">Zs·Zd = η0²/4</text>
           {/* Right: Complementary copper strip dipole */}
           <rect x="364" y="64" width="16" height="88" fill={COPPER_DEEP} stroke={COPPER_LIGHT} strokeWidth="2" />
-          <circle cx="372" cy="108" r="4.5" fill="#08252c" stroke={COPPER} strokeWidth="1.5" />
+          <circle cx="372" cy="108" r="4.5" fill={DOT_BG} stroke={COPPER} strokeWidth="1.5" />
           <text x="372" y="196" textAnchor="middle" fill={COPPER} fontSize="12">互补金属振子 Zd = {x} Ω</text>
         </>
       );
@@ -451,7 +467,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       return (
         <>
           {/* Dielectric substrate */}
-          <rect x="64" y="120" width="372" height="34" rx="3" fill={`rgba(128,234,217,${0.08 + t * 0.22})`} stroke={MIST} strokeWidth="1.6" />
+          <rect x="64" y="120" width="372" height="34" rx="3" fill={MINT} fillOpacity={0.08 + t * 0.22} stroke={MIST} strokeWidth="1.6" />
           <line x1="64" y1="158" x2="436" y2="158" stroke={MINT} strokeWidth="3.5" />
           {/* Shrinking copper patch */}
           <rect x={x0} y="106" width={patchW} height="14" rx="2" fill={COPPER} stroke={COPPER_LIGHT} strokeWidth="1.5" />
@@ -490,7 +506,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
             );
           })}
           {/* Probe position x/L */}
-          <line x1={px} y1="36" x2={px} y2="174" stroke="#fff3de" strokeWidth="1.8" strokeDasharray="4 3" />
+          <line x1={px} y1="36" x2={px} y2="174" stroke={ACCENT_LINE} strokeWidth="1.8" strokeDasharray="4 3" />
           <text x="250" y="28" textAnchor="middle" fill={PALE} fontSize="12">
             TM10 腔内驻波 |Ez|/Em = {result.toFixed(2)}（位置 x/L = {x.toFixed(2)}）
           </text>
@@ -503,10 +519,10 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       const fy = 76 + x * 348;
       return (
         <>
-          <rect x="76" y="52" width="348" height="96" rx="4" fill="rgba(255,191,120,0.16)" stroke={COPPER} strokeWidth="2.2" />
+          <rect x="76" y="52" width="348" height="96" rx="4" fill={COPPER_SOFT} stroke={COPPER} strokeWidth="2.2" />
           <line x1="250" y1="42" x2="250" y2="158" stroke={MIST} strokeDasharray="4 4" />
           <line x1="36" y1="100" x2={fy} y2="100" stroke={MINT} strokeWidth="4.5" />
-          <circle cx={fy} cy="100" r="6" fill={MINT} stroke="#08252c" strokeWidth="1.8" />
+          <circle cx={fy} cy="100" r="6" fill={MINT} stroke={DOT_BG} strokeWidth="1.8" />
           <text x="250" y="184" textAnchor="middle" fill={COPPER} fontSize="12.5">
             馈点内移 y/L = {x.toFixed(2)} → 输入电阻 R = {result.toFixed(1)} Ω
           </text>
@@ -525,7 +541,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
         <>
           <line x1={cx - 86} y1={cy} x2={cx + 86} y2={cy} stroke={GRID} />
           <line x1={cx} y1={cy - 86} x2={cx} y2={cy + 86} stroke={GRID} />
-          <polyline points={poly(ePts)} fill="rgba(128,234,217,0.12)" stroke={MINT} strokeWidth="2.6" />
+          <polyline points={poly(ePts)} fill={TEAL_SOFT} stroke={MINT} strokeWidth="2.6" />
           <text x="386" y="76" textAnchor="middle" fill={COPPER} fontSize="12.5">两模相位差 δ = {x}°</text>
           <text x="386" y="108" textAnchor="middle" fill={MINT} fontSize="13">轴比 AR = {result.toFixed(2)} dB</text>
           <text x="386" y="138" textAnchor="middle" fill={MIST} fontSize="11">δ = 90° 时轨迹为理想圆 (0 dB)</text>
@@ -538,7 +554,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       return (
         <>
           {/* Handset ground chassis */}
-          <rect x="64" y="136" width="372" height="36" rx="6" fill="#13383d" stroke={MIST} strokeWidth="2" />
+          <rect x="64" y="136" width="372" height="36" rx="6" fill={BOX_BG} stroke={MIST} strokeWidth="2" />
           <text x="250" y="158" textAnchor="middle" fill={PALE} fontSize="12">手机金属主板接地平面 (GND)</text>
           {/* Shorting pin + feed pin + inverted-F top radiator */}
           <line x1="112" y1="136" x2="112" y2="76" stroke={MINT} strokeWidth="4.5" />
@@ -583,7 +599,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       const a = sqrt(1 + x), b = sqrt(max(0, 1 - x));
       return (
         <>
-          <ellipse cx="180" cy="112" rx={54 * a} ry={max(4, 54 * b)} transform="rotate(-35 180 112)" fill="rgba(128,234,217,0.14)" stroke={MINT} strokeWidth="2.4" />
+          <ellipse cx="180" cy="112" rx={54 * a} ry={max(4, 54 * b)} transform="rotate(-35 180 112)" fill={TEAL_SOFT} stroke={MINT} strokeWidth="2.4" />
           <text x="382" y="84" textAnchor="middle" fill={COPPER} fontSize="12.5">相关系数 |ρ| = {x.toFixed(2)}</text>
           <text x="382" y="116" textAnchor="middle" fill={MINT} fontSize="12.5">弱模态 λmin = {result.toFixed(2)}</text>
           <text x="382" y="146" textAnchor="middle" fill={MIST} fontSize="11">|ρ| 趋近 1 时第二空间流塌陷</text>
@@ -595,16 +611,16 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       const barW = 148 * result;
       return (
         <>
-          <rect x="44" y="48" width="102" height="40" rx="5" fill="#13383d" stroke={MINT} strokeWidth="1.6" />
+          <rect x="44" y="48" width="102" height="40" rx="5" fill={BOX_BG} stroke={MINT} strokeWidth="1.6" />
           <text x="95" y="72" textAnchor="middle" fill={MINT} fontSize="11.5">支路 1 噪声 n1</text>
-          <rect x="44" y="128" width="102" height="40" rx="5" fill="#13383d" stroke={COPPER} strokeWidth="1.6" />
+          <rect x="44" y="128" width="102" height="40" rx="5" fill={BOX_BG} stroke={COPPER} strokeWidth="1.6" />
           <text x="95" y="152" textAnchor="middle" fill={COPPER} fontSize="11.5">支路 2 噪声 n2</text>
           <line x1="146" y1="68" x2="216" y2="108" stroke={MINT} strokeWidth="2" />
           <line x1="146" y1="148" x2="216" y2="108" stroke={COPPER} strokeWidth="2" />
-          <circle cx="228" cy="108" r="18" fill="#0d2e34" stroke={PALE} strokeWidth="1.8" />
+          <circle cx="228" cy="108" r="18" fill={BOX_BG} stroke={PALE} strokeWidth="1.8" />
           <text x="228" y="113" textAnchor="middle" fill={PALE} fontSize="12">½Σ</text>
           <text x="372" y="78" textAnchor="middle" fill={PALE} fontSize="12">输出噪声方差 (ρ = {x.toFixed(2)})</text>
-          <rect x="298" y="96" width="148" height="18" rx="4" fill="#103338" stroke={GRID} />
+          <rect x="298" y="96" width="148" height="18" rx="4" fill={BOX_BG} stroke={GRID} />
           <rect x="298" y="96" width={max(4, barW)} height="18" rx="4" fill={COPPER} />
           <text x="372" y="140" textAnchor="middle" fill={COPPER} fontSize="13">σo² = {result.toFixed(2)}</text>
         </>
@@ -617,7 +633,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       const x0 = 94, y0 = 56;
       return (
         <>
-          <rect x={x0} y={y0} width={size} height={size} fill="rgba(128,234,217,0.08)" stroke={MINT} strokeWidth="2" />
+          <rect x={x0} y={y0} width={size} height={size} fill={TEAL_SOFT} stroke={MINT} strokeWidth="2" />
           {Array.from({ length: n - 1 }, (_, i) => {
             const p = ((i + 1) / n) * size;
             return (
@@ -628,7 +644,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
             );
           })}
           {/* 3D depth hint */}
-          <polygon points={`${x0},${y0} ${x0 + 26},${y0 - 18} ${x0 + size + 26},${y0 - 18} ${x0 + size},${y0}`} fill="rgba(255,191,120,0.12)" stroke={COPPER} strokeWidth="1.4" />
+          <polygon points={`${x0},${y0} ${x0 + 26},${y0 - 18} ${x0 + size + 26},${y0 - 18} ${x0 + size},${y0}`} fill={COPPER_SOFT} stroke={COPPER} strokeWidth="1.4" />
           <text x="364" y="74" textAnchor="middle" fill={PALE} fontSize="12.5">每轴细分 n = {n} 倍</text>
           <text x="364" y="106" textAnchor="middle" fill={MINT} fontSize="12">元胞数 ×{n ** 3} · 时间步 ×{n}</text>
           <text x="364" y="140" textAnchor="middle" fill={COPPER} fontSize="14">总计算量 = {result.toFixed(0)}×</text>
@@ -665,7 +681,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
           <text x="250" y="42" textAnchor="middle" fill={PALE} fontSize="12.5">
             弱奇异值 s = 0.10 · Tikhonov 滤波系数 g = s/(s² + α)
           </text>
-          <rect x="110" y="88" width="280" height="22" rx="5" fill="#103338" stroke={GRID} />
+          <rect x="110" y="88" width="280" height="22" rx="5" fill={BOX_BG} stroke={GRID} />
           <rect x="110" y="88" width={max(6, gainBar * 2)} height="22" rx="5" fill={x === 0 ? COPPER : MINT} />
           <text x="250" y="142" textAnchor="middle" fill={COPPER} fontSize="13.5">
             正则化 α = {x.toFixed(3)} → 噪声放大倍率 = {result.toFixed(2)}×
@@ -678,13 +694,13 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
     case 'gain-substitution': {
       return (
         <>
-          <polygon points="56,96 92,76 92,148 56,128" fill="rgba(128,234,217,0.16)" stroke={MINT} strokeWidth="2" />
+          <polygon points="56,96 92,76 92,148 56,128" fill={TEAL_SOFT} stroke={MINT} strokeWidth="2" />
           <text x="74" y="170" textAnchor="middle" fill={MINT} fontSize="11.5">暗室发射源</text>
           <line x1="98" y1="112" x2="294" y2="112" stroke={GRID} strokeWidth="2" strokeDasharray="5 4" />
           {/* Standard Gain Horn vs AUT swapped at same mast */}
-          <rect x="298" y="48" width="146" height="46" rx="5" fill="#13383d" stroke={MIST} strokeWidth="1.6" />
+          <rect x="298" y="48" width="146" height="46" rx="5" fill={BOX_BG} stroke={MIST} strokeWidth="1.6" />
           <text x="371" y="75" textAnchor="middle" fill={PALE} fontSize="12">标准喇叭 Gs = 12 dBi</text>
-          <rect x="298" y="124" width="146" height="46" rx="5" fill="rgba(255,191,120,0.14)" stroke={COPPER} strokeWidth="2" />
+          <rect x="298" y="124" width="146" height="46" rx="5" fill={COPPER_SOFT} stroke={COPPER} strokeWidth="2" />
           <text x="371" y="151" textAnchor="middle" fill={COPPER} fontSize="12">待测天线 Gx = {result.toFixed(1)} dBi</text>
           <text x="250" y="204" textAnchor="middle" fill={MINT} fontSize="12">同位替换功率差 Px − Ps = {x >= 0 ? '+' : ''}{x.toFixed(1)} dB</text>
         </>
@@ -694,15 +710,15 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
     case 'vna-cable-loss': {
       return (
         <>
-          <rect x="34" y="78" width="76" height="64" rx="5" fill="#13383d" stroke={MINT} strokeWidth="2" />
+          <rect x="34" y="78" width="76" height="64" rx="5" fill={BOX_BG} stroke={MINT} strokeWidth="2" />
           <text x="72" y="114" textAnchor="middle" fill={MINT} fontSize="12.5">VNA 端口</text>
           {/* Lossy cable */}
-          <rect x="140" y="96" width="196" height="28" rx="4" fill="rgba(255,191,120,0.14)" stroke={COPPER} strokeWidth="1.8" />
+          <rect x="140" y="96" width="196" height="28" rx="4" fill={COPPER_SOFT} stroke={COPPER} strokeWidth="1.8" />
           <text x="238" y="114" textAnchor="middle" fill={COPPER} fontSize="12">测试电缆 单程 L = {x.toFixed(1)} dB</text>
           <line x1="110" y1="110" x2="140" y2="110" stroke={PALE} strokeWidth="2.5" />
           <line x1="336" y1="110" x2="372" y2="110" stroke={PALE} strokeWidth="2.5" />
           {/* DUT */}
-          <rect x="372" y="78" width="90" height="64" rx="5" fill="#0d2e34" stroke={PALE} strokeWidth="1.8" />
+          <rect x="372" y="78" width="90" height="64" rx="5" fill={BOX_BG} stroke={PALE} strokeWidth="1.8" />
           <text x="417" y="106" textAnchor="middle" fill={PALE} fontSize="11.5">真实天线</text>
           <text x="417" y="126" textAnchor="middle" fill={MINT} fontSize="11.5">RL = 10 dB</text>
           <text x="250" y="184" textAnchor="middle" fill={COPPER} fontSize="12.5">
@@ -717,7 +733,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       const u2Px = max(6, x * 140);
       return (
         <>
-          <polygon points={`136,164 ${136 + u2Px},164 136,${164 - u1Px}`} fill="rgba(128,234,217,0.12)" stroke={MINT} strokeWidth="2" />
+          <polygon points={`136,164 ${136 + u2Px},164 136,${164 - u1Px}`} fill={TEAL_SOFT} stroke={MINT} strokeWidth="2" />
           <line x1="136" y1={164 - u1Px} x2={136 + u2Px} y2="164" stroke={COPPER} strokeWidth="3" />
           <text x="92" y={164 - u1Px / 2} textAnchor="middle" fill={MINT} fontSize="12">u1=0.30</text>
           <text x={136 + u2Px / 2} y="186" textAnchor="middle" fill={PALE} fontSize="12">u2 = {x.toFixed(2)} dB</text>
@@ -772,10 +788,10 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       const ridgeTop = isKnife ? 136 - t * 84 : isClear ? 134 : 154;
       return (
         <>
-          <path d={`M 24 182 L ${ridgeX - 42} 182 L ${ridgeX} ${ridgeTop} L ${ridgeX + 42} 182 L 476 182 L 476 200 L 24 200 Z`} fill="#12363b" stroke={MIST} strokeWidth="1.6" />
+          <path d={`M 24 182 L ${ridgeX - 42} 182 L ${ridgeX} ${ridgeTop} L ${ridgeX + 42} 182 L 476 182 L 476 200 L 24 200 Z`} fill={BOX_BG} stroke={MIST} strokeWidth="1.6" />
           <line x1="60" y1="182" x2="60" y2="88" stroke={PALE} strokeWidth="2.5" />
           <line x1="440" y1="182" x2="440" y2="88" stroke={PALE} strokeWidth="2.5" />
-          <ellipse cx="250" cy="88" rx="190" ry={fRy} fill="rgba(128,234,217,0.11)" stroke={MINT} strokeWidth="1.8" />
+          <ellipse cx="250" cy="88" rx="190" ry={fRy} fill={TEAL_SOFT} stroke={MINT} strokeWidth="1.8" />
           <line x1="60" y1="88" x2="440" y2="88" stroke={COPPER} strokeWidth="1.6" strokeDasharray="5 4" />
           <circle cx={ridgeX} cy={ridgeTop} r="4.5" fill={COPPER} />
           <text x="250" y="30" textAnchor="middle" fill={PALE} fontSize="12">
@@ -811,11 +827,11 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       const condW = min(160, 160 * (result / (1 + result)));
       return (
         <>
-          <rect x="44" y="96" width="412" height="72" rx="6" fill="#12363b" stroke={MIST} strokeWidth="1.8" />
+          <rect x="44" y="96" width="412" height="72" rx="6" fill={BOX_BG} stroke={MIST} strokeWidth="1.8" />
           <text x="250" y="42" textAnchor="middle" fill={PALE} fontSize="12.5">
             f = {x.toFixed(1)} MHz · 传导/位移电流比 |Jc/Jd| = {result.toFixed(2)}
           </text>
-          <rect x="90" y="120" width="320" height="22" rx="4" fill="#08252c" stroke={GRID} />
+          <rect x="90" y="120" width="320" height="22" rx="4" fill={DOT_BG} stroke={GRID} />
           <rect x="90" y="120" width={condW * 2} height="22" rx="4" fill={COPPER} />
           <text x="250" y="196" textAnchor="middle" fill={isCond ? COPPER : MINT} fontSize="12">
             当前大地偏向：{isCond ? '良导体特征 (传导电流 Jc 占优)' : '有耗电介质特征 (位移电流 Jd 占优)'}
@@ -848,7 +864,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
         <>
           <line x1="64" y1="168" x2="436" y2="168" stroke={GRID} />
           {/* Stylized O2 60 GHz peak + H2O 22 GHz bump */}
-          <path d={`M 64 166 Q ${h2oX} 142 ${h2oX + 28} 162 L ${o2X - 38} 156 Q ${o2X} 26 ${o2X + 38} 156 L 436 146`} fill="rgba(128,234,217,0.14)" stroke={MINT} strokeWidth="2.3" />
+          <path d={`M 64 166 Q ${h2oX} 142 ${h2oX + 28} 162 L ${o2X - 38} 156 Q ${o2X} 26 ${o2X + 38} 156 L 436 146`} fill={TEAL_SOFT} stroke={MINT} strokeWidth="2.3" />
           <line x1={px} y1="42" x2={px} y2="174" stroke={COPPER} strokeWidth="2.2" strokeDasharray="4 3" />
           <text x={o2X} y="34" textAnchor="middle" fill={MINT} fontSize="11.5">60 GHz 氧气峰</text>
           <text x="250" y="198" textAnchor="middle" fill={COPPER} fontSize="12.5">
@@ -884,7 +900,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
           <text x="250" y="48" textAnchor="middle" fill={PALE} fontSize="12.5">
             全年总时长 = 365 天 = 525,600 分钟
           </text>
-          <rect x="90" y="88" width="320" height="28" rx="5" fill="rgba(128,234,217,0.22)" stroke={MINT} strokeWidth="1.8" />
+          <rect x="90" y="88" width="320" height="28" rx="5" fill={TEAL_MID} stroke={MINT} strokeWidth="1.8" />
           <rect x={410 - outageBar} y="88" width={outageBar} height="28" rx="4" fill={COPPER} />
           <text x="250" y="150" textAnchor="middle" fill={COPPER} fontSize="13.5">
             可用度 {x.toFixed(3)}% → 年累计中断 {result.toFixed(1)} 分钟
@@ -914,9 +930,9 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       const tbBar = (result / 275) * 260;
       return (
         <>
-          <path d="M 96 64 Q 160 40 248 56 Q 332 38 402 68 Q 338 92 246 88 Q 154 94 96 64 Z" fill="rgba(255,191,120,0.18)" stroke={COPPER} strokeWidth="1.8" />
+          <path d="M 96 64 Q 160 40 248 56 Q 332 38 402 68 Q 338 92 246 88 Q 154 94 96 64 Z" fill={COPPER_SOFT} stroke={COPPER} strokeWidth="1.8" />
           <text x="250" y="72" textAnchor="middle" fill={COPPER} fontSize="12">275 K 吸收雨幕（损耗 A = {x.toFixed(1)} dB）</text>
-          <rect x="120" y="124" width="260" height="20" rx="4" fill="#103338" stroke={GRID} />
+          <rect x="120" y="124" width="260" height="20" rx="4" fill={BOX_BG} stroke={GRID} />
           <rect x="120" y="124" width={max(6, tbBar)} height="20" rx="4" fill={COPPER} />
           <text x="250" y="176" textAnchor="middle" fill={MINT} fontSize="13">
             向天线辐射附加亮温 Tb = {result.toFixed(1)} K
@@ -967,7 +983,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       const count = min(24, max(4, Math.round(x * 1.2)));
       return (
         <>
-          <rect x="74" y="48" width="352" height="106" rx="8" fill="rgba(128,234,217,0.09)" stroke={MINT} strokeWidth="1.8" />
+          <rect x="74" y="48" width="352" height="106" rx="8" fill={TEAL_SOFT} stroke={MINT} strokeWidth="1.8" />
           {Array.from({ length: count }, (_, i) => {
             const px = 98 + ((i * 53) % 304);
             const py = 68 + ((i * 31) % 68);
@@ -991,7 +1007,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       const landX = isSkip ? 220 + t * 204 : 260 + t * 164;
       return (
         <>
-          <rect x="24" y="32" width="452" height="68" fill="rgba(128,234,217,0.14)" />
+          <rect x="24" y="32" width="452" height="68" fill={TEAL_SOFT} />
           <line x1="24" y1="176" x2="476" y2="176" stroke={MINT} strokeWidth="2" />
           <path d={`M 76 174 Q ${(76 + landX) / 2} ${peakY} ${landX} 174`} fill="none" stroke={COPPER} strokeWidth="2.6" />
           <circle cx={landX} cy="174" r="5" fill={MINT} />
@@ -1008,7 +1024,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       const ang = (result * PI) / 180;
       return (
         <>
-          <rect x="164" y="42" width="172" height="134" rx="8" fill="rgba(128,234,217,0.11)" stroke={MINT} strokeWidth="1.6" strokeDasharray="5 4" />
+          <rect x="164" y="42" width="172" height="134" rx="8" fill={TEAL_SOFT} stroke={MINT} strokeWidth="1.6" strokeDasharray="5 4" />
           <text x="250" y="64" textAnchor="middle" fill={MINT} fontSize="11.5">磁化电离层 B0</text>
           {/* Incident vertical E vector */}
           <line x1="94" y1="146" x2="94" y2="74" stroke={PALE} strokeWidth="3.2" />
@@ -1025,7 +1041,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       const extraPx = t * 52;
       return (
         <>
-          <rect x="164" y="66" width="176" height="44" fill={`rgba(128,234,217,${0.08 + t * 0.28})`} stroke={MINT} strokeWidth="1.5" />
+          <rect x="164" y="66" width="176" height="44" fill={MINT} fillOpacity={0.08 + t * 0.28} stroke={MINT} strokeWidth="1.5" />
           <text x="252" y="92" textAnchor="middle" fill={PALE} fontSize="12">STEC = {x} TECU</text>
           <rect x="92" y="26" width="22" height="12" rx="2" fill={COPPER} />
           <line x1="103" y1="38" x2="386" y2="174" stroke={MINT} strokeWidth="2.2" />
@@ -1062,7 +1078,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
           <line x1="68" y1="178" x2="68" y2="56" stroke={PALE} strokeWidth="3" />
           <rect x="61" y="52" width="14" height="22" rx="2" fill={COPPER} />
           {[168, 256, 344].map((bx) => (
-            <rect key={bx} x={bx} y="128" width="38" height="50" fill="#13383e" stroke={MIST} strokeWidth="1.4" />
+            <rect key={bx} x={bx} y="128" width="38" height="50" fill={BOX_BG} stroke={MIST} strokeWidth="1.4" />
           ))}
           <line x1="75" y1="64" x2={distX} y2="152" stroke={MINT} strokeWidth="2.2" strokeDasharray="5 4" />
           <circle cx={distX} cy="152" r="6" fill={COPPER} />
@@ -1122,7 +1138,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
             return <path key={i} d={`M ${wx} 62 Q ${wx + 14} 110 ${wx} 156`} fill="none" stroke={MINT} strokeWidth="2.2" />;
           })}
           {/* Moving mobile vehicle */}
-          <rect x="330" y="126" width="84" height="34" rx="8" fill="#13383d" stroke={COPPER} strokeWidth="2.2" />
+          <rect x="330" y="126" width="84" height="34" rx="8" fill={BOX_BG} stroke={COPPER} strokeWidth="2.2" />
           <circle cx="350" cy="162" r="7" fill={PALE} />
           <circle cx="394" cy="162" r="7" fill={PALE} />
           <line x1="322" y1="142" x2={322 - 18 - t * 44} y2="142" stroke={COPPER} strokeWidth="3" />
@@ -1140,7 +1156,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
           <text x="250" y="44" textAnchor="middle" fill={PALE} fontSize="12.5">
             线性信噪比 ρ = {x.toFixed(2)} → 香农频谱效率 C/B = {result.toFixed(2)} bit/s/Hz
           </text>
-          <rect x="130" y="96" width="240" height="24" rx="5" fill="#103338" stroke={GRID} />
+          <rect x="130" y="96" width="240" height="24" rx="5" fill={BOX_BG} stroke={GRID} />
           <rect x="130" y="96" width={max(6, capW)} height="24" rx="5" fill={MINT} />
           <text x="250" y="158" textAnchor="middle" fill={COPPER} fontSize="12">
             每多换取 +1 bit/s/Hz，(1 + ρ) 必须翻倍
@@ -1155,7 +1171,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
       return (
         <>
           {/* RIS reflective tile strip */}
-          <rect x="122" y="164" width="256" height="14" rx="3" fill="#13383d" stroke={MIST} strokeWidth="1.6" />
+          <rect x="122" y="164" width="256" height="14" rx="3" fill={BOX_BG} stroke={MIST} strokeWidth="1.6" />
           {/* +delta and -delta half-array vectors */}
           <line x1={ox} y1={oy} x2={ox + L * sin(dRad)} y2={oy - L * cos(dRad)} stroke={COPPER} strokeWidth="2.6" />
           <line x1={ox} y1={oy} x2={ox - L * sin(dRad)} y2={oy - L * cos(dRad)} stroke={COPPER} strokeWidth="2.6" />
@@ -1174,7 +1190,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
         <>
           <line x1="56" y1="168" x2="444" y2="168" stroke={MIST} strokeWidth="1.8" />
           {/* Thermal noise band rectangle widening with B */}
-          <rect x={250 - bwPx / 2} y="124" width={bwPx} height="44" fill="rgba(255,191,120,0.20)" stroke={COPPER} strokeWidth="1.8" />
+          <rect x={250 - bwPx / 2} y="124" width={bwPx} height="44" fill={COPPER_SOFT} stroke={COPPER} strokeWidth="1.8" />
           {/* Fixed carrier spike -85 dBm */}
           <line x1="250" y1="168" x2="250" y2="52" stroke={MINT} strokeWidth="3.8" />
           <circle cx="250" cy="52" r="5" fill={MINT} />

@@ -326,7 +326,7 @@ export function Ch12Workshop() {
     <MathProse>
     <section id="s12-w" className="sec-block" style={{ marginTop: 40 }}>
       <div className="sec-eyebrow">
-        <span className="sec-num">12.W</span>
+        <span className="sec-num">12.7</span>
         <span className="lane-pill" style={{ background: 'var(--c-phase)' }}>全书毕业综合设计实验</span>
         <span style={{ color: 'var(--c-ink-3)', fontSize: '0.8rem' }}>8 节点端到端设计流程 · 物理约束校验 · 练习 C1–C4</span>
       </div>

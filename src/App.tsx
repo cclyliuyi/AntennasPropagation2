@@ -37,6 +37,7 @@ import { NavHistoryDock } from './publication/NavHistoryDock.tsx';
 import { PublicationContext } from './publication/PublicationContext.tsx';
 import { OfflineIndicator } from './components/OfflineIndicator.tsx';
 import { FormulaSymbolTooltip } from './components/FormulaSymbolTooltip.tsx';
+import { TutorPanel } from './components/TutorPanel.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import {
   buildHashUrl,
@@ -84,6 +85,9 @@ export default function App() {
     try {
       const saved = localStorage.getItem(THEME_KEY);
       if (saved === 'dark' || saved === 'light') return saved;
+      if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+        return 'dark';
+      }
     } catch {
       // ignore
     }
@@ -369,7 +373,23 @@ export default function App() {
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    const onIframeMessage = (e: MessageEvent) => {
+      if (e.origin && e.origin !== window.location.origin) return;
+      const data = e.data as { type?: string; action?: string } | null;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'em-open-search') {
+        setSearchOpen((v) => !v);
+      } else if (data.type === 'em-book-shortcut') {
+        if (data.action === 'presenter') setPresenterMode((v) => !v);
+        else if (data.action === 'back' && canNavGoBack(navHistoryRef.current)) handleGoBack();
+        else if (data.action === 'forward' && canNavGoForward(navHistoryRef.current)) handleGoForward();
+      }
+    };
+    window.addEventListener('message', onIframeMessage);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('message', onIframeMessage);
+    };
   }, [handleGoBack, handleGoForward]);
 
   const handleToggleTheme = useCallback(() => {
@@ -922,6 +942,7 @@ export default function App() {
       />
 
       <NavHistoryDock />
+      <TutorPanel currentView={view} onSelectChapter={handleSelectChapter} />
       <OfflineIndicator />
       <FormulaSymbolTooltip />
     </PublicationContext.Provider>

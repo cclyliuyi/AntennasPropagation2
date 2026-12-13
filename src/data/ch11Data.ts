@@ -48,7 +48,8 @@ export const CH11_SECTIONS: Ch11SectionMeta[] = [
   { id: 's11-4', num: '11.4', shortTitle: '地磁场与法拉第旋转', title: '地磁场与法拉第旋转', lane: 'through', duration: '约 8 分钟' },
   { id: 's11-5', num: '11.5', shortTitle: '电离层色散与双频 GNSS 校正', title: '电离层色散与双频 GNSS 校正', lane: 'through', duration: '约 8 分钟' },
   { id: 'scintillation', num: '11.6', shortTitle: '电离层闪烁与空间天气影响', title: '电离层闪烁与空间天气影响', lane: 'through', duration: '约 6 分钟' },
-  { id: 's11-w', num: '11.7', shortTitle: '短波跨洋通信综合设计实验与知识图谱', title: '短波跨洋通信综合设计实验与知识图谱', lane: 'hop', duration: '15–30 分钟' },
+  { id: 's11-w', num: '11.7', shortTitle: '短波跨洋通信综合设计实验', title: '短波跨洋通信综合设计实验', lane: 'hop', duration: '15–30 分钟' },
+  { id: 's11-r', num: '11.8', shortTitle: '本章回顾与知识图谱', title: '本章回顾与知识图谱', duration: '约 3 分钟' },
 ];
 
 // ============================================================

@@ -4,6 +4,7 @@ import { ArrowRight, BookOpen, Menu, Moon, Search, Sun, X, Bookmark } from 'luci
 import { BOOK_IMPRINT, type ActiveChapter } from '../data/bookCatalog.ts';
 import { prefetchChapter } from '../utils/chapterPrefetch.ts';
 import { withBaseUrl } from '../utils/assetUrl.ts';
+import { ProofIndex } from '../components/proof/Proof.tsx';
 
 const links = [
   ['toc', '全书目录'], ['preface', '前言'], ['methodology', '方法论'],
@@ -92,6 +93,7 @@ export function BookOpening({ theme, onToggleTheme, onOpenSearch, navigate, resu
         <div className="edition-facts">
           <span>全书 <b>{BOOK_IMPRINT.totalChapters}</b> 章</span>
           <span><b>{inquiries.size}</b> 组交互探究</span>
+          <ProofIndex enter={(ch, id) => onSelectChapter(ch, id)} />
           <span><b>{BOOK_IMPRINT.totalChapters}</b> 项综合设计实验</span>
         </div>
       </div>

@@ -38,7 +38,7 @@ export default defineConfig(() => {
           name: '天线与电波传播 · 交互式数字教材',
           short_name: '天线与传播',
           description:
-            '《天线与电波传播》全十二章交互式数字教材：内置双精度物理计算内核、跨课程方法论总谱与防 AI 代写反演考核系统。',
+            '《天线与电波传播》全十二章交互式数字教材：内置双精度物理计算内核、跨课程方法论总谱、工程反演过程评估与上下文 AI 导师。',
           theme_color: '#FBFAF7',
           background_color: '#FBFAF7',
           display: 'standalone',
@@ -145,6 +145,16 @@ export default defineConfig(() => {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
       },
+      dedupe: ['react', 'react-dom', 'three'],
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'three',
+        'three/addons/controls/OrbitControls.js',
+        'three/addons/environments/RoomEnvironment.js',
+      ],
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

@@ -60,6 +60,7 @@ import { Ch04Workshop as RawCh04Workshop } from '../components/ch04/Ch04Workshop
 import { Ch04Challenges as RawCh04Challenges } from '../components/ch04/Ch04Challenges.tsx';
 import { Ch04KnowledgeGraph as RawCh04KnowledgeGraph, type AllActiveChapterId } from '../components/ch04/Ch04KnowledgeGraph.tsx';
 import { MathProse } from '../components/RichText.tsx';
+import { useChapterProgress } from '../utils/chapterProgress.ts';
 
 const S1DipoleFission = memo(RawS1DipoleFission);
 const S2GroundImage = memo(RawS2GroundImage);
@@ -82,7 +83,7 @@ interface Chapter04Props {
 
 export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Props) {
   const [activeSec, setActiveSec] = useState('s4-0');
-  const [mcDone, setMcDone] = useState<Record<string, boolean>>({});
+  const { mcDoneMap: mcDone, hasGate, markCheckPassed, markGatePassed } = useChapterProgress(4);
   const [symDrawerOpen, setSymDrawerOpen] = useState(false);
   const [benchOpen, setBenchOpen] = useState(false);
 
@@ -166,15 +167,24 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
   // G1 ("拉裂它"): observe broadside peak near 1.27λ AND lobe fission near 1.50λ in S1
   const [g1SawPeak, setG1SawPeak] = useState(false);
   const [g1SawSplit, setG1SawSplit] = useState(false);
-  const g1Passed = g1SawPeak && g1SawSplit;
+  const g1Passed = hasGate('G1') || (g1SawPeak && g1SawSplit);
 
   // G2 ("打到 30°"): observe horizontal dipole at h≈0.5λ peaking at 30°, AND h≈1.0λ placing 30° in null
   const [g2SawPeak30, setG2SawPeak30] = useState(false);
   const [g2SawNull30, setG2SawNull30] = useState(false);
-  const g2Passed = g2SawPeak30 && g2SawNull30;
+  const g2Passed = hasGate('G2') || (g2SawPeak30 && g2SawNull30);
 
   // G3 ("给它添一根无源杆"): tune parasitic rod at x=-0.20λ (driven 0.47λ @ 0) so F/B >= 8.0 dB
-  const [g3Passed, setG3Passed] = useState(false);
+  const g3Passed = hasGate('G3');
+  const setG3Passed = useCallback((v: boolean) => { if (v) markGatePassed('G3'); }, [markGatePassed]);
+
+  useEffect(() => {
+    if (g1SawPeak && g1SawSplit) markGatePassed('G1');
+  }, [g1SawPeak, g1SawSplit, markGatePassed]);
+
+  useEffect(() => {
+    if (g2SawPeak30 && g2SawNull30) markGatePassed('G2');
+  }, [g2SawPeak30, g2SawNull30, markGatePassed]);
 
   const patchS1 = useCallback((next: Partial<S1State>) => {
     setS1((prev) => {
@@ -808,7 +818,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
               section="4.1"
               checks={CH04_MICRO_CHECKS.filter((m) => m.section === '4.1')}
               completedIds={mcDone}
-              onComplete={(id, ok) => { if (ok) setMcDone((m) => ({ ...m, [id]: true })); }}
+              onComplete={markCheckPassed}
             />
           </section>
 
@@ -894,7 +904,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
               section="4.2"
               checks={CH04_MICRO_CHECKS.filter((m) => m.section === '4.2')}
               completedIds={mcDone}
-              onComplete={(id, ok) => { if (ok) setMcDone((m) => ({ ...m, [id]: true })); }}
+              onComplete={markCheckPassed}
             />
           </section>
 
@@ -935,7 +945,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
               section="4.3"
               checks={CH04_MICRO_CHECKS.filter((m) => m.section === '4.3')}
               completedIds={mcDone}
-              onComplete={(id, ok) => { if (ok) setMcDone((m) => ({ ...m, [id]: true })); }}
+              onComplete={markCheckPassed}
             />
           </section>
 
@@ -1034,7 +1044,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
               section="4.4"
               checks={CH04_MICRO_CHECKS.filter((m) => m.section === '4.4')}
               completedIds={mcDone}
-              onComplete={(id, ok) => { if (ok) setMcDone((m) => ({ ...m, [id]: true })); }}
+              onComplete={markCheckPassed}
             />
           </section>
 
@@ -1075,7 +1085,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
               section="4.5"
               checks={CH04_MICRO_CHECKS.filter((m) => m.section === '4.5')}
               completedIds={mcDone}
-              onComplete={(id, ok) => { if (ok) setMcDone((m) => ({ ...m, [id]: true })); }}
+              onComplete={markCheckPassed}
             />
           </section>
 
@@ -1163,7 +1173,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
               section="4.6"
               checks={CH04_MICRO_CHECKS.filter((m) => m.section === '4.6')}
               completedIds={mcDone}
-              onComplete={(id, ok) => { if (ok) setMcDone((m) => ({ ...m, [id]: true })); }}
+              onComplete={markCheckPassed}
             />
           </section>
 
@@ -1173,7 +1183,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
           <section id="s4-w" className="ch02-sec">
             <InquiryLesson id="4.8" />
             <p>
-              真正的天线工程从没有“唯一标准答案”，只有面对频段、体积、增益、极化与成本的清醒权衡。先在 <b>4.W 选型综合设计实验</b> 中分析三个典型工程案例（并可测试两项物理约束校验），再完成 <b>C1–C4</b> 四道实时判分的设计练习。
+              真正的天线工程从没有“唯一标准答案”，只有面对频段、体积、增益、极化与成本的清醒权衡。先在 <b>4.8 线天线综合设计实验</b> 中分析三个典型工程案例（并可测试两项物理约束校验），再完成 <b>C1–C4</b> 四道实时判分的设计练习。
             </p>
             <div style={{ display: 'grid', gap: 20 }}>
               <Ch04Workshop />
@@ -1182,7 +1192,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
                 report={{
                   labId: 'ch04',
                   chapterNum: 4,
-                  sectionLabel: '§4.W',
+                  sectionLabel: '§4.8',
                   labTitle: '线天线选型与 Chu–McLean 物理极限综合设计',
                   scenarioName: `${s8.calcFreqMhz.toFixed(1)} MHz · 电尺寸 ka = ${s8.ka.toFixed(2)}（效率 ${(s8.etaRad * 100).toFixed(0)}%）`,
                   objective: '基于电尺寸 ka 与辐射效率 ηᵣₐd 量化单模电小天线的最小品质因数 Qₘᵢₙ 与最大可达相对带宽，对照半波振子 73.08 Ω CODATA 精确基准。',
@@ -1230,8 +1240,8 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
           {/* 4.R Chapter Recap, Static Lineage, 35-Node KG & Book Map   */}
           {/* ========================================================== */}
           <section id="s4-r" className="ch02-sec">
-            <div className="sec-k">§4.R · 本章回顾与全书衔接</div>
-            <h2>4.R 本章回顾：一根导线的完整谱系、35 节点知识图谱与记忆卡片</h2>
+            <div className="sec-k">§4.9 · 本章回顾与全书衔接</div>
+            <h2>4.9 本章回顾：一根导线的完整谱系、35 节点知识图谱与记忆卡片</h2>
             <p>
               回到开篇的那根金属导线：你现在已经算过它的驻波裂变、镜像抬升、对折升阻、寄生互耦、螺旋端射、自相似扫频，并明确了电小天线的带宽物理极限。
               点击下方知识图谱任意节点，随时返回对应仿真实验复盘；也可跳转至<b>第 8 章</b>，了解同一套互阻抗计算模型在 MIMO 阵列互耦分析中的应用。

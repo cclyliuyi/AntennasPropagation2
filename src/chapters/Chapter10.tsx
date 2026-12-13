@@ -111,10 +111,11 @@ const CH10_SECTIONS: Array<{ id: string; num: string; title: string; lane: Ch10L
   { id: 's10-1', num: '10.1', title: '大气折射率 N、超折射与波导效应', lane: 'refract' },
   { id: 's10-2', num: '10.2', title: 'ITU-R P.676 氧气水汽吸收与大气窗口', lane: 'absorb' },
   { id: 's10-3', num: '10.3', title: '降雨衰减（P.838/P.618）与雨致去极化', lane: 'absorb' },
-  { id: 's10-4', num: '10.4', title: '星地链路、雨衰余量与可用度', lane: 'satlink' },
+  { id: 's10-4', num: '10.4', title: '星地链路几何与年中断率契约', lane: 'satlink' },
   { id: 'leo-pass', num: '10.5', title: '低轨卫星过境与动态仰角', lane: 'satlink' },
-  { id: 'rain-noise', num: '10.6', title: '雨致噪声温升与链路可用度', lane: 'satlink' },
-  { id: 's10-w', num: '10.7', title: 'Ka 频段卫星综合设计实验与知识图谱', lane: 'satlink' },
+  { id: 'rain-noise', num: '10.6', title: '雨致噪声温升与链路余量设计', lane: 'satlink' },
+  { id: 's10-w', num: '10.7', title: 'Ka 频段卫星综合设计实验', lane: 'satlink' },
+  { id: 's10-r', num: '10.8', title: '本章回顾与知识图谱', lane: 'satlink' },
 ];
 
 interface SavedProgress {
@@ -1276,7 +1277,7 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
               report={{
                 labId: 'ch10',
                 chapterNum: 10,
-                sectionLabel: '§10.W',
+                sectionLabel: '§10.7',
                 labTitle: 'Ka/Ku 波段卫星下行降雨衰减与可用度预算设计',
                 scenarioName: `${g3State.fGhz} GHz 卫星${g3State.direction === 'downlink' ? '下行' : '上行'}（仰角 ${(g3State.elDeg ?? 40).toFixed(1)}° · R₀.₀₁ = ${(g3State.r001 ?? 50).toFixed(0)} mm/h）· 余量 ${g3State.marginDb.toFixed(1)} dB`,
                 objective: '联立 ITU-R P.838 降雨幂律比衰减与雨介质 275 K 黑体热噪声温升模型，核算卫星下行链路总 C/N 劣化与目标年可用度余量。',
@@ -1332,7 +1333,7 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
       <section className="sec" id="s10-r">
         <div className="col">
           <div className="eyebrow">
-            <span className="num">10.R</span>
+            <span className="num">10.8</span>
             <span className="ln" data-l="satlink">本章回顾</span>
           </div>
           <h2>本章回顾：穿越云雨之后，看懂每一张频谱与可用度曲线</h2>

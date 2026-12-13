@@ -259,7 +259,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
 
   // Section IntersectionObserver
   useEffect(() => {
-    const ids = CH06_SECTIONS.map((s) => `sec-${s.num}`);
+    const ids = CH06_SECTIONS.map((s) => s.id);
     const els = ids
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => el !== null);
@@ -271,7 +271,8 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
           .filter((e) => e.isIntersecting)
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
         if (visible.length > 0) {
-          const secId = visible[0].target.id.replace('sec-', '');
+          const matched = CH06_SECTIONS.find((s) => s.id === visible[0].target.id);
+          const secId = matched?.num ?? visible[0].target.id.replace('sec-', '');
           setActiveSec(secId);
           setVisitedSecs((prev) => {
             if (prev.has(secId)) return prev;
@@ -530,12 +531,12 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
           return (
             <a
               key={s.id}
-              href={`#sec-${s.num}`}
+              href={`#${s.id}`}
               data-l={s.mainline ?? 'equivalence'}
               className={`${isOn ? 'on' : ''}${isDone ? ' done' : ''}`}
               onClick={(e) => {
                 e.preventDefault();
-                scrollToEl(`sec-${s.num}`);
+                scrollToEl(s.id);
               }}
             >
               <i />
@@ -1158,7 +1159,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
             </div>
             <div className="next">
               <span className="lb">下一节</span>
-              <p>至此已建立口径天线的完整分析方法。下面进入 6.W 综合设计实验，完成一份口径天线方案论证并通过物理约束校验，随后完成四道参数化设计练习。</p>
+              <p>至此已建立口径天线的完整分析方法。下面进入 6.7 口径天线综合设计实验，完成一份口径天线方案论证并通过物理约束校验，随后完成四道参数化设计练习。</p>
               <a
                 href="#sec-6.W"
                 onClick={(e) => {
@@ -1166,13 +1167,13 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
                   scrollToEl('sec-6.W');
                 }}
               >
-                进入 6.W 综合设计实验：抛物面与喇叭天线设计 <ArrowRight size={14} />
+                进入 6.7 口径天线综合设计实验：抛物面与喇叭天线设计 <ArrowRight size={14} />
               </a>
             </div>
           </div>
         </section>
 
-        {/* ================= 6.W 综合设计实验：抛物面与喇叭天线设计 ================= */}
+        {/* ================= 6.7 综合设计实验：抛物面与喇叭天线设计 ================= */}
         <section className="sec" id="sec-6.W">
           <InquiryLesson id="6.7" />
 
@@ -1181,10 +1182,10 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
           </div>
         </section>
 
-        {/* ================= 6.R 本章回顾、知识图谱与全书地图 ================= */}
+        {/* ================= 6.8 本章回顾、知识图谱与全书地图 ================= */}
         <section className="sec" id="sec-6.R">
           <div className="eyebrow">
-            <span className="n">6.R</span>
+            <span className="n">6.8</span>
             <span className="ln" data-l="fourier">
               本章回顾与全书联动
             </span>

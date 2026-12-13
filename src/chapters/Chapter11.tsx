@@ -481,7 +481,7 @@ export function Chapter11({ theme, onToggleTheme, onSelectChapter }: Chapter11Pr
       {/* Sticky Topbar */}
       <header className="topbar">
         <div className="book">
-          <b>《天线与电波传播》</b>
+          <b>天线与电波传播</b>
         </div>
 
         <ChapterNavControl currentChapter={11} />
@@ -1058,7 +1058,7 @@ export function Chapter11({ theme, onToggleTheme, onSelectChapter }: Chapter11Pr
           ============================================================== */}
           <section id="s11-r" className="sec">
             <div className="sec-h">
-              <span className="sec-num" data-l="through">11.R</span>
+              <span className="sec-num" data-l="through">11.8</span>
               <div>
                 <h2>本章回顾：一层天空，三种身份</h2>
                 <div className="sec-meta">

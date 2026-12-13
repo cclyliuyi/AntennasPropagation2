@@ -29,8 +29,8 @@ export const HardwareSpecimenStrip = memo(function HardwareSpecimenStrip({
           type="button"
           className="hw-specimen-media"
           onClick={() => !imgFailed && setZoomed(true)}
-          aria-label={`放大查看实物图：${specimen.componentName}`}
-          title="点击放大查看实物细节"
+          aria-label={`放大查看工程示意图：${specimen.componentName}`}
+          title="点击放大查看结构示意"
         >
           {!imgFailed ? (
             <>
@@ -62,7 +62,7 @@ export const HardwareSpecimenStrip = memo(function HardwareSpecimenStrip({
 
         <figcaption className="hw-specimen-body">
           <div className="hw-specimen-kicker">
-            <span>实物装置与工程场景</span>
+            <span>{specimen.provenance === 'photo' ? '工程实景参考' : '工程结构示意（AI 生成）'}</span>
             {specimen.sceneTag && (
               <>
                 <span aria-hidden="true">·</span>
@@ -93,7 +93,9 @@ export const HardwareSpecimenStrip = memo(function HardwareSpecimenStrip({
           <div className="hw-lightbox-card" onClick={(e) => e.stopPropagation()}>
             <div className="hw-lightbox-head">
               <div>
-                <div className="hw-specimen-kicker">实物装置特写 · {specimen.bandScale}</div>
+                <div className="hw-specimen-kicker">
+                  {specimen.provenance === 'photo' ? '工程实景参考' : '工程结构示意（AI 生成）'} · {specimen.bandScale}
+                </div>
                 <h4>{specimen.componentName}</h4>
               </div>
               <button

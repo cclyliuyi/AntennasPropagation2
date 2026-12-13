@@ -337,7 +337,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
 
   // ---------------- Section IntersectionObserver ----------------
   useEffect(() => {
-    const ids = CH07_SECTIONS.map((s) => `sec-${s.num}`);
+    const ids = CH07_SECTIONS.map((s) => s.id);
     const els = ids
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => el !== null);
@@ -349,7 +349,8 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
           .filter((e) => e.isIntersecting)
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
         if (visible.length > 0) {
-          const secId = visible[0].target.id.replace('sec-', '');
+          const matched = CH07_SECTIONS.find((s) => s.id === visible[0].target.id);
+          const secId = matched?.num ?? visible[0].target.id.replace('sec-', '');
           setActiveSec(secId);
           setVisitedSecs((prev) => {
             if (prev.has(secId)) return prev;
@@ -575,12 +576,12 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
           return (
             <a
               key={s.id}
-              href={`#sec-${s.num}`}
+              href={`#${s.id}`}
               data-l={s.mainline ?? 'radiate'}
               className={`${isOn ? 'on' : ''}${isDone ? ' done' : ''}`}
               onClick={(e) => {
                 e.preventDefault();
-                scrollToEl(`sec-${s.num}`);
+                scrollToEl(s.id);
               }}
             >
               <i />
@@ -1560,7 +1561,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
             report={{
               labId: 'ch07',
               chapterNum: 7,
-              sectionLabel: '§7.W',
+              sectionLabel: '§7.7',
               labTitle: '矩形微带贴片天线腔模综合与凹槽馈电设计',
               scenarioName: `${s1.f0Ghz.toFixed(2)} GHz · ε_r = ${s1.epsR.toFixed(2)} · h = ${s1.hMm.toFixed(2)} mm`,
               objective: '综合确定 TM₁₀ 模微带贴片宽度 W、边缘场延伸 ΔL、谐振长度 L 及 50 Ω 凹槽馈电点 y₀，定量权衡基板介电常数对尺寸与带宽的影响。',
@@ -1589,10 +1590,10 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
           />
         </section>
 
-        {/* ================= 7.R 本章回顾、一页纸与知识图谱 ================= */}
+        {/* ================= 7.8 本章回顾、一页纸与知识图谱 ================= */}
         <section className="sec" id="sec-7.R">
           <div className="eyebrow">
-            <span className="n">7.R</span>
+            <span className="n">7.8</span>
             <span className="ln" data-l="radiate">
               回望开篇 · 一页纸 · 知识图谱
             </span>

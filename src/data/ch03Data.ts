@@ -27,8 +27,8 @@ export const CH03_SECTIONS: Ch03SectionMeta[] = [
   { id: 's3-4', num: '3.4', shortTitle: '输入阻抗、史密斯圆图与 VSWR', title: '输入阻抗、史密斯圆图与 VSWR', mainline: 'ledger', duration: '约 7 分钟' },
   { id: 's3-5', num: '3.5', shortTitle: '有效面积与天线噪声温度', title: '有效面积与天线噪声温度', mainline: 'link', duration: '约 6 分钟' },
   { id: 's3-6', num: '3.6', shortTitle: '弗里斯传输公式与链路预算分析', title: '弗里斯传输公式与链路预算分析', mainline: 'link', duration: '约 8 分钟' },
-  { id: 's3-w', num: '3.7', shortTitle: '链路预算综合设计实验（3.W）', title: '链路预算综合设计实验（3.W）', mainline: 'link', duration: '15–30 分钟' },
-  { id: 's3-r', num: '3.R', shortTitle: '本章回顾与一页纸换算表', title: '本章回顾与一页纸换算表', duration: '约 3 分钟' },
+  { id: 's3-w', num: '3.7', shortTitle: '链路预算综合设计实验', title: '链路预算综合设计实验', mainline: 'link', duration: '15–30 分钟' },
+  { id: 's3-r', num: '3.8', shortTitle: '本章回顾与知识图谱', title: '本章回顾与知识图谱', duration: '约 3 分钟' },
 ];
 
 export const CH03_LANES: Record<Ch03MainlineKey, { label: string; question: string; color: string }> = {

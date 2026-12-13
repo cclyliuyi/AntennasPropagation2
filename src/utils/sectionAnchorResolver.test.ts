@@ -134,23 +134,84 @@ test('Section counts, first-choice targets and search destinations stay aligned'
   }
 });
 
-test('TOC numbering has no lettered a/b suffixes and Chapter 8 rail titles match BOOK_CHAPTERS', async () => {
+test('TOC numbering, clean titles, experiment/review coverage, and all 12 chapter rails match BOOK_CHAPTERS', async () => {
   for (const ch of BOOK_CHAPTERS) {
+    assert.ok(
+      ch.sections.some((s) => s.title.includes('综合设计实验')),
+      `Chapter ${ch.id} TOC must include its 综合设计实验 section`,
+    );
+    assert.ok(
+      ch.sections.some((s) => s.title.includes('回顾')),
+      `Chapter ${ch.id} TOC must include its 本章回顾 section`,
+    );
     for (const sec of ch.sections) {
       assert.doesNotMatch(
         sec.num,
         /[a-z]/i,
         `Chapter ${ch.id} section ${sec.num} must use sequential numeric numbering without letter suffixes`,
       );
+      assert.doesNotMatch(
+        sec.title,
+        /[0-9]+\.[WR]|（S\d+）|\(S\d+\)|S级|\$/,
+        `Chapter ${ch.id} section ${sec.num} title "${sec.title}" must not contain internal codes or raw LaTeX`,
+      );
     }
   }
-  const { CH08_SECTIONS } = await import('../data/ch08Data.ts');
-  const ch8Catalog = BOOK_CHAPTERS.find((c) => c.id === 8)!;
-  assert.equal(CH08_SECTIONS.length, ch8Catalog.sections.length);
-  for (let i = 0; i < ch8Catalog.sections.length; i++) {
-    assert.equal(CH08_SECTIONS[i].num, ch8Catalog.sections[i].num);
-    assert.equal(CH08_SECTIONS[i].shortTitle, ch8Catalog.sections[i].title);
-    assert.equal(CH08_SECTIONS[i].title, ch8Catalog.sections[i].title);
+
+  for (const item of BOOK_SEARCH_INDEX) {
+    assert.doesNotMatch(
+      item.title,
+      /（S\d+）|\(S\d+\)|（[0-9]+\.[WR]）/,
+      `Search index item ${item.id} title "${item.title}" must not contain internal codes`,
+    );
+  }
+
+  // Verify data-driven left rails (Chapters 1, 2, 3, 4, 6, 7, 8, 11, 12)
+  const dataRails: Array<[ActiveChapter, Array<{ num: string; shortTitle: string; title: string }>]> = [
+    [1, (await import('../data/ch01Data.ts')).CH01_SECTIONS],
+    [2, (await import('../data/ch02Data.ts')).CH02_SECTIONS],
+    [3, (await import('../data/ch03Data.ts')).CH03_SECTIONS],
+    [4, (await import('../data/ch04Data.ts')).CH04_SECTIONS],
+    [6, (await import('../data/ch06Data.ts')).CH06_SECTIONS],
+    [7, (await import('../data/ch07Data.ts')).CH07_SECTIONS],
+    [8, (await import('../data/ch08Data.ts')).CH08_SECTIONS],
+    [11, (await import('../data/ch11Data.ts')).CH11_SECTIONS],
+    [12, (await import('../data/ch12Data.ts')).CH12_SECTIONS],
+  ];
+  for (const [chId, rail] of dataRails) {
+    const catalog = BOOK_CHAPTERS.find((c) => c.id === chId)!;
+    assert.equal(rail.length, catalog.sections.length, `Ch${chId} rail count mismatch`);
+    for (let i = 0; i < catalog.sections.length; i++) {
+      assert.equal(rail[i].num, catalog.sections[i].num, `Ch${chId} rail[${i}].num mismatch`);
+      assert.equal(rail[i].shortTitle, catalog.sections[i].title, `Ch${chId} rail[${i}].shortTitle mismatch`);
+      assert.equal(rail[i].title, catalog.sections[i].title, `Ch${chId} rail[${i}].title mismatch`);
+    }
+  }
+
+  // Verify Chapter 5 iframe data-n / data-t left rail
+  const ch5Html = fs.readFileSync(path.resolve('public/ch05/index.html'), 'utf8');
+  const ch5Secs = Array.from(
+    ch5Html.matchAll(/<section\s+class="sec"[^>]*data-n="([^"]+)"[^>]*data-t="([^"]+)"/g),
+    (m) => ({ num: m[1], title: m[2] }),
+  );
+  const ch5Catalog = BOOK_CHAPTERS.find((c) => c.id === 5)!;
+  assert.deepEqual(ch5Secs, ch5Catalog.sections, 'Ch05 HTML rail data-n/data-t must match BOOK_CHAPTERS');
+
+  // Verify inline rails in Chapter 9 & Chapter 10
+  for (const chId of [9, 10] as const) {
+    const src = fs.readFileSync(
+      path.resolve(`src/chapters/Chapter${String(chId).padStart(2, '0')}.tsx`),
+      'utf8',
+    );
+    const block = src.match(/const CH(?:09|10)_SECTIONS[^=]*=\s*\[([\s\S]*?)\];/);
+    assert.ok(block, `Ch${chId} inline rail block not found`);
+    const entries = Array.from(
+      block[1].matchAll(/num:\s*'([^']+)',\s*title:\s*'([^']+)'/g),
+      (m) => ({ num: m[1], title: m[2] }),
+    );
+    const catalog = BOOK_CHAPTERS.find((c) => c.id === chId)!;
+    assert.deepEqual(entries, catalog.sections, `Ch${chId} inline rail must match BOOK_CHAPTERS`);
   }
 });
+
 

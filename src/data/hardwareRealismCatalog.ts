@@ -1,7 +1,7 @@
 /**
- * Real-world RF / microwave antenna hardware & engineering deployment catalog.
+ * Engineering antenna hardware & deployment visual reference catalog.
  * Anchors abstract electromagnetic parameters (impedance, pattern, polarization,
- * array weights, channel fading) to photorealistic physical structures and test benches.
+ * array weights, channel fading) to schematic engineering illustrations (AI-generated).
  *
  * All image paths point to local bundled assets under `/src/assets/images/`.
  */
@@ -19,18 +19,20 @@ export interface HardwareSpecimen {
   engineeringContext: string;
   /** Optional secondary engineering scenario tag */
   sceneTag?: string;
+  /** Asset provenance for honest labeling (Audit #7) */
+  provenance?: 'ai' | 'photo' | 'diagram';
 }
 
 const IMG = {
-  // Freshly generated studio RF hardware benches
+  // AI-generated engineering schematic illustrations
   adaptiveBeamBench: '/src/assets/images/hw_adaptive_beam_bench_1797091508778.jpg',
   dipoleBalunFixture: '/src/assets/images/hw_dipole_balun_fixture_1797091509470.jpg',
   microstripPatchPcb: '/src/assets/images/hw_microstrip_patch_pcb_1797091510386.jpg',
   polarizationRotaryBench: '/src/assets/images/hw_polarization_rotary_bench_1797091512907.jpg',
-  vnaSoltSmithKit: '/src/assets/images/hw_vna_solt_smith_kit_1797091512032.jpg',
+  vnaSoltSmithKit: '/src/assets/images/ch03_vna_bench_1796787276898.webp',
   catrNearfieldChamber: '/src/assets/images/hw_catr_nearfield_chamber_1797091513617.jpg',
 
-  // Curated hardware & real-world deployment photographs
+  // AI-generated hardware & engineering deployment schematic plates
   ch01Scale: '/src/assets/images/ch01_electrical_scale_1796787275879.webp',
   vlfShore: '/src/assets/images/workshop_vlf_submarine_shore_1797005547685.jpg',
   smartwatchCutaway: '/src/assets/images/workshop_smartwatch_antenna_cutaway_1797005548561.jpg',
@@ -56,7 +58,7 @@ const IMG = {
   reflectarrayCubesat: '/src/assets/images/reflectarray_scene_cubesat_1796778272364.webp',
   waveguideSlot: '/src/assets/images/waveguide_slot_alternating_1796780120325.webp',
   waveguideMarine: '/src/assets/images/waveguide_scene_marine_1796778271242.webp',
-  mate70Ifa: '/src/assets/images/mate70_frame_ifa_teardown_1796744800949.webp',
+  terminalFrameIfa: '/src/assets/images/huawei_flagship_antenna_1797164115614.jpg',
   gnssCeramicPatch: '/src/assets/images/workshop_gnss_ceramic_patch_pcb_1797005550998.jpg',
   msaVaractor: '/src/assets/images/msa_micron_varactor_1796778267607.webp',
   mimoTower: '/src/assets/images/antenna_mimo_tower_1796729117971.webp',
@@ -77,8 +79,8 @@ export const SANDBOX_HARDWARE: Record<string, HardwareSpecimen> = {
   // Chapter 1
   S1SpectrumRuler: {
     image: IMG.ch01Scale,
-    alt: '跨频段天线物理尺寸与波长对照实物图',
-    componentName: '跨频段实物天线尺度谱（长波铁塔 → 手机中框 → 毫米波贴片）',
+    alt: '跨频段天线物理尺寸与波长对照工程示意图',
+    componentName: '跨频段天线尺度谱（长波铁塔 → 手机中框 → 毫米波贴片）',
     bandScale: '20 kHz – 77 GHz · 物理尺寸跨越 6 个数量级',
     engineeringContext: '频率每升高 10 倍，谐振天线的物理骨架就缩小 10 倍；下方波长标尺直接对应这些真实金属结构的尺寸。',
     sceneTag: '电尺寸与频段选型',
@@ -250,11 +252,11 @@ export const SANDBOX_HARDWARE: Record<string, HardwareSpecimen> = {
     sceneTag: '馈电点阻抗调谐',
   },
   S7TerminalFrontier: {
-    image: IMG.mate70Ifa,
-    alt: '智能手机金属中框断缝倒 F 天线（IFA）精密拆解实物',
-    componentName: '智能手机金属中框断缝 IFA/PIFA 与封装天线（AiP）',
+    image: IMG.terminalFrameIfa,
+    alt: '移动终端紧凑净空区多频段倒 F 与边框天线工程示意图',
+    componentName: '移动终端金属中框断缝 IFA/PIFA 与封装天线（AiP）',
     bandScale: 'Sub-6 GHz + 毫米波 · 净空区受限下的多频段协同',
-    engineeringContext: '现代手机把金属中框切成多段耦合缝隙充当辐射体，每一条塑料断点都是经过电磁仿真精算的阻抗匹配节点。',
+    engineeringContext: '现代移动终端将金属边框切成多段耦合缝隙充当辐射体，每一条介质断点都是经过电磁仿真精算的阻抗匹配节点。',
     sceneTag: '终端天线工程',
   },
   // Chapter 8

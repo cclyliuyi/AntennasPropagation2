@@ -8,6 +8,7 @@ import {
 } from '../data/antennaGalleryData';
 import { AntennaSceneSvg } from './AntennaSceneSvg';
 import { AntennaPatternOverlay } from './AntennaPatternOverlay';
+import { Atlas3DPlateViewer, hasAtlas3D } from './atlas3d/atlas3dRegistry';
 import { withBaseUrl } from '../utils/assetUrl.ts';
 
 export interface AntennaShowcasePlateProps {
@@ -652,6 +653,7 @@ export const AntennaShowcasePlate: React.FC<AntennaShowcasePlateProps> = React.m
   const [zoomIndex, setZoomIndex] = useState<number | null>(null);
   const [schematicMode, setSchematicMode] = useState<Record<number, boolean>>({});
   const [lightboxPatternOn, setLightboxPatternOn] = useState(false);
+  const [preferStaticPhoto, setPreferStaticPhoto] = useState(false);
 
   const toggleSchematic = (idx: number) => {
     setSchematicMode((prev) => ({ ...prev, [idx]: !prev[idx] }));
@@ -845,35 +847,54 @@ export const AntennaShowcasePlate: React.FC<AntennaShowcasePlateProps> = React.m
       <div className="ant-plate-grid">
         {entry.plates.map((plate, idx) => {
           const isSvgView = Boolean(schematicMode[idx]);
+          const supportsLive3D = idx === 0 && hasAtlas3D(entry.id) && !portalDocument;
+          const useLive3D = supportsLive3D && !preferStaticPhoto && !isSvgView;
           return (
             <figure key={plate.figureCode} className="ant-plate-figure">
-              <button
-                type="button"
-                className="ant-plate-media-btn"
-                onClick={() => setZoomIndex(idx)}
-                aria-label={`放大查看 ${plate.figureCode}：${plate.title}`}
-              >
-                <PlateMedia plate={plate} forceSvg={isSvgView} />
-                {!isSvgView && plate.kind === 'image' && plate.imageSrc && (
-                  <AntennaPatternOverlay
-                    antennaId={entry.id}
-                    figureCode={plate.figureCode}
-                  />
-                )}
-                <span className="ant-plate-zoom-hint">
-                  <Maximize2 size={11} aria-hidden="true" />
-                  放大
-                </span>
-              </button>
+              {useLive3D && hasAtlas3D(entry.id) ? (
+                <div className="ant-plate-3d-frame">
+                  <Atlas3DPlateViewer antennaId={entry.id} compact />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="ant-plate-media-btn"
+                  onClick={() => setZoomIndex(idx)}
+                  aria-label={`放大查看 ${plate.figureCode}：${plate.title}`}
+                >
+                  <PlateMedia plate={plate} forceSvg={isSvgView} />
+                  {!isSvgView && plate.kind === 'image' && plate.imageSrc && (
+                    <AntennaPatternOverlay
+                      antennaId={entry.id}
+                      figureCode={plate.figureCode}
+                    />
+                  )}
+                  <span className="ant-plate-zoom-hint">
+                    <Maximize2 size={11} aria-hidden="true" />
+                    放大
+                  </span>
+                </button>
+              )}
               <figcaption className="ant-plate-caption">
                 <div className="ant-plate-caption-head">
                   <span className="ant-plate-figcode">{plate.figureCode}</span>
                   <span className="ant-plate-role">
-                    {isSvgView ? '原理图解' : plate.role}
+                    {useLive3D ? '3D 动态图谱' : isSvgView ? '原理图解' : plate.role}
                   </span>
                   <span>{plate.title}</span>
                 </div>
                 <span>{plate.caption}</span>
+                {supportsLive3D && (
+                  <button
+                    type="button"
+                    className="ant-plate-mode-btn"
+                    onClick={() => setPreferStaticPhoto((v) => !v)}
+                    aria-pressed={!preferStaticPhoto}
+                  >
+                    <Radio size={12} aria-hidden="true" />
+                    <span>{preferStaticPhoto ? '切回 3D 动态立体方向图' : '查看静态实物原图'}</span>
+                  </button>
+                )}
                 {plate.kind === 'image' && plate.imageSrc && plate.hasSchematicToggle && (
                   <button
                     type="button"

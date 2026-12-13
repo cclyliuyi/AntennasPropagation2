@@ -34,7 +34,7 @@ export const CLASSIC_TEXTBOOK_MAPPING: TextbookMappingRow[] = [
   },
   {
     chapter: 3,
-    ourTitle: '天线的度量衡',
+    ourTitle: '天线的电参数',
     balanisRef: 'Ch. 2 (Fundamental Parameters & Friis)',
     stutzmanRef: 'Ch. 2 & Ch. 4 (System Parameters)',
     rappaportOrIturRef: 'ITU-R P.525-4 (FSPL) & Rappaport Ch. 4',

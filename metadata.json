@@ -1,6 +1,6 @@
 {
   "name": "《天线与电波传播》交互式数字教材（全十二章）",
-  "description": "面向电子信息与通信工程的交互式数字教材（上篇天线篇 1–8 章，下篇电波传播篇 9–12 章）：内置客户端双精度物理计算内核、3D 交互观测台、分步公式推导与防 AI 代写反演考核系统。",
+  "description": "面向电子信息与通信工程的交互式数字教材（上篇天线篇 1–8 章，下篇电波传播篇 9–12 章）：内置双精度物理计算内核、3D 交互观测台、分步公式链、过程评估考核与上下文 AI 导师。",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

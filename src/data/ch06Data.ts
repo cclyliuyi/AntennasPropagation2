@@ -13,14 +13,15 @@ export interface Ch06SectionMeta {
 }
 
 export const CH06_SECTIONS: Ch06SectionMeta[] = [
-  { id: 's6-0', num: '6.0', shortTitle: '开篇：从阵列求和到口径积分', title: '开篇：从阵列求和到口径积分', duration: '约 2 分钟' },
-  { id: 's6-1', num: '6.1', shortTitle: '惠更斯原理与口径等效源', title: '惠更斯原理与口径等效源', mainline: 'equivalence', duration: '约 6 分钟' },
-  { id: 's6-2', num: '6.2', shortTitle: '口径场、幅度锥削与二维傅里叶变换', title: '口径场、幅度锥削与二维傅里叶变换', mainline: 'fourier', duration: '约 12 分钟' },
-  { id: 's6-3', num: '6.3', shortTitle: '角锥喇叭与二次相位误差', title: '角锥喇叭与二次相位误差', mainline: 'efficiency', duration: '约 8 分钟' },
-  { id: 's6-4', num: '6.4', shortTitle: '抛物面天线与口径效率', title: '抛物面天线与口径效率', mainline: 'efficiency', duration: '约 10 分钟' },
-  { id: 's6-5', num: '6.5', shortTitle: '双反射面、偏置馈电与反射阵', title: '双反射面、偏置馈电与反射阵', mainline: 'efficiency', duration: '约 6 分钟' },
-  { id: 'ruze-loss', num: '6.6', shortTitle: '馈源遮挡与 Ruze 表面均方根误差', title: '馈源遮挡与 Ruze 表面均方根误差', mainline: 'efficiency', duration: '约 6 分钟' },
-  { id: 's6-W', num: '6.7', shortTitle: '口径天线综合设计实验（6.W）', title: '口径天线综合设计实验（6.W）', mainline: 'efficiency', duration: '15–30 分钟' },
+  { id: 'sec-6.0', num: '6.0', shortTitle: '开篇：从阵列求和到口径积分', title: '开篇：从阵列求和到口径积分', duration: '约 2 分钟' },
+  { id: 'sec-6.1', num: '6.1', shortTitle: '惠更斯原理与口径等效源', title: '惠更斯原理与口径等效源', mainline: 'equivalence', duration: '约 6 分钟' },
+  { id: 'sec-6.2', num: '6.2', shortTitle: '口径场、幅度锥削与二维傅里叶变换', title: '口径场、幅度锥削与二维傅里叶变换', mainline: 'fourier', duration: '约 12 分钟' },
+  { id: 'sec-6.3', num: '6.3', shortTitle: '角锥喇叭与二次相位误差', title: '角锥喇叭与二次相位误差', mainline: 'efficiency', duration: '约 8 分钟' },
+  { id: 'sec-6.4', num: '6.4', shortTitle: '抛物面天线与口径效率', title: '抛物面天线与口径效率', mainline: 'efficiency', duration: '约 10 分钟' },
+  { id: 'sec-6.5', num: '6.5', shortTitle: '双反射面、偏置馈电与反射阵', title: '双反射面、偏置馈电与反射阵', mainline: 'efficiency', duration: '约 6 分钟' },
+  { id: 'sec-6.6', num: '6.6', shortTitle: '馈源遮挡与 Ruze 表面均方根误差', title: '馈源遮挡与 Ruze 表面均方根误差', mainline: 'efficiency', duration: '约 6 分钟' },
+  { id: 'sec-6.W', num: '6.7', shortTitle: '口径天线综合设计实验', title: '口径天线综合设计实验', mainline: 'efficiency', duration: '15–30 分钟' },
+  { id: 'sec-6.R', num: '6.8', shortTitle: '本章回顾与知识图谱', title: '本章回顾与知识图谱', duration: '约 3 分钟' },
 ];
 
 export const CH06_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 'D7' | 'D8', DerivationSpec> = {

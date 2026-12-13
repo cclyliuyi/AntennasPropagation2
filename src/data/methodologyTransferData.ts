@@ -293,7 +293,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
 
   3: {
     chapter: 3,
-    chapterTitle: '天线的度量衡',
+    chapterTitle: '天线的电参数',
     methodIds: ['T2', 'T3', 'T5'],
     guidingQuestion: '微波网络的反射映射与通信原理的热噪声级联，怎样拼出无线链路的完整定量标尺？',
     thesis:

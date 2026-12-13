@@ -1,4 +1,5 @@
 import { inquiries } from './inquiries.ts';
+import { rankedFullTextSearch } from '../utils/fullTextSearch.ts';
 
 export type ActiveChapter = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
@@ -92,6 +93,8 @@ export interface ChapterActivityStats {
   bookmarked: boolean;
   mcDoneCount: number;
   gatesDoneCount: number;
+  inquiriesDoneCount: number;
+  inquiriesTotalCount: number;
 }
 
 export const BOOK_READER_STORAGE_KEY = 'em_book_reader_v1';
@@ -153,7 +156,7 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
     goldenCount: 12,
     storageKey: 'em_ch01_progress_v1',
     sections: [
-      { num: '1.0', title: '从充电线到手机天线' },
+      { num: '1.0', title: '开篇：从充电线到手机天线' },
       { num: '1.1', title: '频谱、波长与电尺寸' },
       { num: '1.2', title: '平行双线张开为对称振子' },
       { num: '1.3', title: '加速电荷与电场线扭结' },
@@ -186,11 +189,11 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
       { num: '2.0', title: '开篇：源与场之间的桥梁' },
       { num: '2.1', title: '时谐电磁场、推迟势与矢量磁位' },
       { num: '2.2', title: '赫兹偶极子精确三项场' },
-      { num: '2.3', title: '三区划分与远场判据 $2D^2/\\lambda$' },
+      { num: '2.3', title: '三区划分与远场判据 2D²/λ' },
       { num: '2.4', title: '小电流环与电磁对偶原理' },
       { num: '2.5', title: '复坡印廷矢量、辐射电阻与远场近似' },
-      { num: '2.6', title: '综合设计实验（2.W）· 近场还是远场？' },
-      { num: '2.7', title: '本章回顾与知识图谱（2.R）' },
+      { num: '2.6', title: '近场与远场综合设计实验' },
+      { num: '2.7', title: '本章回顾与知识图谱' },
     ],
     keywords: ['麦克斯韦方程', '磁矢量位', '赫兹偶极子', '近场', '远场', '坡印廷矢量', '对偶', '互易'],
   },
@@ -199,13 +202,13 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
     numStr: '03',
     volume: 'antenna',
     volumeLabel: '上篇 · 天线篇',
-    title: '天线的度量衡',
-    shortTitle: '度量',
+    title: '天线的电参数',
+    shortTitle: '电参数',
     subtitle: '天线性能指标体系与链路方程',
     polarisQuestion: '如何依据方向图、增益、极化、回波损耗与噪声温度，定量计算任意无线链路的接收信噪比？',
     narrativeType: '参数度量与链路分析型',
     readMinutes: 34,
-    sectionCount: 8,
+    sectionCount: 9,
     sandboxCount: 8,
     derivationCount: 6,
     goldenCount: 14,
@@ -218,7 +221,8 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
       { num: '3.4', title: '输入阻抗、史密斯圆图与 VSWR' },
       { num: '3.5', title: '有效面积与天线噪声温度' },
       { num: '3.6', title: '弗里斯传输公式与链路预算分析' },
-      { num: '3.7', title: '链路预算综合设计实验（3.W）' },
+      { num: '3.7', title: '链路预算综合设计实验' },
+      { num: '3.8', title: '本章回顾与知识图谱' },
     ],
     keywords: ['方向图', 'HPBW', '方向性系数', '增益', '极化', '史密斯圆图', 'VSWR', '弗里斯', '噪声温度', '雷达方程'],
   },
@@ -233,7 +237,7 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
     polarisQuestion: '同一根金属导线，为何长度变化会引起波瓣分裂、靠近地面会改变输入阻抗、引入寄生振子可形成定向辐射，而缩小尺寸却受限于 Chu 极限？',
     narrativeType: '结构剖析与工程调谐型',
     readMinutes: 38,
-    sectionCount: 9,
+    sectionCount: 10,
     sandboxCount: 9,
     derivationCount: 7,
     goldenCount: 14,
@@ -247,7 +251,8 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
       { num: '4.5', title: '环形天线与轴向模螺旋天线' },
       { num: '4.6', title: '对数周期与平面螺旋天线' },
       { num: '4.7', title: '电小天线与 Chu 物理极限' },
-      { num: '4.8', title: '线天线综合设计实验与全章总结' },
+      { num: '4.8', title: '线天线综合设计实验' },
+      { num: '4.9', title: '本章回顾与知识图谱' },
     ],
     keywords: ['对称振子', '半波振子', '73.08 Ω', '八木天线', '镜像原理', '螺旋天线', '对数周期', 'Chu 极限'],
   },
@@ -279,10 +284,10 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
       { num: '5.8', title: '副瓣综合：切比雪夫与泰勒加权' },
       { num: '5.9', title: '平面阵与 u-v 空间' },
       { num: '5.10', title: '互耦、相位量化与工程误差' },
-      { num: '5.11', title: '阵列综合设计实验与零点约束' },
-      { num: '5.12', title: '从相控阵到智能电磁表面' },
+      { num: '5.11', title: '阵列综合设计实验' },
+      { num: '5.12', title: '宽带波束斜视与前沿阵列' },
       { num: '5.13', title: '八种通用分析方法' },
-      { num: '5.14', title: '本章总结与知识图谱' },
+      { num: '5.14', title: '本章回顾与知识图谱' },
     ],
     keywords: ['阵列天线', '相控阵', '乘积定理', '阵因子', '可见区', '电扫描', '栅瓣', '切比雪夫', 'u-v 空间'],
   },
@@ -297,7 +302,7 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
     polarisQuestion: '当离散阵元趋于连续口径时，惠更斯等效原理如何通过二维傅里叶变换统一分析喇叭天线、抛物面天线与 Ruze 表面误差损耗？',
     narrativeType: '数学推导与口径分析型',
     readMinutes: 36,
-    sectionCount: 8,
+    sectionCount: 9,
     sandboxCount: 7,
     derivationCount: 8,
     goldenCount: 14,
@@ -310,7 +315,8 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
       { num: '6.4', title: '抛物面天线与口径效率' },
       { num: '6.5', title: '双反射面、偏置馈电与反射阵' },
       { num: '6.6', title: '馈源遮挡与 Ruze 表面均方根误差' },
-      { num: '6.7', title: '口径天线综合设计实验（6.W）' },
+      { num: '6.7', title: '口径天线综合设计实验' },
+      { num: '6.8', title: '本章回顾与知识图谱' },
     ],
     keywords: ['口径天线', '惠更斯原理', '二维傅里叶变换', '角锥喇叭', '抛物面', '口径效率', 'Ruze 公式'],
   },
@@ -325,20 +331,21 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
     polarisQuestion: '从电流元步入磁流元世界，金属单缝与波导宽边纵缝阵如何经巴比涅对偶辐射，又如何与看似无孔的 PCB 微带贴片（等效双缝）统一于同一物理主线？',
     narrativeType: '结构剖析与工程调谐型',
     readMinutes: 40,
-    sectionCount: 8,
+    sectionCount: 9,
     sandboxCount: 9,
     derivationCount: 8,
     goldenCount: 12,
     storageKey: 'em_ch07_progress_v1',
     sections: [
-      { num: '7.0', title: '开篇：从电流元到磁流元——缝隙与微带为何是一家人？' },
-      { num: '7.1', title: '缝隙天线：巴比涅互补与波导宽边纵缝阵' },
-      { num: '7.2', title: '从缝隙到微带：贴片等效双缝与传输线模型' },
-      { num: '7.3', title: '腔模理论、TM 驻波与高 Q 物理本质' },
-      { num: '7.4', title: '四种馈电机制（含口径开缝）与 Q 值预算' },
-      { num: '7.5', title: '宽带化、圆极化切角微扰与小型化' },
-      { num: '7.6', title: '现代落地全景：边框断缝 IFA/PIFA、AiP 与超表面' },
-      { num: '7.7', title: '缝隙与微带综合设计实验与知识图谱' },
+      { num: '7.0', title: '开篇：从电流元到磁流元' },
+      { num: '7.1', title: '缝隙天线：巴比涅互补与波导纵缝阵' },
+      { num: '7.2', title: '微带贴片等效双缝与传输线模型' },
+      { num: '7.3', title: '腔模理论、TM 驻波与品质因数 Q' },
+      { num: '7.4', title: '微带馈电方式与 Q 值带宽预算' },
+      { num: '7.5', title: '宽带化、圆极化切角与小型化' },
+      { num: '7.6', title: '终端 IFA/PIFA、封装天线 AiP 与超表面' },
+      { num: '7.7', title: '缝隙与微带综合设计实验' },
+      { num: '7.8', title: '本章回顾与知识图谱' },
     ],
     keywords: ['缝隙天线', '磁流元', '巴比涅原理', '波导纵缝', '微带贴片', '双缝辐射', '有效介电常数', '腔模', '圆极化', 'PIFA', 'AiP', 'S11'],
   },
@@ -353,7 +360,7 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
     polarisQuestion: '当多天线系统同时构建多条独立空间信道时，如何结合 SVD、ECC、MVDR、全波仿真与暗室测试完成现代天线工程设计？',
     narrativeType: '系统工程与测试流程型',
     readMinutes: 38,
-    sectionCount: 9,
+    sectionCount: 10,
     sandboxCount: 8,
     derivationCount: 7,
     goldenCount: 14,
@@ -365,9 +372,10 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
       { num: '8.3', title: '计算电磁学（FDTD、MoM 与 FEM）' },
       { num: '8.4', title: '微波暗室、紧缩场与近远场变换' },
       { num: '8.5', title: '物理引导的阵流形反演' },
-      { num: '8.6', title: '矢量网络分析仪与增益比较法' },
-      { num: '8.7', title: 'VNA 校准实验台' },
-      { num: '8.8', title: '现代天线综合设计实验与上篇总结' },
+      { num: '8.6', title: '天线增益测量与不确定度评估' },
+      { num: '8.7', title: '矢量网络分析仪与 SOLT 校准' },
+      { num: '8.8', title: '现代天线综合设计实验' },
+      { num: '8.9', title: '本章回顾与上篇知识总图' },
     ],
     keywords: ['MIMO', 'SVD', 'ECC', '自适应阵列', 'MVDR', 'LMS', 'FDTD', '暗室测量', 'VNA'],
   },
@@ -382,20 +390,21 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
     polarisQuestion: '电波沿弯曲地表传播时，何时服从 $r^{-2}$ 衰减、何时转为 $r^{-4}$ 衰减，山脊遮挡部分第一菲涅耳区会引入多大绕射损耗？',
     narrativeType: '物理图像与传播建模型',
     readMinutes: 34,
-    sectionCount: 8,
+    sectionCount: 9,
     sandboxCount: 8,
     derivationCount: 6,
     goldenCount: 12,
     storageKey: 'em_ch09_progress_v1',
     sections: [
-      { num: '9.0', title: '开篇：考虑地球表面与地形的传播链路' },
+      { num: '9.0', title: '开篇：地球表面与地形对传播的影响' },
       { num: '9.1', title: '电波传播机制概览' },
       { num: '9.2', title: '自由空间损耗、几何视距与等效地球半径' },
       { num: '9.3', title: '第一菲涅耳区与余隙判据' },
       { num: '9.4', title: '地面反射、布儒斯特角与双径干涉' },
-      { num: '9.5', title: '刃形绕射与地表面波' },
-      { num: '9.6', title: '贴地传播与地表面波实验' },
-      { num: '9.7', title: '近地链路综合设计实验（9.W）' },
+      { num: '9.5', title: '刃形绕射与科纽螺线' },
+      { num: '9.6', title: '贴地传播与地表面波' },
+      { num: '9.7', title: '近地链路综合设计实验' },
+      { num: '9.8', title: '本章回顾与知识图谱' },
     ],
     keywords: ['自由空间损耗', '视距', '菲涅耳区', '余隙', '菲涅耳反射', '双径模型', '刃形绕射', '地波'],
   },
@@ -410,7 +419,7 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
     polarisQuestion: '毫米波与卫星信号穿越对流层时，大气折射、水汽氧气共振吸收、降雨衰减与天空噪声温度如何共同影响链路可用度？',
     narrativeType: '大气物理与统计链路型',
     readMinutes: 36,
-    sectionCount: 8,
+    sectionCount: 9,
     sandboxCount: 7,
     derivationCount: 6,
     goldenCount: 12,
@@ -420,10 +429,11 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
       { num: '10.1', title: '大气折射率 N、超折射与波导效应' },
       { num: '10.2', title: 'ITU-R P.676 氧气水汽吸收与大气窗口' },
       { num: '10.3', title: '降雨衰减（P.838/P.618）与雨致去极化' },
-      { num: '10.4', title: '星地链路、雨衰余量与可用度' },
+      { num: '10.4', title: '星地链路几何与年中断率契约' },
       { num: '10.5', title: '低轨卫星过境与动态仰角' },
-      { num: '10.6', title: '雨致噪声温升与链路可用度' },
-      { num: '10.7', title: 'Ka 频段卫星综合设计实验与知识图谱' },
+      { num: '10.6', title: '雨致噪声温升与链路余量设计' },
+      { num: '10.7', title: 'Ka 频段卫星综合设计实验' },
+      { num: '10.8', title: '本章回顾与知识图谱' },
     ],
     keywords: ['大气折射', '大气波导', '氧气吸收', '水汽峰', '雨衰', '去极化', '天空噪声', '星地链路', 'LEO'],
   },
@@ -438,7 +448,7 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
     polarisQuestion: '高空稀薄等离子体为何能使短波经折返实现远距离通信，同时却给卫星导航信号带来群延迟与极化面旋转？',
     narrativeType: '物理机理与射线追踪型',
     readMinutes: 35,
-    sectionCount: 8,
+    sectionCount: 9,
     sandboxCount: 8,
     derivationCount: 6,
     goldenCount: 12,
@@ -451,7 +461,8 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
       { num: '11.4', title: '地磁场与法拉第旋转' },
       { num: '11.5', title: '电离层色散与双频 GNSS 校正' },
       { num: '11.6', title: '电离层闪烁与空间天气影响' },
-      { num: '11.7', title: '短波跨洋通信综合设计实验与知识图谱' },
+      { num: '11.7', title: '短波跨洋通信综合设计实验' },
+      { num: '11.8', title: '本章回顾与知识图谱' },
     ],
     keywords: ['电离层', '查普曼层', '等离子体频率', '临界频率', '射线追踪', '跳距', 'MUF', '法拉第旋转', 'GNSS'],
   },
@@ -477,9 +488,9 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
       { num: '12.2', title: '随机相量叠加：瑞利与莱斯小尺度衰落' },
       { num: '12.3', title: '功率延迟分布 PDP 与相干带宽' },
       { num: '12.4', title: '多普勒扩展、相干时间与抗衰落分集' },
-      { num: '12.5', title: '毫米波、智能反射面与系统设计' },
-      { num: '12.6', title: '毫米波稀疏信道与智能超表面 RIS' },
-      { num: '12.7', title: '全书端到端无线链路综合设计实验（S8）' },
+      { num: '12.5', title: '毫米波传播特性与香农容量边界' },
+      { num: '12.6', title: '智能超表面 RIS 与 6G 通感一体化' },
+      { num: '12.7', title: '全书端到端无线链路综合设计实验' },
       { num: '12.8', title: '全书十二章知识总图与综合回顾' },
     ],
     keywords: ['移动信道', 'Hata', '阴影衰落', '瑞利衰落', '莱斯衰落', '相干带宽', '多普勒', 'RIS', '端到端链路'],
@@ -544,10 +555,10 @@ export const BOOK_SEARCH_INDEX: BookSearchItem[] = [
   // Ch 12
   { id: 'idx-12-fading', chapter: 12, section: '12.2', title: '随机相量叠加：瑞利与莱斯小尺度衰落', category: 'sandbox', summary: '无直射径的多径随机相量叠加形成瑞利衰落；存在强直射径时由莱斯 $K$ 因子描述其统计过渡。', keywords: ['瑞利衰落', '莱斯衰落', '随机相量', '小尺度衰落'] },
   { id: 'idx-12-pdp', chapter: 12, section: '12.3', title: '时延扩展、相干带宽与多普勒展宽', category: 'formula', formulaTex: 'B_{\\mathrm{c}} \\propto \\frac{1}{\\sigma_\\tau},\\quad T_{\\mathrm{c}} \\propto \\frac{1}{f_{\\mathrm{D}}}', summary: '信号带宽超过相干带宽时发生频率选择性衰落；符号周期超过相干时间时发生快衰落。', keywords: ['相干带宽', '相干时间', '时延扩展', '多普勒', 'PDP'] },
-  { id: 'idx-12-e2e', chapter: 12, section: '12.7', title: '全书端到端无线系统综合设计实验（S8）', category: 'sandbox', summary: '将第 3 章热噪声、第 5 章相控阵、第 9–11 章近地/对流层/电离层与第 12 章衰落统一纳入端到端链路预算分析。', keywords: ['端到端设计', '链路预算', 'RIS', '综合设计'] },
+  { id: 'idx-12-e2e', chapter: 12, section: '12.7', title: '全书端到端无线链路综合设计实验', category: 'sandbox', summary: '将第 3 章热噪声、第 5 章相控阵、第 9–11 章近地/对流层/电离层与第 12 章衰落统一纳入端到端链路预算分析。', keywords: ['端到端设计', '链路预算', 'RIS', '综合设计'] },
   { id: 'idx-8-xlmimo', chapter: 8, section: '8.1', title: '6G 超大规模阵列（XL-MIMO）近场球面波束聚焦', category: 'sandbox', formulaTex: 'R_{\\mathrm{ff}} = \\frac{2D^2}{\\lambda}', summary: '当 28 GHz 64 元阵远场边界推至 21.25 m，球面波共轭聚焦可在近场实现三维点聚焦与同角度距离维复用。', keywords: ['XL-MIMO', '6G', '近场聚焦', 'Beam Focusing', '球面波', '瑞利距离'] },
   { id: 'idx-8-aiphys', chapter: 8, section: '8.5', title: 'AI 时代物理引导阵流形反演 vs. 无约束黑箱代理', category: 'sandbox', formulaTex: '\\hat{\\boldsymbol{w}} = \\left(\\tfrac{1}{M}\\boldsymbol{A}^{\\mathrm{H}}\\boldsymbol{A} + \\lambda_{\\mathrm{reg}}\\boldsymbol{I}\\right)^{-1}\\tfrac{1}{M}\\boldsymbol{A}^{\\mathrm{H}}\\boldsymbol{y}', summary: '定量对比嵌入麦克斯韦阵流形先验的正则化反演与纯黑箱多项式拟合在盲区外推与功率守恒上的根本分野。', keywords: ['AI电磁', '物理引导', 'PINN', 'Tikhonov', '反演', '功率守恒'] },
-  { id: 'idx-12-isac', chapter: 12, section: '12.5', title: '6G 通感一体化（ISAC）香农容量与测距 CRLB 权衡', category: 'sandbox', formulaTex: '\\sigma_R = \\frac{c_0}{4\\pi B_{\\mathrm{rms}}\\sqrt{2\\,\\mathrm{SNR}_{\\mathrm{echo}}}}', summary: '在同一毫米波阵列上联合分析通信香农速率与雷达 1/R^4 回波测距下界，对比共享波形与正交 TDMA 前沿。', keywords: ['ISAC', '通感一体化', 'CRLB', '6G', '帕累托前沿', '雷达测距'] },
+  { id: 'idx-12-isac', chapter: 12, section: '12.6', title: '6G 通感一体化（ISAC）香农容量与测距 CRLB 权衡', category: 'sandbox', formulaTex: '\\sigma_R = \\frac{c_0}{4\\pi B_{\\mathrm{rms}}\\sqrt{2\\,\\mathrm{SNR}_{\\mathrm{echo}}}}', summary: '在同一毫米波阵列上联合分析通信香农速率与雷达 1/R^4 回波测距下界，对比共享波形与正交 TDMA 前沿。', keywords: ['ISAC', '通感一体化', 'CRLB', '6G', '帕累托前沿', '雷达测距'] },
   // Newly woven antenna & propagation topics (P1)
   { id: 'idx-4-spiral', chapter: 4, section: '4.6', title: '阿基米德与等角平面螺旋超宽带天线', category: 'concept', formulaTex: 'r = a\\varphi,\\quad r = r_0\\mathrm{e}^{a\\varphi}', summary: '蚀刻于 F4B 低损耗介质基板的自互补双臂平面螺旋，依赖活动区随波长滑动实现 10:1 超宽带圆极化辐射。', keywords: ['阿基米德螺旋', '等角螺旋', '平面螺旋', '自互补', 'F4B', '超宽带', '圆极化'] },
   { id: 'idx-7-slot', chapter: 7, section: '7.1', title: '单缝巴比涅互补与交替偏置波导宽边纵缝阵', category: 'sandbox', formulaTex: 'g_n \\propto \\sin^2\\!\\left(\\frac{\\pi x_n}{a}\\right)', summary: '沿矩形波导宽边中轴左右交替偏置半波纵缝以补偿导波半周期反相，并通过偏置量 $x_n$ 实现泰勒低副瓣幅度加权。', keywords: ['缝隙天线', '磁流元', '巴比涅原理', '波导缝隙', '纵缝', '交替偏置', '幅度加权', '船用雷达', '泰勒加权'] },
@@ -771,24 +782,7 @@ export function searchBookIndex(
   query: string,
   category: 'all' | 'concept' | 'formula' | 'sandbox' = 'all',
 ): BookSearchItem[] {
-  const q = query.trim().toLowerCase();
-  return BOOK_SEARCH_INDEX.filter((item) => {
-    if (category !== 'all' && item.category !== category) return false;
-    if (!q) return true;
-    const chMeta = getChapterMeta(item.chapter);
-    const haystack = [
-      item.title,
-      item.summary,
-      item.section,
-      `第${item.chapter}章`,
-      `ch${item.chapter}`,
-      chMeta.title,
-      ...item.keywords,
-    ]
-      .join(' ')
-      .toLowerCase();
-    return haystack.includes(q);
-  });
+  return rankedFullTextSearch(query, category, BOOK_SEARCH_INDEX, BOOK_CHAPTERS);
 }
 
 function safeStorageGet(key: string): string | null {
@@ -849,13 +843,25 @@ export function saveReaderState(state: BookReaderState): void {
 export function readChapterActivity(
   chapterId: ActiveChapter,
   readerState: BookReaderState,
+  storage?: { getItem(key: string): string | null } | null,
 ): ChapterActivityStats {
   const meta = getChapterMeta(chapterId);
   let mcDoneCount = 0;
   let gatesDoneCount = 0;
   let hasStoredData = false;
 
-  const raw = safeStorageGet(meta.storageKey);
+  const readKey = (k: string): string | null => {
+    if (storage) {
+      try {
+        return storage.getItem(k);
+      } catch {
+        return null;
+      }
+    }
+    return safeStorageGet(k);
+  };
+
+  const raw = readKey(meta.storageKey);
   if (raw) {
     try {
       const obj = JSON.parse(raw) as Record<string, unknown>;
@@ -870,7 +876,7 @@ export function readChapterActivity(
           gatesDoneCount = Object.values(gates).filter(Boolean).length;
         }
       } else {
-        const mcKeys = ['mcDone', 'microDone', 'checksDone', 'mc'];
+        const mcKeys = ['completedChecks', 'mcDone', 'microDone', 'checksDone', 'mc'];
         for (const k of mcKeys) {
           const v = obj[k];
           if (v && typeof v === 'object' && !Array.isArray(v)) {
@@ -879,7 +885,7 @@ export function readChapterActivity(
             mcDoneCount = Math.max(mcDoneCount, v.length);
           }
         }
-        const gateKeys = ['gatesPassed', 'gates', 'passedGates'];
+        const gateKeys = ['passedGates', 'gatesPassed', 'gates'];
         for (const k of gateKeys) {
           const v = obj[k];
           if (v && typeof v === 'object' && !Array.isArray(v)) {
@@ -894,6 +900,30 @@ export function readChapterActivity(
     }
   }
 
+  // Count completed 92-inquiry records (ap.inquiry.v1.<id>) for this chapter
+  let inquiriesDoneCount = 0;
+  let inquiriesTotalCount = 0;
+  const prefix = `${chapterId}.`;
+  for (const q of inquiries.values()) {
+    if (!q.id.startsWith(prefix)) continue;
+    inquiriesTotalCount += 1;
+    const rawInq = readKey(`ap.inquiry.v1.${q.id}`);
+    if (!rawInq) continue;
+    try {
+      const parsed = JSON.parse(rawInq) as Record<string, unknown>;
+      if (
+        typeof parsed.prediction === 'number' ||
+        parsed.measurement ||
+        (typeof parsed.note === 'string' && parsed.note.trim().length > 0)
+      ) {
+        inquiriesDoneCount += 1;
+        hasStoredData = true;
+      }
+    } catch {
+      // ignore malformed inquiry record
+    }
+  }
+
   return {
     chapterId,
     visited: readerState.visitedChapters.includes(chapterId) || hasStoredData,
@@ -901,5 +931,7 @@ export function readChapterActivity(
     bookmarked: readerState.bookmarks.includes(chapterId),
     mcDoneCount,
     gatesDoneCount,
+    inquiriesDoneCount,
+    inquiriesTotalCount,
   };
 }

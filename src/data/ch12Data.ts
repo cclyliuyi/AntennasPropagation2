@@ -46,9 +46,9 @@ export const CH12_SECTIONS: Ch12SectionMeta[] = [
   { id: 's12-2', num: '12.2', shortTitle: '随机相量叠加：瑞利与莱斯小尺度衰落', title: '随机相量叠加：瑞利与莱斯小尺度衰落', lane: 'small', duration: '约 9 分钟' },
   { id: 's12-3', num: '12.3', shortTitle: '功率延迟分布 PDP 与相干带宽', title: '功率延迟分布 PDP 与相干带宽', lane: 'small', duration: '约 10 分钟' },
   { id: 's12-4', num: '12.4', shortTitle: '多普勒扩展、相干时间与抗衰落分集', title: '多普勒扩展、相干时间与抗衰落分集', lane: 'system', duration: '约 11 分钟' },
-  { id: 's12-5', num: '12.5', shortTitle: '毫米波、智能反射面与系统设计', title: '毫米波、智能反射面与系统设计', lane: 'system', duration: '约 12 分钟' },
-  { id: 'ris-lab', num: '12.6', shortTitle: '毫米波稀疏信道与智能超表面 RIS', title: '毫米波稀疏信道与智能超表面 RIS', lane: 'system', duration: '约 8 分钟' },
-  { id: 'end-to-end', num: '12.7', shortTitle: '全书端到端无线链路综合设计实验（S8）', title: '全书端到端无线链路综合设计实验（S8）', lane: 'system', duration: '30–60 分钟' },
+  { id: 's12-5', num: '12.5', shortTitle: '毫米波传播特性与香农容量边界', title: '毫米波传播特性与香农容量边界', lane: 'system', duration: '约 12 分钟' },
+  { id: 'ris-lab', num: '12.6', shortTitle: '智能超表面 RIS 与 6G 通感一体化', title: '智能超表面 RIS 与 6G 通感一体化', lane: 'system', duration: '约 8 分钟' },
+  { id: 'end-to-end', num: '12.7', shortTitle: '全书端到端无线链路综合设计实验', title: '全书端到端无线链路综合设计实验', lane: 'system', duration: '30–60 分钟' },
   { id: 's12-r', num: '12.8', shortTitle: '全书十二章知识总图与综合回顾', title: '全书十二章知识总图与综合回顾', duration: '约 5 分钟' },
 ];
 

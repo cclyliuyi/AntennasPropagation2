@@ -1,7 +1,7 @@
 import { FieldPlate } from '../field/FieldPlate.tsx';
 import { byLesson } from '../field/stories.ts';
 import { memo, useEffect, useState, useRef, type ReactNode } from 'react';
-import { ArrowRight, ArrowLeft, ArrowDown } from 'lucide-react';
+import { ArrowRight, ArrowLeft, ArrowDown, NotebookPen, Sparkles, Check } from 'lucide-react';
 import { inquiries } from '../../data/inquiries.ts';
 import { BOOK_CHAPTERS } from '../../data/bookCatalog.ts';
 import { getLessonHardware } from '../../data/hardwareRealismCatalog.ts';
@@ -12,8 +12,10 @@ import { Proof } from '../proof/Proof.tsx';
 import { ApparatusScene } from '../proof/ApparatusScene.tsx';
 import { Trace } from './Trace.tsx';
 import { direction, fmt, predictions, readEntry, writeEntry, type Entry } from './record.ts';
+import { buildInquiryAiPrompt } from '../../utils/aiContextPack.ts';
+import { copyTextToClipboard } from '../../utils/dataExport.ts';
 
-export const phases = ['提出问题', '建立直觉', '动手探索', '数学推导', '实验验证'];
+export const phases = ['提出问题', '建立直觉', '动手探索', '公式链', '实验验证'];
 
 function findFollowingLab(panelEl: HTMLElement | null): HTMLElement | null {
   if (!panelEl) return null;
@@ -75,14 +77,33 @@ export const InquiryLesson = memo(function InquiryLesson({
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [hasFollowingLab, setHasFollowingLab] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteDraft, setNoteDraft] = useState(() => readEntry(id).note ?? '');
+  const [noteStatus, setNoteStatus] = useState<'idle' | 'saved'>('idle');
+  const [copiedAi, setCopiedAi] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const labRef = useRef<HTMLElement | null>(null);
+  const recordRef = useRef(record);
+  recordRef.current = record;
 
   useEffect(() => {
     const lab = findFollowingLab(panel.current);
     labRef.current = lab;
     setHasFollowingLab(Boolean(lab));
   }, [id]);
+
+  // Debounced auto-save for personal inquiry notes (Audit #5)
+  useEffect(() => {
+    if (noteDraft === (recordRef.current.note ?? '')) return;
+    const timer = window.setTimeout(() => {
+      const next = { ...recordRef.current, note: noteDraft };
+      store(next);
+      confirm(writeEntry(id, next));
+      setNoteStatus('saved');
+      window.setTimeout(() => setNoteStatus('idle'), 1600);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [id, noteDraft]);
 
   const activePhases = hasFollowingLab ? phases.slice(0, 4) : phases;
   const lastStepIndex = activePhases.length - 1;
@@ -95,7 +116,7 @@ export const InquiryLesson = memo(function InquiryLesson({
   const prediction = record.prediction;
   const m = record.measurement;
   const update = (patch: Partial<Entry>) => {
-    const next = { ...record, ...patch };
+    const next = { ...recordRef.current, ...patch };
     store(next);
     confirm(writeEntry(id, next));
   };
@@ -120,6 +141,19 @@ export const InquiryLesson = memo(function InquiryLesson({
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
+  async function handleCopyForAi() {
+    const prompt = buildInquiryAiPrompt({
+      inquiry: q,
+      entry: { ...recordRef.current, note: noteDraft },
+      x,
+      sectionTitle: title,
+    });
+    const ok = await copyTextToClipboard(prompt);
+    if (ok) {
+      setCopiedAi(true);
+      window.setTimeout(() => setCopiedAi(false), 2000);
+    }
+  }
   const pair = (
     <div className="iq-pair">
       {[q.reference, q.trial].map((t, i) => (
@@ -134,6 +168,7 @@ export const InquiryLesson = memo(function InquiryLesson({
   );
   const plate = byLesson.get(id);
   const special = (children || plate) && safeStep === 2;
+  const hasNote = noteDraft.trim().length > 0;
   return (
     <div className="wide inquiry" data-lesson={id} data-no-math="true" ref={panel}>
       <header className="iq-head">
@@ -240,8 +275,11 @@ export const InquiryLesson = memo(function InquiryLesson({
               <>
                 <h3>先做一个预测</h3>
                 <details>
-                  <summary>查看条件与提示</summary>
-                  <p>{q.intuition}</p>
+                  <summary>查看参数范围与对照条件</summary>
+                  <p>
+                    自变量范围 {fmt(q.min)}–{fmt(q.max)} {inputUnit}。先比较基准工况 A 与试探工况 B 下「
+                    {outputName}」的定性变化方向，再进入模型核验。
+                  </p>
                 </details>
                 <p>
                   将{inputName}从 {fmt(q.reference)} {inputUnit} 调到 {fmt(q.trial)} {inputUnit}，
@@ -286,7 +324,9 @@ export const InquiryLesson = memo(function InquiryLesson({
             {safeStep === 2 && (
               <>
                 <h3>只改变一个条件</h3>
-                <p>{q.intuition}</p>
+                <p>
+                  保持其余条件不变，拖动滑块观察「{inputName}」变化对「{outputName}」的定量敏感度。
+                </p>
                 <p>点选 A，再按「固定对照点」。移到 B，记下差值。把滑块往回调一格，读数变化了多少？</p>
                 {pair}
               </>
@@ -324,6 +364,19 @@ export const InquiryLesson = memo(function InquiryLesson({
                     <button type="submit">核对</button>
                   </div>
                 </form>
+                <div className="iq-verify-helpers">
+                  <button
+                    type="button"
+                    className="iq-fill-ref"
+                    onClick={() => {
+                      update({ position: q.trial });
+                      setDraft(fmt(q.evaluate(q.trial)));
+                      setError('');
+                    }}
+                  >
+                    填入 B 点参考值（{fmt(q.evaluate(q.trial))} {outputUnit}）
+                  </button>
+                </div>
                 <div role="status">
                   {error ||
                     (m && (
@@ -377,7 +430,46 @@ export const InquiryLesson = memo(function InquiryLesson({
           </button>
         </div>
       )}
+      <div className="iq-utility-bar">
+        <button
+          type="button"
+          className="iq-util-btn"
+          aria-expanded={noteOpen}
+          onClick={() => setNoteOpen((v) => !v)}
+        >
+          <NotebookPen size={14} />
+          <span>探究笔记{hasNote ? '（已记）' : ''}</span>
+        </button>
+        <button
+          type="button"
+          className="iq-util-btn iq-util-ai"
+          onClick={handleCopyForAi}
+          title="将本节物理问题、公式链与当前参数打包为 Markdown 提示词，粘贴给任意 AI 或右侧 AI 导师"
+        >
+          {copiedAi ? <Check size={14} /> : <Sparkles size={14} />}
+          <span>{copiedAi ? '已复制 AI 提示词' : '复制给 AI'}</span>
+        </button>
+      </div>
+      {noteOpen && (
+        <div className="iq-note-drawer">
+          <div className="iq-note-prompt">
+            <span>延伸思考：</span>
+            {q.reflection}
+          </div>
+          <textarea
+            rows={3}
+            value={noteDraft}
+            onChange={(e) => setNoteDraft(e.target.value)}
+            placeholder="记录你的物理直觉、实验观察或疑问（自动保存，可在首页学习档案一键导出 Markdown 笔记）..."
+            aria-label={id + ' 探究笔记'}
+          />
+          <div className="iq-note-foot">
+            <span>{noteStatus === 'saved' ? '已自动保存到本机学习档案' : '自动保存 · 支持首页「导出探究笔记 (.md)」'}</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 });
+
 

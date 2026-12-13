@@ -7,9 +7,9 @@ import { BOOK_CHAPTERS, searchBookIndex } from './bookCatalog.ts';
 import { direction, notebook, writeEntry, readEntry } from '../components/lesson/record.ts';
 
 test('One inquiry per topic in reading order, including the embedded array chapter', () => {
-  const review = ['1.9', '2.7', '5.14', '12.8'];
+  const review = ['1.9', '2.7', '3.8', '4.9', '5.14', '6.8', '7.8', '8.9', '9.8', '10.8', '11.8', '12.8'];
   const all = BOOK_CHAPTERS.flatMap((c) => c.sections.map((s) => s.num));
-  assert.equal(all.length, 108);
+  assert.equal(all.length, 116);
   const topics = all.filter((id) => !id.endsWith('.0') && !review.includes(id));
   assert.equal(topics.length, 92);
   assert.deepEqual([...inquiries.keys()], topics);

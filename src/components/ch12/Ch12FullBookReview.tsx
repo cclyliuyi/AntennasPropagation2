@@ -41,7 +41,7 @@ export function Ch12FullBookReview({
     <MathProse>
       <section id="s12-r" className="sec-block" style={{ marginTop: 44 }}>
         <div className="sec-eyebrow">
-          <span className="sec-num">12.R</span>
+          <span className="sec-num">12.8</span>
           <span className="lane-pill" style={{ background: 'var(--c-ok)' }}>全书终章总回顾</span>
           <span style={{ color: 'var(--c-ink-3)', fontSize: '0.8rem' }}>
             满格瀑布图 · 十二章十二问 · 统一知识图谱与复习卡片

@@ -12,7 +12,7 @@ export interface SectionMeta {
 }
 
 export const CH01_SECTIONS: SectionMeta[] = [
-  { id: 's1-0', num: '1.0', shortTitle: '从充电线到手机天线', title: '从充电线到手机天线', duration: '约 2 分钟' },
+  { id: 's1-0', num: '1.0', shortTitle: '开篇：从充电线到手机天线', title: '开篇：从充电线到手机天线', duration: '约 2 分钟' },
   { id: 's1-1', num: '1.1', shortTitle: '频谱、波长与电尺寸', title: '频谱、波长与电尺寸', mainline: 'scale', duration: '约 5 分钟' },
   { id: 's1-2', num: '1.2', shortTitle: '平行双线张开为对称振子', title: '平行双线张开为对称振子', mainline: 'escape', duration: '约 5 分钟' },
   { id: 's1-3', num: '1.3', shortTitle: '加速电荷与电场线扭结', title: '加速电荷与电场线扭结', mainline: 'escape', duration: '约 6 分钟' },
