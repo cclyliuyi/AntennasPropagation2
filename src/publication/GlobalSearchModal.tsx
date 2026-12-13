@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Search, X } from 'lucide-react';
 import {
   getChapterMeta,
@@ -32,7 +32,6 @@ export function GlobalSearchModal({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const hitRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
   const results = useMemo(
     () => searchBookIndex(query, category),
@@ -51,12 +50,19 @@ export function GlobalSearchModal({
     activeBtn?.scrollIntoView({ block: 'nearest' });
   }, [activeIndex, open, results.length]);
 
+  useLayoutEffect(() => {
+    if (!open) return;
+    const trigger = document.activeElement;
+    inputRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
-    previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
-    const t = window.setTimeout(() => inputRef.current?.focus(), 30);
-
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
@@ -110,11 +116,7 @@ export function GlobalSearchModal({
     };
 
     window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.clearTimeout(t);
-      window.removeEventListener('keydown', onKeyDown);
-      previouslyFocusedRef.current?.focus?.();
-    };
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose, onSelectChapter, results, activeIndex]);
 
   if (!open) return null;
@@ -139,6 +141,10 @@ export function GlobalSearchModal({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="检索全书 12 章概念、公式或仿真实验（↑↓ 切换，Enter 直达，Esc 关闭）…"
             className="pub-search-input"
+            role="combobox"
+            aria-label="检索全书"
+            aria-expanded="true"
+            aria-controls="pub-search-results"
             aria-activedescendant={
               results[activeIndex] ? `pub-search-hit-${results[activeIndex].id}` : undefined
             }
@@ -147,7 +153,10 @@ export function GlobalSearchModal({
             <button
               type="button"
               className="ibtn sm ghost"
-              onClick={() => setQuery('')}
+              onClick={() => {
+                setQuery('');
+                inputRef.current?.focus();
+              }}
               aria-label="清空搜索"
             >
               清空
@@ -184,7 +193,7 @@ export function GlobalSearchModal({
         </div>
 
         <MathProse>
-        <div className="pub-search-results" role="listbox" aria-label="搜索结果列表">
+        <div id="pub-search-results" className="pub-search-results" role="listbox" aria-label="搜索结果列表">
           {results.length === 0 ? (
             <div className="pub-search-empty">
               未找到与“{query}”匹配的全书条目。试试“弗里斯”、“栅瓣”、“Ruze”、“电离层”或“MIMO”。

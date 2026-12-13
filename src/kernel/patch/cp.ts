@@ -1,5 +1,7 @@
 // Two-mode degenerate perturbation circular polarization model (D6, S5, G-08, P7, C4).
 
+import { polarizationEllipse } from '../metrics/polarization.ts';
+
 export type CpSense = 'RHCP' | 'LHCP';
 export type CpFeedScheme = 'single' | 'dual-hybrid';
 
@@ -13,7 +15,7 @@ export interface CpPointResult {
   arLin: number;
   arDb: number;
   tiltDeg: number;
-  sense: CpSense;
+  sense: CpSense | 'linear';
 }
 
 export interface CpGeometryResult {
@@ -75,13 +77,14 @@ export function cpAxialRatio(params: {
     ampA = m.amp;
     ampB = m.amp * imbLin;
     phaseADeg = m.phaseDeg;
-    phaseBDeg = m.phaseDeg + (sense === 'RHCP' ? 90 : -90);
+    phaseBDeg = m.phaseDeg + (sense === 'RHCP' ? -90 : 90);
   } else {
     const fa = 1 - 0.5 * splitFrac;
     const fb = 1 + 0.5 * splitFrac;
     const rA = cpModeResponse(fNorm, fa, Q);
     const rB = cpModeResponse(fNorm, fb, Q);
-    if (sense === 'RHCP') {
+    // At f0 the higher resonance leads. For RHCP B must lag A (e^{+jωt}).
+    if (sense === 'LHCP') {
       ampA = rA.amp;
       ampB = rB.amp * imbLin;
       phaseADeg = rA.phaseDeg;
@@ -98,22 +101,11 @@ export function cpAxialRatio(params: {
   while (phaseDiffDeg > 180) phaseDiffDeg -= 360;
   while (phaseDiffDeg < -180) phaseDiffDeg += 360;
 
-  const deltaRad = (phaseDiffDeg * Math.PI) / 180;
-  const a2 = ampA * ampA;
-  const b2 = ampB * ampB;
-  const disc = Math.sqrt(
-    Math.max(0, a2 * a2 + b2 * b2 + 2 * a2 * b2 * Math.cos(2 * deltaRad)),
-  );
-  const majorSq = 0.5 * (a2 + b2 + disc);
-  const minorSq = Math.max(0, 0.5 * (a2 + b2 - disc));
-
-  const arLin = minorSq > 1e-18 ? Math.sqrt(majorSq / minorSq) : 1e6;
-  const arDb = Math.min(60, 20 * Math.log10(arLin));
-
-  // Ellipse tilt angle (degrees)
-  const tiltRad = 0.5 * Math.atan2(2 * ampA * ampB * Math.cos(deltaRad), a2 - b2);
-  const tiltDeg = (tiltRad * 180) / Math.PI;
-  const actualSense: CpSense = Math.sin(deltaRad) >= 0 ? 'RHCP' : 'LHCP';
+  const ellipse = polarizationEllipse(ampA, ampB, phaseDiffDeg);
+  const actualSense = ellipse.sense === 'linear' ? 'linear' : ellipse.sense === 'RH' ? 'RHCP' : 'LHCP';
+  const arLin = Number.isFinite(ellipse.arLinear) ? ellipse.arLinear : 1e6;
+  const arDb = Math.min(60, ellipse.arDb);
+  const tiltDeg = ellipse.tiltDeg;
 
   return {
     fNorm,
@@ -150,6 +142,7 @@ export function cpArBandwidth(params: {
   Q: number;
   splitFrac: number;
   imbalanceDb?: number;
+  sense?: CpSense;
   arThresholdDb?: number;
   feedScheme?: CpFeedScheme;
 }): {
@@ -161,8 +154,8 @@ export function cpArBandwidth(params: {
   fLowNorm: number | null;
   fHighNorm: number | null;
 } {
-  const { Q, splitFrac, imbalanceDb = 0, arThresholdDb = 3.0, feedScheme = 'single' } = params;
-  const center = cpAxialRatio({ fNorm: 1.0, Q, splitFrac, imbalanceDb, feedScheme });
+  const { Q, splitFrac, imbalanceDb = 0, sense, arThresholdDb = 3.0, feedScheme = 'single' } = params;
+  const center = cpAxialRatio({ fNorm: 1.0, Q, splitFrac, imbalanceDb, sense, feedScheme });
 
   if (feedScheme === 'dual-hybrid') {
     // Ideal hybrid: AR depends only on imbalance; bandwidth limited by impedance BW = 1/(sqrt(2)*Q)
@@ -185,7 +178,7 @@ export function cpArBandwidth(params: {
   let bestAr = center.arDb;
   for (let i = 0; i < nGrid; i++) {
     const f = 1 - span + (2 * span * i) / (nGrid - 1);
-    const ar = cpAxialRatio({ fNorm: f, Q, splitFrac, imbalanceDb }).arDb;
+    const ar = cpAxialRatio({ fNorm: f, Q, splitFrac, imbalanceDb, sense }).arDb;
     if (ar < bestAr) {
       bestAr = ar;
       bestF = f;
@@ -207,12 +200,12 @@ export function cpArBandwidth(params: {
   // Bisect lower edge below bestF
   let lo = bestF - span;
   let hi = bestF;
-  while (cpAxialRatio({ fNorm: lo, Q, splitFrac, imbalanceDb }).arDb <= arThresholdDb && lo > 0.5) {
+  while (cpAxialRatio({ fNorm: lo, Q, splitFrac, imbalanceDb, sense }).arDb <= arThresholdDb && lo > 0.5) {
     lo -= span;
   }
   for (let k = 0; k < 40; k++) {
     const mid = 0.5 * (lo + hi);
-    if (cpAxialRatio({ fNorm: mid, Q, splitFrac, imbalanceDb }).arDb <= arThresholdDb) hi = mid;
+    if (cpAxialRatio({ fNorm: mid, Q, splitFrac, imbalanceDb, sense }).arDb <= arThresholdDb) hi = mid;
     else lo = mid;
   }
   const fLowNorm = 0.5 * (lo + hi);
@@ -220,12 +213,12 @@ export function cpArBandwidth(params: {
   // Bisect upper edge above bestF
   lo = bestF;
   hi = bestF + span;
-  while (cpAxialRatio({ fNorm: hi, Q, splitFrac, imbalanceDb }).arDb <= arThresholdDb && hi < 1.5) {
+  while (cpAxialRatio({ fNorm: hi, Q, splitFrac, imbalanceDb, sense }).arDb <= arThresholdDb && hi < 1.5) {
     hi += span;
   }
   for (let k = 0; k < 40; k++) {
     const mid = 0.5 * (lo + hi);
-    if (cpAxialRatio({ fNorm: mid, Q, splitFrac, imbalanceDb }).arDb <= arThresholdDb) lo = mid;
+    if (cpAxialRatio({ fNorm: mid, Q, splitFrac, imbalanceDb, sense }).arDb <= arThresholdDb) lo = mid;
     else hi = mid;
   }
   const fHighNorm = 0.5 * (lo + hi);

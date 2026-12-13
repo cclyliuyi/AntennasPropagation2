@@ -1,3 +1,4 @@
+import { ParameterInput } from '../ParameterInput.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Lock, Radio, Radar } from 'lucide-react';
 import {
@@ -556,14 +557,13 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
               <div key={k} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, fontSize: 11.5 }}>
                 <span style={{ color: 'var(--c-ink2)' }}>{lbl}</span>
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                  <input
-                    type="number"
+                  <ParameterInput
                     min={0}
                     max={60}
                     step={0.5}
                     aria-label={`${lbl} 损耗 dB`}
                     value={inp.slots[k as keyof typeof inp.slots]}
-                    onChange={(e) => updateSlot(k as 'groundLossDb' | 'atmoLossDb' | 'fadingLossDb', Number(e.target.value))}
+                    onValue={(db) => updateSlot(k as 'groundLossDb' | 'atmoLossDb' | 'fadingLossDb', db)}
                     style={{ width: 54, height: 24, border: '1px solid var(--c-rule2)', borderRadius: 4, padding: '0 4px', fontFamily: 'var(--f-mono)', fontSize: 11.5, background: 'var(--c-panel)' }}
                   />
                   <span className="num" style={{ fontSize: 11, color: 'var(--c-ink3)' }}>dB</span>

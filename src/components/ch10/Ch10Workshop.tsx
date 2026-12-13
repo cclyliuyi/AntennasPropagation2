@@ -1,3 +1,4 @@
+import { ParameterInput } from '../ParameterInput.tsx';
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -530,19 +531,19 @@ export function Ch10Workshop({ onWriteBudget, onOpenProvenance }: Ch10WorkshopPr
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   <label>
                     频率 (GHz)
-                    <input type="number" value={fGhz} min={1} max={100} onChange={(e) => setFGhz(Number(e.target.value) || 12)} style={{ width: '100%', marginTop: 3, padding: '4px 6px' }} />
+                    <ParameterInput value={fGhz} min={1} max={100} onValue={setFGhz} style={{ width: '100%', marginTop: 3, padding: '4px 6px' }} />
                   </label>
                   <label>
                     仰角 θ_e (°)
-                    <input type="number" value={elDeg} min={5} max={90} onChange={(e) => setElDeg(Number(e.target.value) || 40)} style={{ width: '100%', marginTop: 3, padding: '4px 6px' }} />
+                    <ParameterInput value={elDeg} min={5} max={90} onValue={setElDeg} style={{ width: '100%', marginTop: 3, padding: '4px 6px' }} />
                   </label>
                   <label>
                     点雨强 R₀.₀₁ (mm/h)
-                    <input type="number" value={r001} min={5} max={150} onChange={(e) => setR001(Number(e.target.value) || 50)} style={{ width: '100%', marginTop: 3, padding: '4px 6px' }} />
+                    <ParameterInput value={r001} min={5} max={150} onValue={setR001} style={{ width: '100%', marginTop: 3, padding: '4px 6px' }} />
                   </label>
                   <label>
                     零度层 h₀ (km)
-                    <input type="number" step={0.1} value={h0Km} min={1} max={6} onChange={(e) => setH0Km(Number(e.target.value) || 4.5)} style={{ width: '100%', marginTop: 3, padding: '4px 6px' }} />
+                    <ParameterInput step={0.1} value={h0Km} min={1} max={6} onValue={setH0Km} style={{ width: '100%', marginTop: 3, padding: '4px 6px' }} />
                   </label>
                 </div>
                 <label>
@@ -680,11 +681,11 @@ export function Ch10Workshop({ onWriteBudget, onOpenProvenance }: Ch10WorkshopPr
                   </label>
                   <label>
                     拟留雨衰余量 (dB)
-                    <input
-                      type="number"
+                    <ParameterInput
                       step={0.1}
+                      min={0}
                       value={proposedMarginDb}
-                      onChange={(e) => setProposedMarginDb(Number(e.target.value))}
+                      onValue={setProposedMarginDb}
                       style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                     />
                   </label>

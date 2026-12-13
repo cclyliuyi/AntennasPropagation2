@@ -21,8 +21,10 @@ const ch05 = read('dist/ch05/index.html')
     (_, file) => '<style>' + read('dist/' + file) + '</style>')
   .replace(/<script src="\.\.\/(assets\/aistudio\/[^"]+)"><\/script>/g,
     (_, file) => '<script>' + inlineScript(read('dist/' + file)) + '</script>');
-const styles = readdirSync('dist/assets').filter(f => f.endsWith('.css'))
-  .sort().reverse().map(file => read('dist/assets/' + file)).join('\n')
+// Vite combines all entry and lazy chapter styles (cssCodeSplit: false).
+const cssFiles = readdirSync('dist/assets').filter(f => f.endsWith('.css'));
+if (cssFiles.length !== 1) throw new Error('Expected one Vite stylesheet. Rebuild with cssCodeSplit: false.');
+const styles = read('dist/assets/' + cssFiles[0])
   .replace(/url\(\/?(assets\/[^)]+)\)/g, (_, file) => 'url(' + dataUrl('dist/' + file) + ')');
 const result = await build({
   entryPoints: ['src/main.tsx'], write: false, target: 'es2022', bundle: true,

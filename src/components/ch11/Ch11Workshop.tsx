@@ -1,3 +1,4 @@
+import { ParameterInput } from '../ParameterInput.tsx';
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -673,13 +674,12 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                 {linkMode === 'reflect' ? (
                   <label>
                     通信距离 d (km)
-                    <input
-                      type="number"
+                    <ParameterInput
                       min={100}
                       max={3800}
                       step={50}
                       value={distanceKm}
-                      onChange={(e) => setDistanceKm(Number(e.target.value) || 300)}
+                      onValue={setDistanceKm}
                       style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                     />
                   </label>
@@ -687,23 +687,21 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                     <label>
                       下行频率 (MHz)
-                      <input
-                        type="number"
+                      <ParameterInput
                         min={50}
                         max={12000}
                         value={satFreqMhz}
-                        onChange={(e) => setSatFreqMhz(Number(e.target.value) || 435)}
+                        onValue={setSatFreqMhz}
                         style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                       />
                     </label>
                     <label>
                       轨道高度 (km)
-                      <input
-                        type="number"
+                      <ParameterInput
                         min={300}
                         max={36000}
                         value={orbitKm}
-                        onChange={(e) => setOrbitKm(Number(e.target.value) || 550)}
+                        onValue={setOrbitKm}
                         style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                       />
                     </label>
@@ -723,25 +721,23 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                     <label>
                       白天 foF2 (MHz)
-                      <input
-                        type="number"
+                      <ParameterInput
                         step={0.1}
                         min={3}
                         max={15}
                         value={foF2DayMhz}
-                        onChange={(e) => setFoF2DayMhz(Number(e.target.value) || 8.5)}
+                        onValue={setFoF2DayMhz}
                         style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                       />
                     </label>
                     <label>
                       午夜 foF2 (MHz)
-                      <input
-                        type="number"
+                      <ParameterInput
                         step={0.1}
                         min={2}
                         max={10}
                         value={foF2NightMhz}
-                        onChange={(e) => setFoF2NightMhz(Number(e.target.value) || 4.1)}
+                        onValue={setFoF2NightMhz}
                         style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                       />
                     </label>
@@ -750,23 +746,21 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                     <label>
                       垂直 TEC (TECU)
-                      <input
-                        type="number"
+                      <ParameterInput
                         min={5}
                         max={150}
                         value={tecTecu}
-                        onChange={(e) => setTecTecu(Number(e.target.value) || 50)}
+                        onValue={setTecTecu}
                         style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                       />
                     </label>
                     <label>
                       磁场分量 B_L (μT)
-                      <input
-                        type="number"
+                      <ParameterInput
                         min={0}
                         max={65}
                         value={bLMicroT}
-                        onChange={(e) => setBLMicroT(Number(e.target.value) || 40)}
+                        onValue={setBLMicroT}
                         style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                       />
                     </label>
@@ -862,25 +856,23 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                       <label>
                         白天工作频率 (MHz)
-                        <input
-                          type="number"
+                        <ParameterInput
                           step={0.5}
                           min={1.5}
                           max={60}
                           value={dayFreqMhz}
-                          onChange={(e) => setDayFreqMhz(Number(e.target.value) || 14)}
+                          onValue={setDayFreqMhz}
                           style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                         />
                       </label>
                       <label>
                         夜间工作频率 (MHz)
-                        <input
-                          type="number"
+                        <ParameterInput
                           step={0.5}
                           min={1.5}
                           max={30}
                           value={nightFreqMhz}
-                          onChange={(e) => setNightFreqMhz(Number(e.target.value) || 7)}
+                          onValue={setNightFreqMhz}
                           style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                         />
                       </label>
@@ -978,13 +970,12 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                 {linkMode === 'reflect' && (
                   <label>
                     水平半波振子架高 h/λ（理论推荐 {canvasEval.optHeight.heightInLambda.toFixed(2)}λ）
-                    <input
-                      type="number"
+                    <ParameterInput
                       step={0.05}
                       min={0.1}
                       max={2.5}
                       value={antHeightLambda}
-                      onChange={(e) => setAntHeightLambda(Number(e.target.value) || 0.5)}
+                      onValue={setAntHeightLambda}
                       style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                     />
                   </label>

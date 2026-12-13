@@ -118,7 +118,6 @@ export function S8ChuLimitChart({ state, onChange }: S8ChuLimitChartProps) {
       activeLine: toLine(activePts),
       forbidPoly,
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [yAxis, pol, etaRad]);
 
   // User point Y coordinate

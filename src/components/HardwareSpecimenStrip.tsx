@@ -1,3 +1,4 @@
+import { withBaseUrl } from '../utils/assetUrl.ts';
 import { memo, useState } from 'react';
 import { Maximize2, X } from 'lucide-react';
 import type { HardwareSpecimen } from '../data/hardwareRealismCatalog.ts';
@@ -34,7 +35,7 @@ export const HardwareSpecimenStrip = memo(function HardwareSpecimenStrip({
           {!imgFailed ? (
             <>
               <img
-                src={specimen.image}
+                src={withBaseUrl(specimen.image)}
                 alt={specimen.alt}
                 loading="lazy"
                 decoding="async"
@@ -105,7 +106,7 @@ export const HardwareSpecimenStrip = memo(function HardwareSpecimenStrip({
               </button>
             </div>
             <img
-              src={specimen.image}
+              src={withBaseUrl(specimen.image)}
               alt={specimen.alt}
               referrerPolicy="no-referrer"
             />

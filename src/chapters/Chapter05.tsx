@@ -861,6 +861,7 @@ export function Chapter05({
 }: Chapter05Props) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
+  const upgradeTimer = useRef<number | undefined>(undefined);
   const observerRef = useRef<MutationObserver | null>(null);
   const rafRef = useRef<number | null>(null);
   const {
@@ -902,16 +903,16 @@ export function Chapter05({
     };
   }, [capsuleText]);
 
-  useEffect(() => {
-    return () => {
-      observerRef.current?.disconnect();
-      observerRef.current = null;
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-      }
-    };
+  const stopFrameUpgrade = useCallback(() => {
+    observerRef.current?.disconnect();
+    observerRef.current = null;
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
+    window.clearTimeout(upgradeTimer.current);
+    upgradeTimer.current = undefined;
   }, []);
+
+  useEffect(() => stopFrameUpgrade, [stopFrameUpgrade]);
 
   // Sync theme, studyTrack, depthMode & presenterMode down to Chapter 5 iframe whenever they change
   useEffect(() => {
@@ -1002,6 +1003,7 @@ export function Chapter05({
   }, [pendingSection, iframeDoc, handleNavigateCh05Section, onAnchorHandled]);
 
   const handleFrameLoad = () => {
+    stopFrameUpgrade();
     const win = iframeRef.current?.contentWindow;
     const doc = iframeRef.current?.contentDocument;
     if (win) {
@@ -1032,7 +1034,6 @@ export function Chapter05({
     setSrsHost(doc.getElementById('ch05-unified-srs-root'));
     setAntennaHost(doc.getElementById('ch05-antenna-gallery-root'));
 
-    observerRef.current?.disconnect();
     const target = doc.querySelector('main') ?? doc.body;
 
     const runUpgrade = () => {
@@ -1060,7 +1061,7 @@ export function Chapter05({
 
     // Initial pass after Ch05's inline boot script hydrates sandboxes/derivations
     runUpgrade();
-    setTimeout(runUpgrade, 250);
+    upgradeTimer.current = window.setTimeout(runUpgrade, 250);
   };
 
   return (

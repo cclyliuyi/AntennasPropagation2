@@ -1274,6 +1274,7 @@ export const buildCh04Scene: HeroSceneBuilder = (scene, palette) => {
   root.add(lobe.mesh);
 
   const dummy = new THREE.Matrix4();
+  const currentScale = new THREE.Vector3();
   const cPos = new THREE.Color(0x1fa396);
   const cNeg = new THREE.Color(0xb8461c);
   const cTmp = new THREE.Color();
@@ -1306,7 +1307,7 @@ export const buildCh04Scene: HeroSceneBuilder = (scene, palette) => {
           const instVal = env * osc;
           const radScale = 0.42 + Math.abs(instVal) * 2.1;
           dummy.makeRotationX(Math.PI / 2);
-          dummy.scale(new THREE.Vector3(radScale, radScale, 1));
+          dummy.scale(currentScale.set(radScale, radScale, 1));
           dummy.setPosition(0, y, 0);
           curInst.setMatrixAt(i, dummy);
           cTmp.copy(instVal >= 0 ? cPos : cNeg);

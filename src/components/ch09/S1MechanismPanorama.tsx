@@ -1,13 +1,8 @@
+import { formatFreq } from '../../utils/formatFreq.ts';
 import { useMemo, useState } from 'react';
 import { evaluateMechanisms, type MechanismId, type MechanismState } from '../../kernel/propGround/mechanisms.ts';
 import { MECHANISM_TABLE } from '../../data/ch09Data.ts';
 import { MathProse } from '../RichText.tsx';
-
-function formatFreq(freqHz: number): string {
-  if (freqHz >= 1e9) return `${(freqHz / 1e9).toFixed(freqHz >= 10e9 ? 1 : 2)} GHz`;
-  if (freqHz >= 1e6) return `${(freqHz / 1e6).toFixed(freqHz >= 100e6 ? 0 : 2)} MHz`;
-  return `${(freqHz / 1e3).toFixed(1)} kHz`;
-}
 
 function formatDist(dKm: number): string {
   if (dKm >= 1000) return `${dKm.toFixed(0)} km`;

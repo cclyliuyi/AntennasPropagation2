@@ -20,7 +20,7 @@ import { faradayFromTec, faradayPlf, type PolType } from '../propIono/faraday.ts
 import { evaluatePathLoss, tr38901PathLoss, type PathLossModelId } from './pathloss.ts';
 import { shadowMarginDb, correlatedShadowSeries } from './shadow.ts';
 import { fadeMarginDb } from './fading.ts';
-import { evaluateBer, snrForTargetBerDb } from './ber.ts';
+import { snrForTargetBerDb } from './ber.ts';
 import { maxDopplerHz, coherenceTimeS } from './doppler.ts';
 import { createRng } from '../core/prng.ts';
 
@@ -210,9 +210,12 @@ export function runE2ELink(config: E2EConfig): E2EResult {
   });
 
   // 3. Geometry & FSPL (Ch 9 / Ch 10)
+  // For terrestrial 38.901 models distM is horizontal, but FSPL and atmospheric
+  // attenuation use the actual propagation length. Pass d2D to the model only once.
+  const useSlant = config.envMode === 'empirical' && config.pathLossModel.startsWith('tr38901_');
   const effectiveDistM = config.isSatellite
     ? slantRangeKm(config.orbitAltKm, config.elevDeg) * 1000
-    : config.distM;
+    : useSlant ? Math.hypot(config.distM, config.hbM - config.hmM) : config.distM;
   const fsplDb = propFsplDb(freqHz, effectiveDistM);
   runningDbm -= fsplDb;
   stages.push({
@@ -232,7 +235,7 @@ export function runE2ELink(config: E2EConfig): E2EResult {
     const pl = evaluatePathLoss({
       model: config.pathLossModel,
       freqHz,
-      distM: effectiveDistM,
+      distM: config.distM,
       hbM: config.hbM,
       hmM: config.hmM,
     });
@@ -495,8 +498,6 @@ export function runE2ELink(config: E2EConfig): E2EResult {
     .map((s) => ({ label: s.label, lossDb: -s.deltaDb, sourceChapter: s.sourceChapter }))
     .sort((a, b) => b.lossDb - a.lossDb)
     .slice(0, 3);
-
-  void evaluateBer;
 
   return {
     config,

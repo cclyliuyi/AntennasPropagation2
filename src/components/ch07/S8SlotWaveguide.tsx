@@ -2,21 +2,21 @@ import { useMemo } from 'react';
 import { analyzeSlotWaveguide } from '../../kernel/index.ts';
 import { MathProse } from '../RichText.tsx';
 
-export interface S7SlotState {
+export interface S8SlotState {
   freqGhz: number;
   f0Ghz: number;
   nSlots: number;
   taper: 'uniform' | 'cosine';
 }
 
-interface S7SlotWaveguideProps {
-  state: S7SlotState;
-  onChange: (next: Partial<S7SlotState>) => void;
+interface S8SlotWaveguideProps {
+  state: S8SlotState;
+  onChange: (next: Partial<S8SlotState>) => void;
   sandboxId?: string;
   badgeLabel?: string;
 }
 
-export function S7SlotWaveguide({ state, onChange, sandboxId = 'S8', badgeLabel }: S7SlotWaveguideProps) {
+export function S8SlotWaveguide({ state, onChange, sandboxId = 'S8', badgeLabel }: S8SlotWaveguideProps) {
   const res = useMemo(
     () => analyzeSlotWaveguide(22.86, state.freqGhz, state.f0Ghz, state.nSlots, state.taper),
     [state.freqGhz, state.f0Ghz, state.nSlots, state.taper],

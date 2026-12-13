@@ -262,7 +262,6 @@ export function farFieldErrorAt(
     const fx = r * Math.sin(thetaRad);
     const fz = r * Math.cos(thetaRad);
     let EtSum = c(0, 0);
-    let ErSum = c(0, 0);
 
     for (const seg of segs) {
       const dx = fx - seg.x;
@@ -278,17 +277,15 @@ export function farFieldErrorAt(
       const dAngle = thi - thetaRad;
       const cosD = Math.cos(dAngle);
       const sinD = Math.sin(dAngle);
-      // Global E_θ = E_θ,i cos(thi - θ) - E_r,i sin(thi - θ)
-      const etGlob = cAdd(cScale(fi.Etheta, cosD), cScale(fi.Er, -sinD));
-      const erGlob = cAdd(cScale(fi.Er, cosD), cScale(fi.Etheta, sinD));
+      // Global E_θ = E_θ,i cos(thi - θ) + E_r,i sin(thi - θ)
+      const etGlob = cAdd(cScale(fi.Etheta, cosD), cScale(fi.Er, sinD));
       EtSum = cAdd(EtSum, etGlob);
-      ErSum = cAdd(ErSum, erGlob);
     }
 
     // Reference: point-source far-field formula for uniform current moment I_eff * ell (with I_eff = 1 for uniform)
     // For A7 (triangular), compare against uniform point-source formula so the 50% (factor 1/2) current difference shows!
     const refFarMag = (ETA0 * 2 * Math.PI * ell * Math.sin(thetaRad)) / (4 * Math.PI * r);
-    const exactMag = Math.hypot(cAbs(EtSum), cAbs(ErSum) * 0); // compare E_θ
+    const exactMag = cAbs(EtSum);
     finiteAmpErrPct = (Math.abs(exactMag - refFarMag) / Math.max(1e-30, refFarMag)) * 100;
   }
 

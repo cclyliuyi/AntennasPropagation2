@@ -268,7 +268,7 @@ export function hertzTerms(krInput: number): HertzTermsBreakdown {
  *   which = 'all' : full exact wave
  *   which = 'rad' : radiation component only, sin²θ * cos(ωt - kr)
  *   which = 'ind' : induction component only, sin²θ * sin(ωt - kr) / (kr)
- *   which = 'qs'  : electrostatic dipole field lines sin²θ / (kr) (scaled for display)
+ *   which = 'qs'  : quasistatic limit sin²θ sin(ωt) / (kr) for a real current reference
  */
 export function hertzStreamFunction(
   rLambda: number,
@@ -284,7 +284,7 @@ export function hertzStreamFunction(
 
   if (which === 'rad') return sin2 * Math.cos(phi);
   if (which === 'ind') return (sin2 * Math.sin(phi)) / kr;
-  if (which === 'qs') return (sin2 * Math.cos(omegaT)) / (kr * 0.5);
+  if (which === 'qs') return (sin2 * Math.sin(omegaT)) / kr;
   return sin2 * (Math.cos(phi) + Math.sin(phi) / kr);
 }
 

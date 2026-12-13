@@ -24,7 +24,7 @@ import {
   cScale,
   cSub,
 } from './complex.ts';
-import type { WaveImpedanceResult } from './hertz.ts';
+import { hertzStreamFunction, type WaveImpedanceResult } from './hertz.ts';
 
 export interface LoopSourceParams {
   currentA?: number;
@@ -153,8 +153,8 @@ export function loopFieldsInstant(
 /**
  * Magnetic flux (stream) function Ψ_m(r, θ, ωt) whose level curves are exact magnetic field lines H(t)
  * of the small loop. By duality (H_θ has real factor -(1-x²-jx) vs E_θ having j(1-x²-jx)),
- * the phase is shifted by -π/2 relative to electric dipole stream function:
- *   Ψ_m(r, θ, ωt) = sin²θ * [ sin(ωt - kr) - cos(ωt - kr) / (kr) ]
+ * the phase is shifted by +π/2 relative to electric dipole stream function:
+ *   Ψ_m(r, θ, ωt) = sin²θ * [ -sin(ωt - kr) + cos(ωt - kr) / (kr) ]
  */
 export function loopStreamFunction(
   rLambda: number,
@@ -162,16 +162,7 @@ export function loopStreamFunction(
   omegaT: number,
   which: 'all' | 'rad' | 'ind' | 'qs' = 'all',
 ): number {
-  const r = Math.max(1e-6, rLambda);
-  const kr = 2 * Math.PI * r;
-  const sinTh = Math.sin(thetaRad);
-  const sin2 = sinTh * sinTh;
-  const phi = omegaT - kr;
-
-  if (which === 'rad') return sin2 * Math.sin(phi);
-  if (which === 'ind') return -(sin2 * Math.cos(phi)) / kr;
-  if (which === 'qs') return (sin2 * Math.cos(omegaT)) / (kr * 0.5);
-  return sin2 * (Math.sin(phi) - Math.cos(phi) / kr);
+  return hertzStreamFunction(rLambda, thetaRad, omegaT + Math.PI / 2, which);
 }
 
 /**

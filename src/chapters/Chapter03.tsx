@@ -499,7 +499,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
               为什么规格书和暗室测试图几乎永远用 <strong>dB 刻度</strong>而不是线性刻度？在下方仿真实验中切换“线性功率”与“dB”两种刻度，可以清晰观察到在线性坐标中难以分辨的低电平副瓣——它们装着 10%–16% 的总功率，决定干扰与噪声温度。
             </p>
 
-            <div id="sbx-S1" style={{ margin: '16px 0' }}>
+            <div style={{ margin: '16px 0' }}>
               <PatternReader externalPreset={s1Preset} />
             </div>
 
@@ -521,7 +521,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
               天线是完全无源的电磁器件，本身绝不会凭空放大总功率。<strong>方向性系数 <Formula tex="D = 4\pi/\Omega_A" /></strong> 仅反映辐射能量在空间中的重新分配：将全空间 <Formula tex="4\pi" /> 球面度的总辐射功率压缩到越窄的波束立体角 <Formula tex={String.raw`\T{om}{\Omega_A}`} /> 内，主瓣方向的辐射强度就越高，但球面积分得到的总功率严格保持不变。
             </p>
 
-            <div id="sbx-S2" style={{ margin: '16px 0' }}>
+            <div style={{ margin: '16px 0' }}>
               <S2SolidAngleIntegrator externalPreset={s2Preset} />
             </div>
 
@@ -534,7 +534,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
               从理想无耗模型进入工程实际，馈线送来的功率在辐射进自由空间前需经历两级损耗：一部分因天线输入阻抗与馈线特性阻抗不匹配而在端口反射回发射机，对应<strong>反射效率 <Formula tex={String.raw`\T{er}{e_r = 1 - |\Gamma|^2}`} /></strong>；进入天线内部的功率又有一部分在金属导体与介质基板中转化为焦耳热，对应<strong>辐射效率 <Formula tex={String.raw`\T{ecd}{e_{cd}}`} /></strong>。按 IEEE 标准，这三个逐级递减的参数必须严格区分：方向性系数 <Formula tex="D" /> 只看方向图形状，<strong>增益 <Formula tex="G = e_{cd}D" /></strong> 计入了天线内部热损耗，而<strong>实现增益 <Formula tex="G_{\mathrm{re}} = e_r e_{cd}D" /></strong> 则进一步扣除了端口阻抗失配损失，是系统链路预算中真正生效的端口增益。
             </p>
 
-            <div id="sbx-S3" style={{ margin: '16px 0' }}>
+            <div style={{ margin: '16px 0' }}>
               <S3EfficiencyWaterfall
                 externalPreset={s3Preset}
                 targetEirpDbm={36}
@@ -616,7 +616,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
               <strong>标准旋向约定（IEEE Std 145-2013）：</strong>采用右手定则，<strong>大拇指指向电磁波传播方向（<Formula tex="+z" />），顺着波离去的方向观察</strong>，电场矢量端点顺时针旋转定义为右旋圆极化（RHCP，对应 <Formula tex="\delta = -90^\circ" />），逆时针旋转为左旋圆极化（LHCP，对应 <Formula tex="\delta = +90^\circ" />）。点击 S4 的“迎着波看”视角，可直观验证：观察方位翻转虽会反转屏幕上的视觉转向，但电磁波的物理旋向定义绝不会改变。当来波极化与接收天线极化不一致时，接收功率需乘以极化失配因子 <Formula tex="\mathrm{PLF}" />：两线极化夹角 <Formula tex="\psi" /> 对应 <Formula tex="\cos^2\psi" />，线极化与圆极化之间恒损耗 <Formula tex="3\,\mathrm{dB}" />，而正交旋向（如 RHCP 与 LHCP）之间理论上完全隔离。
             </p>
 
-            <div id="sbx-S4" style={{ margin: '16px 0' }}>
+            <div style={{ margin: '16px 0' }}>
               <PolarizationViewer externalPreset={s4Preset} onWaveChange={handleS4Change} />
             </div>
 
@@ -740,7 +740,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
               <AntennaShowcasePlate antennaId="ch03-vna-metrics" />
             </div>
 
-            <div id="sbx-S5" style={{ margin: '16px 0' }}>
+            <div style={{ margin: '16px 0' }}>
               <SmithS11 externalPreset={s5Preset} />
             </div>
 
@@ -816,7 +816,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
               onSyncSandbox={dispatchPreset}
             />
 
-            <div id="sbx-S6" style={{ margin: '16px 0' }}>
+            <div style={{ margin: '16px 0' }}>
               <S6ApertureNoise externalPreset={s6Preset} />
             </div>
 
@@ -846,7 +846,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
               onSyncSandbox={dispatchPreset}
             />
 
-            <div id="sbx-S7" style={{ margin: '16px 0' }}>
+            <div style={{ margin: '16px 0' }}>
               <LinkBudgetWaterfall externalPreset={s7Preset} onResultChange={handleS7Change} />
             </div>
 

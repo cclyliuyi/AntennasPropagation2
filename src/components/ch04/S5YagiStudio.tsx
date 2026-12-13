@@ -75,7 +75,6 @@ export function S5YagiStudio({ state, onChange, onJumpToLineage }: S5YagiStudioP
       alive = false;
       cancelAnimationFrame(raf);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sweepingRefl, isVisible]);
 
   // Boom coordinate mapping for interactive SVG editor

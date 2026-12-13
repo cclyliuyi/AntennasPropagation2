@@ -110,6 +110,8 @@ export default defineConfig(() => {
       },
     ],
     build: {
+      // Keep the web and offline editions in Vite's same CSS cascade order.
+      cssCodeSplit: false,
       rollupOptions: {
         output: {
           manualChunks(id: string) {

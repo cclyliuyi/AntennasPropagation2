@@ -754,7 +754,7 @@ export const CH12_MICRO_CHECKS: Record<string, MicroCheckSpec[]> = {
       kind: 'mcq',
       options: ['A. 1–2 dB', 'B. 3–5 dB', 'C. 20–30 dB', 'D. 80–100 dB'],
       answer: 'C',
-      explanation: '3GPP 3.5 GHz UMa 200 m 处视距 89.5 dB、非视距 114.4 dB（差 24.9 dB）；28 GHz UMi 200 m 视距 109.7 dB、非视距 134.5 dB（差 24.8 dB）。',
+      explanation: '3GPP 3.5 GHz UMa 水平距离 200 m 处视距 89.6 dB、非视距 114.5 dB（差 24.9 dB）；28 GHz UMi 200 m 视距 109.7 dB、非视距 134.5 dB（差 24.8 dB）。',
     },
     {
       id: 'MC-4',
@@ -1171,9 +1171,9 @@ export const CH12_WORKSHOP_CASES: Ch12WorkshopCase[] = [
     title: 'W1：28 GHz 街道热点',
     subtitle: '400 MHz 带宽 · 200 m · 90% 边缘覆盖 · 目标速率 ≥ 1 Gbit/s',
     brief:
-      '基站 8×8 阵列（单元 5 dBi，总功率 28 dBm），终端 4 元阵列，噪声系数 7 dB。视距下边缘信噪比高达 28.3 dB（3.75 Gbit/s）；但一拐街角进入非视距，中值骤降至 134.5 dB 且 σ_s 升至 7.82 dB，边缘信噪比跌至 −1.4 dB（不通！）。请论证补救方案与代价。',
-    keyNumbers: ['EIRP 51.06 dBm', '噪声 −80.96 dBm', '视距边缘 28.25 dB ✔', '非视距边缘 −1.43 dB ✘'],
-    tradeoffHint: '可行补救：(a) 升至 16×16 + 8 元（+9 dB → 7.6 dB, 1.10 Gbit/s）；(b) 小区半径缩至 100 m（9.2 dB, 1.29 Gbit/s，站点数 ×4）；(c) 街角加 RIS；(d) 回落 3.5 GHz 保障广域覆盖。',
+      '基站 8×8 阵列（单元 5 dBi，总功率 28 dBm），终端 4 元阵列，噪声系数 7 dB。视距下边缘信噪比高达 28.24 dB（3.75 Gbit/s）；但一拐街角进入非视距，路径损耗中值升至 134.5 dB 且 σ_s 升至 7.82 dB，边缘信噪比跌至 −1.45 dB（约 0.31 Gbit/s，未达目标）。请论证补救方案与代价。',
+    keyNumbers: ['EIRP 51.06 dBm', '噪声 −80.96 dBm', '视距边缘 28.24 dB ✔', '非视距边缘 −1.45 dB ✘'],
+    tradeoffHint: '可行补救：(a) 升至 16×16 + 8 元（+9 dB → 7.6 dB, 1.10 Gbit/s）；(b) 小区半径缩至 100 m（9.14 dB, 1.28 Gbit/s，站点数 ×4）；(c) 街角加 RIS；(d) 回落 3.5 GHz 保障广域覆盖。',
   },
   {
     id: 'W2',

@@ -80,7 +80,6 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
       alive = false;
       cancelAnimationFrame(raf);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sweeping, isVisible]);
 
   // Breathing instantaneous current animation (dt-clamped, throttled ~25fps, pauses offscreen)

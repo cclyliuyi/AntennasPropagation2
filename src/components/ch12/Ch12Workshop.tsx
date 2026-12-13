@@ -182,7 +182,7 @@ export function Ch12Workshop() {
     URL.revokeObjectURL(url);
   };
 
-  // Challenge C1 Grader: 3.5 GHz UMa NLOS, max PL 120 dB, sigma=6, 90% edge -> 320 m (or 503 m forgetting margin)
+  // Challenge C1 Grader: 3.5 GHz UMa NLOS, max PL 120 dB, sigma=6, 90% edge
   const gradeC1 = () => {
     const val = parseFloat(c1Ans);
     if (!Number.isFinite(val)) return;

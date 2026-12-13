@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useId, useRef } from 'react';
 import type { ProfileEvaluation } from '../../kernel/propGround/profile.ts';
 import { MathProse } from '../RichText.tsx';
 
@@ -158,6 +158,7 @@ export function TerrainProfile({
   onDragH2,
   heightPx = 310,
 }: TerrainProfileProps) {
+  const uid = useId();
   const svgRef = useRef<SVGSVGElement | null>(null);
   const draggingRef = useRef<'h1' | 'h2' | null>(null);
 
@@ -310,10 +311,10 @@ export function TerrainProfile({
       aria-label={`地形剖面与第一菲涅耳椭球图（纵向夸张 ×${exaggeration}）`}
     >
       <defs>
-        <pattern id="ch09-intrude-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <pattern id={`ch09-intrude-hatch-${uid}`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="7" stroke="var(--c-grating)" strokeWidth="2.2" opacity="0.72" />
         </pattern>
-        <clipPath id="ch09-fresnel-clip">
+        <clipPath id={`ch09-fresnel-clip-${uid}`}>
           <path d={f1Path} />
         </clipPath>
       </defs>
@@ -383,8 +384,8 @@ export function TerrainProfile({
       {/* Intrusion Zone: exact intersection of effective terrain with 1st Fresnel ellipsoid via SVG clipPath */}
       <path
         d={showBulge ? effTerrainPath : rawTerrainPath}
-        clipPath="url(#ch09-fresnel-clip)"
-        fill="url(#ch09-intrude-hatch)"
+        clipPath={`url(#ch09-fresnel-clip-${uid})`}
+        fill={`url(#ch09-intrude-hatch-${uid})`}
         stroke="var(--c-grating)"
         strokeWidth="1.2"
       />

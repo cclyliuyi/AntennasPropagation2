@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { QBudgetResult } from '../../kernel/index.ts';
 import { MathProse } from '../RichText.tsx';
 
@@ -15,6 +16,7 @@ interface QBudgetBarProps {
  * One bar reads BOTH bandwidth and radiation efficiency simultaneously.
  */
 export function QBudgetBar({ q, maxInvQ = 0.06, compact = false }: QBudgetBarProps) {
+  const uid = useId();
   const scaleRef = Math.max(maxInvQ, q.invQT * 1.05);
   const totalPct = Math.min(100, (q.invQT / scaleRef) * 100);
   const radPctOfBar = q.invQT > 0 ? (q.invQRad / q.invQT) * 100 : 0;
@@ -66,11 +68,11 @@ export function QBudgetBar({ q, maxInvQ = 0.06, compact = false }: QBudgetBarPro
       >
         <svg width="100%" height="100%" preserveAspectRatio="none">
           <defs>
-            <pattern id="ch07-hatch-d" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <pattern id={`ch07-hatch-d-${uid}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <rect width="6" height="6" fill="color-mix(in srgb, var(--c-reactive) 24%, var(--c-panel))" />
               <line x1="0" y1="0" x2="0" y2="6" stroke="var(--c-reactive)" strokeWidth="2" />
             </pattern>
-            <pattern id="ch07-dots-c" width="5" height="5" patternUnits="userSpaceOnUse">
+            <pattern id={`ch07-dots-c-${uid}`} width="5" height="5" patternUnits="userSpaceOnUse">
               <rect width="5" height="5" fill="color-mix(in srgb, var(--c-reactive) 14%, var(--c-panel))" />
               <circle cx="2.5" cy="2.5" r="1.1" fill="var(--c-reactive)" />
             </pattern>
@@ -89,7 +91,7 @@ export function QBudgetBar({ q, maxInvQ = 0.06, compact = false }: QBudgetBarPro
             y="0"
             width={`${((totalPct * dPctOfBar) / 100).toFixed(2)}%`}
             height="100%"
-            fill="url(#ch07-hatch-d)"
+            fill={`url(#ch07-hatch-d-${uid})`}
           />
           {/* Conductor loss segment */}
           <rect
@@ -97,7 +99,7 @@ export function QBudgetBar({ q, maxInvQ = 0.06, compact = false }: QBudgetBarPro
             y="0"
             width={`${((totalPct * cPctOfBar) / 100).toFixed(2)}%`}
             height="100%"
-            fill="url(#ch07-dots-c)"
+            fill={`url(#ch07-dots-c-${uid})`}
           />
         </svg>
       </div>

@@ -12,15 +12,15 @@ bun run dev
 本地开发服务默认使用 3000 端口。检查类型、运行测试并构建网站和离线单文件时，依次执行以下命令。
 
 ```sh
-bun run lint
-node scripts/run-tests.mjs
+bun run typecheck
+bun run test
 bun run build
 node scripts/export-offline.mjs
 ```
 
 - 网站入口为 `dist/index.html`，需要静态 HTTP 服务。部署到子目录时，构建前设置环境变量 `VITE_BASE_PATH`，例如 `/AntennasPropagation2/`。
 - 离线导出使用默认根路径构建。直接用现代桌面浏览器打开 `dist/AntennasPropagation.html`，无需安装依赖。离线版内嵌教材、插图、公式字体、三维组件和第五章独立页面，使用本机中文字体。章首部分三维视图需要 WebGL 2。第 1.2 节的三维远场图使用 Canvas，关闭 WebGL 仍可旋转。学习进度由浏览器在本地保存，移动或重命名文件可能改变可用的记录。
-- 开发中若再次构建网站，需再次运行离线导出脚本生成最新单文件。
+- 开发中若再次构建网站，需再次运行离线导出脚本生成最新单文件。两种版本共用 Vite 合并的样式表。网页版在线时可加载 Google Fonts，断网后正文使用本机字体，公式使用随书提供的 KaTeX 字体。
 
 ## 阅读与编辑
 

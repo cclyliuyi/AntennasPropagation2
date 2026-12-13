@@ -1,3 +1,4 @@
+import { formatFreq } from '../utils/formatFreq.ts';
 import { useMemo, useState } from 'react';
 import {
   Compass,
@@ -429,13 +430,6 @@ export function T2CoherenceStage() {
 /* ============================================================================
  * T3 · 无量纲尺度与视角拉直：波长标尺 + 史密斯圆图保角变换
  * ============================================================================ */
-
-function formatFreq(fHz: number): string {
-  if (fHz >= 1e9) return `${(fHz / 1e9).toFixed(2)} GHz`;
-  if (fHz >= 1e6) return `${(fHz / 1e6).toFixed(1)} MHz`;
-  if (fHz >= 1e3) return `${(fHz / 1e3).toFixed(1)} kHz`;
-  return `${fHz.toFixed(0)} Hz`;
-}
 
 function formatLen(m: number): string {
   if (m >= 1000) return `${(m / 1000).toFixed(m >= 100000 ? 0 : 1)} km`;

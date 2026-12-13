@@ -3,10 +3,8 @@
  * Reference: Davies "Ionospheric Radio", Budden, Chapter 11 Spec §3.1, §9.1–9.2, Appendix A G-01/G-02
  */
 
-export const E_CHARGE = 1.602176634e-19;      // C (2019 SI exact)
-export const M_ELECTRON = 9.1093837015e-31;   // kg
-export const EPS0 = 8.8541878128e-12;         // F/m
-export const C_LIGHT = 299792458;             // m/s (exact)
+import { C0, E_CHARGE, EPS0, M_ELECTRON } from '../constants.ts';
+export { C0 as C_LIGHT, E_CHARGE, EPS0, M_ELECTRON };
 
 // f_p = 8.97866275... * sqrt(N_e) Hz; f_p^2 = 80.6163827... * N_e
 export const FP_COEFF_HZ = (1 / (2 * Math.PI)) * Math.sqrt((E_CHARGE * E_CHARGE) / (EPS0 * M_ELECTRON));
