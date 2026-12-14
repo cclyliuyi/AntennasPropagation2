@@ -28,37 +28,67 @@ export interface PatternLayer {
 }
 
 export function createBenchGridTexture(): THREE.CanvasTexture {
-  const bg = '#435966';
-  const line = 'rgba(173, 209, 220, 0.10)';
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
+  canvas.width = 1024;
+  canvas.height = 1024;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 512, 512);
-    ctx.strokeStyle = line;
+    // Satin warm-slate precision anti-static RF metrology mat (lighter, cleaner, editorial studio grade)
+    const grad = ctx.createRadialGradient(512, 480, 60, 512, 512, 740);
+    grad.addColorStop(0, '#607582');
+    grad.addColorStop(0.62, '#516673');
+    grad.addColorStop(1, '#3f525e');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 1024);
+
+    // Subtle elastomer stipple micro-grain
+    let seed = 6217;
+    const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < 6500; i++) {
+      const x = rand() * 1024;
+      const y = rand() * 1024;
+      const light = rand() > 0.5;
+      ctx.fillStyle = light ? 'rgba(235, 244, 248, 0.045)' : 'rgba(18, 28, 36, 0.055)';
+      ctx.fillRect(x, y, 2, 2);
+    }
+
+    // Fine 1 cm sub-grid
+    ctx.strokeStyle = 'rgba(210, 232, 240, 0.085)';
     ctx.lineWidth = 1;
-    for (let i = 0; i <= 512; i += 32) {
+    for (let i = 0; i <= 1024; i += 32) {
       ctx.beginPath();
       ctx.moveTo(i, 0);
-      ctx.lineTo(i, 512);
+      ctx.lineTo(i, 1024);
       ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(0, i);
-      ctx.lineTo(512, i);
+      ctx.lineTo(1024, i);
       ctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(170, 217, 225, 0.18)';
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i <= 512; i += 128) {
+
+    // Major 5 cm metrology grid + subtle calibration crosshairs
+    ctx.strokeStyle = 'rgba(218, 238, 245, 0.19)';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i <= 1024; i += 160) {
       ctx.beginPath();
       ctx.moveTo(i, 0);
-      ctx.lineTo(i, 512);
+      ctx.lineTo(i, 1024);
       ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(0, i);
-      ctx.lineTo(512, i);
+      ctx.lineTo(1024, i);
+      ctx.stroke();
+    }
+
+    // Precision millimeter calibration ruler ticks along bottom edge
+    ctx.strokeStyle = 'rgba(244, 224, 174, 0.34)';
+    ctx.lineWidth = 1.5;
+    for (let x = 32; x < 1024; x += 16) {
+      const major = x % 160 === 0;
+      const mid = x % 80 === 0;
+      ctx.beginPath();
+      ctx.moveTo(x, 1012);
+      ctx.lineTo(x, 1012 - (major ? 22 : mid ? 14 : 8));
       ctx.stroke();
     }
   }
@@ -66,7 +96,8 @@ export function createBenchGridTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 2);
+  tex.repeat.set(2.5, 1.6);
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -210,9 +241,9 @@ export function buildPatternLayer(
   const shellMat = createPatternMaterial(accentHex);
 
   const ribMat = new THREE.LineBasicMaterial({
-    color: '#d5fcff',
+    color: '#e6fdff',
     transparent: true,
-    opacity: 0.44,
+    opacity: 0.48,
     depthWrite: false,
   });
 

@@ -1,4 +1,11 @@
 import { rangeDeck } from './atlasStudio';
+import {
+  addBoltCluster,
+  buildMachinedStand,
+  buildRfConnector,
+  createBeveledBox,
+  createRogersPcbTexture,
+} from './antennaCraft';
 import * as THREE from 'three';
 import {
   addDaylightRig,
@@ -37,42 +44,52 @@ export function buildSlottedWaveguideScene(): SpecimenSceneHandle {
 
   const wgY = 0.88;
   const wgLen = 2.66;
-  const wgGeo = new THREE.BoxGeometry(wgLen, 0.34, 0.18);
+  const wgGeo = createBeveledBox(wgLen, 0.34, 0.18, 0.016);
   const wg = new THREE.Mesh(wgGeo, alumMat);
   wg.position.set(0, wgY, -0.05);
   wg.castShadow = true;
   scene.add(wg);
 
-  // Two precision pedestal mounts
+  // Two precision lathe-turned laboratory pedestal mounts
   const baseGeo = new THREE.CylinderGeometry(0.24, 0.28, 0.06, 20);
   const postGeo = new THREE.CylinderGeometry(0.035, 0.04, wgY - 0.2, 14);
   for (const sx of [-0.95, 0.95]) {
-    const b = new THREE.Mesh(baseGeo, standMat);
-    b.position.set(sx, 0.03, -0.05);
-    scene.add(b);
-    const p = new THREE.Mesh(postGeo, standMat);
-    p.position.set(sx, (wgY - 0.2) * 0.5 + 0.05, -0.05);
-    scene.add(p);
+    const wgStand = buildMachinedStand(0.28, wgY - 0.24, 0.036, standMat, alumMat, brassMat, disposables);
+    wgStand.position.set(sx, 0, -0.05);
+    scene.add(wgStand);
   }
 
-  // Left UG-39/U 4-bolt input flange + right metal shorting end plate
-  const flangeGeo = new THREE.BoxGeometry(0.055, 0.54, 0.44);
+  // Left beveled UG-39/U 4-bolt input flange + right metal shorting end plate + top brass tuning screws
+  const flangeGeo = createBeveledBox(0.062, 0.56, 0.46, 0.012);
   const flange = new THREE.Mesh(flangeGeo, brassMat);
   flange.position.set(-wgLen * 0.5 - 0.02, wgY, -0.05);
   flange.castShadow = true;
   scene.add(flange);
 
   const boltGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.08, 6);
-  boltGeo.rotateZ(Math.PI / 2);
-  for (const by of [-0.18, 0.18]) {
-    for (const bz of [-0.14, 0.14]) {
-      const bolt = new THREE.Mesh(boltGeo, boltMat);
-      bolt.position.set(-wgLen * 0.5 - 0.02, wgY + by, -0.05 + bz);
-      scene.add(bolt);
-    }
-  }
+  addBoltCluster(
+    scene,
+    [
+      [-wgLen * 0.5 - 0.02, wgY - 0.18, -0.05 - 0.14],
+      [-wgLen * 0.5 - 0.02, wgY - 0.18, -0.05 + 0.14],
+      [-wgLen * 0.5 - 0.02, wgY + 0.18, -0.05 - 0.14],
+      [-wgLen * 0.5 - 0.02, wgY + 0.18, -0.05 + 0.14],
+    ],
+    'x',
+    0.024,
+    0.088,
+    boltMat,
+    disposables,
+  );
 
-  const shortPlateGeo = new THREE.BoxGeometry(0.045, 0.38, 0.22);
+  // Brass phase-matching tuning screws along the top narrow wall
+  const tunePositions: Array<[number, number, number]> = [];
+  for (let i = 0; i < 8; i++) {
+    tunePositions.push([-1.05 + i * 0.3, wgY + 0.185, -0.05]);
+  }
+  addBoltCluster(scene, tunePositions, 'y', 0.016, 0.036, brassMat, disposables);
+
+  const shortPlateGeo = createBeveledBox(0.05, 0.39, 0.23, 0.01);
   const shortPlate = new THREE.Mesh(shortPlateGeo, alumMat);
   shortPlate.position.set(wgLen * 0.5 + 0.02, wgY, -0.05);
   scene.add(shortPlate);
@@ -161,15 +178,17 @@ export function buildMicrostripPatchScene(): SpecimenSceneHandle {
   addDaylightRig(scene, 'bench', disposables);
 
   const benchTex = createBenchGridTexture();
+  const rogersTex = createRogersPcbTexture('RO3003 · 77 GHz 3T4R', 'εr=3.00 · h=0.127mm · ENIG', disposables);
   disposables.push(benchTex);
 
   const benchMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: benchTex, roughness: 0.78, metalness: 0.05 });
-  const rogersMat = new THREE.MeshStandardMaterial({ color: '#f3f1ea', roughness: 0.46, metalness: 0.04 });
-  const frameMat = new THREE.MeshStandardMaterial({ color: '#394550', roughness: 0.52, metalness: 0.44 });
+  const rogersMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: rogersTex, roughness: 0.44, metalness: 0.06 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: '#394550', roughness: 0.46, metalness: 0.52 });
   const goldMat = new THREE.MeshStandardMaterial({ color: '#e2b43d', roughness: 0.2, metalness: 0.92 });
-  const icMat = new THREE.MeshStandardMaterial({ color: '#222a32', roughness: 0.62, metalness: 0.25 });
+  const icMat = new THREE.MeshStandardMaterial({ color: '#1d242b', roughness: 0.55, metalness: 0.28 });
   const viaMat = new THREE.MeshStandardMaterial({ color: '#c49830', roughness: 0.3, metalness: 0.88 });
-  disposables.push(benchMat, rogersMat, frameMat, goldMat, icMat, viaMat);
+  const ptfeMat = new THREE.MeshStandardMaterial({ color: '#f3f1ea', roughness: 0.55 });
+  disposables.push(benchMat, rogersMat, frameMat, goldMat, icMat, viaMat, ptfeMat);
 
   const benchGeo = new THREE.BoxGeometry(7.0, 0.22, 4.4);
   const bench = new THREE.Mesh(benchGeo, benchMat);
@@ -180,31 +199,65 @@ export function buildMicrostripPatchScene(): SpecimenSceneHandle {
   const boardY = 1.02;
   const boardZ = -0.16;
 
-  // Stand cradle
-  const cradleGeo = new THREE.BoxGeometry(2.22, 0.12, 0.42);
+  // Beveled CNC anodized test fixture cradle
+  const cradleGeo = createBeveledBox(2.26, 0.13, 0.44, 0.018);
   const cradle = new THREE.Mesh(cradleGeo, frameMat);
-  cradle.position.set(0, 0.06, boardZ);
+  cradle.position.set(0, 0.065, boardZ);
   cradle.castShadow = true;
   scene.add(cradle);
 
-  // White Rogers RO3003 High-Frequency PCB
-  const pcbGeo = new THREE.BoxGeometry(2.14, 1.62, 0.05);
+  // Silkscreened Rogers RO3003 High-Frequency PCB with beveled edges
+  const pcbGeo = createBeveledBox(2.14, 1.62, 0.05, 0.008);
   const pcb = new THREE.Mesh(pcbGeo, rogersMat);
   pcb.position.set(0, boardY, boardZ);
   pcb.castShadow = true;
   scene.add(pcb);
 
-  // Back aluminum thermal carrier
-  const backGeo = new THREE.BoxGeometry(2.18, 1.66, 0.04);
+  // Back CNC aluminum thermal carrier + 4 corner brass mounting screws
+  const backGeo = createBeveledBox(2.2, 1.68, 0.044, 0.012);
   const back = new THREE.Mesh(backGeo, frameMat);
   back.position.set(0, boardY, boardZ - 0.045);
   scene.add(back);
 
-  // 77 GHz MMIC QFN Radar Chip at bottom-center + mitered gold feed traces
-  const icGeo = new THREE.BoxGeometry(0.28, 0.22, 0.045);
+  addBoltCluster(
+    scene,
+    [
+      [-0.96, boardY + 0.7, boardZ + 0.028],
+      [0.96, boardY + 0.7, boardZ + 0.028],
+      [-0.96, boardY - 0.7, boardZ + 0.028],
+      [0.96, boardY - 0.7, boardZ + 0.028],
+    ],
+    'z',
+    0.022,
+    0.022,
+    goldMat,
+    disposables,
+  );
+
+  // Precision edge-launch 2.4mm RF test connectors on left/right PCB lower edges
+  for (const dir of [-1, 1]) {
+    const conn = buildRfConnector(0.68, goldMat, ptfeMat, icMat, disposables);
+    conn.rotation.z = dir * -Math.PI / 2;
+    conn.position.set(dir * 1.09, boardY - 0.56, boardZ + 0.01);
+    scene.add(conn);
+  }
+
+  // 77 GHz MMIC QFN Radar Chip at bottom-center with chamfered body + fine perimeter solder leads
+  const icGeo = createBeveledBox(0.3, 0.24, 0.048, 0.009);
   const ic = new THREE.Mesh(icGeo, icMat);
   ic.position.set(0, boardY - 0.58, boardZ + 0.045);
   scene.add(ic);
+
+  const leadGeo = new THREE.BoxGeometry(0.016, 0.032, 0.012);
+  for (let i = 0; i < 6; i++) {
+    const lx = -0.1 + i * 0.04;
+    for (const ly of [-0.125, 0.125]) {
+      const lead = new THREE.Mesh(leadGeo, goldMat);
+      lead.position.set(lx, boardY - 0.58 + ly, boardZ + 0.03);
+      scene.add(lead);
+    }
+  }
+  disposables.push(leadGeo);
 
   // Left 3 TX columns + Right 4 RX columns, each 8 Chebyshev-tapered series-fed gold patches!
   const chebWidths = [0.055, 0.088, 0.118, 0.138, 0.138, 0.118, 0.088, 0.055];

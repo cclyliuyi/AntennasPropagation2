@@ -1,4 +1,11 @@
 import { rangeDeck } from './atlasStudio';
+import {
+  addBoltCluster,
+  buildMachinedStand,
+  buildRfConnector,
+  createBeveledBox,
+  createRfNameplateTexture,
+} from './antennaCraft';
 import * as THREE from 'three';
 import {
   addDaylightRig,
@@ -41,24 +48,30 @@ export function buildPhasedArrayScene(): SpecimenSceneHandle {
   const centerY = 1.08;
   const panelZ = -0.18;
 
-  // Heavy radar pedestal stand
+  // Heavy machined radar pedestal stand
   const baseGeo = new THREE.CylinderGeometry(0.46, 0.54, 0.09, 28);
-  const base = new THREE.Mesh(baseGeo, pedMat);
-  base.position.set(0, 0.045, panelZ - 0.14);
-  base.castShadow = true;
-  scene.add(base);
-
   const colGeo = new THREE.CylinderGeometry(0.1, 0.12, 0.52, 18);
-  const col = new THREE.Mesh(colGeo, pedMat);
-  col.position.set(0, 0.32, panelZ - 0.14);
-  scene.add(col);
+  const aesaStand = buildMachinedStand(0.54, 0.44, 0.09, pedMat, bezelMat, goldTileMat, disposables);
+  aesaStand.position.set(0, 0, panelZ - 0.14);
+  scene.add(aesaStand);
 
-  // CNC aluminum AESA chassis frame + dark teal Rogers multilayer carrier
-  const frameGeo = new THREE.BoxGeometry(1.76, 1.76, 0.14);
+  // CNC beveled aluminum AESA chassis frame + dark teal Rogers multilayer carrier + 16 hex bezel bolts
+  const frameGeo = createBeveledBox(1.78, 1.78, 0.15, 0.026);
   const frame = new THREE.Mesh(frameGeo, bezelMat);
   frame.position.set(0, centerY, panelZ - 0.06);
   frame.castShadow = true;
   scene.add(frame);
+
+  const bezelBolts: Array<[number, number, number]> = [];
+  for (const s of [-0.83, -0.42, 0, 0.42, 0.83]) {
+    bezelBolts.push([s, centerY + 0.83, panelZ + 0.018]);
+    bezelBolts.push([s, centerY - 0.83, panelZ + 0.018]);
+  }
+  for (const s of [-0.42, 0, 0.42]) {
+    bezelBolts.push([-0.83, centerY + s, panelZ + 0.018]);
+    bezelBolts.push([0.83, centerY + s, panelZ + 0.018]);
+  }
+  addBoltCluster(scene, bezelBolts, 'z', 0.014, 0.018, pedMat, disposables);
 
   const carrierGeo = new THREE.BoxGeometry(1.6, 1.6, 0.03);
   const carrier = new THREE.Mesh(carrierGeo, carrierMat);
@@ -80,10 +93,10 @@ export function buildPhasedArrayScene(): SpecimenSceneHandle {
   finInst.computeBoundingSphere();
   scene.add(finInst);
 
-  // 8×8 = 64 Instanced Gold Ceramic T/R Radiation Patch Tiles
+  // 8×8 = 64 Instanced Beveled Gold Ceramic T/R Radiation Patch Tiles
   const gridN = 8;
   const spacing = 0.184;
-  const tileGeo = new THREE.BoxGeometry(0.132, 0.132, 0.022);
+  const tileGeo = createBeveledBox(0.134, 0.134, 0.024, 0.007, 2);
   const tileInst = new THREE.InstancedMesh(tileGeo, goldTileMat, gridN * gridN);
   const tileBaseColor = new THREE.Color('#e2b644');
   const tileHotColor = new THREE.Color('#ff8e3c');
@@ -200,47 +213,50 @@ export function buildPyramidalHornScene(): SpecimenSceneHandle {
 
   const axisY = 0.92;
   const standBaseGeo = new THREE.CylinderGeometry(0.38, 0.44, 0.07, 28);
-  const standBase = new THREE.Mesh(standBaseGeo, baseMat);
-  standBase.position.set(0, 0.035, -0.42);
-  standBase.castShadow = true;
-  scene.add(standBase);
-
   const postGeo = new THREE.CylinderGeometry(0.045, 0.052, 0.78, 16);
-  const post = new THREE.Mesh(postGeo, alumMat);
-  post.position.set(0, 0.42, -0.42);
-  scene.add(post);
+  const hornStand = buildMachinedStand(0.44, 0.72, 0.046, baseMat, alumMat, brassMat, disposables);
+  hornStand.position.set(0, 0, -0.42);
+  scene.add(hornStand);
 
-  // Rear WR-90 Waveguide-to-Coax Adapter + Top SMA Connector
-  const adapterGeo = new THREE.BoxGeometry(0.36, 0.2, 0.42);
+  // Rear CNC Beveled WR-90 Waveguide-to-Coax Adapter + Precision Top SMA Connector
+  const adapterGeo = createBeveledBox(0.36, 0.21, 0.42, 0.016);
   const adapter = new THREE.Mesh(adapterGeo, brassMat);
   adapter.position.set(0, axisY, -0.78);
   adapter.castShadow = true;
   scene.add(adapter);
 
   const smaGeo = new THREE.CylinderGeometry(0.042, 0.042, 0.14, 16);
-  const sma = new THREE.Mesh(smaGeo, brassMat);
-  sma.position.set(0, axisY + 0.17, -0.84);
-  scene.add(sma);
+  const hornPtfe = new THREE.MeshStandardMaterial({ color: '#f3f1ea', roughness: 0.56 });
+  const hornSma = buildRfConnector(0.92, brassMat, hornPtfe, baseMat, disposables);
+  hornSma.position.set(0, axisY + 0.12, -0.84);
+  scene.add(hornSma);
+  disposables.push(hornPtfe);
 
-  // Precision UG-39/U 4-Bolt Square Flange between adapter and horn throat
-  const flangeGeo = new THREE.BoxGeometry(0.56, 0.56, 0.06);
+  // Precision Beveled UG-39/U 4-Bolt Square Flange between adapter and horn throat
+  const flangeGeo = createBeveledBox(0.58, 0.58, 0.068, 0.014);
   const flange = new THREE.Mesh(flangeGeo, brassMat);
   flange.position.set(0, axisY, -0.54);
   flange.castShadow = true;
   scene.add(flange);
 
   const boltGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.09, 6);
-  boltGeo.rotateX(Math.PI / 2);
-  for (const bx of [-0.2, 0.2]) {
-    for (const by of [-0.2, 0.2]) {
-      const bolt = new THREE.Mesh(boltGeo, boltMat);
-      bolt.position.set(bx, axisY + by, -0.54);
-      scene.add(bolt);
-    }
-  }
+  addBoltCluster(
+    scene,
+    [
+      [-0.21, axisY - 0.21, -0.54],
+      [0.21, axisY - 0.21, -0.54],
+      [-0.21, axisY + 0.21, -0.54],
+      [0.21, axisY + 0.21, -0.54],
+    ],
+    'z',
+    0.028,
+    0.095,
+    boltMat,
+    disposables,
+  );
 
   // Throat waveguide section + Flared CNC Brass Pyramidal Horn (0.36x0.20 -> 1.08x0.78 over 1.08 m)
-  const throatGeo = new THREE.BoxGeometry(0.36, 0.2, 0.24);
+  const throatGeo = createBeveledBox(0.36, 0.21, 0.24, 0.014);
   const throat = new THREE.Mesh(throatGeo, brassMat);
   throat.position.set(0, axisY, -0.39);
   scene.add(throat);
@@ -251,16 +267,26 @@ export function buildPyramidalHornScene(): SpecimenSceneHandle {
   horn.castShadow = true;
   scene.add(horn);
 
+  // Laser-etched industrial nameplate mounted cleanly on the horn's right outer flare wall
+  const plateTex = createRfNameplateTexture('WR-90 · X-BAND', '8.2–12.4 GHz · 20 dBi', disposables, true);
+  const plateMat = new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.36, metalness: 0.45 });
+  const plateGeo = new THREE.PlaneGeometry(0.36, 0.135);
+  const plateMesh = new THREE.Mesh(plateGeo, plateMat);
+  plateMesh.position.set(0.39, axisY, 0.31);
+  plateMesh.rotation.y = Math.PI / 2 - 0.315;
+  scene.add(plateMesh);
+  disposables.push(plateMat, plateGeo);
+
   // Subtle dark interior throat backing so aperture depth reads cleanly
   const backWallGeo = new THREE.PlaneGeometry(0.32, 0.17);
   const backWall = new THREE.Mesh(backWallGeo, darkCavityMat);
   backWall.position.set(0, axisY, -0.26);
   scene.add(backWall);
 
-  // Thickened metallic mouth rim around the horn aperture
+  // Thickened beveled metallic mouth rim around the horn aperture
   const mouthZ = -0.27 + 1.08;
-  const topLipGeo = new THREE.BoxGeometry(1.12, 0.036, 0.045);
-  const sideLipGeo = new THREE.BoxGeometry(0.036, 0.82, 0.045);
+  const topLipGeo = createBeveledBox(1.13, 0.042, 0.052, 0.009);
+  const sideLipGeo = createBeveledBox(0.042, 0.83, 0.052, 0.009);
   for (const sy of [-0.39, 0.39]) {
     const lip = new THREE.Mesh(topLipGeo, brassMat);
     lip.position.set(0, axisY + sy, mouthZ);

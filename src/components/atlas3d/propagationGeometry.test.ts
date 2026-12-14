@@ -3,8 +3,13 @@ import test from 'node:test';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { frameAtlasCamera } from './atlasStudio';
 import {
-  fresnelRadius, railBeamAxis, railTop, reflectionPoint, relayPoint,
-  trackZ, valleyHeight, valleyRoadY, zoneMidRadius,
+  alpineHeight, fresnelRadius, groundwaveArrayX, groundwaveCreepingArc,
+  groundwaveHeadlandHeight, groundwaveShipX, groundwaveSurfaceY,
+  railBeamAxis, railTop, reflectionPoint, relayPoint,
+  skywaveArcPoints, skywaveEarthCy, skywaveEarthR, skywaveF2Altitude, skywaveHeadlandHeight,
+  skywaveShipX, skywaveSurfaceY, skywaveTxX, trackZ, tropoDishPoint, tropoPadY,
+  tropoScatterCenter, urbanGlassPlaneX, urbanRxPoint, urbanTxPoint, valleyHeight,
+  valleyRoadY, zoneMidRadius,
 } from './propagationGeometry';
 import { oceanCap } from './propagationProps';
 
@@ -20,10 +25,10 @@ test('normalized Fresnel sections obey the paraxial radius law along the entire 
 });
 
 test('horizontal road and vertical facade give equal incident and reflected angles', () => {
-  const tx = new Vector3(-1.46, 2.12, -0.96);
-  const rx = new Vector3(0.35, 0.298, 0.19);
+  const tx = urbanTxPoint;
+  const rx = urbanRxPoint;
   for (const axis of ['x', 'y'] as const) {
-    const plane = axis === 'x' ? 1.26 : valleyRoadY;
+    const plane = axis === 'x' ? urbanGlassPlaneX : valleyRoadY;
     const hit = reflectionPoint(tx, rx, axis, plane);
     assert.equal(hit[axis], plane);
     if (axis === 'x') {
@@ -74,7 +79,7 @@ test('each lens is fed from the rear surface and points down its side of the tra
 });
 
 test('maritime caps have finite planar UVs and preserve spherical curvature', () => {
-  for (const [r, angle] of [[10.6, 0.34], [10.8, 0.35]]) {
+  for (const [r, angle] of [[10.6, 0.34], [12.6, 0.56]]) {
     const geo = oceanCap(r, angle);
     const { position, uv } = geo.attributes;
     const p = new Vector3();
@@ -96,4 +101,48 @@ test('the optical axis stays centered between title and dock on narrow and wide 
     assert.ok(Math.abs((1 - center.y) * h / 2 - (h + top - bottom) / 2) < 1e-6);
     assert.ok(Math.abs(new Vector3(2.2, 0, -5).project(camera).x) < 1);
   }
+});
+
+test('Chapter 10 alpine ridge blocks direct LOS while grazing beams clear to the common volume', () => {
+  const tx = tropoDishPoint(-1, 0);
+  const rx = tropoDishPoint(1, 0);
+  assert.ok(Math.abs(alpineHeight(tx.x, tx.z) - tropoPadY) < 0.02);
+  assert.ok(Math.abs(alpineHeight(rx.x, rx.z) - tropoPadY) < 0.02);
+  // Central massif peak must clearly exceed direct line between dishes
+  assert.ok(alpineHeight(0, 0) > tx.y + 0.45);
+  // Both grazing legs to the high-altitude common volume must stay cleanly above terrain
+  for (const dish of [tx, rx]) {
+    for (let i = 1; i < 40; i++) {
+      const p = dish.clone().lerp(tropoScatterCenter, i / 40);
+      assert.ok(p.y > alpineHeight(p.x, p.z) + 0.06);
+    }
+  }
+});
+
+test('Chapter 11 skywave arc rises above curved ocean and turns smoothly inside the F2 layer', () => {
+  const tx = new Vector3(skywaveTxX, skywaveHeadlandHeight(skywaveTxX, 0) + 0.94, 0);
+  const rx = new Vector3(skywaveShipX, skywaveSurfaceY(skywaveShipX, 0.06) + 0.14, 0.06);
+  const f2ApexY = skywaveEarthCy + skywaveEarthR + skywaveF2Altitude - 0.04;
+  const apex = new Vector3(0.02, f2ApexY, 0.02);
+  const pts = skywaveArcPoints(tx, apex, rx, 40);
+  assert.equal(pts.length, 41);
+  assert.ok(pts[0].distanceTo(tx) < 1e-9);
+  assert.ok(pts[pts.length - 1].distanceTo(rx) < 1e-9);
+  let maxY = -Infinity;
+  for (const p of pts) {
+    assert.ok(p.y > skywaveSurfaceY(p.x, p.z));
+    if (p.y > maxY) maxY = p.y;
+  }
+  assert.ok(Math.abs(maxY - f2ApexY) < 0.12);
+});
+
+test('Chapter 9 ground wave hugs Earth curvature below optical horizon tangent at the ship', () => {
+  assert.ok(groundwaveHeadlandHeight(groundwaveArrayX, 0) > groundwaveSurfaceY(groundwaveArrayX, 0) + 0.08);
+  const pts = groundwaveCreepingArc(groundwaveArrayX, groundwaveShipX, 0, 0.06, 0.09, 32);
+  assert.equal(pts.length, 33);
+  const tangentY = groundwaveSurfaceY(0, 0);
+  for (const p of pts) {
+    assert.ok(Math.abs((p.y - groundwaveSurfaceY(p.x, p.z)) - 0.09) < 1e-9);
+  }
+  assert.ok(pts[pts.length - 1].y < tangentY);
 });

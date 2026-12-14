@@ -1,4 +1,10 @@
-import { addDaylightRig, createPatternMaterial } from './atlasStudio';
+import {
+  addDaylightRig,
+  createBenchMicroBump,
+  createPatternMaterial,
+  rangeAerialPerspective,
+} from './atlasStudio';
+import { buildRfConnector, createBeveledBox, enhanceHardwareRealism } from './antennaCraft';
 import * as THREE from 'three';
 import {
   CH01_ANTENNA_SPECS,
@@ -515,12 +521,14 @@ function buildVhfDipoleAssembly(disposables: Array<{ dispose: () => void }>): TH
     group.add(post);
   }
 
-  // N-type coaxial feed connector on front/bottom of balun + curved RG-58 coaxial cable
+  // Precision Type-N coaxial feed connector + ferrite choke beads on RG-58 coaxial cable
   const nConnGeo = new THREE.CylinderGeometry(0.028, 0.032, 0.075, 14);
-  nConnGeo.rotateX(Math.PI / 2);
-  const nConn = new THREE.Mesh(nConnGeo, brassMat);
-  nConn.position.set(0, rodY - 0.015, 0.11);
+  const ptfeTmp = new THREE.MeshStandardMaterial({ color: '#f3f1ea', roughness: 0.55 });
+  const nConn = buildRfConnector(0.75, brassMat, ptfeTmp, coaxBlackMat, disposables);
+  nConn.rotation.x = Math.PI / 2;
+  nConn.position.set(0, rodY - 0.015, 0.09);
   group.add(nConn);
+  disposables.push(ptfeTmp);
 
   const coaxCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, rodY - 0.015, 0.14),
@@ -533,6 +541,15 @@ function buildVhfDipoleAssembly(disposables: Array<{ dispose: () => void }>): TH
   const coax = new THREE.Mesh(coaxGeo, coaxBlackMat);
   coax.castShadow = true;
   group.add(coax);
+
+  // Snap-on RF ferrite choke bead on the dipole coax feed
+  const ferriteGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.085, 16);
+  ferriteGeo.rotateX(Math.PI / 2);
+  const ferrite = new THREE.Mesh(ferriteGeo, coaxBlackMat);
+  ferrite.position.set(0.02, rodY - 0.06, 0.25);
+  ferrite.rotation.x = 0.42;
+  group.add(ferrite);
+  disposables.push(ferriteGeo);
 
   const shadow = createSoftShadowDisc(0.88, 0.24);
   shadow.position.set(0, 0.004, 0.06);
@@ -588,14 +605,14 @@ function buildUhfPatchAssembly(disposables: Array<{ dispose: () => void }>): THR
   });
   disposables.push(fr4Mat, copperMat, darkClampMat, goldSmaMat, pigtailMat);
 
-  // Dark slate laboratory upright PCB cradle base grounded on the blue silicone mat
-  const cradleBaseGeo = new THREE.BoxGeometry(0.96, 0.05, 0.24);
+  // Dark slate CNC beveled upright PCB cradle base grounded on the blue silicone mat
+  const cradleBaseGeo = createBeveledBox(0.96, 0.055, 0.24, 0.012);
   const cradleBase = new THREE.Mesh(cradleBaseGeo, darkClampMat);
-  cradleBase.position.set(0, 0.025, 0);
+  cradleBase.position.set(0, 0.027, 0);
   cradleBase.castShadow = true;
   group.add(cradleBase);
 
-  const cradleLipGeo = new THREE.BoxGeometry(0.94, 0.08, 0.036);
+  const cradleLipGeo = createBeveledBox(0.94, 0.08, 0.036, 0.008);
   for (const lz of [-0.055, 0.055]) {
     const lip = new THREE.Mesh(cradleLipGeo, darkClampMat);
     lip.position.set(0, 0.08, lz);
@@ -606,7 +623,7 @@ function buildUhfPatchAssembly(disposables: Array<{ dispose: () => void }>): THR
   const subSize = 0.88;
   const subThick = 0.052;
   const subY = 0.54;
-  const subGeo = new THREE.BoxGeometry(subSize, subSize, subThick);
+  const subGeo = createBeveledBox(subSize, subSize, subThick, 0.008);
   const substrate = new THREE.Mesh(subGeo, fr4Mat);
   substrate.position.set(0, subY, 0);
   substrate.castShadow = true;
@@ -645,12 +662,14 @@ function buildUhfPatchAssembly(disposables: Array<{ dispose: () => void }>): THR
   feed.position.set(0, subY - 0.27, frameZ + 0.001);
   group.add(feed);
 
-  // Gold SMA edge-launch connector on right-bottom side + semi-rigid coax curve
+  // Precision gold SMA edge-launch connector on right-bottom side + semi-rigid coax curve
   const smaBodyGeo = new THREE.CylinderGeometry(0.026, 0.026, 0.09, 14);
-  smaBodyGeo.rotateZ(Math.PI / 2);
-  const sma = new THREE.Mesh(smaBodyGeo, goldSmaMat);
-  sma.position.set(0.48, subY - 0.3, 0.01);
+  const ptfeSma = new THREE.MeshStandardMaterial({ color: '#f4f2eb', roughness: 0.55 });
+  const sma = buildRfConnector(0.68, goldSmaMat, ptfeSma, darkClampMat, disposables);
+  sma.rotation.z = -Math.PI / 2;
+  sma.position.set(0.45, subY - 0.3, 0.01);
   group.add(sma);
+  disposables.push(ptfeSma);
 
   const coaxCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0.52, subY - 0.3, 0.01),
@@ -856,16 +875,19 @@ export function buildCh01ScaleScene(): Ch01ScaleSceneHandle {
   const disposables: Array<{ dispose: () => void }> = [];
   const interactables: THREE.Object3D[] = [];
 
-  addDaylightRig(scene, 'range', disposables);
+  const rangeSky = addDaylightRig(scene, 'range', disposables, { outdoorGround: false });
 
   // --- 2. RF Lab Workbench, ESD Mat & Cobalt-Blue Silicone Repair Mat ---
   const deskTex = createLabDeskTexture();
   const esdTex = createEsdMatTexture();
+  const benchBump = createBenchMicroBump(disposables);
   disposables.push(deskTex, esdTex);
 
   const deskTopMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
     map: deskTex,
+    bumpMap: benchBump,
+    bumpScale: 0.004,
     roughness: 0.78,
     metalness: 0.08,
   });
@@ -877,11 +899,15 @@ export function buildCh01ScaleScene(): Ch01ScaleSceneHandle {
   const esdMatMaterial = new THREE.MeshStandardMaterial({
     color: '#ffffff',
     map: esdTex,
+    bumpMap: benchBump,
+    bumpScale: 0.006,
     roughness: 0.84,
     metalness: 0.04,
   });
   const blueSiliconeMat = new THREE.MeshStandardMaterial({
     color: '#1b559c',
+    bumpMap: benchBump,
+    bumpScale: 0.004,
     roughness: 0.68,
     metalness: 0.05,
   });
@@ -932,30 +958,29 @@ export function buildCh01ScaleScene(): Ch01ScaleSceneHandle {
     scene.add(lip);
   }
 
-  // --- 3. Architectural Lab Window Frame + Sunlit Outdoor Horizon ---
+  // --- 3. Architectural Lab Window Frame + Sunlit Outdoor Antenna Range ---
   const wallMat = new THREE.MeshStandardMaterial({ color: '#f3eee4', roughness: 0.88, metalness: 0.02 });
   const mullionMat = new THREE.MeshStandardMaterial({ color: '#47535e', roughness: 0.42, metalness: 0.55 });
-  const meadowMat = new THREE.MeshStandardMaterial({ color: '#c4d1bd', roughness: 0.94, metalness: 0.0 });
-  const ridgeMat = new THREE.MeshStandardMaterial({ color: '#b4c6cf', roughness: 0.92, metalness: 0.0 });
-  disposables.push(wallMat, mullionMat, meadowMat, ridgeMat);
+  const meadowTex = new THREE.TextureLoader().load(new URL('./los/ground.webp', import.meta.url).href);
+  meadowTex.colorSpace = THREE.SRGBColorSpace;
+  meadowTex.wrapS = meadowTex.wrapT = THREE.MirroredRepeatWrapping;
+  meadowTex.repeat.set(16, 10);
+  meadowTex.anisotropy = 4;
+  const meadowMat = new THREE.MeshStandardMaterial({
+    map: meadowTex,
+    color: '#c9ceb9',
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  rangeAerialPerspective(meadowMat, rangeSky, 5.2, 16.5);
+  disposables.push(wallMat, mullionMat, meadowTex, meadowMat);
 
-  // Outdoor ground meadow extending beyond the window into the horizon fog
+  // Photographic sunlit antenna test-range lawn extending beyond the window into the horizon
   const meadowGeo = new THREE.PlaneGeometry(46, 26);
   meadowGeo.rotateX(-Math.PI / 2);
   const meadow = new THREE.Mesh(meadowGeo, meadowMat);
   meadow.position.set(0, -0.58, -14.5);
   scene.add(meadow);
-
-  // Distant low horizon hills
-  const hillGeo = new THREE.CylinderGeometry(5.5, 8.5, 1.2, 20);
-  const hillL = new THREE.Mesh(hillGeo, ridgeMat);
-  hillL.position.set(-7.2, -0.2, -13.5);
-  hillL.scale.set(1.5, 0.9, 0.45);
-  scene.add(hillL);
-  const hillR = new THREE.Mesh(hillGeo, ridgeMat);
-  hillR.position.set(6.4, -0.25, -14.8);
-  hillR.scale.set(1.7, 0.8, 0.5);
-  scene.add(hillR);
 
   // Window sill & side plaster jambs framing the view outside (never boxing the sky!)
   const sillGeo = new THREE.BoxGeometry(9.2, 0.14, 0.36);
@@ -993,7 +1018,6 @@ export function buildCh01ScaleScene(): Ch01ScaleSceneHandle {
     lipLongGeo,
     lipShortGeo,
     meadowGeo,
-    hillGeo,
     sillGeo,
     jambGeo,
     mullionVGeo,
@@ -1006,6 +1030,7 @@ export function buildCh01ScaleScene(): Ch01ScaleSceneHandle {
   scene.add(buildVhfDipoleAssembly(disposables));
   scene.add(buildUhfPatchAssembly(disposables));
   scene.add(buildMmwaveCaliperAssembly(disposables));
+  enhanceHardwareRealism(scene, disposables);
 
   // --- 5. Build Volumetric 3D Radiation Patterns & Raycast Hitboxes ---
   const rigs = {} as Record<Ch01AntennaId, AntennaPatternRig>;

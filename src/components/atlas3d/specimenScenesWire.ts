@@ -1,4 +1,5 @@
 import { rangeDeck } from './atlasStudio';
+import { buildRfConnector, createBeveledBox } from './antennaCraft';
 import * as THREE from 'three';
 import {
   addDaylightRig,
@@ -282,37 +283,48 @@ export function buildVnaMetricsScene(): SpecimenSceneHandle {
   vnaGroup.rotation.y = 0.22;
   scene.add(vnaGroup);
 
-  const bodyGeo = new THREE.BoxGeometry(1.72, 0.88, 1.05);
+  const bodyGeo = createBeveledBox(1.74, 0.9, 1.06, 0.032);
   const body = new THREE.Mesh(bodyGeo, chassisMat);
-  body.position.set(0, 0.46, 0);
+  body.position.set(0, 0.47, 0);
   body.castShadow = true;
   vnaGroup.add(body);
 
-  const frontGeo = new THREE.BoxGeometry(1.66, 0.82, 0.04);
+  const frontGeo = createBeveledBox(1.66, 0.82, 0.05, 0.014);
   const front = new THREE.Mesh(frontGeo, bezelMat);
-  front.position.set(0, 0.46, 0.52);
+  front.position.set(0, 0.47, 0.52);
   vnaGroup.add(front);
 
   const lcdGeo = new THREE.PlaneGeometry(1.22, 0.62);
   const lcd = new THREE.Mesh(lcdGeo, screenMat);
-  lcd.position.set(-0.14, 0.5, 0.545);
+  lcd.position.set(-0.14, 0.5, 0.548);
   vnaGroup.add(lcd);
 
-  // Right-side rotary knob & brass Port 1 / Port 2 connectors
-  const knobGeo = new THREE.CylinderGeometry(0.06, 0.065, 0.05, 18);
+  // Right-side tactile softkey matrix, knurled rotary encoder & precision brass Port 1 / Port 2 connectors
+  const keyGeo = createBeveledBox(0.055, 0.036, 0.025, 0.005);
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 2; col++) {
+      const k = new THREE.Mesh(keyGeo, chassisMat);
+      k.position.set(0.56 + col * 0.09, 0.78 - row * 0.068, 0.55);
+      vnaGroup.add(k);
+    }
+  }
+  disposables.push(keyGeo);
+
+  const knobGeo = new THREE.CylinderGeometry(0.062, 0.068, 0.055, 22);
   knobGeo.rotateX(Math.PI / 2);
   const knob = new THREE.Mesh(knobGeo, alumMat);
-  knob.position.set(0.62, 0.62, 0.55);
+  knob.position.set(0.62, 0.44, 0.555);
   vnaGroup.add(knob);
 
   const portGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.09, 16);
-  portGeo.rotateX(Math.PI / 2);
-  const port1 = new THREE.Mesh(portGeo, brassMat);
-  port1.position.set(0.56, 0.24, 0.56);
-  vnaGroup.add(port1);
-  const port2 = new THREE.Mesh(portGeo, brassMat);
-  port2.position.set(0.7, 0.24, 0.56);
-  vnaGroup.add(port2);
+  const vnaPtfeMat = new THREE.MeshStandardMaterial({ color: '#f3f1ea', roughness: 0.55 });
+  for (const px of [0.55, 0.7]) {
+    const port = buildRfConnector(0.75, brassMat, vnaPtfeMat, coaxMat, disposables);
+    port.rotation.x = Math.PI / 2;
+    port.position.set(px, 0.24, 0.545);
+    vnaGroup.add(port);
+  }
+  disposables.push(vnaPtfeMat);
 
   // Front-center: Open wooden SOLT Calibration Kit Case
   const soltGroup = new THREE.Group();

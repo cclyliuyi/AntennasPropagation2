@@ -1,4 +1,12 @@
-import { rangeDeck } from './atlasStudio';
+import { createBenchMicroBump, createBrushedMetalBump, rangeDeck } from './atlasStudio';
+import {
+  addBoltCluster,
+  buildMachinedStand,
+  buildRfConnector,
+  createBeveledBox,
+  createRfNameplateTexture,
+  enhanceHardwareRealism,
+} from './antennaCraft';
 import * as THREE from 'three';
 import type { Specimen3DId } from './specimenPhysics';
 import {
@@ -48,15 +56,48 @@ function buildDipoleLoopScene(): SpecimenSceneHandle {
   addDaylightRig(scene, 'bench', disposables);
 
   const benchTex = createBenchGridTexture();
+  const benchBump = createBenchMicroBump(disposables);
+  const metalBump = createBrushedMetalBump(disposables);
   disposables.push(benchTex);
 
-  const benchMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: benchTex, roughness: 0.78, metalness: 0.06 });
+  const benchMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: benchTex,
+    bumpMap: benchBump,
+    bumpScale: 0.006,
+    roughness: 0.78,
+    metalness: 0.06,
+  });
   const trimMat = new THREE.MeshStandardMaterial({ color: '#d7cab4', roughness: 0.65, metalness: 0.04 });
-  const steelBaseMat = new THREE.MeshStandardMaterial({ color: '#39434c', roughness: 0.56, metalness: 0.42 });
-  const copperMat = new THREE.MeshStandardMaterial({ color: '#d87e42', roughness: 0.22, metalness: 0.9 });
-  const alumMat = new THREE.MeshStandardMaterial({ color: '#d6dde3', roughness: 0.26, metalness: 0.88 });
+  const steelBaseMat = new THREE.MeshStandardMaterial({
+    color: '#39434c',
+    bumpMap: metalBump,
+    bumpScale: 0.004,
+    roughness: 0.52,
+    metalness: 0.48,
+  });
+  const copperMat = new THREE.MeshStandardMaterial({
+    color: '#d87e42',
+    bumpMap: metalBump,
+    bumpScale: 0.004,
+    roughness: 0.22,
+    metalness: 0.9,
+  });
+  const alumMat = new THREE.MeshStandardMaterial({
+    color: '#d6dde3',
+    bumpMap: metalBump,
+    bumpScale: 0.004,
+    roughness: 0.26,
+    metalness: 0.88,
+  });
   const ptfeMat = new THREE.MeshStandardMaterial({ color: '#f3f1eb', roughness: 0.58, metalness: 0.04 });
-  const brassMat = new THREE.MeshStandardMaterial({ color: '#deb243', roughness: 0.22, metalness: 0.92 });
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: '#deb243',
+    bumpMap: metalBump,
+    bumpScale: 0.003,
+    roughness: 0.22,
+    metalness: 0.92,
+  });
   const coaxMat = new THREE.MeshStandardMaterial({ color: '#242930', roughness: 0.76, metalness: 0.08 });
   const acrylicMat = new THREE.MeshStandardMaterial({
     color: '#dce6ec',
@@ -86,59 +127,103 @@ function buildDipoleLoopScene(): SpecimenSceneHandle {
   scene.add(dipoleGroup);
 
   const baseGeo = new THREE.CylinderGeometry(0.34, 0.38, 0.06, 28);
-  const dBase = new THREE.Mesh(baseGeo, steelBaseMat);
-  dBase.position.y = 0.03;
-  dBase.castShadow = true;
-  dipoleGroup.add(dBase);
+  const dStand = buildMachinedStand(0.38, 0.08, 0.036, steelBaseMat, alumMat, brassMat, disposables);
+  dipoleGroup.add(dStand);
 
   // Offset dielectric mast arm supporting the central balun cleanly from behind
-  const mastGeo = new THREE.CylinderGeometry(0.026, 0.03, 0.88, 14);
+  const mastGeo = new THREE.CylinderGeometry(0.026, 0.03, 0.82, 16);
   const dMast = new THREE.Mesh(mastGeo, acrylicMat);
-  dMast.position.set(0, 0.46, -0.18);
+  dMast.position.set(0, 0.49, -0.18);
   dipoleGroup.add(dMast);
 
-  const armBridgeGeo = new THREE.BoxGeometry(0.06, 0.05, 0.18);
+  const armBridgeGeo = createBeveledBox(0.075, 0.06, 0.2, 0.01);
   const dBridge = new THREE.Mesh(armBridgeGeo, acrylicMat);
   dBridge.position.set(0, 0.88, -0.09);
   dipoleGroup.add(dBridge);
 
-  // Central CNC aluminum balun block
-  const balunGeo = new THREE.BoxGeometry(0.14, 0.16, 0.14);
+  // Central CNC beveled aluminum balun block with 4 corner screws & laser-etched nameplate
+  const balunGeo = createBeveledBox(0.16, 0.19, 0.15, 0.016);
   const balun = new THREE.Mesh(balunGeo, alumMat);
   balun.position.set(0, 0.88, 0);
   balun.castShadow = true;
   dipoleGroup.add(balun);
 
-  // PTFE insulating sleeves + upper & lower brushed copper arms
-  const sleeveGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.045, 16);
-  const rodGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.56, 18);
-  const tipGeo = new THREE.SphereGeometry(0.025, 12, 12);
+  const balunLabelTex = createRfNameplateTexture('1:1 BALUN', '50 Ω · VHF', disposables, true);
+  const balunLabelMat = new THREE.MeshStandardMaterial({ map: balunLabelTex, roughness: 0.42, metalness: 0.35 });
+  const balunLabelGeo = new THREE.PlaneGeometry(0.115, 0.052);
+  const balunLabel = new THREE.Mesh(balunLabelGeo, balunLabelMat);
+  balunLabel.position.set(0, 0.88, 0.077);
+  dipoleGroup.add(balunLabel);
+  disposables.push(balunLabelMat, balunLabelGeo);
+
+  addBoltCluster(
+    dipoleGroup,
+    [
+      [-0.058, 0.952, 0.076],
+      [0.058, 0.952, 0.076],
+      [-0.058, 0.808, 0.076],
+      [0.058, 0.808, 0.076],
+    ],
+    'z',
+    0.009,
+    0.012,
+    steelBaseMat,
+    disposables,
+  );
+
+  // Rear precision brass SMA bulkhead connector on balun
+  const dSma = buildRfConnector(0.72, brassMat, ptfeMat, coaxMat, disposables);
+  dSma.rotation.x = -Math.PI / 2;
+  dSma.position.set(0, 0.88, -0.09);
+  dipoleGroup.add(dSma);
+
+  // PTFE insulating sleeves + brass compression ferrules + upper & lower brushed copper arms
+  const sleeveGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.048, 18);
+  const ferruleGeo = new THREE.CylinderGeometry(0.031, 0.031, 0.026, 6);
+  const rodGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.56, 20);
+  const tipGeo = new THREE.SphereGeometry(0.025, 14, 14);
   for (const dir of [-1, 1]) {
     const sl = new THREE.Mesh(sleeveGeo, ptfeMat);
-    sl.position.set(0, 0.88 + dir * 0.1, 0);
+    sl.position.set(0, 0.88 + dir * 0.11, 0);
     dipoleGroup.add(sl);
 
+    const ferrule = new THREE.Mesh(ferruleGeo, brassMat);
+    ferrule.position.set(0, 0.88 + dir * 0.145, 0);
+    dipoleGroup.add(ferrule);
+
     const rod = new THREE.Mesh(rodGeo, copperMat);
-    rod.position.set(0, 0.88 + dir * (0.12 + 0.28), 0);
+    rod.position.set(0, 0.88 + dir * (0.14 + 0.28), 0);
     rod.castShadow = true;
     dipoleGroup.add(rod);
 
     const tip = new THREE.Mesh(tipGeo, alumMat);
-    tip.position.set(0, 0.88 + dir * (0.12 + 0.56), 0);
+    tip.position.set(0, 0.88 + dir * (0.14 + 0.56), 0);
     dipoleGroup.add(tip);
   }
+  disposables.push(ferruleGeo);
 
-  // Coaxial feed cable from balun rear down onto the bench
+  // Coaxial feed cable from balun rear down onto the bench + 2 ferrite RF choke beads
   const dCoaxCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.88, -0.08),
-    new THREE.Vector3(-0.08, 0.62, -0.26),
+    new THREE.Vector3(0, 0.88, -0.14),
+    new THREE.Vector3(-0.08, 0.62, -0.28),
     new THREE.Vector3(-0.22, 0.03, -0.35),
     new THREE.Vector3(-0.62, 0.022, 0.18),
   ]);
-  const dCoaxGeo = new THREE.TubeGeometry(dCoaxCurve, 24, 0.015, 10, false);
+  const dCoaxGeo = new THREE.TubeGeometry(dCoaxCurve, 28, 0.015, 12, false);
   dipoleGroup.add(new THREE.Mesh(dCoaxGeo, coaxMat));
 
-  const dShadow = createContactShadow(0.55, 0.24);
+  const beadGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.065, 14);
+  for (const t of [0.22, 0.36]) {
+    const pt = dCoaxCurve.getPoint(t);
+    const tan = dCoaxCurve.getTangent(t);
+    const bead = new THREE.Mesh(beadGeo, steelBaseMat);
+    bead.position.copy(pt);
+    bead.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
+    dipoleGroup.add(bead);
+  }
+  disposables.push(beadGeo);
+
+  const dShadow = createContactShadow(0.58, 0.26);
   dShadow.mesh.position.set(0, 0.005, 0);
   dipoleGroup.add(dShadow.mesh);
   disposables.push(baseGeo, mastGeo, armBridgeGeo, balunGeo, sleeveGeo, rodGeo, tipGeo, dCoaxGeo, dShadow);
@@ -148,34 +233,38 @@ function buildDipoleLoopScene(): SpecimenSceneHandle {
   loopGroup.position.set(1.18, 0, 0);
   scene.add(loopGroup);
 
-  const lBase = new THREE.Mesh(baseGeo, steelBaseMat);
-  lBase.position.y = 0.03;
-  lBase.castShadow = true;
-  loopGroup.add(lBase);
+  const lStand = buildMachinedStand(0.38, 0.28, 0.036, steelBaseMat, alumMat, brassMat, disposables);
+  loopGroup.add(lStand);
 
   const stemGeo = new THREE.CylinderGeometry(0.036, 0.044, 0.34, 16);
-  const stem = new THREE.Mesh(stemGeo, alumMat);
-  stem.position.y = 0.22;
-  loopGroup.add(stem);
-
   const smaCollarGeo = new THREE.CylinderGeometry(0.052, 0.052, 0.06, 16);
-  const smaCollar = new THREE.Mesh(smaCollarGeo, brassMat);
-  smaCollar.position.y = 0.41;
-  loopGroup.add(smaCollar);
+  const lSma = buildRfConnector(0.95, brassMat, ptfeMat, coaxMat, disposables);
+  lSma.position.set(0, 0.36, 0);
+  loopGroup.add(lSma);
 
   // Copper outer shield torus with genuine top symmetry gap (split arc from 96° to 444°)
   const loopRadius = 0.44;
   const loopY = 0.88;
   const arcSpan = Math.PI * 2 - 0.16;
-  const loopGeo = new THREE.TorusGeometry(loopRadius, 0.032, 18, 56, arcSpan);
+  const loopGeo = new THREE.TorusGeometry(loopRadius, 0.033, 20, 64, arcSpan);
   loopGeo.rotateZ(Math.PI * 0.5 + 0.08);
   const loopMesh = new THREE.Mesh(loopGeo, copperMat);
   loopMesh.position.set(0, loopY, 0);
   loopMesh.castShadow = true;
   loopGroup.add(loopMesh);
 
+  // Machined brass gap end-ferrules flanking the top Moebius symmetry cut
+  const gapCapGeo = new THREE.CylinderGeometry(0.037, 0.037, 0.022, 16);
+  gapCapGeo.rotateZ(Math.PI / 2);
+  for (const gx of [-0.042, 0.042]) {
+    const gc = new THREE.Mesh(gapCapGeo, brassMat);
+    gc.position.set(gx, loopY + loopRadius, 0);
+    loopGroup.add(gc);
+  }
+  disposables.push(gapCapGeo);
+
   // Inner thin golden center conductor visible inside the top symmetry gap + PTFE gap ring
-  const gapSpacerGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.085, 12);
+  const gapSpacerGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.085, 14);
   gapSpacerGeo.rotateZ(Math.PI / 2);
   const gapSpacer = new THREE.Mesh(gapSpacerGeo, ptfeMat);
   gapSpacer.position.set(0, loopY + loopRadius, 0);
@@ -187,13 +276,28 @@ function buildDipoleLoopScene(): SpecimenSceneHandle {
   innerWire.position.set(0, loopY + loopRadius, 0);
   loopGroup.add(innerWire);
 
-  // Matching bottom feed junction block
-  const feedBlockGeo = new THREE.BoxGeometry(0.16, 0.12, 0.1);
+  // Matching beveled CNC bottom feed junction block with fasteners
+  const feedBlockGeo = createBeveledBox(0.18, 0.13, 0.11, 0.014);
   const feedBlock = new THREE.Mesh(feedBlockGeo, alumMat);
   feedBlock.position.set(0, loopY - loopRadius, 0);
   loopGroup.add(feedBlock);
 
-  const lShadow = createContactShadow(0.55, 0.24);
+  addBoltCluster(
+    loopGroup,
+    [
+      [-0.065, loopY - loopRadius + 0.04, 0.056],
+      [0.065, loopY - loopRadius + 0.04, 0.056],
+      [-0.065, loopY - loopRadius - 0.04, 0.056],
+      [0.065, loopY - loopRadius - 0.04, 0.056],
+    ],
+    'z',
+    0.008,
+    0.01,
+    steelBaseMat,
+    disposables,
+  );
+
+  const lShadow = createContactShadow(0.58, 0.26);
   lShadow.mesh.position.set(0, 0.005, 0);
   loopGroup.add(lShadow.mesh);
   disposables.push(stemGeo, smaCollarGeo, loopGeo, gapSpacerGeo, innerWireGeo, feedBlockGeo, lShadow);
@@ -256,20 +360,46 @@ function buildYagiDipoleScene(): SpecimenSceneHandle {
   addDaylightRig(scene, 'range', disposables);
 
   const terraceMat = rangeDeck(disposables);
-  const mastMat = new THREE.MeshStandardMaterial({ color: '#8f9aa3', roughness: 0.42, metalness: 0.72 });
-  const boomMat = new THREE.MeshStandardMaterial({ color: '#cfd6dc', roughness: 0.28, metalness: 0.86 });
-  const elementMat = new THREE.MeshStandardMaterial({ color: '#dde3e8', roughness: 0.22, metalness: 0.9 });
+  const metalBump = createBrushedMetalBump(disposables);
+  const mastMat = new THREE.MeshStandardMaterial({
+    color: '#8f9aa3',
+    bumpMap: metalBump,
+    bumpScale: 0.005,
+    roughness: 0.4,
+    metalness: 0.74,
+  });
+  const boomMat = new THREE.MeshStandardMaterial({
+    color: '#cfd6dc',
+    bumpMap: metalBump,
+    bumpScale: 0.004,
+    roughness: 0.26,
+    metalness: 0.88,
+  });
+  const elementMat = new THREE.MeshStandardMaterial({
+    color: '#dde3e8',
+    bumpMap: metalBump,
+    bumpScale: 0.003,
+    roughness: 0.22,
+    metalness: 0.9,
+  });
   const clampMat = new THREE.MeshStandardMaterial({ color: '#272e35', roughness: 0.72, metalness: 0.14 });
   const capMat = new THREE.MeshStandardMaterial({ color: '#c84b28', roughness: 0.48, metalness: 0.1 });
   const coaxMat = new THREE.MeshStandardMaterial({ color: '#20252b', roughness: 0.78, metalness: 0.08 });
   disposables.push(terraceMat, mastMat, boomMat, elementMat, clampMat, capMat, coaxMat);
 
-  // Outdoor test-range platform & horizon
+  // Outdoor test-range turntable deck + machined stainless perimeter bevel ring
   const deckGeo = new THREE.CylinderGeometry(3.2, 3.4, 0.14, 48);
   const deck = new THREE.Mesh(deckGeo, terraceMat);
   deck.position.y = -0.07;
   deck.receiveShadow = true;
   scene.add(deck);
+
+  const deckRimGeo = new THREE.TorusGeometry(3.22, 0.042, 14, 64);
+  deckRimGeo.rotateX(Math.PI / 2);
+  const deckRim = new THREE.Mesh(deckRimGeo, mastMat);
+  deckRim.position.y = -0.015;
+  scene.add(deckRim);
+  disposables.push(deckRimGeo);
 
   // Galvanized vertical mast & base flange
   const flangeGeo = new THREE.CylinderGeometry(0.32, 0.36, 0.06, 20);
@@ -348,11 +478,36 @@ function buildYagiDipoleScene(): SpecimenSceneHandle {
   fdMesh.castShadow = true;
   scene.add(fdMesh);
 
-  // Weatherproof feed balun box & coaxial cable along boom to mast
-  const balunGeo = new THREE.BoxGeometry(0.16, 0.095, 0.14);
+  // Weatherproof beveled feed balun box, N-type connector, bolted mast bracket & coax
+  const balunGeo = createBeveledBox(0.18, 0.105, 0.15, 0.015);
   const balun = new THREE.Mesh(balunGeo, clampMat);
   balun.position.set(0, boomY + 0.02, fdZ + 0.02);
   scene.add(balun);
+
+  const yagiBrassMat = new THREE.MeshStandardMaterial({ color: '#dfb242', roughness: 0.22, metalness: 0.92 });
+  const yagiPtfeMat = new THREE.MeshStandardMaterial({ color: '#f2f0ea', roughness: 0.56 });
+  const yagiNConn = buildRfConnector(0.76, yagiBrassMat, yagiPtfeMat, coaxMat, disposables);
+  yagiNConn.rotation.x = Math.PI;
+  yagiNConn.position.set(0, boomY - 0.035, fdZ + 0.03);
+  scene.add(yagiNConn);
+  disposables.push(yagiBrassMat, yagiPtfeMat);
+
+  addBoltCluster(
+    scene,
+    [
+      [-0.22, 0.065, -0.05],
+      [0.22, 0.065, -0.05],
+      [0, 0.065, -0.27],
+      [0, 0.065, 0.17],
+      [-0.072, boomY - 0.02, -0.05],
+      [0.072, boomY - 0.02, -0.05],
+    ],
+    'y',
+    0.016,
+    0.022,
+    elementMat,
+    disposables,
+  );
 
   const coaxCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, boomY - 0.03, fdZ + 0.03),
@@ -406,13 +561,46 @@ function buildHelicalAxialScene(): SpecimenSceneHandle {
   addDaylightRig(scene, 'bench', disposables);
 
   const benchTex = createBenchGridTexture();
+  const benchBump = createBenchMicroBump(disposables);
+  const metalBump = createBrushedMetalBump(disposables);
   disposables.push(benchTex);
 
-  const benchMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: benchTex, roughness: 0.78, metalness: 0.06 });
-  const pedestalMat = new THREE.MeshStandardMaterial({ color: '#333c45', roughness: 0.58, metalness: 0.36 });
-  const alumCupMat = new THREE.MeshStandardMaterial({ color: '#d7dde2', roughness: 0.24, metalness: 0.88 });
-  const copperCoilMat = new THREE.MeshStandardMaterial({ color: '#dc8242', roughness: 0.2, metalness: 0.92 });
-  const brassMat = new THREE.MeshStandardMaterial({ color: '#e0b342', roughness: 0.22, metalness: 0.92 });
+  const benchMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: benchTex,
+    bumpMap: benchBump,
+    bumpScale: 0.006,
+    roughness: 0.78,
+    metalness: 0.06,
+  });
+  const pedestalMat = new THREE.MeshStandardMaterial({
+    color: '#333c45',
+    bumpMap: metalBump,
+    bumpScale: 0.004,
+    roughness: 0.54,
+    metalness: 0.42,
+  });
+  const alumCupMat = new THREE.MeshStandardMaterial({
+    color: '#d7dde2',
+    bumpMap: metalBump,
+    bumpScale: 0.004,
+    roughness: 0.24,
+    metalness: 0.88,
+  });
+  const copperCoilMat = new THREE.MeshStandardMaterial({
+    color: '#dc8242',
+    bumpMap: metalBump,
+    bumpScale: 0.004,
+    roughness: 0.2,
+    metalness: 0.92,
+  });
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: '#e0b342',
+    bumpMap: metalBump,
+    bumpScale: 0.003,
+    roughness: 0.22,
+    metalness: 0.92,
+  });
   const sparMat = new THREE.MeshStandardMaterial({
     color: '#dce8f0',
     roughness: 0.2,
@@ -438,44 +626,54 @@ function buildHelicalAxialScene(): SpecimenSceneHandle {
   bench.receiveShadow = true;
   scene.add(bench);
 
-  // Precision rotary support stand holding the helical antenna aimed along +Z at y = 0.92
+  // Precision machined rotary support stand holding the helical antenna aimed along +Z at y = 0.92
   const axisY = 0.92;
   const baseGeo = new THREE.CylinderGeometry(0.42, 0.48, 0.08, 32);
-  const base = new THREE.Mesh(baseGeo, pedestalMat);
-  base.position.set(0, 0.04, -0.58);
-  base.castShadow = true;
-  scene.add(base);
-
   const colGeo = new THREE.CylinderGeometry(0.055, 0.065, 0.86, 18);
-  const col = new THREE.Mesh(colGeo, pedestalMat);
-  col.position.set(0, 0.48, -0.58);
-  col.castShadow = true;
-  scene.add(col);
+  const hStand = buildMachinedStand(0.48, 0.78, 0.056, pedestalMat, alumCupMat, brassMat, disposables);
+  hStand.position.set(0, 0, -0.58);
+  scene.add(hStand);
 
   // Brushed aluminum circular ground reflector cup (facing +Z)
   const cupZ = -0.58;
   const cupRadius = 0.62;
-  const discGeo = new THREE.CylinderGeometry(cupRadius, cupRadius, 0.045, 48);
+  const discGeo = new THREE.CylinderGeometry(cupRadius, cupRadius, 0.048, 56);
   discGeo.rotateX(Math.PI / 2);
   const disc = new THREE.Mesh(discGeo, alumCupMat);
   disc.position.set(0, axisY, cupZ);
   disc.castShadow = true;
   scene.add(disc);
 
-  // Raised cylindrical reflector rim around the ground cup
-  const rimGeo = new THREE.CylinderGeometry(cupRadius, cupRadius, 0.18, 48, 1, true);
+  // Raised cylindrical reflector rim around the ground cup + machined front lip ring + 12 perimeter rivets
+  const rimGeo = new THREE.CylinderGeometry(cupRadius, cupRadius, 0.18, 56, 1, true);
   rimGeo.rotateX(Math.PI / 2);
   const rim = new THREE.Mesh(rimGeo, alumCupMat);
   rim.material.side = THREE.DoubleSide;
   rim.position.set(0, axisY, cupZ + 0.09);
   scene.add(rim);
 
-  // Brass N-type coax feed port on the rear face + impedance matching strip
+  const cupLipGeo = new THREE.TorusGeometry(cupRadius, 0.014, 10, 56);
+  const cupLip = new THREE.Mesh(cupLipGeo, alumCupMat);
+  cupLip.position.set(0, axisY, cupZ + 0.18);
+  scene.add(cupLip);
+  disposables.push(cupLipGeo);
+
+  const cupRivets: Array<[number, number, number]> = [];
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    cupRivets.push([Math.cos(a) * (cupRadius - 0.05), axisY + Math.sin(a) * (cupRadius - 0.05), cupZ + 0.028]);
+  }
+  addBoltCluster(scene, cupRivets, 'z', 0.012, 0.015, brassMat, disposables);
+
+  // Precision brass Type-N coax feed port on the rear face
   const nPortGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.14, 16);
-  nPortGeo.rotateX(Math.PI / 2);
-  const nPort = new THREE.Mesh(nPortGeo, brassMat);
-  nPort.position.set(0, axisY, cupZ - 0.08);
+  const hPtfe = new THREE.MeshStandardMaterial({ color: '#f3f1ea', roughness: 0.56 });
+  const hBoot = new THREE.MeshStandardMaterial({ color: '#222830', roughness: 0.78 });
+  const nPort = buildRfConnector(1.1, brassMat, hPtfe, hBoot, disposables);
+  nPort.rotation.x = -Math.PI / 2;
+  nPort.position.set(0, axisY, cupZ - 0.05);
   scene.add(nPort);
+  disposables.push(hPtfe, hBoot);
 
   // 6-turn true mathematical 3D copper helix rising along +Z from z = -0.52 to z = +1.28
   const turns = 6;
@@ -589,15 +787,70 @@ function buildParabolicDishScene(): SpecimenSceneHandle {
   addDaylightRig(scene, 'range', disposables);
 
   const concreteMat = rangeDeck(disposables);
-  const steelPaintMat = new THREE.MeshStandardMaterial({ color: '#e6e4de', roughness: 0.46, metalness: 0.25 });
-  const darkSteelMat = new THREE.MeshStandardMaterial({ color: '#45515c', roughness: 0.48, metalness: 0.55 });
+  const metalBump = createBrushedMetalBump(disposables);
+
+  // Segmented aerospace radio-telescope reflector panel-seam texture for LatheGeometry UVs
+  const dishCanvas = document.createElement('canvas');
+  dishCanvas.width = 512;
+  dishCanvas.height = 512;
+  const dCtx = dishCanvas.getContext('2d')!;
+  const dGrad = dCtx.createLinearGradient(0, 0, 0, 512);
+  dGrad.addColorStop(0, '#cfd6dc');
+  dGrad.addColorStop(0.55, '#e3e8ec');
+  dGrad.addColorStop(1, '#d8dfe5');
+  dCtx.fillStyle = dGrad;
+  dCtx.fillRect(0, 0, 512, 512);
+  // 16 radial aluminum petal panel seams + 3 concentric structural rings
+  dCtx.strokeStyle = 'rgba(56, 70, 82, 0.30)';
+  dCtx.lineWidth = 2;
+  for (let i = 0; i < 16; i++) {
+    const x = (i / 16) * 512;
+    dCtx.beginPath();
+    dCtx.moveTo(x, 0);
+    dCtx.lineTo(x, 512);
+    dCtx.stroke();
+  }
+  for (const y of [128, 280, 420]) {
+    dCtx.beginPath();
+    dCtx.moveTo(0, y);
+    dCtx.lineTo(512, y);
+    dCtx.stroke();
+  }
+  // Subtle micro-panel luminance variation
+  for (let i = 0; i < 16; i++) {
+    dCtx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.045)' : 'rgba(40,56,68,0.035)';
+    dCtx.fillRect((i / 16) * 512, 0, 32, 512);
+  }
+  const dishPanelMap = new THREE.CanvasTexture(dishCanvas);
+  dishPanelMap.colorSpace = THREE.SRGBColorSpace;
+  dishPanelMap.wrapS = THREE.RepeatWrapping;
+  dishPanelMap.anisotropy = 4;
+  disposables.push(dishPanelMap);
+
+  const steelPaintMat = new THREE.MeshStandardMaterial({ color: '#e6e4de', roughness: 0.44, metalness: 0.28 });
+  const darkSteelMat = new THREE.MeshStandardMaterial({
+    color: '#45515c',
+    bumpMap: metalBump,
+    bumpScale: 0.005,
+    roughness: 0.44,
+    metalness: 0.62,
+  });
   const dishAlumMat = new THREE.MeshStandardMaterial({
-    color: '#e2e6ea',
-    roughness: 0.28,
-    metalness: 0.76,
+    color: '#f2f5f7',
+    map: dishPanelMap,
+    bumpMap: metalBump,
+    bumpScale: 0.004,
+    roughness: 0.26,
+    metalness: 0.78,
     side: THREE.DoubleSide,
   });
-  const brassHornMat = new THREE.MeshStandardMaterial({ color: '#dfb144', roughness: 0.24, metalness: 0.9 });
+  const brassHornMat = new THREE.MeshStandardMaterial({
+    color: '#dfb144',
+    bumpMap: metalBump,
+    bumpScale: 0.004,
+    roughness: 0.22,
+    metalness: 0.92,
+  });
   const rayLineMat = new THREE.LineBasicMaterial({
     color: '#0e7c74',
     transparent: true,
@@ -606,12 +859,19 @@ function buildParabolicDishScene(): SpecimenSceneHandle {
   });
   disposables.push(concreteMat, steelPaintMat, darkSteelMat, dishAlumMat, brassHornMat, rayLineMat);
 
-  // Sunlit observatory platform + distant alpine horizon ridges
+  // Sunlit observatory turntable platform + machined steel perimeter bevel collar
   const padGeo = new THREE.CylinderGeometry(3.4, 3.6, 0.16, 48);
   const pad = new THREE.Mesh(padGeo, concreteMat);
   pad.position.y = -0.08;
   pad.receiveShadow = true;
   scene.add(pad);
+
+  const padRimGeo = new THREE.TorusGeometry(3.42, 0.045, 14, 64);
+  padRimGeo.rotateX(Math.PI / 2);
+  const padRim = new THREE.Mesh(padRimGeo, darkSteelMat);
+  padRim.position.y = -0.015;
+  scene.add(padRim);
+  disposables.push(padRimGeo);
 
   // Azimuth-Elevation Observatory Pedestal
   const dishCenterY = 1.44;
@@ -628,10 +888,32 @@ function buildParabolicDishScene(): SpecimenSceneHandle {
   pedCol.castShadow = true;
   scene.add(pedCol);
 
-  const yokeGeo = new THREE.BoxGeometry(0.68, 0.28, 0.44);
+  const yokeGeo = createBeveledBox(0.7, 0.3, 0.46, 0.024);
   const yoke = new THREE.Mesh(yokeGeo, darkSteelMat);
   yoke.position.set(0, dishCenterY - 0.12, -0.76);
+  yoke.castShadow = true;
   scene.add(yoke);
+
+  // Azimuth pedestal base anchor bolt circle + rear elevation drive motor & jackscrew
+  const pedBolts: Array<[number, number, number]> = [];
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    pedBolts.push([Math.cos(a) * 0.54, 0.225, -0.78 + Math.sin(a) * 0.54]);
+  }
+  addBoltCluster(scene, pedBolts, 'y', 0.022, 0.03, steelPaintMat, disposables);
+
+  const motorGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.36, 18);
+  motorGeo.rotateZ(Math.PI / 2);
+  const motor = new THREE.Mesh(motorGeo, darkSteelMat);
+  motor.position.set(0, dishCenterY - 0.12, -1.04);
+  scene.add(motor);
+
+  const jackGeo = new THREE.CylinderGeometry(0.032, 0.036, 0.78, 12);
+  const jack = new THREE.Mesh(jackGeo, steelPaintMat);
+  jack.position.set(0, dishCenterY - 0.42, -0.58);
+  jack.rotation.x = 0.52;
+  scene.add(jack);
+  disposables.push(motorGeo, jackGeo);
 
   const hubGeo = new THREE.CylinderGeometry(0.32, 0.36, 0.24, 24);
   hubGeo.rotateX(Math.PI / 2);
@@ -657,7 +939,7 @@ function buildParabolicDishScene(): SpecimenSceneHandle {
 
   // Rolled outer rim torus around the parabolic aperture
   const edgeZ = vertexZ + (dishR * dishR) / (4 * focalF);
-  const rimGeo = new THREE.TorusGeometry(dishR, 0.032, 12, 56);
+  const rimGeo = new THREE.TorusGeometry(dishR, 0.034, 14, 64);
   const rim = new THREE.Mesh(rimGeo, steelPaintMat);
   rim.position.set(0, dishCenterY, edgeZ);
   scene.add(rim);
@@ -674,12 +956,24 @@ function buildParabolicDishScene(): SpecimenSceneHandle {
     scene.add(rMesh);
   }
 
-  // Vertex corrugated conical feed horn pointing toward the sub-reflector
-  const hornGeo = new THREE.CylinderGeometry(0.11, 0.055, 0.28, 24);
+  // Vertex corrugated conical feed horn with 3 concentric brass scalar choke rings
+  const hornGeo = new THREE.CylinderGeometry(0.115, 0.055, 0.28, 28);
   hornGeo.rotateX(Math.PI / 2);
   const horn = new THREE.Mesh(hornGeo, brassHornMat);
   horn.position.set(0, dishCenterY, vertexZ + 0.16);
   scene.add(horn);
+
+  for (const [r, zOff] of [
+    [0.145, 0.27],
+    [0.125, 0.22],
+    [0.105, 0.17],
+  ] as const) {
+    const chokeGeo = new THREE.TorusGeometry(r, 0.011, 10, 32);
+    const choke = new THREE.Mesh(chokeGeo, brassHornMat);
+    choke.position.set(0, dishCenterY, vertexZ + zOff);
+    scene.add(choke);
+    disposables.push(chokeGeo);
+  }
 
   // Hyperbolic Cassegrain Sub-Reflector near the focus + 4 angled quadripod struts
   const subZ = vertexZ + focalF + 0.05;
@@ -781,52 +1075,67 @@ function buildParabolicDishScene(): SpecimenSceneHandle {
 }
 
 export function buildSpecimenScene(id: Specimen3DId): SpecimenSceneHandle {
-  switch (id) {
-    case 'dipole-loop':
-      return buildDipoleLoopScene();
-    case 'yagi-dipole':
-      return buildYagiDipoleScene();
-    case 'helical-axial':
-      return buildHelicalAxialScene();
-    case 'parabolic-dish':
-      return buildParabolicDishScene();
-    case 'ch03-vna-metrics':
-      return buildVnaMetricsScene();
-    case 'monopole-ground':
-      return buildMonopoleGroundScene();
-    case 'log-periodic':
-      return buildLogPeriodicScene();
-    case 'planar-spiral':
-      return buildPlanarSpiralScene();
-    case 'phased-array':
-      return buildPhasedArrayScene();
-    case 'pyramidal-horn':
-      return buildPyramidalHornScene();
-    case 'offset-parabolic':
-      return buildOffsetParabolicScene();
-    case 'reflectarray-transmitarray':
-      return buildReflectarrayScene();
-    case 'slotted-waveguide':
-      return buildSlottedWaveguideScene();
-    case 'microstrip-patch':
-      return buildMicrostripPatchScene();
-    case 'pifa-terminal':
-      return buildPifaTerminalScene();
-    case 'massive-mimo':
-      return buildMassiveMimoScene();
-    case 'anechoic-chamber':
-      return buildAnechoicChamberScene();
-    case 'ris-metasurface':
-      return buildRisMetasurfaceScene();
-    case 'prop-los-hsr':
-      return buildPropLosHsrScene();
-    case 'prop-ground-wave':
-      return buildPropGroundWaveScene();
-    case 'prop-troposcatter':
-      return buildPropTroposcatterScene();
-    case 'prop-skywave-hf':
-      return buildPropSkywaveHfScene();
-    case 'prop-urban-multipath':
-      return buildPropUrbanMultipathScene();
+  const build = (): SpecimenSceneHandle => {
+    switch (id) {
+      case 'dipole-loop':
+        return buildDipoleLoopScene();
+      case 'yagi-dipole':
+        return buildYagiDipoleScene();
+      case 'helical-axial':
+        return buildHelicalAxialScene();
+      case 'parabolic-dish':
+        return buildParabolicDishScene();
+      case 'ch03-vna-metrics':
+        return buildVnaMetricsScene();
+      case 'monopole-ground':
+        return buildMonopoleGroundScene();
+      case 'log-periodic':
+        return buildLogPeriodicScene();
+      case 'planar-spiral':
+        return buildPlanarSpiralScene();
+      case 'phased-array':
+        return buildPhasedArrayScene();
+      case 'pyramidal-horn':
+        return buildPyramidalHornScene();
+      case 'offset-parabolic':
+        return buildOffsetParabolicScene();
+      case 'reflectarray-transmitarray':
+        return buildReflectarrayScene();
+      case 'slotted-waveguide':
+        return buildSlottedWaveguideScene();
+      case 'microstrip-patch':
+        return buildMicrostripPatchScene();
+      case 'pifa-terminal':
+        return buildPifaTerminalScene();
+      case 'massive-mimo':
+        return buildMassiveMimoScene();
+      case 'anechoic-chamber':
+        return buildAnechoicChamberScene();
+      case 'ris-metasurface':
+        return buildRisMetasurfaceScene();
+      case 'prop-los-hsr':
+        return buildPropLosHsrScene();
+      case 'prop-ground-wave':
+        return buildPropGroundWaveScene();
+      case 'prop-troposcatter':
+        return buildPropTroposcatterScene();
+      case 'prop-skywave-hf':
+        return buildPropSkywaveHfScene();
+      case 'prop-urban-multipath':
+        return buildPropUrbanMultipathScene();
+    }
+  };
+
+  const handle = build();
+  // Apply automatic PBR brushed-metal roughness/bump realism pass across all Chapters 1–8 hardware scenes
+  if (!id.startsWith('prop-')) {
+    const extraDisposables: Array<{ dispose: () => void }> = [];
+    enhanceHardwareRealism(handle.scene, extraDisposables);
+    const origDispose = handle.dispose;
+    handle.dispose = () => {
+      origDispose();
+      extraDisposables.forEach((d) => d.dispose());
+    };
   }
+  return handle;
 }

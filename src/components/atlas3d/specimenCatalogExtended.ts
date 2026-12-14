@@ -907,9 +907,9 @@ export const EXTENDED_SPECIMEN_3D_CONFIGS: Record<ExtendedSpecimen3DId, Specimen
     facesFrontNormal: false,
     isPropagationScene: true,
     viewPresets: {
-      oblique: { azimuthDeg: 28, elevationDeg: 22, distance: 7.0, target: { x: 0, y: 1.08, z: 0 } },
-      front: { azimuthDeg: 2, elevationDeg: 14, distance: 7.0, target: { x: 0, y: 1.08, z: 0 } },
-      top: { azimuthDeg: 18, elevationDeg: 58, distance: 7.4, target: { x: 0, y: 0.72, z: 0 } },
+      oblique: { azimuthDeg: 24, elevationDeg: 18, distance: 7.7, target: { x: 0, y: 1.32, z: 0 } },
+      front: { azimuthDeg: 2, elevationDeg: 12, distance: 7.5, target: { x: 0, y: 1.32, z: 0 } },
+      top: { azimuthDeg: 18, elevationDeg: 58, distance: 7.6, target: { x: 0, y: 0.82, z: 0 } },
     },
     parts: [
       {
@@ -1017,9 +1017,9 @@ export const EXTENDED_SPECIMEN_3D_CONFIGS: Record<ExtendedSpecimen3DId, Specimen
     facesFrontNormal: false,
     isPropagationScene: true,
     viewPresets: {
-      oblique: { azimuthDeg: 38, elevationDeg: 28, distance: 6.8, target: { x: 0, y: 0.92, z: 0.1 } },
-      front: { azimuthDeg: 4, elevationDeg: 20, distance: 6.8, target: { x: 0, y: 0.92, z: 0.1 } },
-      top: { azimuthDeg: 22, elevationDeg: 64, distance: 7.2, target: { x: 0, y: 0.65, z: 0.1 } },
+      oblique: { azimuthDeg: 34, elevationDeg: 18, distance: 7.2, target: { x: 0, y: 1.08, z: 0.05 } },
+      front: { azimuthDeg: 4, elevationDeg: 14, distance: 7.1, target: { x: 0, y: 1.08, z: 0.05 } },
+      top: { azimuthDeg: 22, elevationDeg: 62, distance: 7.4, target: { x: 0, y: 0.65, z: 0.1 } },
     },
     parts: [
       {
