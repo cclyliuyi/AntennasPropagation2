@@ -1,5 +1,6 @@
 // Run after vite build (default root base). This alternative edition needs no HTTP server.
 import { build } from 'esbuild';
+import './build-flight.mjs';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { extname } from 'node:path';
 
@@ -10,7 +11,10 @@ function dataUrl(file) {
   return 'data:' + types[extname(file)] + ';base64,' + readFileSync(file).toString('base64');
 }
 
-const assets = { '/field-engraving.webp': dataUrl('dist/field-engraving.webp') };
+const assets = {
+  '/field-engraving.webp': dataUrl('dist/field-engraving.webp'),
+  'src/flight/index.html': 'data:text/html;charset=utf-8;base64,' + readFileSync('build/电波之旅3D.html').toString('base64'),
+};
 for (const file of readdirSync('dist/src/assets/images')) {
   const path = '/src/assets/images/' + file;
   if (types[extname(file)]) assets[path] = dataUrl('dist' + path);
@@ -29,7 +33,7 @@ const styles = read('dist/assets/' + cssFiles[0])
 const result = await build({
   entryPoints: ['src/main.tsx'], write: false, target: 'es2022', bundle: true,
   define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.BASE_URL': '"/"' },
-  minify: true, charset: 'utf8', format: 'esm', loader: { '.css': 'empty' },
+  minify: true, charset: 'utf8', format: 'esm', loader: { '.css': 'empty', '.webp': 'dataurl' },
   plugins: [{
     name: 'single-file-assets',
     setup(builder) {

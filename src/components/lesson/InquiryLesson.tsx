@@ -1,6 +1,7 @@
+import { openingPositions } from './radiation.ts';
 import { FieldPlate } from '../field/FieldPlate.tsx';
 import { byLesson } from '../field/stories.ts';
-import { memo, useEffect, useState, useRef, type ReactNode } from 'react';
+import { memo, useEffect, useState, useRef, type ReactNode, type ComponentType } from 'react';
 import { ArrowRight, ArrowLeft, ArrowDown, NotebookPen, Sparkles, Check } from 'lucide-react';
 import { inquiries } from '../../data/inquiries.ts';
 import { BOOK_CHAPTERS } from '../../data/bookCatalog.ts';
@@ -60,18 +61,26 @@ function findFollowingLab(panelEl: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
+export type LessonOpeningProps = {
+  position: number;
+  setPosition: (x: number) => void;
+  go: (step: number) => void;
+};
+
 export const InquiryLesson = memo(function InquiryLesson({
   id,
+  opening: Opening,
   children,
 }: {
   id: string;
+  opening?: ComponentType<LessonOpeningProps>;
   children?: (x: number, setX: (value: number) => void) => ReactNode;
 }) {
   const q = inquiries.get(id)!;
   const ch = BOOK_CHAPTERS[Number(id.split('.')[0]) - 1];
   const title = ch.sections.find((s) => s.num === id)?.title ?? q.question;
   const specimen = getLessonHardware(id);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(Opening ? -1 : 0);
   const [record, store] = useState(() => readEntry(id));
   const [saved, confirm] = useState(true);
   const [draft, setDraft] = useState('');
@@ -96,20 +105,20 @@ export const InquiryLesson = memo(function InquiryLesson({
   useEffect(() => {
     if (noteDraft === (recordRef.current.note ?? '')) return;
     const timer = window.setTimeout(() => {
-      const next = { ...recordRef.current, note: noteDraft };
+      const next = { position: Opening ? openingPositions[id] : undefined, ...recordRef.current, note: noteDraft };
       store(next);
       confirm(writeEntry(id, next));
       setNoteStatus('saved');
       window.setTimeout(() => setNoteStatus('idle'), 1600);
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [id, noteDraft]);
+  }, [id, noteDraft, Opening]);
 
   const activePhases = hasFollowingLab ? phases.slice(0, 4) : phases;
   const lastStepIndex = activePhases.length - 1;
   const safeStep = Math.min(step, lastStepIndex);
 
-  const x = record.position ?? q.reference;
+  const x = record.position ?? (Opening ? openingPositions[id] : undefined) ?? q.reference;
   const [inputName, inputUnit = ''] = q.input.split(' / ');
   const [outputName, outputUnit = ''] = q.output.split(' / ');
   const answer = direction(q);
@@ -126,8 +135,9 @@ export const InquiryLesson = memo(function InquiryLesson({
     setError('');
   };
   function go(n: number) {
-    const clamped = Math.max(0, Math.min(n, lastStepIndex));
-    if (clamped === 2 && children && record.position === undefined) update({ position: q.trial });
+    const clamped = Math.max(Opening ? -1 : 0, Math.min(n, lastStepIndex));
+    if (Opening && record.position === undefined && clamped >= 2) update({ position: x });
+    else if (clamped === 2 && children && record.position === undefined) update({ position: q.trial });
     setStep(clamped);
     const root = panel.current;
     if (root) {
@@ -171,7 +181,17 @@ export const InquiryLesson = memo(function InquiryLesson({
   const hasNote = noteDraft.trim().length > 0;
   return (
     <div className="wide inquiry" data-lesson={id} data-no-math="true" ref={panel}>
-      <header className="iq-head">
+      {Opening && (
+        <div hidden={safeStep !== -1}>
+          <Opening position={x} setPosition={setX} go={go} />
+        </div>
+      )}
+      {safeStep >= 0 && Opening && (
+        <button type="button" className="reading-back" onClick={() => go(-1)}>
+          <ArrowLeft size={15} /> 返回图解
+        </button>
+      )}
+      {safeStep >= 0 && <header className="iq-head">
         <div>
           <div className="iq-folio">
             <b>{id}</b>
@@ -181,8 +201,8 @@ export const InquiryLesson = memo(function InquiryLesson({
           <h2>{q.question}</h2>
         </div>
         {safeStep !== 0 && <ChapterEtching id={ch.id} />}
-      </header>
-      <nav className="iq-steps" aria-label={id + ' 学习过程'}>
+      </header>}
+      {safeStep >= 0 && <nav className="iq-steps" aria-label={id + ' 学习过程'}>
         {activePhases.map((name, i) => (
           <button
             type="button"
@@ -199,7 +219,7 @@ export const InquiryLesson = memo(function InquiryLesson({
             )}
           </button>
         ))}
-      </nav>
+      </nav>}
       {safeStep === 0 && (
         <HardwareSpecimenStrip specimen={specimen} variant="inquiry" />
       )}
@@ -242,7 +262,7 @@ export const InquiryLesson = memo(function InquiryLesson({
           </div>
         </>
       )}
-      {!special && safeStep !== 3 && (
+      {safeStep >= 0 && !special && safeStep !== 3 && (
         <div className="iq-panel">
           {safeStep === 0 ? (
             <div className="iq-front">

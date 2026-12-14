@@ -646,6 +646,21 @@ const PlateMedia: React.FC<{
   return <AntennaSceneSvg sceneId={plate.svgId} />;
 };
 
+// Use the existing static plate when this browser cannot create a Three.js canvas.
+let webglAvailable: boolean | undefined;
+function canShowAtlas() {
+  if (webglAvailable !== undefined) return webglAvailable;
+  if (typeof document === 'undefined') return false;
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    webglAvailable = gl !== null;
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  } catch {
+    webglAvailable = false;
+  }
+  return webglAvailable;
+}
+
 export const AntennaShowcasePlate: React.FC<AntennaShowcasePlateProps> = React.memo(({
   antennaId,
   portalDocument,
@@ -857,7 +872,7 @@ export const AntennaShowcasePlate: React.FC<AntennaShowcasePlateProps> = React.m
       <div className="ant-plate-grid">
         {entry.plates.map((plate, idx) => {
           const isSvgView = Boolean(schematicMode[idx]);
-          const supportsLive3D = idx === 0 && hasAtlas3D(entry.id) && !portalDocument;
+          const supportsLive3D = idx === 0 && hasAtlas3D(entry.id) && !portalDocument && canShowAtlas();
           const useLive3D = supportsLive3D && !preferStaticPhoto && !isSvgView;
           return (
             <figure key={plate.figureCode} className="ant-plate-figure">

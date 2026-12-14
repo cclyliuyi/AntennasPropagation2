@@ -18,7 +18,7 @@ export const questions: Record<ActiveChapter, [string, string]> = {
 
 /** One-line narrative spine for each chapter so readers grasp the logical progression before diving in. */
 export const CHAPTER_FLOW_SPINES: Record<ActiveChapter, string> = {
-  1: '尺度判据与双线张开 → 加速电荷折痕成波 → 麦克斯韦耦合与场区划分 → 辐射电阻与工程频段设计',
+  1: '用波长量导线 → 张开两臂，观察辐射 → 换个位置，换支探针 → 追踪能量怎样抵达远方',
   2: '滞后势统一解 → 电/磁基本振子场结构 → 感应场与远场能流分家 → 场区边界与安全评估',
   3: '方向图与波束宽度 → 方向性、效率与增益守恒 → 极化与端口驻波 → 互易有效面积与弗里斯链路预算',
   4: '对称振子驻波电流 → 半波振子与长度演化 → 地面镜像与互阻抗 → 引向、宽带与行波线天线',

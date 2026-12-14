@@ -1,4 +1,3 @@
-import { JourneyButton } from '../components/journey/Journey.tsx';
 import { BOOK_CHAPTERS, type ActiveChapter } from '../data/bookCatalog.ts';
 import { inquiries } from '../data/inquiries.ts';
 import { ChapterEtching } from './ChapterEtching.tsx';
@@ -21,7 +20,6 @@ export function ChapterOpening({ chapter }: { chapter: ActiveChapter }) {
         </div>
         <h1>{ch.title}</h1>
         <p>{questions[chapter][0]}</p>
-        <JourneyButton chapter={chapter} />
       </div>
       <div className="opening-action">
         <ChapterEtching id={chapter} />

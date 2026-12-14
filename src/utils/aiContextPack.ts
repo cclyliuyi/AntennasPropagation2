@@ -9,6 +9,7 @@
 import { BOOK_CHAPTERS, type ActiveChapter } from '../data/bookCatalog.ts';
 import type { Inquiry } from '../data/inquiries.ts';
 import { relations } from '../components/proof/relations.ts';
+import { openingSummary } from '../components/lesson/radiation.ts';
 import { direction, fmt, predictions, type Entry } from '../components/lesson/record.ts';
 import { toCleanLatex } from './dataExport.ts';
 
@@ -46,6 +47,7 @@ export function buildInquiryAiPrompt(params: {
     `- 自变量：${q.input} = ${fmt(x)}（对比基准 A = ${fmt(q.reference)}，试探点 B = ${fmt(q.trial)}）`,
     rel && midVal !== null ? `- 中间量：${rel.label} = ${fmt(midVal)}` : '',
     `- 模型读数：${q.output} = ${fmt(yVal)}`,
+    openingSummary(q.id, x),
     `- 我的方向预测：${myPred}（模型实际变化方向：${modelDir}）`,
     entry.measurement
       ? `- 我的对照核验值：${fmt(entry.measurement.value)}（与模型差值 ${fmt(entry.measurement.value - q.evaluate(entry.measurement.x))}）`

@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { buildFresnelVolume, buildRailBeam, contours } from './propagationFields';
-import { reflectionPoint, valleyHeight, valleyRoadY } from './propagationGeometry';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { buildFresnelVolume, buildRailBeam, contours, signalPath } from './propagationFields';
+import { railBeamAxis, reflectionPoint, relayPoint, valleyRoadY } from './propagationGeometry';
+import { aerialPerspective, buildLandscape } from './los/landscape';
+import { buildRailway } from './los/railway';
+import { buildStations } from './los/hardware';
 import {
   addDaylightRig,
   createContactShadow,
@@ -10,7 +12,6 @@ import {
 import {
   addInstancedPineForest,
   addLuminousRayBundle,
-  buildBulletTrain,
   buildContainerShip,
   buildDetailedDish,
   buildDetailedSedan,
@@ -33,212 +34,24 @@ import {
 export function buildPropLosHsrScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Disposable[] = [];
-  addDaylightRig(scene, 'valley', disposables);
-
-  const heightAt = valleyHeight;
-  // Group trees on the slopes, keeping the optical and reflected paths clear.
-  const treeCoords: Array<[number, number, number]> = [];
-  for (let i = 1; i <= 340; i++) {
-    const x = 6.78 * ((i * 0.75487766) % 1) - 3.39;
-    const z = 4.62 * ((i * 0.56984029) % 1) - 2.31;
-    if (Math.abs(x) < 0.42 || Math.abs(z + 0.62) < 0.24 || Math.abs(z - 1.24) < 0.38) continue;
-    if (Math.hypot(x - 0.35, z - 1.72) < 0.35 || Math.cos(x * 4 + z * 7) < -0.28) continue;
-    treeCoords.push([x, z, (0.43 + (i * 0.37) % 0.64) * (z > 0 ? 0.68 : 1)]);
-  }
-  const meadowCol = new THREE.Color('#799852');
-  const slopeCol = new THREE.Color('#366052');
-  const rockCol = new THREE.Color('#64726b');
-  const peakCol = new THREE.Color('#b6b2a3');
-  const tmpCol = new THREE.Color();
-
-  buildSculptedTerrain(scene, disposables, {
-    width: 7.0,
-    depth: 4.8,
-    segX: 112,
-    segZ: 76,
-    baseY: -0.24,
-    heightAt,
-    shade: (x, z) => {
-      // Soft contact shadows remain visible on GPUs without shadow maps.
-      let shade = 1 - 0.32 * Math.exp(-(((z - 1.24) / 0.25) ** 2));
-      for (const [tx, tz, scale] of treeCoords) {
-        if (Math.abs(x - tx) > 0.36 || Math.abs(z - tz) > 0.36) continue;
-        shade *= 1 - 0.48 * Math.exp(-((x - tx) ** 2 + (z - tz) ** 2) / (0.018 * scale));
-      }
-      return shade;
-    },
-    colorAt: (_x, y, z) => {
-      if (y < 0.14) return tmpCol.copy(meadowCol).offsetHSL(0, 0, Math.sin(z * 3) * 0.02).clone();
-      if (y < 0.52) return tmpCol.copy(meadowCol).lerp(slopeCol, (y - 0.14) / 0.38).clone();
-      if (y < 0.74) return tmpCol.copy(slopeCol).lerp(rockCol, (y - 0.52) / 0.22).clone();
-      return tmpCol.copy(rockCol).lerp(peakCol, Math.min(1, (y - 0.74) / 0.18)).clone();
-    },
-    skirtColor: '#9e8e74',
-    plinthTrimColor: '#cbbba2',
+  const sky = buildLandscape(scene, disposables);
+  const corridor = new THREE.Group();
+  scene.add(corridor);
+  const moveTrain = buildRailway(corridor, disposables);
+  corridor.traverse(obj => {
+    if (obj instanceof THREE.Mesh) aerialPerspective(obj.material, sky);
   });
-
-  // Valley Highway Strip with lane markings (flat specular surface for two-ray reflection)
-  const roadTex = createRoadTexture(false);
-  roadTex.repeat.set(3, 1);
-  const roadGeo = new THREE.PlaneGeometry(4.8, 0.44);
-  roadGeo.rotateX(-Math.PI / 2);
-  const roadMat = new THREE.MeshStandardMaterial({
-    map: roadTex,
-    roughness: 0.72,
-    metalness: 0.08,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-  });
-  const road = new THREE.Mesh(roadGeo, roadMat);
-  road.rotation.y = Math.PI / 2;
-  road.position.y = valleyRoadY;
-  road.receiveShadow = true;
-  scene.add(road);
-
-  addInstancedPineForest(
-    scene,
-    treeCoords.map(([x, z, scale]) => ({ x, y: heightAt(x, z) - 0.01, z, scale })),
-    disposables,
-  );
-
-  // Twin Open-Frame Steel Lattice Microwave Relay Towers on the flanking ridges
-  const txBaseY = heightAt(-2.15, -0.62) - 0.03;
-  const rxBaseY = heightAt(2.15, -0.62) - 0.03;
-  buildLatticeTower(scene, -2.15, txBaseY, -0.62, 1.02, 0.14, 0.055, disposables, {
-    redWhite: true,
-    hasGallery: true,
-  });
-  buildLatticeTower(scene, 2.15, rxBaseY, -0.62, 1.02, 0.14, 0.055, disposables, {
-    redWhite: true,
-    hasGallery: true,
-  });
-
-  const txPos = new THREE.Vector3(-2.06, txBaseY + 0.92, -0.62);
-  const rxPos = new THREE.Vector3(2.06, rxBaseY + 0.92, -0.62);
-  buildDetailedDish(scene, txPos, rxPos, 0.85, disposables);
-  buildDetailedDish(scene, rxPos, txPos, 0.85, disposables);
-
-  // Foreground Architectural Concrete HSR Viaduct + Catenary Gantries + Fuxing Bullet Train + Luneburg Lenses
-  const concreteMat = new THREE.MeshStandardMaterial({ color: '#ddd9d0', roughness: 0.82, metalness: 0.04 });
-  const railMat = new THREE.MeshStandardMaterial({ color: '#7a8691', roughness: 0.35, metalness: 0.82 });
-  const steelMat = new THREE.MeshStandardMaterial({ color: '#5c6a76', roughness: 0.42, metalness: 0.72 });
-
-  const viaductZ = 1.24;
-  const deckY = 0.56;
-  const deckGeo = new RoundedBoxGeometry(6.72, 0.12, 0.54, 2, 0.023);
-  const deck = new THREE.Mesh(deckGeo, concreteMat);
-  deck.position.set(0, deckY, viaductZ);
-  deck.castShadow = true;
-  deck.receiveShadow = true;
-  scene.add(deck);
-
-  // Acoustic edge parapets & twin steel rails
-  const parapetGeo = new THREE.BoxGeometry(6.72, 0.065, 0.035);
-  for (const dz of [-0.25, 0.25]) {
-    const para = new THREE.Mesh(parapetGeo, concreteMat);
-    para.position.set(0, deckY + 0.085, viaductZ + dz);
-    scene.add(para);
-  }
-  const railGeo = new THREE.BoxGeometry(6.72, 0.016, 0.018);
-  for (const dz of [-0.075, 0.075]) {
-    const rail = new THREE.Mesh(railGeo, railMat);
-    rail.position.set(0, deckY + 0.068, viaductZ + dz);
-    scene.add(rail);
-  }
-
-  // Chamfered T-piers & overhead catenary masts
-  const pierColGeo = new RoundedBoxGeometry(0.18, deckY - 0.05, 0.28, 2, 0.05);
-  const pierCapGeo = new RoundedBoxGeometry(0.32, 0.08, 0.48, 2, 0.03);
-  const catPostGeo = new THREE.CylinderGeometry(0.012, 0.016, 0.44, 8);
-  const catArmGeo = new THREE.BoxGeometry(0.016, 0.016, 0.32);
-  for (const px of [-2.55, -0.85, 0.85, 2.55]) {
-    const col = new THREE.Mesh(pierColGeo, concreteMat);
-    col.position.set(px, (deckY - 0.05) * 0.5, viaductZ);
-    col.castShadow = true;
-    scene.add(col);
-
-    const cap = new THREE.Mesh(pierCapGeo, concreteMat);
-    cap.position.set(px, deckY - 0.08, viaductZ);
-    scene.add(cap);
-
-    const post = new THREE.Mesh(catPostGeo, steelMat);
-    post.position.set(px, deckY + 0.26, viaductZ - 0.22);
-    scene.add(post);
-
-    const arm = new THREE.Mesh(catArmGeo, steelMat);
-    arm.position.set(px, deckY + 0.42, viaductZ - 0.08);
-    scene.add(arm);
-  }
-
-  const sleeperGeo = new THREE.BoxGeometry(0.024, 0.012, 0.29);
-  const sleepers = new THREE.InstancedMesh(sleeperGeo, steelMat, 84);
-  for (let i = 0; i < sleepers.count; i++) {
-    sleepers.setMatrixAt(i, new THREE.Matrix4().makeTranslation(-3.32 + i * 0.08, deckY + 0.059, viaductZ));
-  }
-  scene.add(sleepers);
-  disposables.push(sleeperGeo, sleepers);
-  const overheadGeo = new THREE.BoxGeometry(6.72, 0.006, 0.006);
-  const overhead = new THREE.Mesh(overheadGeo, steelMat);
-  overhead.position.set(0, deckY + 0.41, viaductZ);
-  scene.add(overhead);
-  const girderGeo = new THREE.BoxGeometry(6.7, 0.032, 0.43);
-  const girder = new THREE.Mesh(girderGeo, steelMat);
-  girder.position.set(0, deckY - 0.065, viaductZ);
-  scene.add(girder);
-  disposables.push(overheadGeo, girderGeo);
-
-  // Articulated 3-car streamlined Fuxing Bullet Train gliding along the viaduct!
-  const train = buildBulletTrain(disposables);
-  train.position.set(-1.1, deckY + 0.075, viaductZ);
-  scene.add(train);
-
-  // Trackside Monopole with Twin Sculpted Gradient-Index Luneburg Lens Spheres
-  const lensTowerX = 0.35;
-  const lensTowerZ = 1.72;
-  const hsrMastGeo = new THREE.CylinderGeometry(0.028, 0.048, 1.15, 14);
-  const hsrMast = new THREE.Mesh(hsrMastGeo, steelMat);
-  hsrMast.position.set(lensTowerX, 0.58, lensTowerZ);
-  hsrMast.castShadow = true;
-  scene.add(hsrMast);
-
-  const crossBarGeo = new THREE.BoxGeometry(0.46, 0.032, 0.04);
-  const crossBar = new THREE.Mesh(crossBarGeo, steelMat);
-  crossBar.position.set(lensTowerX, 1.12, lensTowerZ - 0.04);
-  scene.add(crossBar);
-
-  const lensShellMat = new THREE.MeshPhysicalMaterial({
-    color: '#f1f6f9', roughness: 0.23, clearcoat: 0.65,
-  });
-  const lensRingMat = new THREE.MeshStandardMaterial({ color: '#c9973e', roughness: 0.28, metalness: 0.85 });
-  const lensShellGeo = new THREE.SphereGeometry(0.148, 24, 18);
-  const lensRingGeo = new THREE.TorusGeometry(0.152, 0.012, 8, 28);
-  lensRingGeo.rotateX(Math.PI / 2);
-  const lenses: THREE.Vector3[] = [];
-  for (const dx of [-0.18, 0.18]) {
-    const shell = new THREE.Mesh(lensShellGeo, lensShellMat);
-    shell.position.set(lensTowerX + dx, 1.14, lensTowerZ - 0.06);
-    lenses.push(shell.position);
-    scene.add(shell);
-    const ring = new THREE.Mesh(lensRingGeo, lensRingMat);
-    ring.position.copy(shell.position);
-    scene.add(ring);
-  }
-  disposables.push(lensRingMat, lensRingGeo);
+  buildStations(scene, disposables);
+  const txPos = relayPoint(-1), rxPos = relayPoint(1);
 
   /* --- Luminous Volumetric Wave Propagation Overlay --- */
   const fieldGroup = new THREE.Group();
   scene.add(fieldGroup);
 
   const setFresnel = buildFresnelVolume(fieldGroup, txPos, rxPos, disposables);
-  const losCurve = new THREE.LineCurve3(txPos, rxPos);
-  const losBundle = addLuminousRayBundle(fieldGroup, losCurve, '#00eedc', 0.014, 3, disposables);
-
-  // Crisp Golden Two-Ray Specular V-Bounce hitting valley road + concentric interference ripple
+  const direct = signalPath(fieldGroup, [txPos, rxPos], '#00efff', disposables);
   const bounceHit = reflectionPoint(txPos, rxPos, 'y', valleyRoadY);
-  const bouncePath = new THREE.CurvePath<THREE.Vector3>();
-  bouncePath.add(new THREE.LineCurve3(txPos, bounceHit));
-  bouncePath.add(new THREE.LineCurve3(bounceHit, rxPos));
-  const bounceBundle = addLuminousRayBundle(fieldGroup, bouncePath, '#ff8523', 0.016, 3, disposables);
+  const reflected = signalPath(fieldGroup, [txPos, bounceHit, rxPos], '#ff8829', disposables);
 
   const rippleGeo = new THREE.RingGeometry(0.103, 0.129, 48);
   rippleGeo.rotateX(-Math.PI / 2);
@@ -253,17 +66,13 @@ export function buildPropLosHsrScene(): SpecimenSceneHandle {
   ripple.position.y += 0.004;
   fieldGroup.add(ripple);
 
-  const railBeams = lenses.map((source, i) => buildRailBeam(
-    fieldGroup, source, new THREE.Vector3(i ? 3.35 : -3.35, deckY + 0.16, viaductZ), disposables,
-  ));
+  const railBeams = [-1, 1].map(side => {
+    const { source, target } = railBeamAxis(side);
+    return buildRailBeam(fieldGroup, source, target, disposables);
+  });
+  disposables.push(rippleGeo, rippleMat);
 
-  disposables.push(
-    roadTex, roadGeo, roadMat, concreteMat, railMat, steelMat,
-    deckGeo, parapetGeo, railGeo, pierColGeo, pierCapGeo, catPostGeo, catArmGeo,
-    hsrMastGeo, crossBarGeo, lensShellMat, lensShellGeo, rippleGeo, rippleMat,
-  );
-
-  let zone = 1, ground = 0, rail = 0, elapsed = 0;
+  let zone = 1, ground = 0, rail = 0;
   const updateVisuals = (part: string, showPattern: boolean, phase: number, dt: number) => {
     fieldGroup.visible = showPattern;
     const blend = 1 - Math.exp(-8 * dt);
@@ -271,16 +80,14 @@ export function buildPropLosHsrScene(): SpecimenSceneHandle {
     ground += (Number(part === 'two-ray-bounce') - ground) * blend;
     rail += (Number(part === 'luneburg-hsr') - rail) * blend;
     setFresnel(zone);
-    losBundle.update(phase, 1, 1 - rail);
-    bounceBundle.update(phase, 1, ground);
-    ripple.scale.setScalar(0.85 + 0.3 * Math.sin(phase * Math.PI * 4));
+    direct(phase, 1 - rail);
+    reflected(phase, ground);
+    ripple.scale.setScalar(0.9);
     rippleMat.opacity = ground * 0.92;
     ripple.visible = ground > 0.01;
     railBeams.forEach(update => update(phase, rail));
 
-    // Keep both ends of the train on the bridge across the phase wrap.
-    elapsed += dt;
-    train.position.x = -1.8 * Math.cos(elapsed * 0.53 + 0.74);
+    moveTrain(dt);
   };
 
   return { scene, updateVisuals, dispose: () => disposables.forEach((d) => d.dispose()) };

@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { frameAtlasCamera } from './atlasStudio';
-import { fresnelRadius, reflectionPoint, valleyHeight, valleyRoadY } from './propagationGeometry';
+import {
+  fresnelRadius, railBeamAxis, railTop, reflectionPoint, relayPoint,
+  trackZ, valleyHeight, valleyRoadY, zoneMidRadius,
+} from './propagationGeometry';
 import { oceanCap } from './propagationProps';
 
 test('normalized Fresnel sections obey the paraxial radius law along the entire span', () => {
@@ -33,10 +36,8 @@ test('horizontal road and vertical facade give equal incident and reflected angl
 });
 
 test('both legs of the valley reflection clear the terrain and meet on the road', () => {
-  const z = -0.62;
-  const y = valleyHeight(2.15, z) - 0.03 + 0.92;
-  const tx = new Vector3(-2.06, y, z);
-  const rx = new Vector3(2.06, y, z);
+  const tx = relayPoint(-1);
+  const rx = relayPoint(1);
   const hit = reflectionPoint(tx, rx, 'y', valleyRoadY);
   assert.ok(Math.abs(hit.x) < 0.22 && Math.abs(hit.z) < 2.4);
   for (const endpoint of [tx, rx]) {
@@ -44,6 +45,31 @@ test('both legs of the valley reflection clear the terrain and meet on the road'
       const p = endpoint.clone().lerp(hit, i / 100);
       assert.ok(p.y > valleyHeight(p.x, p.z));
     }
+  }
+});
+
+test('the central 60 percent of the first zone clears both slopes', () => {
+  const tx = relayPoint(-1), rx = relayPoint(1);
+  for (let i = 0; i <= 100; i++) {
+    const p = tx.clone().lerp(rx, i / 100);
+    const r = 0.6 * fresnelRadius(i / 100, zoneMidRadius);
+    for (let j = -10; j <= 10; j++) {
+      const dz = r * j / 10;
+      const bottom = p.y - Math.sqrt(Math.max(0, r * r - dz * dz));
+      assert.ok(bottom > valleyHeight(p.x, p.z + dz));
+    }
+  }
+});
+
+test('each lens is fed from the rear surface and points down its side of the track', () => {
+  for (const side of [-1, 1]) {
+    const { source, direction, target, feed } = railBeamAxis(side);
+    assert.equal(target.z, trackZ);
+    assert.ok(target.y > railTop && target.y < railTop + 0.2);
+    assert.ok(side * direction.x > 0.98);
+    assert.ok(Math.abs(direction.length() - 1) < 1e-12);
+    assert.ok(target.clone().sub(source).normalize().distanceTo(direction) < 1e-12);
+    assert.ok(source.clone().sub(feed).distanceTo(direction.clone().multiplyScalar(0.105)) < 1e-12);
   }
 });
 

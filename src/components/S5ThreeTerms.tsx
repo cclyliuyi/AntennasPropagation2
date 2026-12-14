@@ -423,7 +423,7 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
               {[
                 { label: '0.05λ 近场', r: 0.05 },
-                { label: '0.159λ 交界', r: 1 / (2 * Math.PI) },
+                { label: '0.159λ 等幅', r: 1 / (2 * Math.PI) },
                 { label: '2.0λ 远场', r: 2.0 },
                 { label: '5.0λ 远场', r: 5.0 },
               ].map((p) => (
@@ -466,7 +466,7 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
                 <span className="k">电距离 kr = 2πr/λ</span>
                 <span className="v">{terms.kr.toFixed(3)}</span>
                 <span className="s">
-                  对应物理距离 {formatLength(physDistM, 4)}（交界 {formatLength(physBoundaryM, 4)}）
+                  对应物理距离 {formatLength(physDistM, 4)}（等幅点 {formatLength(physBoundaryM, 4)}）
                 </span>
               </div>
               <div className="ro">

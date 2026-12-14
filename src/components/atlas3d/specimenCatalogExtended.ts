@@ -810,7 +810,7 @@ export const EXTENDED_SPECIMEN_3D_CONFIGS: Record<ExtendedSpecimen3DId, Specimen
         description:
           '沿直射路径，第一菲涅耳区的横截面在链路中点最大。工程上常以 0.6 r₁ 作为净空参考，以减小障碍物造成的附加绕射损耗。',
         accentHex: '#0f766e',
-        camera: { azimuthDeg: 21, elevationDeg: 18, distance: 6.1, target: { x: 0, y: 1.12, z: -0.35 } },
+        camera: { azimuthDeg: 17, elevationDeg: 12, distance: 5.95, target: { x: 0, y: 1.17, z: -0.27 } },
         sweepDeltaAzimuthDeg: -16,
       },
       {
@@ -821,7 +821,7 @@ export const EXTENDED_SPECIMEN_3D_CONFIGS: Record<ExtendedSpecimen3DId, Specimen
         description:
           '橙色路径在谷底路面反射，青色路径直接到达接收塔。两路波的相位差由路程差和反射相移共同决定，叠加后可能相长，也可能相消。',
         accentHex: '#c85a24',
-        camera: { azimuthDeg: -17, elevationDeg: 30, distance: 6.7, target: { x: 0, y: 0.88, z: -0.15 } },
+        camera: { azimuthDeg: -16, elevationDeg: 25, distance: 6.6, target: { x: 0, y: 0.91, z: -0.15 } },
         sweepDeltaAzimuthDeg: 16,
       },
       {
@@ -832,7 +832,7 @@ export const EXTENDED_SPECIMEN_3D_CONFIGS: Record<ExtendedSpecimen3DId, Specimen
         description:
           '两只球形龙伯透镜的折射率从球心向表面逐渐减小。球面馈源发出的波经透镜准直，形成沿铁路两个方向延伸的窄波束。',
         accentHex: '#133f40',
-        camera: { azimuthDeg: 26, elevationDeg: 21, distance: 4.05, target: { x: 0.25, y: 0.76, z: 1.28 } },
+        camera: { azimuthDeg: 28, elevationDeg: 11, distance: 3.48, target: { x: 0.19, y: 0.78, z: 1.28 } },
         sweepDeltaAzimuthDeg: -16,
       },
     ],

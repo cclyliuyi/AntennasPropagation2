@@ -1,3 +1,4 @@
+import { openingSummary } from './radiation.ts';
 import { relations } from '../proof/relations.ts';
 import { byLesson } from '../field/stories.ts';
 import { inquiries, type Inquiry } from '../../data/inquiries.ts';
@@ -103,6 +104,8 @@ export function notebook() {
       '模型读数　' + q.input + ' = ' + fmt(x) + '，' + q.output + ' = ' + fmt(q.evaluate(x)),
       '',
     );
+    const extra = openingSummary(q.id, x);
+    if (extra) lines.push(extra, '');
     const plate = byLesson.get(q.id);
     if (plate && r.mode !== undefined && plate.modes[r.mode]) {
       lines.push(

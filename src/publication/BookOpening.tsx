@@ -1,10 +1,36 @@
 import { inquiries } from '../data/inquiries.ts';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, Menu, Moon, Search, Sun, X, Bookmark } from 'lucide-react';
+import { Orbit, ArrowLeft, ArrowRight, BookOpen, Menu, Moon, Search, Sun, X, Bookmark } from 'lucide-react';
 import { BOOK_IMPRINT, type ActiveChapter } from '../data/bookCatalog.ts';
 import { prefetchChapter } from '../utils/chapterPrefetch.ts';
 import { withBaseUrl } from '../utils/assetUrl.ts';
 import { ProofIndex } from '../components/proof/Proof.tsx';
+
+function FlightLaunch() {
+  const [open,setOpen]=useState(false);
+  const modal=useRef<HTMLDialogElement>(null);
+  const frame=useRef<HTMLIFrameElement>(null);
+  useEffect(()=>{
+    if(!open)return;
+    const el=modal.current!;
+    el.showModal();
+    const onMessage=(e:MessageEvent)=>{
+      if(e.source===frame.current?.contentWindow&&e.data==='close-wave-flight')el.close();
+    };
+    window.addEventListener('message',onMessage);
+    return ()=>window.removeEventListener('message',onMessage);
+  },[open]);
+  return <>
+    <button type="button" className="flight-launch" aria-haspopup="dialog" onClick={()=>setOpen(true)}>
+      <Orbit size={19}/> 电波之旅 · 3D
+    </button>
+    {open && <dialog className="book-flight" ref={modal} aria-label="电波之旅" onClose={()=>setOpen(false)}
+      onKeyDown={e=>e.stopPropagation()} data-no-math="true">
+      <button type="button" onClick={()=>modal.current?.close()}><ArrowLeft size={16}/> 返回封面</button>
+      <iframe ref={frame} title="电波之旅三维探索" src={withBaseUrl('src/flight/index.html')}/>
+    </dialog>}
+  </>;
+}
 
 const links = [
   ['toc', '全书目录'], ['preface', '前言'], ['methodology', '方法论'],
@@ -88,6 +114,10 @@ export function BookOpening({ theme, onToggleTheme, onOpenSearch, navigate, resu
           <button type="button" onPointerEnter={() => prefetchChapter(chapter)}
             onFocus={() => prefetchChapter(chapter)} onClick={() => onSelectChapter(chapter)}>
             <BookOpen size={18}/>{resume ? `继续第 ${resume} 章` : '开始阅读'}<ArrowRight size={17}/>
+          </button>
+          <FlightLaunch />
+          <button type="button" onClick={() => onSelectChapter(1, '1.2')}>
+            试读 · 电流与三维远场
           </button>
         </div>
         <div className="edition-facts">

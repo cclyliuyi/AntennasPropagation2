@@ -39,7 +39,7 @@ export const relations: Record<string, Relation> = {
   ),
   '1.2': relation(
     t`\beta=\gamma/2`,
-    t`E_y/E_{y,180}=\sin\beta`,
+    t`|E(\gamma)|/|E(180^\circ)|=\sin\beta`,
     '场幅比',
     (x) => sin((x * rad) / 2),
     pctPower,

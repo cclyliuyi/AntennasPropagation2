@@ -19,6 +19,19 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        // The isolated WebGL document carries its own inline theme.
+        // cssCodeSplit:false would otherwise import the entire book's resets here.
+        name: 'isolate-flight-css',
+        transformIndexHtml: {
+          order: 'post',
+          handler(html,ctx){
+            return ctx.path.endsWith('/src/flight/index.html')
+              ? html.replace(/<link rel="stylesheet"[^>]*>/g,'')
+              : html;
+          },
+        },
+      },
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
@@ -113,6 +126,7 @@ export default defineConfig(() => {
       // Keep the web and offline editions in Vite's same CSS cascade order.
       cssCodeSplit: false,
       rollupOptions: {
+        input: ['index.html','src/flight/index.html'],
         output: {
           manualChunks(id: string) {
             if (id.includes('node_modules')) {
