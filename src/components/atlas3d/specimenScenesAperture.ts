@@ -1,3 +1,4 @@
+import { rangeDeck } from './atlasStudio';
 import * as THREE from 'three';
 import {
   addDaylightRig,
@@ -14,9 +15,9 @@ import {
 export function buildPhasedArrayScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#dbe6f0', 0.032);
+  addDaylightRig(scene, 'bench', disposables);
 
-  const benchTex = createBenchGridTexture('#d7dce1', 'rgba(42, 58, 70, 0.13)');
+  const benchTex = createBenchGridTexture();
   disposables.push(benchTex);
 
   const benchMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: benchTex, roughness: 0.78, metalness: 0.05 });
@@ -173,9 +174,9 @@ export function buildPhasedArrayScene(): SpecimenSceneHandle {
 export function buildPyramidalHornScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#e6edf2', 0.036);
+  addDaylightRig(scene, 'bench', disposables);
 
-  const benchTex = createBenchGridTexture('#d8dde1', 'rgba(40, 56, 68, 0.13)');
+  const benchTex = createBenchGridTexture();
   disposables.push(benchTex);
 
   const benchMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: benchTex, roughness: 0.78, metalness: 0.06 });
@@ -313,10 +314,9 @@ export function buildPyramidalHornScene(): SpecimenSceneHandle {
 export function buildOffsetParabolicScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#c9ddf0', 0.028);
+  addDaylightRig(scene, 'range', disposables);
 
-  const padMat = new THREE.MeshStandardMaterial({ color: '#d8d4ca', roughness: 0.88, metalness: 0.02 });
-  const terrainMat = new THREE.MeshStandardMaterial({ color: '#aec0ce', roughness: 0.94 });
+  const padMat = rangeDeck(disposables);
   const mastMat = new THREE.MeshStandardMaterial({ color: '#5c6874', roughness: 0.46, metalness: 0.64 });
   const dishMat = new THREE.MeshStandardMaterial({
     color: '#ebeae6',
@@ -332,19 +332,13 @@ export function buildOffsetParabolicScene(): SpecimenSceneHandle {
     opacity: 0.84,
     depthWrite: false,
   });
-  disposables.push(padMat, terrainMat, mastMat, dishMat, lnbMat, brassMat, rayMat);
+  disposables.push(padMat, mastMat, dishMat, lnbMat, brassMat, rayMat);
 
   const padGeo = new THREE.CylinderGeometry(3.2, 3.4, 0.16, 48);
   const pad = new THREE.Mesh(padGeo, padMat);
   pad.position.y = -0.08;
   pad.receiveShadow = true;
   scene.add(pad);
-
-  const terrainGeo = new THREE.PlaneGeometry(70, 70);
-  terrainGeo.rotateX(-Math.PI / 2);
-  const terrain = new THREE.Mesh(terrainGeo, terrainMat);
-  terrain.position.y = -0.22;
-  scene.add(terrain);
 
   // Parent paraboloid vertex sits at (0, parentY0, parentZ0), focal length f = 1.05
   // Offset circular/elliptical cut spans y_parent ∈ [0.22, 1.88] -> center at y_parent = 1.05!
@@ -463,7 +457,7 @@ export function buildOffsetParabolicScene(): SpecimenSceneHandle {
   pattern.group.position.set(0, centerWorldY, centerZ + 0.28);
   scene.add(pattern.group);
 
-  disposables.push(padGeo, terrainGeo, offsetGeo, mastGeo, bracketGeo, boomGeo, lnbHornGeo, lnbCapGeo, rayGeo, shadow);
+  disposables.push(padGeo, offsetGeo, mastGeo, bracketGeo, boomGeo, lnbHornGeo, lnbCapGeo, rayGeo, shadow);
 
   const updateVisuals = (activePartId: string, showPattern: boolean, wavePhase: number, dt: number) => {
     const damp = 1 - Math.exp(-8 * Math.min(dt, 0.1));
@@ -494,9 +488,9 @@ export function buildOffsetParabolicScene(): SpecimenSceneHandle {
 export function buildReflectarrayScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#e5ecf2', 0.034);
+  addDaylightRig(scene, 'bench', disposables);
 
-  const benchTex = createBenchGridTexture('#d8dde1', 'rgba(40, 56, 68, 0.13)');
+  const benchTex = createBenchGridTexture();
   disposables.push(benchTex);
 
   const benchMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: benchTex, roughness: 0.78, metalness: 0.06 });

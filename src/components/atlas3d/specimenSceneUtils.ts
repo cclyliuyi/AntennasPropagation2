@@ -1,3 +1,4 @@
+import { createPatternMaterial } from './atlasStudio';
 import * as THREE from 'three';
 import {
   evaluateSpecimenGain3D,
@@ -26,10 +27,9 @@ export interface PatternLayer {
   currentBloom: number;
 }
 
-export function createBenchGridTexture(
-  bg = '#d7dadf',
-  line = 'rgba(60, 74, 86, 0.14)',
-): THREE.CanvasTexture {
+export function createBenchGridTexture(): THREE.CanvasTexture {
+  const bg = '#435966';
+  const line = 'rgba(173, 209, 220, 0.10)';
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
@@ -49,7 +49,7 @@ export function createBenchGridTexture(
       ctx.lineTo(512, i);
       ctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(19, 63, 64, 0.22)';
+    ctx.strokeStyle = 'rgba(170, 217, 225, 0.18)';
     ctx.lineWidth = 1.5;
     for (let i = 0; i <= 512; i += 128) {
       ctx.beginPath();
@@ -102,31 +102,7 @@ export function createContactShadow(
   };
 }
 
-export function addDaylightRig(scene: THREE.Scene, skyHex: string, fogDensity = 0.036): void {
-  scene.background = new THREE.Color(skyHex);
-  scene.fog = new THREE.FogExp2(skyHex, fogDensity);
-
-  const hemi = new THREE.HemisphereLight('#f2f8ff', '#d8cbb8', 1.18);
-  hemi.position.set(0, 9, 0);
-  scene.add(hemi);
-
-  const key = new THREE.DirectionalLight('#fff4e2', 1.68);
-  key.position.set(4.8, 7.6, 5.2);
-  key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.camera.near = 1;
-  key.shadow.camera.far = 24;
-  key.shadow.camera.left = -5.5;
-  key.shadow.camera.right = 5.5;
-  key.shadow.camera.top = 5.5;
-  key.shadow.camera.bottom = -4.5;
-  key.shadow.bias = -0.0005;
-  scene.add(key);
-
-  const rim = new THREE.DirectionalLight('#c4e1ff', 0.72);
-  rim.position.set(-4.2, 4.5, -5.0);
-  scene.add(rim);
-}
+export { addDaylightRig } from './atlasStudio';
 
 export function buildPatternLayer(
   id: Specimen3DId,
@@ -145,8 +121,8 @@ export function buildPatternLayer(
     id === 'slotted-waveguide' ||
     id === 'helical-axial';
 
-  const latSteps = highRes ? 56 : 44;
-  const lonSteps = highRes ? 76 : 60;
+  const latSteps = highRes ? 96 : 64;
+  const lonSteps = highRes ? 144 : 96;
   const vertCount = (latSteps + 1) * (lonSteps + 1);
   const positions = new Float32Array(vertCount * 3);
   const colors = new Float32Array(vertCount * 3);
@@ -170,9 +146,9 @@ export function buildPatternLayer(
       positions[ptr * 3 + 1] = dy * r;
       positions[ptr * 3 + 2] = dz * r;
       const [cr, cg, cb] = gainToHeatmapRgb(vis);
-      colors[ptr * 3] = cr;
-      colors[ptr * 3 + 1] = cg;
-      colors[ptr * 3 + 2] = cb;
+      colors[ptr * 3] = cr ** 2.2;
+      colors[ptr * 3 + 1] = cg ** 2.2;
+      colors[ptr * 3 + 2] = cb ** 2.2;
       ptr++;
     }
   }
@@ -193,7 +169,7 @@ export function buildPatternLayer(
 
   // Iso-contour meridian & parallel wireframe ribs
   const ribCoords: number[] = [];
-  const boost = 1.012;
+  const boost = 1.002;
   const samplePt = (theta: number, phi: number): [number, number, number] => {
     const sinT = Math.sin(theta);
     const dx = sinT * Math.cos(phi);
@@ -207,7 +183,7 @@ export function buildPatternLayer(
   };
 
   const meridians = highRes ? 14 : 12;
-  const segs = 56;
+  const segs = highRes ? 144 : 96;
   for (let m = 0; m < meridians; m++) {
     const phi = (m / meridians) * Math.PI * 2;
     for (let s = 0; s < segs; s++) {
@@ -231,20 +207,10 @@ export function buildPatternLayer(
   const ribGeo = new THREE.BufferGeometry();
   ribGeo.setAttribute('position', new THREE.Float32BufferAttribute(ribCoords, 3));
 
-  const shellMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    transparent: true,
-    opacity: 0.72,
-    roughness: 0.28,
-    metalness: 0.08,
-    emissive: new THREE.Color(accentHex),
-    emissiveIntensity: 0.16,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
+  const shellMat = createPatternMaterial(accentHex);
 
   const ribMat = new THREE.LineBasicMaterial({
-    color: '#103438',
+    color: '#d5fcff',
     transparent: true,
     opacity: 0.44,
     depthWrite: false,

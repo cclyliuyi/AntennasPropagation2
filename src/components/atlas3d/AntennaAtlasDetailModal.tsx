@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Box, Image as ImageIcon, X } from 'lucide-react';
+import { ArrowRight, Box, Image as ImageIcon, PlayCircle, X } from 'lucide-react';
 import type { AntennaShowcaseEntry } from '../../data/antennaGalleryData';
 import type { ActiveChapter } from '../../data/bookCatalog';
 import { withBaseUrl } from '../../utils/assetUrl';
 import { AntennaPatternOverlay } from '../AntennaPatternOverlay';
 import { AntennaSceneSvg } from '../AntennaSceneSvg';
+import { AntennaVideoExplainer } from '../AntennaVideoExplainer';
 import { Ch01ScaleAtlas3D } from './Ch01ScaleAtlas3D';
 import {
   CH01_ANTENNA_MAP,
@@ -22,7 +23,7 @@ export interface AntennaAtlasDetailModalProps {
   onSelectChapter: (ch: ActiveChapter, sectionNum?: string) => void;
 }
 
-type ModalViewMode = '3d' | 'photo';
+type ModalViewMode = '3d' | 'photo' | 'video';
 
 export const AntennaAtlasDetailModal: React.FC<AntennaAtlasDetailModalProps> = ({
   entry,
@@ -125,6 +126,18 @@ export const AntennaAtlasDetailModal: React.FC<AntennaAtlasDetailModalProps> = (
                 <ImageIcon size={13} aria-hidden="true" />
                 <span>实物图版照片</span>
               </button>
+              {entry.videoExplainer && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'video'}
+                  className={`atlas-3d-mode-tab${mode === 'video' ? ' is-on' : ''}`}
+                  onClick={() => setMode('video')}
+                >
+                  <PlayCircle size={13} aria-hidden="true" />
+                  <span>视频讲解 ({entry.videoExplainer.durationSec}s)</span>
+                </button>
+              )}
             </div>
 
             <button
@@ -306,6 +319,35 @@ export const AntennaAtlasDetailModal: React.FC<AntennaAtlasDetailModalProps> = (
                 </button>
               </div>
             </aside>
+          </div>
+        ) : mode === 'video' && entry.videoExplainer ? (
+          <div className="atlas-3d-video-pane">
+            <AntennaVideoExplainer
+              antennaId={entry.id}
+              variant="modal-pane"
+              onJumpSection={(sec) => {
+                onClose();
+                onSelectChapter(entry.chapter as ActiveChapter, sec);
+              }}
+            />
+
+            <div className="atlas-3d-photo-footer">
+              <p className="atlas-3d-photo-sig">
+                <strong>微课精讲</strong>
+                {entry.videoExplainer.subtitle}
+              </p>
+              <button
+                type="button"
+                className="ant-atlas-featured-jump"
+                onClick={() => {
+                  onClose();
+                  onSelectChapter(entry.chapter as ActiveChapter, entry.sectionAnchor);
+                }}
+              >
+                <span>直达第 {entry.chapter} 章正文与实验台</span>
+                <ArrowRight size={14} aria-hidden="true" />
+              </button>
+            </div>
           </div>
         ) : (
           <div className="atlas-3d-photo-pane">

@@ -9,7 +9,9 @@ import {
   getAntennasByChapter,
   getAntennaById,
   getPrimaryImagePlate,
+  hasAntennaVideo,
 } from './antennaGalleryData';
+import { findActiveCue, parseVtt } from '../utils/vttParser';
 
 test('every chapter (Ch01–Ch12, 100% book coverage) has dedicated showcase entries', () => {
   const expectedChapters = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -160,4 +162,42 @@ test('all 35 photorealistic image assets exist on disk and match catalog 1:1', (
   assert.equal(ch12Entries[1]?.plates[0].figureCode, '图 12.C');
   assert.equal(ch12Entries[1]?.plates[1].figureCode, '图 12.D');
   assert.equal(getAntennaById('nonexistent'), undefined);
+});
+
+test('video explainer catalog entries reference valid public assets and sorted chapter beats', () => {
+  const rootDir = process.cwd();
+  assert.equal(hasAntennaVideo('phased-array'), true);
+
+  const entriesWithVideo = ANTENNA_GALLERY_LIST.filter((e) => Boolean(e.videoExplainer));
+  assert.ok(entriesWithVideo.length >= 1, 'Expected at least 1 antenna video explainer');
+
+  for (const entry of entriesWithVideo) {
+    const v = entry.videoExplainer!;
+    assert.ok(v.title.trim().length > 0, `${entry.id} video title required`);
+    assert.ok(v.subtitle.trim().length > 0, `${entry.id} video subtitle required`);
+    assert.ok(v.durationSec > 0, `${entry.id} video durationSec must be > 0`);
+    assert.ok(v.chapters.length >= 1, `${entry.id} video must define chapter beats`);
+
+    for (let i = 1; i < v.chapters.length; i++) {
+      assert.ok(
+        v.chapters[i].timeSec >= v.chapters[i - 1].timeSec,
+        `${entry.id} video chapters must be sorted chronologically`,
+      );
+    }
+
+    const videoAbs = path.join(rootDir, 'public', v.videoSrc);
+    const posterAbs = path.join(rootDir, 'public', v.posterSrc);
+    assert.ok(fs.existsSync(videoAbs), `Missing video asset on disk: ${videoAbs}`);
+    assert.ok(fs.existsSync(posterAbs), `Missing video poster on disk: ${posterAbs}`);
+    assert.ok(fs.statSync(videoAbs).size > 100_000, `Video asset unexpectedly small: ${videoAbs}`);
+
+    if (v.subtitlesSrc) {
+      const vttAbs = path.join(rootDir, 'public', v.subtitlesSrc);
+      assert.ok(fs.existsSync(vttAbs), `Missing VTT asset on disk: ${vttAbs}`);
+      const rawVtt = fs.readFileSync(vttAbs, 'utf8');
+      const cues = parseVtt(rawVtt);
+      assert.ok(cues.length >= 10, `Expected >=10 parsed VTT cues, got ${cues.length}`);
+      assert.ok(findActiveCue(cues, 2.0)?.text.includes('波束'), 'Expected active cue around 2.0s');
+    }
+  }
 });

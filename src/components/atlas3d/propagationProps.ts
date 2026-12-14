@@ -1,3 +1,4 @@
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as THREE from 'three';
 
 /**
@@ -10,96 +11,6 @@ import * as THREE from 'three';
  */
 
 export type Disposable = { dispose: () => void };
-
-/* ============================================================================
- * 1. PAINTERLY ATMOSPHERIC DAYLIGHT SKY DOME
- * ============================================================================ */
-export function addAtmosphericSkyDome(
-  scene: THREE.Scene,
-  disposables: Disposable[],
-  palette: { zenith: string; mid: string; horizon: string; sunGlow: string },
-): void {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    // Calibrated for isometric/diorama camera elevation (visible backdrop spans v = 0.44..0.82)
-    const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0.0, palette.zenith);
-    grad.addColorStop(0.44, palette.zenith);
-    grad.addColorStop(0.56, palette.mid);
-    grad.addColorStop(0.7, palette.horizon);
-    grad.addColorStop(0.86, '#dce4ec');
-    grad.addColorStop(1.0, '#d0dae4');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 256);
-
-    // Radiant golden-hour sun halo placed inside the upper-right visible diorama sky window
-    const sunGrad = ctx.createRadialGradient(352, 138, 8, 352, 138, 126);
-    sunGrad.addColorStop(0, palette.sunGlow);
-    sunGrad.addColorStop(0.42, 'rgba(255, 244, 218, 0.34)');
-    sunGrad.addColorStop(1, 'rgba(255, 244, 218, 0)');
-    ctx.fillStyle = sunGrad;
-    ctx.fillRect(0, 0, 512, 256);
-
-    // Painterly sunlit cirrus cloud streaks across the visible horizon band
-    ctx.fillStyle = 'rgba(255, 253, 248, 0.34)';
-    for (let i = 0; i < 12; i++) {
-      const cx = (i * 59 + 28) % 512;
-      const cy = 114 + (i % 4) * 14;
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, 42 + (i % 3) * 24, 3.5 + (i % 2) * 2.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const geo = new THREE.SphereGeometry(36, 32, 20);
-  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false });
-  const dome = new THREE.Mesh(geo, mat);
-  dome.renderOrder = -10;
-  scene.add(dome);
-  disposables.push(tex, geo, mat);
-}
-
-export function addStylizedClouds(
-  scene: THREE.Scene,
-  clusters: Array<{ x: number; y: number; z: number; scale: number }>,
-  disposables: Disposable[],
-): void {
-  const cloudGeo = new THREE.IcosahedronGeometry(0.28, 1);
-  const cloudMat = new THREE.MeshStandardMaterial({
-    color: '#fdfbf7',
-    emissive: '#f5ead6',
-    emissiveIntensity: 0.22,
-    roughness: 0.92,
-    metalness: 0.0,
-    transparent: true,
-    opacity: 0.88,
-  });
-  disposables.push(cloudGeo, cloudMat);
-
-  for (const cl of clusters) {
-    const g = new THREE.Group();
-    const puffs: Array<[number, number, number, number]> = [
-      [0, 0, 0, 1.0],
-      [-0.28, -0.05, 0.04, 0.72],
-      [0.3, -0.04, -0.03, 0.78],
-      [0.1, 0.12, 0.05, 0.62],
-    ];
-    for (const [px, py, pz, s] of puffs) {
-      const m = new THREE.Mesh(cloudGeo, cloudMat);
-      m.position.set(px, py, pz);
-      m.scale.set(s * 1.25, s * 0.72, s * 0.88);
-      g.add(m);
-    }
-    g.position.set(cl.x, cl.y, cl.z);
-    g.scale.setScalar(cl.scale);
-    scene.add(g);
-  }
-}
 
 export function createSkipZoneTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -157,6 +68,7 @@ export function buildSculptedTerrain(
     baseY: number;
     heightAt: (x: number, z: number) => number;
     colorAt: (x: number, y: number, z: number) => THREE.Color;
+    shade?: (x: number, z: number) => number;
     skirtColor?: string;
     plinthTrimColor?: string;
     flatShading?: boolean;
@@ -173,7 +85,9 @@ export function buildSculptedTerrain(
     const z = posAttr.getZ(i);
     const y = heightAt(x, z);
     posAttr.setY(i, y);
-    const c = colorAt(x, y, z);
+    const grain = Math.sin(x * 39 + z * 17) * Math.sin(z * 25 - x * 19);
+    const c = colorAt(x, y, z).multiplyScalar(0.93 + grain * 0.13 + Math.sin(x * 8 + z * 5) * 0.045);
+    if (opts.shade) c.multiplyScalar(opts.shade(x, z));
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
@@ -258,6 +172,17 @@ export function buildSculptedTerrain(
 /* ============================================================================
  * 3. PROCEDURAL TEXTURES (OCEAN, ROAD, GLASS CURTAIN WALL, CONCRETE FACADE)
  * ============================================================================ */
+// Project from above instead of pinching every texture column at the pole.
+export function oceanCap(radius: number, angle: number) {
+  const geo = new THREE.SphereGeometry(radius, 96, 40, 0, Math.PI * 2, 0, angle);
+  const { position, uv } = geo.attributes;
+  const span = 2 * radius * Math.sin(angle);
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, 0.5 + position.getX(i) / span, 0.5 - position.getZ(i) / span);
+  }
+  return geo;
+}
+
 export function createOceanSurfaceTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -266,22 +191,22 @@ export function createOceanSurfaceTexture(): THREE.CanvasTexture {
   if (ctx) {
     // Rich maritime gradient from sunlit coastal teal to deep cobalt
     const grad = ctx.createRadialGradient(130, 256, 20, 256, 256, 310);
-    grad.addColorStop(0, '#2f8ea3');
-    grad.addColorStop(0.45, '#256c8f');
-    grad.addColorStop(1, '#1a4c6e');
+    grad.addColorStop(0, '#36a6ae');
+    grad.addColorStop(0.45, '#116886');
+    grad.addColorStop(1, '#0b3c5b');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 512);
 
     // Subtle sunlit ocean swell crests
-    for (let i = 0; i < 240; i++) {
+    for (let i = 0; i < 1900; i++) {
       const x = (i * 97 + (i % 7) * 31) % 512;
       const y = (i * 53 + (i % 5) * 23) % 512;
-      const w = 16 + (i % 5) * 9;
+      const w = 4 + (i % 7) * 2;
       ctx.strokeStyle = i % 3 === 0 ? 'rgba(186, 234, 245, 0.22)' : 'rgba(16, 48, 72, 0.18)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.quadraticCurveTo(x + w * 0.5, y - 3, x + w, y);
+      ctx.quadraticCurveTo(x + w * 0.5, y - 1.5, x + w, y);
       ctx.stroke();
     }
 
@@ -389,7 +314,7 @@ export function createConcreteFacadeTexture(baseHex = '#e6dfd3', accentHex = '#c
   return tex;
 }
 
-export function createRoadTexture(): THREE.CanvasTexture {
+export function createRoadTexture(crosswalks = true): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 128;
@@ -413,9 +338,9 @@ export function createRoadTexture(): THREE.CanvasTexture {
     }
     // Crosswalk zebra stripes near left-center
     ctx.fillStyle = 'rgba(244, 242, 236, 0.85)';
-    for (let y = 18; y < 110; y += 14) {
-      ctx.fillRect(110, y, 28, 8);
-      ctx.fillRect(390, y, 28, 8);
+    for (let y = 18; crosswalks && y < 110; y += 14) {
+      ctx.fillRect(56, y, 21, 8);
+      ctx.fillRect(438, y, 21, 8);
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -560,6 +485,7 @@ export function buildLatticeTower(
     m.position.addVectors(p0, p1).multiplyScalar(0.5);
     m.scale.set(radiusScale, d.length(), radiusScale);
     m.quaternion.setFromUnitVectors(up, d.normalize());
+    m.castShadow = true;
     g.add(m);
   };
 
@@ -636,12 +562,16 @@ export function buildBulletTrain(disposables: Disposable[]): THREE.Group {
   const bogieMat = new THREE.MeshStandardMaterial({ color: '#2b343d', roughness: 0.68, metalness: 0.45 });
   const roofMat = new THREE.MeshStandardMaterial({ color: '#cfd6dc', roughness: 0.38, metalness: 0.52 });
 
-  const carGeo = new THREE.BoxGeometry(0.68, 0.16, 0.22);
-  const winGeo = new THREE.BoxGeometry(0.62, 0.048, 0.226);
-  const stripeGeo = new THREE.BoxGeometry(0.69, 0.024, 0.228);
+  const carGeo = new RoundedBoxGeometry(0.68, 0.16, 0.22, 3, 0.042);
+  const winGeo = new RoundedBoxGeometry(0.066, 0.044, 0.223, 2, 0.01);
+  const stripeGeo = new THREE.BoxGeometry(0.68, 0.014, 0.223);
   const bogieGeo = new THREE.BoxGeometry(0.16, 0.045, 0.18);
   const couplerGeo = new THREE.BoxGeometry(0.06, 0.13, 0.19);
-  const noseGeo = new THREE.ConeGeometry(0.115, 0.34, 16);
+  const noseGeo = new THREE.LatheGeometry([
+    new THREE.Vector2(0.113, -0.17), new THREE.Vector2(0.108, -0.11),
+    new THREE.Vector2(0.081, 0.025), new THREE.Vector2(0.052, 0.14),
+    new THREE.Vector2(0.034, 0.164), new THREE.Vector2(0, 0.17),
+  ], 32);
   const shroudGeo = new THREE.BoxGeometry(0.24, 0.032, 0.14);
 
   const carXs = [-0.74, 0, 0.74];
@@ -651,9 +581,11 @@ export function buildBulletTrain(disposables: Disposable[]): THREE.Group {
     car.castShadow = true;
     train.add(car);
 
-    const win = new THREE.Mesh(winGeo, windowMat);
-    win.position.set(cx, 0.125, 0);
-    train.add(win);
+    for (let j = -3; j <= 3; j++) {
+      const win = new THREE.Mesh(winGeo, windowMat);
+      win.position.set(cx + j * 0.085, 0.116, 0);
+      train.add(win);
+    }
 
     const st = new THREE.Mesh(stripeGeo, stripeMat);
     st.position.set(cx, 0.072, 0);
@@ -686,7 +618,8 @@ export function buildBulletTrain(disposables: Disposable[]): THREE.Group {
 
     const visorGeo = new THREE.SphereGeometry(0.078, 12, 10);
     const visor = new THREE.Mesh(visorGeo, windowMat);
-    visor.scale.set(1.5, 0.65, 1.12);
+    visor.scale.set(1.72, 0.47, 1.13);
+    visor.rotation.z = -dir * 0.25;
     visor.position.set(dir * 1.12, 0.132, 0);
     train.add(visor);
     disposables.push(visorGeo);
@@ -907,13 +840,13 @@ export function buildDetailedSedan(disposables: Disposable[]): THREE.Group {
   const tailMat = new THREE.MeshBasicMaterial({ color: '#e63946' });
 
   // Sculpted lower chassis + slight upper hood taper
-  const lowerGeo = new THREE.BoxGeometry(0.66, 0.115, 0.3);
+  const lowerGeo = new RoundedBoxGeometry(0.66, 0.115, 0.3, 2, 0.04);
   const lower = new THREE.Mesh(lowerGeo, bodyMat);
   lower.position.set(0, 0.095, 0);
   lower.castShadow = true;
   car.add(lower);
 
-  const cabinGeo = new THREE.BoxGeometry(0.34, 0.095, 0.245);
+  const cabinGeo = new RoundedBoxGeometry(0.36, 0.1, 0.245, 2, 0.04);
   const cabin = new THREE.Mesh(cabinGeo, glassMat);
   cabin.position.set(-0.03, 0.185, 0);
   car.add(cabin);
@@ -973,20 +906,25 @@ export function addInstancedPineForest(
 ): void {
   if (placements.length === 0) return;
   const trunkGeo = new THREE.CylinderGeometry(0.016, 0.024, 0.12, 6);
-  const lowerGeo = new THREE.ConeGeometry(0.11, 0.2, 7);
-  const upperGeo = new THREE.ConeGeometry(0.078, 0.17, 7);
+  const lowerGeo = new THREE.LatheGeometry([
+    new THREE.Vector2(0, -0.108), new THREE.Vector2(0.11, -0.122),
+    new THREE.Vector2(0.052, -0.029), new THREE.Vector2(0.092, -0.048),
+    new THREE.Vector2(0.036, 0.048), new THREE.Vector2(0.068, 0.033),
+    new THREE.Vector2(0, 0.134),
+  ], 8);
+  const upperGeo = new THREE.ConeGeometry(0.057, 0.165, 8);
 
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#6b4f3a', roughness: 0.92 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.86 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.86, flatShading: true });
 
   const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, placements.length);
   const lowerInst = new THREE.InstancedMesh(lowerGeo, leafMat, placements.length);
   const upperInst = new THREE.InstancedMesh(upperGeo, leafMat, placements.length);
 
   const dummy = new THREE.Object3D();
-  const baseGreen = new THREE.Color('#4a7c59');
-  const warmSage = new THREE.Color('#669468');
-  const deepPine = new THREE.Color('#35634a');
+  const baseGreen = new THREE.Color('#275343');
+  const warmSage = new THREE.Color('#839e57');
+  const deepPine = new THREE.Color('#183f38');
   const col = new THREE.Color();
 
   placements.forEach((p, i) => {
@@ -1020,7 +958,9 @@ export function addInstancedPineForest(
   lowerInst.computeBoundingSphere();
   upperInst.computeBoundingSphere();
 
+  lowerInst.castShadow = upperInst.castShadow = true;
   parent.add(trunkInst, lowerInst, upperInst);
+  disposables.push(trunkInst, lowerInst, upperInst);
   disposables.push(trunkGeo, lowerGeo, upperGeo, trunkMat, leafMat);
 }
 
@@ -1037,11 +977,11 @@ export function addLuminousRayBundle(
   disposables: Disposable[],
 ): {
   pulses: THREE.Mesh[];
-  update: (phase: number, speedMult?: number) => void;
+  update: (phase: number, speedMult?: number, weight?: number) => void;
 } {
-  const coreGeo = new THREE.TubeGeometry(curve, 52, coreRadius, 8, false);
+  const coreGeo = new THREE.TubeGeometry(curve, 52, coreRadius * 0.78, 8, false);
   const haloGeo = new THREE.TubeGeometry(curve, 44, coreRadius * 2.45, 8, false);
-  const coreMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.94 });
+  const coreMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.98, toneMapped: false, depthWrite: false });
   const haloMat = new THREE.MeshBasicMaterial({
     color: colorHex,
     transparent: true,
@@ -1055,9 +995,9 @@ export function addLuminousRayBundle(
   haloMesh.renderOrder = 5;
   parent.add(haloMesh, coreMesh);
 
-  const pulseGeo = new THREE.SphereGeometry(coreRadius * 2.9, 12, 12);
-  const pulseMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-  const pulseHaloGeo = new THREE.SphereGeometry(coreRadius * 4.8, 12, 12);
+  const pulseGeo = new THREE.SphereGeometry(coreRadius * 1.7, 12, 12);
+  const pulseMat = new THREE.MeshBasicMaterial({ color: '#fffde7', transparent: true, depthWrite: false });
+  const pulseHaloGeo = new THREE.SphereGeometry(coreRadius * 3.6, 12, 12);
   const pulseHaloMat = new THREE.MeshBasicMaterial({
     color: colorHex,
     transparent: true,
@@ -1079,8 +1019,14 @@ export function addLuminousRayBundle(
 
   return {
     pulses,
-    update: (phase: number, speedMult = 1) => {
+    update: (phase: number, speedMult = 1, weight = 1) => {
+      coreMat.opacity = weight;
+      haloMat.opacity = weight * 0.24;
+      pulseMat.opacity = weight;
+      pulseHaloMat.opacity = weight * 0.5;
+      coreMesh.visible = haloMesh.visible = weight > 0.01;
       pulses.forEach((p, i) => {
+        p.visible = weight > 0.01;
         const u = (phase * speedMult + i / pulseCount) % 1;
         p.position.copy(curve.getPoint(u));
       });

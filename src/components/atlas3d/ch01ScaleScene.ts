@@ -1,3 +1,4 @@
+import { addDaylightRig, createPatternMaterial } from './atlasStudio';
 import * as THREE from 'three';
 import {
   CH01_ANTENNA_SPECS,
@@ -226,9 +227,9 @@ function buildVolumetricPatternGeometries(spec: Ch01AntennaSpec): {
       positions[ptr * 3 + 2] = dz * r;
 
       const [cr, cg, cb] = gainToHeatmapRgb(visGain);
-      colors[ptr * 3] = cr;
-      colors[ptr * 3 + 1] = cg;
-      colors[ptr * 3 + 2] = cb;
+      colors[ptr * 3] = cr ** 2.2;
+      colors[ptr * 3 + 1] = cg ** 2.2;
+      colors[ptr * 3 + 2] = cb ** 2.2;
       ptr++;
     }
   }
@@ -852,34 +853,10 @@ function buildMmwaveCaliperAssembly(disposables: Array<{ dispose: () => void }>)
  */
 export function buildCh01ScaleScene(): Ch01ScaleSceneHandle {
   const scene = new THREE.Scene();
-  // Crisp sunlit cerulean-ivory daylight sky giving strong contrast for both red & silver-white AM tower bays
-  scene.background = new THREE.Color('#cce0f2');
-  scene.fog = new THREE.FogExp2('#cce0f2', 0.042);
-
   const disposables: Array<{ dispose: () => void }> = [];
   const interactables: THREE.Object3D[] = [];
 
-  // --- 1. Sunlit Daylight Lighting Setup (warm sun key + cool sky hemisphere + gentle rim) ---
-  const hemiLight = new THREE.HemisphereLight('#f0f7ff', '#d6c8b4', 1.15);
-  hemiLight.position.set(0, 8, 0);
-  scene.add(hemiLight);
-
-  const sunKey = new THREE.DirectionalLight('#fff5e4', 1.65);
-  sunKey.position.set(4.5, 7.2, 4.8);
-  sunKey.castShadow = true;
-  sunKey.shadow.mapSize.set(1024, 1024);
-  sunKey.shadow.camera.near = 1;
-  sunKey.shadow.camera.far = 22;
-  sunKey.shadow.camera.left = -5.5;
-  sunKey.shadow.camera.right = 5.5;
-  sunKey.shadow.camera.top = 5.5;
-  sunKey.shadow.camera.bottom = -4.5;
-  sunKey.shadow.bias = -0.0005;
-  scene.add(sunKey);
-
-  const windowRim = new THREE.DirectionalLight('#c9e4ff', 0.72);
-  windowRim.position.set(-2.5, 4.2, -5.5);
-  scene.add(windowRim);
+  addDaylightRig(scene, 'range', disposables);
 
   // --- 2. RF Lab Workbench, ESD Mat & Cobalt-Blue Silicone Repair Mat ---
   const deskTex = createLabDeskTexture();
@@ -1041,23 +1018,13 @@ export function buildCh01ScaleScene(): Ch01ScaleSceneHandle {
     root.position.set(spec.phaseCenter.x, spec.phaseCenter.y, spec.phaseCenter.z);
     scene.add(root);
 
-    const shellMat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.74,
-      roughness: 0.28,
-      metalness: 0.1,
-      emissive: new THREE.Color(spec.accentHex),
-      emissiveIntensity: 0.18,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    });
+    const shellMat = createPatternMaterial(spec.accentHex);
     const shellMesh = new THREE.Mesh(shellGeo, shellMat);
     shellMesh.renderOrder = 4;
     root.add(shellMesh);
 
     const ribMat = new THREE.LineBasicMaterial({
-      color: '#103438',
+      color: '#d5fcff',
       transparent: true,
       opacity: 0.48,
       depthWrite: false,

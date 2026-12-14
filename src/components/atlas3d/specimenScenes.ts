@@ -1,3 +1,4 @@
+import { rangeDeck } from './atlasStudio';
 import * as THREE from 'three';
 import type { Specimen3DId } from './specimenPhysics';
 import {
@@ -44,9 +45,9 @@ export type { SpecimenSceneHandle };
 function buildDipoleLoopScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#e6edf2', 0.038);
+  addDaylightRig(scene, 'bench', disposables);
 
-  const benchTex = createBenchGridTexture('#d8dde1', 'rgba(40, 56, 68, 0.14)');
+  const benchTex = createBenchGridTexture();
   disposables.push(benchTex);
 
   const benchMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: benchTex, roughness: 0.78, metalness: 0.06 });
@@ -252,17 +253,16 @@ function buildDipoleLoopScene(): SpecimenSceneHandle {
 function buildYagiDipoleScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#cfe1f2', 0.032);
+  addDaylightRig(scene, 'range', disposables);
 
-  const terraceMat = new THREE.MeshStandardMaterial({ color: '#d7d5ce', roughness: 0.88, metalness: 0.02 });
-  const meadowMat = new THREE.MeshStandardMaterial({ color: '#c4d2bf', roughness: 0.94, metalness: 0.0 });
+  const terraceMat = rangeDeck(disposables);
   const mastMat = new THREE.MeshStandardMaterial({ color: '#8f9aa3', roughness: 0.42, metalness: 0.72 });
   const boomMat = new THREE.MeshStandardMaterial({ color: '#cfd6dc', roughness: 0.28, metalness: 0.86 });
   const elementMat = new THREE.MeshStandardMaterial({ color: '#dde3e8', roughness: 0.22, metalness: 0.9 });
   const clampMat = new THREE.MeshStandardMaterial({ color: '#272e35', roughness: 0.72, metalness: 0.14 });
   const capMat = new THREE.MeshStandardMaterial({ color: '#c84b28', roughness: 0.48, metalness: 0.1 });
   const coaxMat = new THREE.MeshStandardMaterial({ color: '#20252b', roughness: 0.78, metalness: 0.08 });
-  disposables.push(terraceMat, meadowMat, mastMat, boomMat, elementMat, clampMat, capMat, coaxMat);
+  disposables.push(terraceMat, mastMat, boomMat, elementMat, clampMat, capMat, coaxMat);
 
   // Outdoor test-range platform & horizon
   const deckGeo = new THREE.CylinderGeometry(3.2, 3.4, 0.14, 48);
@@ -270,12 +270,6 @@ function buildYagiDipoleScene(): SpecimenSceneHandle {
   deck.position.y = -0.07;
   deck.receiveShadow = true;
   scene.add(deck);
-
-  const groundGeo = new THREE.PlaneGeometry(60, 60);
-  groundGeo.rotateX(-Math.PI / 2);
-  const ground = new THREE.Mesh(groundGeo, meadowMat);
-  ground.position.y = -0.15;
-  scene.add(ground);
 
   // Galvanized vertical mast & base flange
   const flangeGeo = new THREE.CylinderGeometry(0.32, 0.36, 0.06, 20);
@@ -374,7 +368,7 @@ function buildYagiDipoleScene(): SpecimenSceneHandle {
   shadow.mesh.position.set(0, 0.005, 0.15);
   scene.add(shadow.mesh);
 
-  disposables.push(deckGeo, groundGeo, flangeGeo, mastGeo, boomGeo, mastClampGeo, clampGeo, endCapGeo, fdGeo, balunGeo, coaxGeo, shadow);
+  disposables.push(deckGeo, flangeGeo, mastGeo, boomGeo, mastClampGeo, clampGeo, endCapGeo, fdGeo, balunGeo, coaxGeo, shadow);
 
   // Volumetric 3D Yagi-Uda End-Fire Radiation Lobe
   const pattern = buildPatternLayer('yagi-dipole', 2.25, '#c85a24', disposables);
@@ -409,9 +403,9 @@ function buildYagiDipoleScene(): SpecimenSceneHandle {
 function buildHelicalAxialScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#e5ecf2', 0.036);
+  addDaylightRig(scene, 'bench', disposables);
 
-  const benchTex = createBenchGridTexture('#d8dde1', 'rgba(40, 56, 68, 0.13)');
+  const benchTex = createBenchGridTexture();
   disposables.push(benchTex);
 
   const benchMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: benchTex, roughness: 0.78, metalness: 0.06 });
@@ -592,10 +586,9 @@ function buildHelicalAxialScene(): SpecimenSceneHandle {
 function buildParabolicDishScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#c9ddf0', 0.028);
+  addDaylightRig(scene, 'range', disposables);
 
-  const concreteMat = new THREE.MeshStandardMaterial({ color: '#d8d4ca', roughness: 0.88, metalness: 0.02 });
-  const ridgeMat = new THREE.MeshStandardMaterial({ color: '#a8bac8', roughness: 0.94, metalness: 0.0 });
+  const concreteMat = rangeDeck(disposables);
   const steelPaintMat = new THREE.MeshStandardMaterial({ color: '#e6e4de', roughness: 0.46, metalness: 0.25 });
   const darkSteelMat = new THREE.MeshStandardMaterial({ color: '#45515c', roughness: 0.48, metalness: 0.55 });
   const dishAlumMat = new THREE.MeshStandardMaterial({
@@ -611,7 +604,7 @@ function buildParabolicDishScene(): SpecimenSceneHandle {
     opacity: 0.78,
     depthWrite: false,
   });
-  disposables.push(concreteMat, ridgeMat, steelPaintMat, darkSteelMat, dishAlumMat, brassHornMat, rayLineMat);
+  disposables.push(concreteMat, steelPaintMat, darkSteelMat, dishAlumMat, brassHornMat, rayLineMat);
 
   // Sunlit observatory platform + distant alpine horizon ridges
   const padGeo = new THREE.CylinderGeometry(3.4, 3.6, 0.16, 48);
@@ -619,12 +612,6 @@ function buildParabolicDishScene(): SpecimenSceneHandle {
   pad.position.y = -0.08;
   pad.receiveShadow = true;
   scene.add(pad);
-
-  const terrainGeo = new THREE.PlaneGeometry(70, 70);
-  terrainGeo.rotateX(-Math.PI / 2);
-  const terrain = new THREE.Mesh(terrainGeo, ridgeMat);
-  terrain.position.y = -0.22;
-  scene.add(terrain);
 
   // Azimuth-Elevation Observatory Pedestal
   const dishCenterY = 1.44;
@@ -749,7 +736,6 @@ function buildParabolicDishScene(): SpecimenSceneHandle {
 
   disposables.push(
     padGeo,
-    terrainGeo,
     pedBaseGeo,
     pedColGeo,
     yokeGeo,

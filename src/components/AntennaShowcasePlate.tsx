@@ -9,6 +9,7 @@ import {
 import { AntennaSceneSvg } from './AntennaSceneSvg';
 import { AntennaPatternOverlay } from './AntennaPatternOverlay';
 import { Atlas3DPlateViewer, hasAtlas3D } from './atlas3d/atlas3dRegistry';
+import { AntennaVideoExplainer, ensureAntennaVideoStyles } from './AntennaVideoExplainer';
 import { withBaseUrl } from '../utils/assetUrl.ts';
 
 export interface AntennaShowcasePlateProps {
@@ -662,6 +663,7 @@ export const AntennaShowcasePlate: React.FC<AntennaShowcasePlateProps> = React.m
   useEffect(() => {
     if (portalDocument) {
       ensureAntennaPlateStyles(portalDocument);
+      ensureAntennaVideoStyles(portalDocument);
     }
   }, [portalDocument]);
 
@@ -842,6 +844,14 @@ export const AntennaShowcasePlate: React.FC<AntennaShowcasePlateProps> = React.m
           <span className="ant-plate-spec-val">{entry.distinctive.polarization}</span>
         </div>
       </div>
+
+      {entry.videoExplainer && (
+        <AntennaVideoExplainer
+          antennaId={entry.id}
+          variant="inline"
+          portalDocument={portalDocument}
+        />
+      )}
 
       {/* Band 2: Side-by-Side Dual Visual Plates (Hardware Render + Application Scene) */}
       <div className="ant-plate-grid">

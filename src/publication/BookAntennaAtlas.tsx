@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Box } from 'lucide-react';
+import { ArrowRight, Box, PlayCircle } from 'lucide-react';
 import type { ActiveChapter } from '../data/bookCatalog.ts';
 import {
   ANTENNA_FAMILIES,
@@ -136,6 +136,15 @@ export function BookAntennaAtlas({ onSelectChapter }: BookAntennaAtlasProps) {
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="ant-atlas-3d-meta">含 3D 动态</span>
+                      </>
+                    )}
+                    {entry.videoExplainer && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="ant-atlas-video-meta">
+                          <PlayCircle size={11} aria-hidden="true" />
+                          <span>含 {entry.videoExplainer.durationSec}s 视频讲解</span>
+                        </span>
                       </>
                     )}
                   </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { configureAtlasRenderer, lightAtlas, observeAtlasFrame } from './atlasStudio';
 import { Eye, Pause, Play, Radio, RotateCcw } from 'lucide-react';
 import {
   SPECIMEN_3D_CONFIGS,
@@ -115,17 +115,12 @@ export const SpecimenAtlas3D: React.FC<SpecimenAtlas3DProps> = ({
     const isSoftwareGl = isSoftwareWebGL();
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
+      antialias: true,
       alpha: false,
       preserveDrawingBuffer: isSoftwareGl,
       powerPreference: 'high-performance',
     });
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    configureAtlasRenderer(renderer, isSoftwareGl);
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -139,9 +134,7 @@ export const SpecimenAtlas3D: React.FC<SpecimenAtlas3DProps> = ({
     const sceneHandle = buildSpecimenScene(specimenId);
     const { scene, updateVisuals } = sceneHandle;
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
+    const disposeLighting = lightAtlas(scene, renderer);
 
     const camera = new THREE.PerspectiveCamera(40, initW / initH, 0.1, 90);
     const initBeat = evaluateSpecimenCinema(specimenId, 0);
@@ -184,19 +177,9 @@ export const SpecimenAtlas3D: React.FC<SpecimenAtlas3DProps> = ({
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
-    const resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const w = Math.max(Math.floor(entry.contentRect.width), 280);
-        const h = Math.max(Math.floor(entry.contentRect.height), 200);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setSize(w, h, false);
-        if (!contextLost) {
-          renderer.render(scene, camera);
-        }
-      }
+    const resizeObserver = observeAtlasFrame(container, camera, (w, h) => {
+      renderer.setSize(w, h, false);
     });
-    resizeObserver.observe(container);
 
     let disposed = false;
     let rafId = 0;
@@ -275,7 +258,7 @@ export const SpecimenAtlas3D: React.FC<SpecimenAtlas3DProps> = ({
             desiredPose = { ...base, azimuthDeg: base.azimuthDeg + drift };
           } else if (focusedPartId !== null) {
             const part = specCfg.parts.find((p) => p.id === focusedPartId) ?? specCfg.parts[0];
-            const gentleOrbit = Math.sin(st.focusTimeSec * 0.8) * 12;
+            const gentleOrbit = Math.sin(st.focusTimeSec * 0.46) * (specCfg.isPropagationScene ? 5 : 9);
             const gentleEl = Math.cos(st.focusTimeSec * 0.6) * 2.5;
             desiredPose = {
               azimuthDeg: part.camera.azimuthDeg + gentleOrbit,
@@ -318,8 +301,7 @@ export const SpecimenAtlas3D: React.FC<SpecimenAtlas3DProps> = ({
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       controls.dispose();
-      pmrem.dispose();
-      envTex.dispose();
+      disposeLighting();
       sceneHandle.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
@@ -371,6 +353,9 @@ export const SpecimenAtlas3D: React.FC<SpecimenAtlas3DProps> = ({
           />
           <span className="ch01-3d-readout-name">{activePart.title}</span>
         </div>
+        {!compact && cfg.isPropagationScene && (
+          <span className="ch01-3d-angle-note">传播示意 · 非等比例</span>
+        )}
         {!compact && cfg.facesFrontNormal && (
           <span className="ch01-3d-angle-note">
             视角已自动侧转 · 呈现三维主瓣与旁瓣纵深

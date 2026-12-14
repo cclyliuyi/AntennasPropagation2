@@ -91,8 +91,8 @@ export const CH01_ANTENNA_SPECS: readonly Ch01AntennaSpec[] = [
     focusCamera: {
       azimuthDeg: 24,
       elevationDeg: 15,
-      distance: 7.6,
-      target: { x: -0.25, y: 0.85, z: -1.55 },
+      distance: 8.2,
+      target: { x: -0.25, y: 1.77, z: -2.18 },
     },
     sweepDeltaAzimuthDeg: -22,
     accentHex: '#c84b28',

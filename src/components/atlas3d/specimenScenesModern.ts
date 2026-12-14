@@ -1,3 +1,4 @@
+import { rangeDeck } from './atlasStudio';
 import * as THREE from 'three';
 import {
   addDaylightRig,
@@ -15,9 +16,9 @@ import {
 export function buildSlottedWaveguideScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#e6edf2', 0.036);
+  addDaylightRig(scene, 'bench', disposables);
 
-  const benchTex = createBenchGridTexture('#d8dde1', 'rgba(40, 56, 68, 0.13)');
+  const benchTex = createBenchGridTexture();
   disposables.push(benchTex);
 
   const benchMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: benchTex, roughness: 0.78, metalness: 0.05 });
@@ -157,9 +158,9 @@ export function buildSlottedWaveguideScene(): SpecimenSceneHandle {
 export function buildMicrostripPatchScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#e6edf2', 0.036);
+  addDaylightRig(scene, 'bench', disposables);
 
-  const benchTex = createBenchGridTexture('#d8dde1', 'rgba(40, 56, 68, 0.13)');
+  const benchTex = createBenchGridTexture();
   disposables.push(benchTex);
 
   const benchMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: benchTex, roughness: 0.78, metalness: 0.05 });
@@ -308,10 +309,10 @@ export function buildMicrostripPatchScene(): SpecimenSceneHandle {
 export function buildPifaTerminalScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#e9e4da', 0.024);
+  addDaylightRig(scene, 'bench', disposables);
 
   // Warm architectural ivory drafting surface matching the cover photography plate
-  const benchTex = createBenchGridTexture('#ece6dc', 'rgba(134, 120, 98, 0.14)');
+  const benchTex = createBenchGridTexture();
   disposables.push(benchTex);
 
   // Procedural radial brushed-titanium texture for the iconic Star-Ring camera island
@@ -815,27 +816,20 @@ export function buildPifaTerminalScene(): SpecimenSceneHandle {
 export function buildMassiveMimoScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#d3e2f0', 0.03);
+  addDaylightRig(scene, 'range', disposables);
 
-  const deckMat = new THREE.MeshStandardMaterial({ color: '#d8d5ce', roughness: 0.88 });
-  const fieldMat = new THREE.MeshStandardMaterial({ color: '#b7c7d2', roughness: 0.94 });
+  const deckMat = rangeDeck(disposables);
   const alumMat = new THREE.MeshStandardMaterial({ color: '#d5dde4', roughness: 0.28, metalness: 0.86 });
   const finMat = new THREE.MeshStandardMaterial({ color: '#394550', roughness: 0.48, metalness: 0.65 });
   const goldMat = new THREE.MeshStandardMaterial({ color: '#e2b33d', roughness: 0.22, metalness: 0.92 });
   const capMat = new THREE.MeshStandardMaterial({ color: '#eef2f5', roughness: 0.35, metalness: 0.6 });
-  disposables.push(deckMat, fieldMat, alumMat, finMat, goldMat, capMat);
+  disposables.push(deckMat, alumMat, finMat, goldMat, capMat);
 
   const deckGeo = new THREE.CylinderGeometry(3.2, 3.4, 0.14, 48);
   const deck = new THREE.Mesh(deckGeo, deckMat);
   deck.position.y = -0.07;
   deck.receiveShadow = true;
   scene.add(deck);
-
-  const groundGeo = new THREE.PlaneGeometry(60, 60);
-  groundGeo.rotateX(-Math.PI / 2);
-  const ground = new THREE.Mesh(groundGeo, fieldMat);
-  ground.position.y = -0.15;
-  scene.add(ground);
 
   const centerY = 1.18;
   const panelZ = -0.35;
@@ -932,7 +926,7 @@ export function buildMassiveMimoScene(): SpecimenSceneHandle {
     beams.push({ pivot, layer, baseAz: cfg.az, baseEl: cfg.el });
   }
 
-  disposables.push(deckGeo, groundGeo, poleGeo, backPlateGeo, finGeo, wallGeo, armGeo, dirCapGeo, shadow);
+  disposables.push(deckGeo, poleGeo, backPlateGeo, finGeo, wallGeo, armGeo, dirCapGeo, shadow);
 
   const updateVisuals = (activePartId: string, showPattern: boolean, wavePhase: number, dt: number) => {
     const damp = 1 - Math.exp(-8 * Math.min(dt, 0.1));
@@ -969,11 +963,11 @@ export function buildMassiveMimoScene(): SpecimenSceneHandle {
 export function buildAnechoicChamberScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#e4ecf2', 0.032);
+  addDaylightRig(scene, 'bench', disposables);
 
-  const shellMat = new THREE.MeshStandardMaterial({ color: '#e6e3db', roughness: 0.75, metalness: 0.05 });
-  const floorMat = new THREE.MeshStandardMaterial({ color: '#d7dce0', roughness: 0.82 });
-  const absorberMat = new THREE.MeshStandardMaterial({ color: '#274469', roughness: 0.9, metalness: 0.04 });
+  const shellMat = new THREE.MeshStandardMaterial({ color: '#22354a', roughness: 0.75, metalness: 0.05 });
+  const floorMat = new THREE.MeshStandardMaterial({ color: '#304658', roughness: 0.82 });
+  const absorberMat = new THREE.MeshStandardMaterial({ color: '#345983', flatShading: true, roughness: 0.9, metalness: 0.04 });
   const turntableMat = new THREE.MeshStandardMaterial({ color: '#cfd6dc', roughness: 0.38, metalness: 0.55 });
   const foamColMat = new THREE.MeshStandardMaterial({ color: '#f2f0ea', roughness: 0.75, metalness: 0.02 });
   const brassMat = new THREE.MeshStandardMaterial({
@@ -1004,7 +998,7 @@ export function buildAnechoicChamberScene(): SpecimenSceneHandle {
   scene.add(leftWall);
 
   // Instanced Carbon-Loaded Blue Pyramidal Absorber Cones on back wall, left wall, and quiet-zone floor margins
-  const coneGeo = new THREE.ConeGeometry(0.145, 0.34, 4);
+  const coneGeo = new THREE.ConeGeometry(0.185, 0.34, 4);
   coneGeo.rotateY(Math.PI / 4);
   const conePositions: Array<{ pos: [number, number, number]; rot: [number, number, number] }> = [];
 
@@ -1172,9 +1166,9 @@ export function buildAnechoicChamberScene(): SpecimenSceneHandle {
 export function buildRisMetasurfaceScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#e6edf2', 0.036);
+  addDaylightRig(scene, 'bench', disposables);
 
-  const benchTex = createBenchGridTexture('#d8dde1', 'rgba(40, 56, 68, 0.13)');
+  const benchTex = createBenchGridTexture();
   disposables.push(benchTex);
 
   const benchMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: benchTex, roughness: 0.78, metalness: 0.05 });

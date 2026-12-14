@@ -1,3 +1,4 @@
+import { rangeDeck } from './atlasStudio';
 import * as THREE from 'three';
 import {
   addDaylightRig,
@@ -241,9 +242,9 @@ function createSpiralDiscTexture(kind: 'archimedean' | 'equiangular'): THREE.Can
 export function buildVnaMetricsScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#e6edf2', 0.036);
+  addDaylightRig(scene, 'bench', disposables);
 
-  const benchTex = createBenchGridTexture('#d9dee2', 'rgba(42, 58, 70, 0.14)');
+  const benchTex = createBenchGridTexture();
   const vnaScreen = createVnaScreenTexture();
   disposables.push(benchTex, vnaScreen.tex);
 
@@ -458,28 +459,21 @@ export function buildVnaMetricsScene(): SpecimenSceneHandle {
 export function buildMonopoleGroundScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#cfe1f2', 0.03);
+  addDaylightRig(scene, 'range', disposables);
 
-  const deckMat = new THREE.MeshStandardMaterial({ color: '#d9d6ce', roughness: 0.88, metalness: 0.02 });
-  const skyFieldMat = new THREE.MeshStandardMaterial({ color: '#c4d3c0', roughness: 0.94 });
+  const deckMat = rangeDeck(disposables);
   const mastMat = new THREE.MeshStandardMaterial({ color: '#8d99a3', roughness: 0.4, metalness: 0.75 });
   const brassMat = new THREE.MeshStandardMaterial({ color: '#e0b342', roughness: 0.22, metalness: 0.92 });
   const steelMat = new THREE.MeshStandardMaterial({ color: '#e4eaef', roughness: 0.18, metalness: 0.92 });
   const ptfeMat = new THREE.MeshStandardMaterial({ color: '#f7f5ef', roughness: 0.52, metalness: 0.04 });
   const tipMat = new THREE.MeshStandardMaterial({ color: '#c85a24', roughness: 0.42, metalness: 0.12 });
-  disposables.push(deckMat, skyFieldMat, mastMat, brassMat, steelMat, ptfeMat, tipMat);
+  disposables.push(deckMat, mastMat, brassMat, steelMat, ptfeMat, tipMat);
 
   const deckGeo = new THREE.CylinderGeometry(3.1, 3.3, 0.14, 48);
   const deck = new THREE.Mesh(deckGeo, deckMat);
   deck.position.y = -0.07;
   deck.receiveShadow = true;
   scene.add(deck);
-
-  const groundGeo = new THREE.PlaneGeometry(60, 60);
-  groundGeo.rotateX(-Math.PI / 2);
-  const ground = new THREE.Mesh(groundGeo, skyFieldMat);
-  ground.position.y = -0.15;
-  scene.add(ground);
 
   const feedY = 0.88;
   const mastBaseGeo = new THREE.CylinderGeometry(0.32, 0.36, 0.07, 24);
@@ -568,7 +562,7 @@ export function buildMonopoleGroundScene(): SpecimenSceneHandle {
   scene.add(pattern.group);
 
   disposables.push(
-    deckGeo, groundGeo, mastBaseGeo, mastGeo, hubGeo, ptfeGeo,
+    deckGeo, mastBaseGeo, mastGeo, hubGeo, ptfeGeo,
     whipGeo, ballGeo, radialGeo, rCapGeo, mirrorRingGeo, mirrorRingMat, shadow,
   );
 
@@ -600,28 +594,21 @@ export function buildMonopoleGroundScene(): SpecimenSceneHandle {
 export function buildLogPeriodicScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#cfe1f2', 0.032);
+  addDaylightRig(scene, 'range', disposables);
 
-  const deckMat = new THREE.MeshStandardMaterial({ color: '#d8d5ce', roughness: 0.88, metalness: 0.02 });
-  const fieldMat = new THREE.MeshStandardMaterial({ color: '#c4d2bf', roughness: 0.94 });
+  const deckMat = rangeDeck(disposables);
   const mastMat = new THREE.MeshStandardMaterial({ color: '#8f9aa3', roughness: 0.42, metalness: 0.72 });
   const boomMat = new THREE.MeshStandardMaterial({ color: '#d0d7dd', roughness: 0.26, metalness: 0.88 });
   const darkClampMat = new THREE.MeshStandardMaterial({ color: '#2b343c', roughness: 0.68, metalness: 0.18 });
   const brassMat = new THREE.MeshStandardMaterial({ color: '#dfb140', roughness: 0.24, metalness: 0.9 });
   const ptfeMat = new THREE.MeshStandardMaterial({ color: '#f4f2ec', roughness: 0.55 });
-  disposables.push(deckMat, fieldMat, mastMat, boomMat, darkClampMat, brassMat, ptfeMat);
+  disposables.push(deckMat, mastMat, boomMat, darkClampMat, brassMat, ptfeMat);
 
   const deckGeo = new THREE.CylinderGeometry(3.2, 3.4, 0.14, 48);
   const deck = new THREE.Mesh(deckGeo, deckMat);
   deck.position.y = -0.07;
   deck.receiveShadow = true;
   scene.add(deck);
-
-  const groundGeo = new THREE.PlaneGeometry(60, 60);
-  groundGeo.rotateX(-Math.PI / 2);
-  const ground = new THREE.Mesh(groundGeo, fieldMat);
-  ground.position.y = -0.15;
-  scene.add(ground);
 
   const boomY = 0.94;
   const mastGeo = new THREE.CylinderGeometry(0.044, 0.052, boomY, 16);
@@ -705,7 +692,7 @@ export function buildLogPeriodicScene(): SpecimenSceneHandle {
   pattern.group.position.set(0, boomY, 0.42);
   scene.add(pattern.group);
 
-  disposables.push(deckGeo, groundGeo, mastGeo, boomGeo, spacerGeo, apexGeo, shadow);
+  disposables.push(deckGeo, mastGeo, boomGeo, spacerGeo, apexGeo, shadow);
 
   const updateVisuals = (_activePartId: string, showPattern: boolean, wavePhase: number, dt: number) => {
     const damp = 1 - Math.exp(-8 * Math.min(dt, 0.1));
@@ -744,9 +731,9 @@ export function buildLogPeriodicScene(): SpecimenSceneHandle {
 export function buildPlanarSpiralScene(): SpecimenSceneHandle {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
-  addDaylightRig(scene, '#e6edf2', 0.036);
+  addDaylightRig(scene, 'bench', disposables);
 
-  const benchTex = createBenchGridTexture('#d8dde1', 'rgba(40, 56, 68, 0.13)');
+  const benchTex = createBenchGridTexture();
   const archTex = createSpiralDiscTexture('archimedean');
   const equiTex = createSpiralDiscTexture('equiangular');
   disposables.push(benchTex, archTex, equiTex);

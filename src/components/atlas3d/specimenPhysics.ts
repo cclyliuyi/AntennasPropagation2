@@ -754,7 +754,7 @@ export function evaluateSpecimenCinema(
 
   const curr = cfg.parts[activePartIndex];
   const next = cfg.parts[nextPartIndex];
-  const handoff = smoothstep(0.8, 1.0, beatT);
+  const handoff = smoothstep(cfg.isPropagationScene ? 0.56 : 0.8, 1.0, beatT);
 
   const currAz =
     curr.camera.azimuthDeg +

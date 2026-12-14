@@ -26,6 +26,10 @@ import {
   ensureAntennaPlateStyles,
 } from '../components/AntennaShowcasePlate.tsx';
 import {
+  AntennaVideoExplainer,
+  ensureAntennaVideoStyles,
+} from '../components/AntennaVideoExplainer.tsx';
+import {
   WorkshopVisualShowcase,
   ensureWorkshopVisualStyles,
 } from '../components/WorkshopVisualShowcase.tsx';
@@ -211,7 +215,7 @@ const CH05_LINES = [
 ] as const;
 
 const CH05_SKIP_SELECTOR =
-  '.katex, .katex-html, .katex-mathml, .inline-math, svg, canvas, script, style, noscript, code, pre, input, textarea, select, option, .topbar, [data-no-math="true"], [data-unified-kg], [data-unified-srs], [data-methodology-bridge], [data-antenna-plate], .ch05-fsym-popover';
+  '.katex, .katex-html, .katex-mathml, .inline-math, svg, canvas, script, style, noscript, code, pre, input, textarea, select, option, .topbar, [data-no-math="true"], [data-unified-kg], [data-unified-srs], [data-methodology-bridge], [data-antenna-plate], [data-antenna-video], .ch05-fsym-popover';
 
 const CH05_TOKEN_SELECTOR =
   '.tk-phase, .tk-geom, .tk-beam, .tk-amp, .tk-efield, .tk-hfield, .tk-current, .tk-reactive, .tk-warn, .tk-approx, .c-phase, .c-geom, .c-beam';
@@ -1019,9 +1023,10 @@ export function Chapter05({
       doc.documentElement.dataset.depth = depthMode;
     }
 
-    // Inject unified Knowledge Graph, Review Cards, Methodology Studio, Antenna Showcase & Hero 3D styles into Chapter 5 iframe document
+    // Inject unified Knowledge Graph, Review Cards, Methodology Studio, Antenna Showcase, Video Explainer & Hero 3D styles into Chapter 5 iframe document
     ensureUnifiedReviewStyles(doc);
     ensureAntennaPlateStyles(doc);
+    ensureAntennaVideoStyles(doc);
     ensureWorkshopVisualStyles(doc);
     ensureHero3DStyles(doc);
     const css = doc.createElement('style');
@@ -1266,6 +1271,12 @@ export function Chapter05({
           <ChapterHeroStage
             stageId="ch05"
             portalDocument={iframeDoc ?? undefined}
+          />
+          <AntennaVideoExplainer
+            antennaId="phased-array"
+            variant="strip"
+            portalDocument={iframeDoc ?? undefined}
+            onJumpSection={handleNavigateCh05Section}
           />
           </>,
           hero3dHost

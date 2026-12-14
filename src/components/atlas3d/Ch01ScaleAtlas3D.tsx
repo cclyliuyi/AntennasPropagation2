@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { configureAtlasRenderer, lightAtlas, observeAtlasFrame } from './atlasStudio';
 import { Eye, Layers, Pause, Play, RotateCcw } from 'lucide-react';
 import {
   CH01_ANTENNA_MAP,
@@ -119,17 +119,12 @@ export const Ch01ScaleAtlas3D: React.FC<Ch01ScaleAtlas3DProps> = ({
     const isSoftwareGl = isCh01SoftwareWebGL();
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
+      antialias: true,
       alpha: false,
       preserveDrawingBuffer: isSoftwareGl,
       powerPreference: 'high-performance',
     });
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    configureAtlasRenderer(renderer, isSoftwareGl);
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -144,9 +139,7 @@ export const Ch01ScaleAtlas3D: React.FC<Ch01ScaleAtlas3DProps> = ({
     const { scene, interactables, updateVisuals } = sceneHandle;
 
     // Populate studio PBR reflections via RoomEnvironment on EVERY device (including software WebGL)
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
+    const disposeLighting = lightAtlas(scene, renderer);
 
     const camera = new THREE.PerspectiveCamera(40, initW / initH, 0.1, 80);
     const initialBeat = evaluateCinemaState(0);
@@ -249,19 +242,9 @@ export const Ch01ScaleAtlas3D: React.FC<Ch01ScaleAtlas3DProps> = ({
     renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
 
     // Responsive ResizeObserver
-    const resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const w = Math.max(Math.floor(entry.contentRect.width), 280);
-        const h = Math.max(Math.floor(entry.contentRect.height), 200);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setSize(w, h, false);
-        if (!contextLost) {
-          renderer.render(scene, camera);
-        }
-      }
+    const resizeObserver = observeAtlasFrame(container, camera, (w, h) => {
+      renderer.setSize(w, h, false);
     });
-    resizeObserver.observe(container);
 
     // Frame pacing loop (software-WebGL safe via afterDraw pacing)
     let disposed = false;
@@ -416,8 +399,7 @@ export const Ch01ScaleAtlas3D: React.FC<Ch01ScaleAtlas3DProps> = ({
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
       controls.dispose();
-      pmrem.dispose();
-      envTex.dispose();
+      disposeLighting();
       sceneHandle.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

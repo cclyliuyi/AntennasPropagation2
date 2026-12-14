@@ -9044,6 +9044,14 @@ canvas {
   font-weight: 700;
 }
 
+.ant-atlas-video-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--c-copper, #b35223);
+  font-weight: 700;
+}
+
 /* Full-featured Atlas 3D Detail Modal (opens straight into 3D view with 1-click photo toggle) */
 .atlas-3d-modal-backdrop {
   position: fixed;
@@ -9227,7 +9235,8 @@ canvas {
   padding-top: 6px;
 }
 
-.atlas-3d-photo-pane {
+.atlas-3d-photo-pane,
+.atlas-3d-video-pane {
   padding: 20px 22px 22px;
   display: flex;
   flex-direction: column;

@@ -64,6 +64,36 @@ export interface AntennaDistinctiveSpec {
   tradeoff: string;
 }
 
+export interface AntennaVideoChapter {
+  /** Timestamp in seconds */
+  timeSec: number;
+  /** Short chapter title (4–12 chars) */
+  label: string;
+  /** Concise physical takeaway (1 line) */
+  detail: string;
+  /** Optional chapter section anchor for cross-linking (e.g. '§5.5') */
+  sectionRef?: string;
+}
+
+export interface AntennaVideoExplainerSpec {
+  /** Editorial title of the micro-lecture */
+  title: string;
+  /** Short 1-line subtitle/hook */
+  subtitle: string;
+  /** Static path relative to public/, resolved via withBaseUrl */
+  videoSrc: string;
+  /** Poster image path relative to public/, resolved via withBaseUrl */
+  posterSrc: string;
+  /** Optional WebVTT subtitle path relative to public/ */
+  subtitlesSrc?: string;
+  /** Exact duration in seconds */
+  durationSec: number;
+  /** Speaker/narration tag, e.g. '教师原声讲解' */
+  speakerTag: string;
+  /** Structured timed beats for click-to-seek and live highlight */
+  chapters: AntennaVideoChapter[];
+}
+
 export interface AntennaShowcaseEntry {
   id: string;
   chapter: number;
@@ -82,6 +112,8 @@ export interface AntennaShowcaseEntry {
   plates: [AntennaVisualPlate, AntennaVisualPlate, ...AntennaVisualPlate[]];
   /** Structured distinctive engineering profile ("单独特色") */
   distinctive: AntennaDistinctiveSpec;
+  /** Optional companion micro-lecture video explainer */
+  videoExplainer?: AntennaVideoExplainerSpec;
 }
 
 export const ANTENNA_GALLERY_CATALOG: Record<string, AntennaShowcaseEntry> = {
@@ -502,6 +534,35 @@ export const ANTENNA_GALLERY_CATALOG: Record<string, AntennaShowcaseEntry> = {
         '分布式 T/R 放大器架构避免高压行波管单点故障，10% 单元失效仍可维持工作',
       ],
       tradeoff: '单元间距受 d ≤ λ/(1 + sin θmax) 栅瓣约束导致高密度热流集中，且大扫描角下投影口径余弦衰减与有源驻波恶化。',
+    },
+    videoExplainer: {
+      title: '阵面不转，波束怎么转？— 相控阵与 256 元瓦片拆解',
+      subtitle: '38 秒一口气看懂相位电扫、幅度压副瓣，以及 16 块瓦片背面的 T/R 组件与散热架构',
+      videoSrc: 'videos/phased-array-explainer.mp4',
+      posterSrc: 'videos/phased-array-explainer-poster.jpg',
+      subtitlesSrc: 'videos/phased-array-explainer.vtt',
+      durationSec: 38,
+      speakerTag: '教师原声讲解',
+      chapters: [
+        {
+          timeSec: 0,
+          label: '相位差电扫',
+          detail: '阵面纹丝不动，靠阵元相位梯度偏转主瓣',
+          sectionRef: '§5.5',
+        },
+        {
+          timeSec: 7.2,
+          label: '幅度压副瓣',
+          detail: '调低边缘阵元幅度：副瓣压低，主瓣略展宽',
+          sectionRef: '§5.8',
+        },
+        {
+          timeSec: 14.3,
+          label: '256 元瓦片剖视',
+          detail: '16 块瓦片 + 背面 T/R 收发、射频基带与供电散热',
+          sectionRef: '§5.9',
+        },
+      ],
     },
   },
 
@@ -1217,4 +1278,8 @@ export function getAntennaById(id: string): AntennaShowcaseEntry | undefined {
 
 export function getPrimaryImagePlate(entry: AntennaShowcaseEntry): AntennaVisualPlate {
   return entry.plates.find((p) => p.kind === 'image' && p.imageSrc) ?? entry.plates[0];
+}
+
+export function hasAntennaVideo(id: string): boolean {
+  return Boolean(ANTENNA_GALLERY_CATALOG[id]?.videoExplainer);
 }
