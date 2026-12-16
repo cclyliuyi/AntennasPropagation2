@@ -175,8 +175,7 @@ export function tr38901PathLoss(params: Tr38901Params): Tr38901Result {
   // Breakpoint d'_BP = 4 * (hBS - 1) * (hUT - 1) * fc / c
   const breakpointM = (4 * Math.max(0.5, hBS - 1) * Math.max(0.2, hUT - 1) * (fcGhz * 1e9)) / C0;
 
-  // TR 38.901 Table 7.4.1-1: compare d2D with the breakpoint, use d3D in PL.
-  const logD = Math.log10(d3DM);
+  const logD = Math.log10(d);
   const logFc = Math.log10(Math.max(0.01, fcGhz));
   const bpTerm = Math.log10(breakpointM * breakpointM + dh * dh);
 
@@ -270,7 +269,7 @@ export function checkModelValidRange(
     return {
       inRange: reasons.length === 0,
       reasons,
-      summary: '0.5–100 GHz，水平距离 10 m–5 km，路损按三维斜距计算（3GPP TR 38.901）',
+      summary: '0.5–100 GHz，10 m–5 km（3GPP TR 38.901）',
     };
   }
 
@@ -387,12 +386,11 @@ export function evaluatePathLoss(input: EvalPathLossInput): EvalPathLossOutput {
       hBS: input.hbM ?? (scenario === 'UMa' ? 25 : 10),
       hUT: hmM,
     });
-    const slantFsplDb = propFsplDb(freqHz, r.d3DM);
-    const valid = checkModelValidRange(model, { freqHz, hbM, hmM, distM });
+    const valid = checkModelValidRange(model, { freqHz, hbM: input.hbM ?? (scenario === 'UMa' ? 25 : 10), hmM, distM });
     return {
       lossDb: r.plDb,
-      fsplDb: slantFsplDb,
-      excessDb: r.plDb - slantFsplDb,
+      fsplDb,
+      excessDb: r.plDb - fsplDb,
       sigmaDefaultDb: r.sigmaDb,
       inRange: valid.inRange,
       validReasons: valid.reasons,

@@ -39,7 +39,7 @@ export const relations: Record<string, Relation> = {
   ),
   '1.2': relation(
     t`\beta=\gamma/2`,
-    t`|E(\gamma)|/|E(180^\circ)|=\sin\beta`,
+    t`E_y/E_{y,180}=\sin\beta`,
     '场幅比',
     (x) => sin((x * rad) / 2),
     pctPower,
@@ -374,12 +374,12 @@ export const relations: Record<string, Relation> = {
     '若磁场平行于法线，叉乘为零。',
   ),
   '6.2': relation(
-    t`p=\Delta/\lambda,\quad\phi(s)=2\pi ps`,
-    t`A=\int_0^1 e^{j2\pi ps}\,ds=\frac{e^{j2\pi p}-1}{j2\pi p}`,
+    t`u=\Delta/\lambda,\quad\phi(s)=2\pi us`,
+    t`A=\int_0^1 e^{j2\pi us}\,ds=\frac{e^{j2\pi u}-1}{j2\pi u}`,
     '两端单位相量的弦长',
     (x) => 2 * abs(sin(pi * x)),
     (y, x) => (x === 0 ? 1 : y / abs(tau * x)),
-    '取 A 的模。p 为零时回到积分，所有贡献同相，结果为 1。',
+    '取 A 的模。u 为零时回到积分，所有贡献同相，结果为 1。',
   ),
   '6.3': relation(
     t`R_e^2=R^2+(w/2)^2`,
@@ -507,7 +507,7 @@ export const relations: Record<string, Relation> = {
     '双边谱宽 / k',
     (x) => 2 * sin(rad * x),
     inverse,
-    '全传播角域的临界间距为半波长。正负掠入射在临界处仍可能重合。',
+    '要覆盖整个传播谱，临界间距为半波长。',
   ),
   '8.5': relation(
     t`J(u)=(su-b)^2+\alpha u^2`,

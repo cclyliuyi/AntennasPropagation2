@@ -102,13 +102,7 @@ export const CH04_SECTIONS: Ch04SectionMeta[] = [
     title: '线天线综合设计实验',
     duration: '15–30 分钟',
   },
-  {
-    id: 's4-r',
-    num: '4.9',
-    shortTitle: '本章回顾与知识图谱',
-    title: '本章回顾与知识图谱',
-    duration: '约 3 分钟',
-  },
+  { id: 's4-r', num: '4.9', shortTitle: '本章回顾与知识图谱', title: '本章回顾与知识图谱', duration: '约 3 分钟' },
 ];
 
 export const CH04_LANES: Array<{

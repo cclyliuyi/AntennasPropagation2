@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { configureAtlasRenderer, lightAtlas, observeAtlasFrame } from './atlasStudio';
+import { createAtlasRenderer, lightAtlas, observeAtlasFrame } from './atlasStudio';
 import { Eye, Pause, Play, Radio, RotateCcw } from 'lucide-react';
 import {
   SPECIMEN_3D_CONFIGS,
@@ -20,31 +20,11 @@ export interface SpecimenAtlas3DProps {
   onSelectPart?: (partId: string | null) => void;
   onActivePartChange?: (partId: string) => void;
   compact?: boolean;
+  onUnavailable: () => void;
 }
 
 const SCRATCH_POS = new THREE.Vector3();
 const SCRATCH_TARGET = new THREE.Vector3();
-
-let cachedSoftwareGl: boolean | null = null;
-
-function isSoftwareWebGL(): boolean {
-  if (cachedSoftwareGl !== null) return cachedSoftwareGl;
-  try {
-    const probeCanvas = document.createElement('canvas');
-    const probeGl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
-    if (probeGl) {
-      const ext = probeGl.getExtension('WEBGL_debug_renderer_info');
-      const rendererName = ext ? String(probeGl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '') : '';
-      cachedSoftwareGl = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(rendererName);
-      probeGl.getExtension('WEBGL_lose_context')?.loseContext();
-    } else {
-      cachedSoftwareGl = false;
-    }
-  } catch {
-    cachedSoftwareGl = false;
-  }
-  return cachedSoftwareGl;
-}
 
 export const SpecimenAtlas3D: React.FC<SpecimenAtlas3DProps> = ({
   specimenId,
@@ -53,12 +33,13 @@ export const SpecimenAtlas3D: React.FC<SpecimenAtlas3DProps> = ({
   onSelectPart,
   onActivePartChange,
   compact = false,
+  onUnavailable,
 }) => {
   const cfg = SPECIMEN_3D_CONFIGS[specimenId];
   const mountRef = useRef<HTMLDivElement | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
 
-  const [isPlaying, setIsPlaying] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [viewPreset, setViewPreset] = useState<SpecimenViewPreset>('cinema');
   const [showPattern, setShowPattern] = useState(true);
   const [cinemaPartId, setCinemaPartId] = useState<string>(cfg.parts[0].id);
@@ -66,7 +47,7 @@ export const SpecimenAtlas3D: React.FC<SpecimenAtlas3DProps> = ({
 
   const stateRef = useRef({
     specimenId,
-    isPlaying: true,
+    isPlaying,
     viewPreset: 'cinema' as SpecimenViewPreset,
     showPattern: true,
     externalHoverPartId: null as string | null,
@@ -112,15 +93,12 @@ export const SpecimenAtlas3D: React.FC<SpecimenAtlas3DProps> = ({
     const initialPartId = SPECIMEN_3D_CONFIGS[specimenId].parts[0].id;
     setCinemaPartId(initialPartId);
 
-    const isSoftwareGl = isSoftwareWebGL();
-
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: false,
-      preserveDrawingBuffer: isSoftwareGl,
-      powerPreference: 'high-performance',
-    });
-    configureAtlasRenderer(renderer, isSoftwareGl);
+    const context = createAtlasRenderer();
+    if (!context) {
+      onUnavailable();
+      return;
+    }
+    const { renderer, isSoftwareGl } = context;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';

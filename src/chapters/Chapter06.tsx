@@ -1,3 +1,4 @@
+import { scrollToChapterTarget as scrollToEl } from './scrollToChapterTarget.ts';
 import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { ApertureOpening } from '../components/lesson/ApertureOpening.tsx';
 import { apertureWidth, firstPair, pairReading } from '../components/lesson/aperture.ts';
@@ -99,11 +100,6 @@ function loadProgress(): SavedProgress {
     // ignore storage errors
   }
   return { completedChecks: [], passedDerivs: [], passedGates: [], challengeScores: {} };
-}
-
-function scrollToEl(id: string) {
-  const el = document.getElementById(id);
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 interface Chapter06Props {
@@ -275,8 +271,8 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
           .filter((e) => e.isIntersecting)
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
         if (visible.length > 0) {
-          const matched = CH06_SECTIONS.find((s) => s.id === visible[0].target.id);
-          const secId = matched?.num ?? visible[0].target.id.replace('sec-', '');
+          const secId = CH06_SECTIONS.find(s => s.id === visible[0].target.id)?.num;
+          if (!secId) return;
           setActiveSec(secId);
           setVisitedSecs((prev) => {
             if (prev.has(secId)) return prev;
@@ -434,7 +430,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
   const handleS4Change = useCallback((p: Partial<S4ReflectorState>) => setS4((prev) => ({ ...prev, ...p })), []);
   const handleS5Change = useCallback((p: Partial<S5ToleranceState>) => setS5((prev) => ({ ...prev, ...p })), []);
   const handleS6Change = useCallback((p: Partial<S6DualState>) => setS6((prev) => ({ ...prev, ...p })), []);
-  const handleJumpSection = useCallback((sec: string) => scrollToEl(`sec-${sec}`), []);
+  const handleJumpSection = useCallback((sec: string) => scrollToEl(CH06_SECTIONS.find(s => s.num === sec)?.id ?? `sec-${sec}`), []);
   const handleApplyE3 = useCallback(() => {
     setS5((prev) => ({
       ...prev,
@@ -717,14 +713,12 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
             setOpeningCut({ u: delta / apertureWidth, expected: pairReading(delta, pair).all });
           }} />
 
-          <p>
-            刚才选的是一个主平面，沿高度方向没有额外路差。如果探针朝斜上方移动，同一列中不同高度的小条也要分别计算。
-            在口面上标出位置 <Formula tex="(x',y')" />，用方向余弦 <Formula tex="u=\sin\theta\cos\varphi,\ v=\sin\theta\sin\varphi" /> 表示观察方向。
-            沿刚才的主平面有 <Formula tex="v=0" />，两端路差折合的波长数为 <Formula tex="p=au/\lambda" />。
-          </p>
-          <p>
-            在远场近似下，口面各点到探针的路差只保留位置的一次项。位置决定相位，口径场决定每一小块的复权重。
-            把所有小块的贡献加起来，就得到口径场的二维傅里叶变换。下式写的是标量方向因子，暂不计极化与倾斜因子。
+          <p className="hasnote">
+            当观察点退到远场（<Formula tex="r \ge 2D_a^2/\lambda" />），口面各点到远场的路径差简化为线性相位 <Formula tex="k(x'u + y'v)" />，其中 <Formula tex="u=\sin\theta\cos\varphi,\ v=\sin\theta\sin\varphi" />。于是远场方向图严格等于口径场分布的<strong>二维空间傅里叶变换</strong>：
+            <span className="mnote">
+              <b>铁律一：FFT vs 解析双表核验</b>
+              下方旗舰实验室 S2 实时执行 2D Radix-2 FFT，并在所有解析预设下并列展示 <code>FFT | 解析 | 偏差</code> 三列表，保证 HPBW 误差 ≤ 0.5%、SLL 误差 ≤ 0.1 dB。
+            </span>
           </p>
 
           <Formula
@@ -733,8 +727,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
           />
 
           <p>
-            在 S2 里，先沿 <Formula tex="v=0" /> 看横向剖面。保持照明方式不变，把宽度加倍，原来的第一零点会向法线靠近还是远离？
-            再把边缘调暗，观察零点和副瓣怎样移动。表中同时列出数值计算、解析结果和两者的偏差，便于检查离散网格是否足够细。
+            下面这座旗舰级双栏实验室 <strong>S2</strong> 就是整章的“傅里叶显微镜”：左侧可以直接改形状、切锥削、甚至拿起<strong>高斯软画笔</strong>在口面上涂暗边缘或叠加相位斜坡；右侧实时刷新 <Formula tex="u\text{-}v" /> 二维方向图热力图（含单位可见圆 <Formula tex="u^2+v^2=1" />）、双主平面剖面以及三列核验表。
           </p>
 
           {/* S2 Flagship 2D Fourier Dual Lab */}
@@ -1180,7 +1173,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
             </div>
             <div className="next">
               <span className="lb">下一节</span>
-              <p>至此已建立口径天线的完整分析方法。下面进入 6.7 口径天线综合设计实验，完成一份口径天线方案论证并通过物理约束校验，随后完成四道参数化设计练习。</p>
+              <p>至此已建立口径天线的完整分析方法。下面进入 6.7 综合设计实验，完成一份口径天线方案论证并通过物理约束校验，随后完成四道参数化设计练习。</p>
               <a
                 href="#sec-6.W"
                 onClick={(e) => {
@@ -1188,13 +1181,13 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
                   scrollToEl('sec-6.W');
                 }}
               >
-                进入 6.7 口径天线综合设计实验：抛物面与喇叭天线设计 <ArrowRight size={14} />
+                进入 6.7 综合设计实验：抛物面与喇叭天线设计 <ArrowRight size={14} />
               </a>
             </div>
           </div>
         </section>
 
-        {/* ================= 6.7 综合设计实验：抛物面与喇叭天线设计 ================= */}
+        {/* ================= 6.W 综合设计实验：抛物面与喇叭天线设计 ================= */}
         <section className="sec" id="sec-6.W">
           <InquiryLesson id="6.7" />
 
@@ -1203,7 +1196,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
           </div>
         </section>
 
-        {/* ================= 6.8 本章回顾、知识图谱与全书地图 ================= */}
+        {/* ================= 6.R 本章回顾、知识图谱与全书地图 ================= */}
         <section className="sec" id="sec-6.R">
           <ChapterExperiment id="6.8" />
 
@@ -1279,7 +1272,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
             </div>
 
             <p style={{ fontSize: 13, lineHeight: '20px', color: 'var(--c-ink2)', marginTop: 0 }}>
-              本章交互实验（S1–S7）与 6.W 物理约束校验模块共享同一套双精度（Float64）计算引擎，严格执行四条铁律。
+              本章交互实验（S1–S7）与 6.7 物理约束校验模块共享同一套双精度（Float64）计算引擎，严格执行四条铁律。
             </p>
 
             <h4 style={{ margin: '16px 0 8px' }}>CODATA 2018 精确常量</h4>

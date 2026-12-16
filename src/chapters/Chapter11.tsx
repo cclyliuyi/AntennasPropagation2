@@ -1,3 +1,4 @@
+import { scrollToChapterTarget as scrollToEl } from './scrollToChapterTarget.ts';
 import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
@@ -103,12 +104,6 @@ function loadProgress(): SavedProgress {
     // ignore storage errors
   }
   return { completedChecks: [], passedDerivs: [], passedGates: [] };
-}
-
-function scrollToEl(id: string) {
-  const cleanId = id.startsWith('#') ? id.slice(1) : id;
-  const el = document.getElementById(cleanId);
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 interface Chapter11Props {
@@ -482,7 +477,7 @@ export function Chapter11({ theme, onToggleTheme, onSelectChapter }: Chapter11Pr
       {/* Sticky Topbar */}
       <header className="topbar">
         <div className="book">
-          <b>天线与电波传播</b>
+          <b>《天线与电波传播》</b>
         </div>
 
         <ChapterNavControl currentChapter={11} />

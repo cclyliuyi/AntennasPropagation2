@@ -73,6 +73,7 @@ export function S7LpdaScanner({ state, onChange, onJumpToLineage }: S7LpdaScanne
       alive = false;
       window.clearTimeout(timer);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scanning, fMinMhz, fMaxMhz]);
 
   // Polar pattern polygon (0 deg = +x pointing RIGHT toward short/apex end)

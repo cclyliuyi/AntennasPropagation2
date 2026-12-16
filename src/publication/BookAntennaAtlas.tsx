@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Box, PlayCircle } from 'lucide-react';
+import { Box } from 'lucide-react';
 import type { ActiveChapter } from '../data/bookCatalog.ts';
 import {
   ANTENNA_FAMILIES,
@@ -9,9 +9,9 @@ import {
 } from '../data/antennaGalleryData.ts';
 import { AntennaSceneSvg } from '../components/AntennaSceneSvg.tsx';
 import { AntennaPatternOverlay } from '../components/AntennaPatternOverlay.tsx';
-import { hasAtlas3D } from '../components/atlas3d/atlas3dRegistry.tsx';
 import { AntennaAtlasDetailModal } from '../components/atlas3d/AntennaAtlasDetailModal.tsx';
 import { withBaseUrl } from '../utils/assetUrl.ts';
+import '../styles/atlas3d.css';
 
 interface BookAntennaAtlasProps {
   onSelectChapter: (ch: ActiveChapter, sectionNum?: string) => void;
@@ -21,7 +21,7 @@ type FamilyFilter = 'all' | (typeof ANTENNA_FAMILIES)[number];
 
 export function BookAntennaAtlas({ onSelectChapter }: BookAntennaAtlasProps) {
   const [family, setFamily] = useState<FamilyFilter>('all');
-  const [active3DEntry, setActive3DEntry] = useState<AntennaShowcaseEntry | null>(null);
+  const [detail, setDetail] = useState<AntennaShowcaseEntry | null>(null);
 
   const entries: AntennaShowcaseEntry[] =
     family === 'all'
@@ -43,7 +43,7 @@ export function BookAntennaAtlas({ onSelectChapter }: BookAntennaAtlasProps) {
           </span>
           <h2>从基本振子、动态超表面到全景电波传播的 {ANTENNA_GALLERY_LIST.length} 类工程图谱</h2>
           <p className="pub-appendix-note" style={{ marginTop: 6 }}>
-            全书 12 章、24 类工程图谱已 100% 升级为可交互 3D 立体模型：任意点开一张卡片即可直达自动侧转巡航的三维立体方向图或电波传播场景，并支持一键切换实物图版照片或直达所在章节正文与实验台。
+            点开一张图版，转动三维模型，观察天线的结构、辐射方向或电波传播路径。切到实物照片，找一找模型中的细节。想知道为什么，再从图版进入对应小节做实验。
           </p>
         </div>
 
@@ -75,30 +75,18 @@ export function BookAntennaAtlas({ onSelectChapter }: BookAntennaAtlasProps) {
       <div className="ant-atlas-grid">
         {entries.map((entry) => {
           const primary = getPrimaryImagePlate(entry);
-          const is3DReady = hasAtlas3D(entry.id);
           return (
-            <article
-              key={entry.id}
-              className={`ant-atlas-card${is3DReady ? ' has-3d-atlas' : ''}`}
-              data-atlas-card-id={entry.id}
-            >
+            <article key={entry.id} className="ant-atlas-card has-3d-atlas">
               <button
                 type="button"
                 className="ant-atlas-card-btn"
-                onClick={() => {
-                  if (is3DReady) {
-                    setActive3DEntry(entry);
-                  } else {
-                    onSelectChapter(entry.chapter as ActiveChapter, entry.sectionAnchor);
-                  }
-                }}
-                aria-label={
-                  is3DReady
-                    ? `进入 ${entry.nameZh} 3D 立体交互图谱（支持切换实物照片）`
-                    : `前往第 ${entry.chapter} 章 ${entry.sectionRef} 查看 ${entry.nameZh}`
-                }
+                data-atlas-card-id={entry.id}
+                onClick={() => setDetail(entry)}
+                aria-haspopup="dialog"
+                aria-label={`打开${entry.nameZh}的 3D 图谱与实物照片`}
               >
                 <div className="ant-atlas-thumb">
+                  <span className="ant-atlas-3d-corner" aria-hidden="true"><Box size={13} /> 3D</span>
                   {primary.imageSrc ? (
                     <>
                       <img
@@ -117,12 +105,6 @@ export function BookAntennaAtlas({ onSelectChapter }: BookAntennaAtlasProps) {
                   ) : (
                     <AntennaSceneSvg sceneId={primary.svgId} />
                   )}
-                  {is3DReady && (
-                    <span className="ant-atlas-3d-corner" aria-hidden="true">
-                      <Box size={11} />
-                      <span>3D 立体图谱</span>
-                    </span>
-                  )}
                 </div>
 
                 <div className="ant-atlas-body">
@@ -132,21 +114,6 @@ export function BookAntennaAtlas({ onSelectChapter }: BookAntennaAtlasProps) {
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>{entry.plates.length} 图版</span>
-                    {is3DReady && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="ant-atlas-3d-meta">含 3D 动态</span>
-                      </>
-                    )}
-                    {entry.videoExplainer && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="ant-atlas-video-meta">
-                          <PlayCircle size={11} aria-hidden="true" />
-                          <span>含 {entry.videoExplainer.durationSec}s 视频讲解</span>
-                        </span>
-                      </>
-                    )}
                   </div>
 
                   <h3 className="ant-atlas-title">{entry.nameZh}</h3>
@@ -159,8 +126,8 @@ export function BookAntennaAtlas({ onSelectChapter }: BookAntennaAtlasProps) {
                   <p className="ant-atlas-sig">{entry.distinctive.signature}</p>
 
                   <span className="ant-atlas-jump">
-                    <span>{is3DReady ? '点开查看 3D 立体图谱 / 实物照' : '直达本章正文与双图版'}</span>
-                    <ArrowRight size={13} aria-hidden="true" />
+                    <Box size={14} aria-hidden="true" />
+                    <span>查看 3D 模型与实物照片</span>
                   </span>
                 </div>
               </button>
@@ -168,11 +135,11 @@ export function BookAntennaAtlas({ onSelectChapter }: BookAntennaAtlasProps) {
           );
         })}
       </div>
-
-      {active3DEntry && (
+      {detail && (
         <AntennaAtlasDetailModal
-          entry={active3DEntry}
-          onClose={() => setActive3DEntry(null)}
+          key={detail.id}
+          entry={detail}
+          onClose={() => setDetail(null)}
           onSelectChapter={onSelectChapter}
         />
       )}

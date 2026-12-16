@@ -21,7 +21,7 @@ function feedback(angle: number, spacing: number) {
   return [left < -1.1 ? '现在只有一个最高峰。' : '另一个峰快进来了。', '上图是阵列前方的信号。下图把曲线向两侧延长，只有两条虚线之间的点能对应真实方向。把橙色峰往右拖，看看上图的左侧。'];
 }
 
-export function GratingOpening({ position: angle, observation, setPosition, go, onTransfer }: LessonOpeningProps) {
+export function GratingOpening({ position: angle, observation, setPosition, onTransfer }: LessonOpeningProps) {
   const spacing = observation?.kind === 'grating' ? observation.spacing : .5;
   const { left, limit, touches } = gratingReading(angle, spacing);
   const [title, hint] = feedback(angle, spacing);
@@ -31,7 +31,7 @@ export function GratingOpening({ position: angle, observation, setPosition, go, 
     set(d, a);
     stage.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
   };
-  return <OpeningPage id="5.6" go={go} lead="让天线始终瞄准右前方。拉开阵元间距，左边能出现一个同样高的峰吗？">
+  return <OpeningPage id="5.6" lead="让天线始终瞄准右前方。拉开阵元间距，左边能出现一个同样高的峰吗？">
     <div className="story-pair grating-experiment">
       <div className="story-stage" ref={stage}>
         <GratingDiagram angle={angle} spacing={spacing} setSpacing={set}/>

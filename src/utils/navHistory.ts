@@ -44,6 +44,8 @@ export interface NavTarget {
 }
 
 export const BOOK_ANCHOR_LABELS: Record<string, { label: string; shortLabel: string }> = {
+  'antenna-museum': { label: '天线博物馆', shortLabel: '天线博物馆' },
+  spectrum: { label: '电磁空间大作战', shortLabel: '电磁空间大作战' },
   cover: { label: '全书首页 · 封面与扉页', shortLabel: '首页 · 封面' },
   'field-atlas': { label: '全书首页 · 电磁图志', shortLabel: '首页 · 电磁图志' },
   preface: { label: '全书首页 · 写给读者', shortLabel: '首页 · 写给读者' },
@@ -65,8 +67,8 @@ export const BOOK_ANCHOR_LABELS: Record<string, { label: string; shortLabel: str
 
 const BOOK_ANCHOR_SCAN_ORDER = [
   'cover',
-  'toc',
   'field-atlas',
+  'toc',
   'preface',
   'methodology',
   'antenna-atlas',
@@ -328,6 +330,8 @@ export function getOriginNavEntry(state: NavHistoryState): NavHistoryEntry | nul
  * the reader is currently viewing near the top of the viewport.
  */
 export function detectCurrentBookAnchor(doc: Document): string | undefined {
+  if (doc.getElementById('antenna-museum')) return 'antenna-museum';
+  if (doc.getElementById('spectrum')) return 'spectrum';
   const probeY = 160;
   let activeId: string | undefined;
   let bestTop = -Infinity;
@@ -361,7 +365,7 @@ export function detectCurrentChapterSection(
   const extractSectionNum = (el: Element): string | undefined => {
     const id = el.getAttribute('id') ?? '';
     const dataSec = el.getAttribute('data-section') ?? '';
-    const candidates = [dataSec, id];
+    const candidates = [dataSec, el.getAttribute('data-n') ?? '', id];
     for (const raw of candidates) {
       if (!raw) continue;
       // Match patterns like "sec-2-1", "s2-1", "c2-s1", "ch11-s3", "2.1", "11.W"

@@ -36,10 +36,10 @@ export const RoadmapDrawer: React.FC<RoadmapDrawerProps> = ({
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <div>
             <h2 id="roadmap-title" className="text-lg font-semibold text-slate-900">
-              百款天线鉴赏库 · 总名录规划 (10 × 10)
+              天线博物馆 · 馆藏名录
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              纵跨 VLF (14 kHz) 至太赫兹 (1 THz) · 已上线 {liveTotal} 款高亮标本，点击可直接鉴赏
+              纵跨 VLF (14 kHz) 至太赫兹 (1 THz) · 共 {liveTotal} 款，点击查看
             </p>
           </div>
           <button

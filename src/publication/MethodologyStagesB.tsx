@@ -89,21 +89,21 @@ export function T5ConservationStage() {
 
   return (
     <div className="t1-stage-wrap" data-testid="t5-conservation-stage">
-      <div className="t1-eq-ribbon" aria-label="4π 守恒、Chu 极限与基尔霍夫热噪声定律">
+      <div className="t1-eq-ribbon" aria-label="方向性归一化、Chu 界与热辐射">
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">能量气球 · 4π 严格守恒</span>
+          <span className="t1-eq-label">方向性系数的归一化</span>
           <div className="t1-eq-math">
             <Formula tex={String.raw`\iint_{4\pi} D(\theta,\varphi)\,\mathrm{d}\Omega \equiv 4\pi`} />
           </div>
         </div>
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">小天线代价 · Chu-Harrington 墙</span>
+          <span className="t1-eq-label">电小天线 · 最低阶单模 Chu 界</span>
           <div className="t1-eq-math">
             <Formula tex={String.raw`Q_{\min}=\frac{1}{(ka)^{3}}+\frac{1}{ka}`} />
           </div>
         </div>
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">损耗必生噪 · 基尔霍夫双重打击</span>
+          <span className="t1-eq-label">吸收介质的热辐射</span>
           <div className="t1-eq-math">
             <Formula tex={String.raw`T_{\mathrm{sky}}=T_{\mathrm{m}}\!\left(1-\frac{1}{L}\right)+\frac{T_{\mathrm{cos}}}{L}`} />
           </div>
@@ -121,7 +121,7 @@ export function T5ConservationStage() {
             onClick={() => setAct('balloon')}
           >
             <Scale size={13} />
-            第一幕 · 4π 能量气球（无源增益的真相）
+            第一幕 · 波束形状与方向性
           </button>
           <button
             type="button"
@@ -132,13 +132,13 @@ export function T5ConservationStage() {
             onClick={() => setAct('limits')}
           >
             <CloudRain size={13} />
-            第二幕 · Chu 带宽悬崖 &amp; 雨衰热噪双重打击
+            第二幕 · 电尺寸与带宽，雨衰与噪声
           </button>
         </div>
         <span className="t1-act-hint">
           {act === 'balloon'
-            ? '把波束捏窄观察方向性暴涨，同时紧盯全空间总积分是否恒为 100.0%'
-            : '缩小天线电尺寸 ka 看带宽坍塌，加大雨衰 L 看信号与热噪的双重扣分'}
+            ? '改变波束宽度，比较方向性峰值和波束立体角。'
+            : '先改变电尺寸 ka，再调节雨衰 L，分别观察带宽和系统噪声。'}
         </span>
       </div>
 
@@ -146,7 +146,7 @@ export function T5ConservationStage() {
         <div className="t1-split-grid">
           <div className="t1-canvas-shell">
             <div className="t1-canvas-topbar">
-              <span className="num">ACT I · 3D 立体角气球切面（虚线圆 = 0 dBi 全向球）</span>
+              <span className="num">ACT I · 方向图切面，虚线圆为 0 dBi 参考</span>
               <span className="num">∬ D dΩ / 4π = {(balloon.integralOver4Pi * 100).toFixed(1)}%</span>
             </div>
 
@@ -230,13 +230,13 @@ export function T5ConservationStage() {
                 峰值方向性 D₀ = +{balloon.peakDirectivityDbi.toFixed(1)} dBi（{balloon.peakDirectivityLinear.toFixed(1)}×）
               </text>
               <text x={20} y={polarSvg.H - 14} fontSize="10.5" fill="#a4c6c1" fontFamily="var(--f-ui)">
-                主瓣变尖的每一份增益，都严格来自侧向与背向的“抽空”
+                总辐射功率固定时，比较不同方向的辐射强度
               </text>
             </svg>
 
             <div className="t1-canvas-foot">
               <span className="num">有效覆盖立体角占比：{balloon.coveragePct < 1 ? balloon.coveragePct.toFixed(2) : balloon.coveragePct.toFixed(1)}%</span>
-              <span className="t1-tone-focus">总能量恒等 4π（100.0%）</span>
+              <span className="t1-tone-focus">方向性系数积分为 4π</span>
             </div>
           </div>
 
@@ -292,13 +292,13 @@ export function T5ConservationStage() {
                 </strong>
               </div>
               <div className="t1-kpi-box">
-                <span>4π 积分守恒校验</span>
+                <span>方向性系数归一化</span>
                 <strong className="num">{(balloon.integralOver4Pi * 100).toFixed(1)}%</strong>
               </div>
             </div>
 
             <div className="t1-formula-box">
-              <span className="t1-formula-kicker">方向性与波束立体角反比铁律</span>
+              <span className="t1-formula-kicker">方向性与波束立体角</span>
               <Formula tex={String.raw`D_{0}=\frac{4\pi}{\Omega_{\mathrm{A}}}\;\Longrightarrow\;D_{0}\cdot\frac{\Omega_{\mathrm{A}}}{4\pi}\equiv 1`} />
             </div>
 
@@ -314,7 +314,7 @@ export function T5ConservationStage() {
         <div className="t1-split-grid">
           <div className="t1-canvas-shell">
             <div className="t1-canvas-topbar">
-              <span className="num">ACT II · 两条铁墙：Chu 带宽极限 &amp; 热噪双重打击</span>
+              <span className="num">ACT II · Chu 界与吸收介质热噪声</span>
               <span className="num">ka = {ka.toFixed(2)} · 雨衰 L = {rainLossDb.toFixed(1)} dB</span>
             </div>
 
@@ -323,11 +323,11 @@ export function T5ConservationStage() {
               className="t1-svg"
               data-testid="t5-limits-svg"
               role="img"
-              aria-label="Chu 带宽极限曲线与雨衰热噪声双重打击对比"
+              aria-label="单模带宽上限与雨衰热噪声"
             >
               {/* Upper panel: Chu Limit */}
               <text x={limitsSvg.padL} y={20} fontSize="11" fill="#96efe0" fontFamily="var(--f-ui)">
-                上栏：Chu-Harrington 极限 — 天线电尺寸 ka 越小，带宽上限呈三次方崩塌
+                上栏　最低阶单模近似，ka 很小时估计带宽与 (ka)³ 成正比
               </text>
               <path d={limitsSvg.forbiddenPoly} fill="rgba(240, 154, 126, 0.14)" />
               <text
@@ -337,7 +337,7 @@ export function T5ConservationStage() {
                 fill="#f5b7a1"
                 fontFamily="var(--f-ui)"
               >
-                物理禁区（任何无源小天线都无法突破）
+                超出本模型估计上限
               </text>
 
               {[0, 25, 50, 75, 100].map((pct) => {
@@ -406,7 +406,7 @@ export function T5ConservationStage() {
 
               {/* Lower panel: Kirchhoff Thermal Noise Double-Hit Bar */}
               <text x={limitsSvg.padL} y={230} fontSize="11" fill="#ffbf78" fontFamily="var(--f-ui)">
-                下栏：基尔霍夫热噪双重打击 — 衰减 L 不仅吃掉信号，还把晴空 30 K 加热成黑体噪声！
+                下栏　雨衰对信号与系统噪声温度的影响
               </text>
 
               {/* Stacked bar (scale: 0..22 dB) */}
@@ -420,7 +420,7 @@ export function T5ConservationStage() {
                 </text>
 
                 <text x="0" y="54" fontSize="10.5" fill="#d8eee8" fontFamily="var(--f-ui)">
-                  雨天实测：T_sys 飙升至 {limits.rainSysTempK.toFixed(0)} K → 总 SNR 跌落 {limits.totalSnrDropDb.toFixed(1)} dB
+                  雨天估计　T_sys = {limits.rainSysTempK.toFixed(0)} K，信噪比下降 {limits.totalSnrDropDb.toFixed(1)} dB
                 </text>
                 <rect x="0" y="64" width="468" height="24" rx="3" fill="rgba(165, 219, 219,0.12)" />
                 {/* Signal attenuation portion */}
@@ -451,7 +451,7 @@ export function T5ConservationStage() {
             </svg>
 
             <div className="t1-canvas-foot">
-              <span className="num">物理界线从不让步：体积换带宽 · 损耗必添热噪</span>
+              <span className="num">同时计入信号衰减与介质热辐射</span>
               <span className="t1-tone-blocked">总 SNR 跌落 −{limits.totalSnrDropDb.toFixed(1)} dB</span>
             </div>
           </div>
@@ -495,7 +495,7 @@ export function T5ConservationStage() {
                 <strong className="num">{limits.qMin.toFixed(1)}</strong>
               </div>
               <div className="t1-kpi-box">
-                <span>最大相对带宽</span>
+                <span>相对带宽估计上限</span>
                 <strong className="num">{limits.maxFbwPct.toFixed(1)}%</strong>
               </div>
               <div className="t1-kpi-box">
@@ -505,12 +505,12 @@ export function T5ConservationStage() {
             </div>
 
             <p className="t1-physics-copy">
-              当雨衰达到 {limits.rainLossDb.toFixed(1)} dB 时，低温卫星接收链路（晴空系统噪声仅 {limits.clearSysTempK.toFixed(0)} K）会因雨滴热辐射激增至 {limits.rainSysTempK.toFixed(0)} K，额外扣除 {limits.extraNoisePenaltyDb.toFixed(1)} dB 信噪比——这就是为何卫星链路总恶化量远大于雨衰本身。
+              本例雨衰为 {limits.rainLossDb.toFixed(1)} dB。系统噪声温度从晴空时的 {limits.clearSysTempK.toFixed(0)} K 变为 {limits.rainSysTempK.toFixed(0)} K，带来额外 {limits.extraNoisePenaltyDb.toFixed(1)} dB 的信噪比损失。
             </p>
 
             <blockquote className="t1-coda">
               <Sparkles size={13} className="t1-coda-ico" />
-              <span>所有“既想极小体积又想超宽带”或“只算衰减不算生噪”的方案，都会第一时间撞上物理守恒铁墙。</span>
+              <span>审查一个设计时，分别列出所用模型、适用范围和需要计入的损失。</span>
             </blockquote>
           </div>
         </div>
@@ -520,12 +520,13 @@ export function T5ConservationStage() {
 }
 
 /* ============================================================================
- * T6 · 帕累托最优边界与“破缺即生机”
+ * T6 · 约束与折衷
  * ============================================================================ */
 
 export function T6ParetoStage() {
   const [mode, setMode] = useState<T6ParetoMode>('array-sll');
-  const [sllAbsDb, setSllAbsDb] = useState<number>(25);
+  const [priority, setPriority] = useState<'resolution' | 'suppression'>('resolution');
+  const [sllAbsDb, setSllAbsDb] = useState<number>(30);
   const [edgeTaperDb, setEdgeTaperDb] = useState<number>(11);
 
   const res = useMemo(
@@ -533,20 +534,47 @@ export function T6ParetoStage() {
     [mode, sllAbsDb, edgeTaperDb],
   );
 
+  // In the array model x is the positive depth of the (negative) sidelobe level.
+  const array = mode === 'array-sll';
+  const resolve = priority === 'resolution';
+  const limits = array ? (resolve ? { x: 20, y: 10 } : { x: 35, y: 12 }) : { x: 90, y: 80 };
+  const { x, y } = res.currentPoint;
+  const meetsX = x >= limits.x;
+  const meetsY = array ? y <= limits.y : y >= limits.y;
+  const checks = [
+    { label: array ? `副瓣电平 ≤ −${limits.x} dB` : `截获效率 ≥ ${limits.x}%`, value: res.metricAValue, met: meetsX },
+    { label: array ? `半功率波束宽度 ≤ ${limits.y}°` : `照射效率 ≥ ${limits.y}%`, value: res.metricBValue, met: meetsY },
+  ];
+  function nextMove() {
+    if (!meetsX) return array
+      ? `副瓣电平还要降低至少 ${(limits.x - x).toFixed(1)} dB。观察主瓣宽度怎样变。`
+      : '馈源有一部分功率越过了反射面边缘。试着减弱边缘照射。';
+    if (!meetsY) return array
+      ? `主瓣过宽，超出 ${(y - limits.y).toFixed(2)}°。向左调，试着放宽副瓣抑制。`
+      : '口径边缘照射偏弱。试着让馈源的能量分布更均匀。';
+    if (!array) return '两项同时达标。再移动一格，比较两项效率的乘积。';
+    if (resolve) return x === limits.x
+      ? '副瓣恰好达到上限。再收窄主瓣，哪一项会先不满足？'
+      : '两项同时达标。守住副瓣上限，还能把主瓣收窄多少？';
+    return x === 45
+      ? '两项同时达标。这里已到模型的调节上限，不能据此推断范围外的表现。'
+      : '两项同时达标。保持主瓣宽度合格，试着再降低副瓣。';
+  }
+
   const svg = useMemo(() => {
     const W = 540;
     const H = 408;
-    const padL = 56;
-    const padR = 26;
-    const padT = 40;
-    const padB = 54;
+    const padL = 61;
+    const padR = 30;
+    const padT = 44;
+    const padB = 63;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
-    const xMin = mode === 'array-sll' ? 12 : 55;
-    const xMax = mode === 'array-sll' ? 46 : 100;
-    const yMin = mode === 'array-sll' ? 7 : 55;
-    const yMax = mode === 'array-sll' ? 17 : 102;
+    const xMin = mode === 'array-sll' ? 10 : 60;
+    const xMax = mode === 'array-sll' ? 50 : 100;
+    const yMin = mode === 'array-sll' ? 8 : 40;
+    const yMax = mode === 'array-sll' ? 16 : 100;
 
     const mapX = (x: number) => padL + ((x - xMin) / (xMax - xMin)) * plotW;
     const mapY = (y: number) => padT + plotH - ((y - yMin) / (yMax - yMin)) * plotH;
@@ -562,7 +590,7 @@ export function T6ParetoStage() {
       mode === 'array-sll'
         ? `M ${mapX(res.frontier[0].x).toFixed(1)},${(padT + plotH).toFixed(1)} ` +
           res.frontier.map((p) => `L ${mapX(p.x).toFixed(1)},${mapY(p.y).toFixed(1)}`).join(' ') +
-          ` L ${(padL + plotW).toFixed(1)},${(padT + plotH).toFixed(1)} Z`
+          ` L ${mapX(res.frontier[res.frontier.length - 1].x)},${padT + plotH} Z`
         : `M ${mapX(res.frontier[0].x).toFixed(1)},${padT.toFixed(1)} ` +
           `L ${(padL + plotW).toFixed(1)},${padT.toFixed(1)} ` +
           `L ${(padL + plotW).toFixed(1)},${mapY(res.frontier[res.frontier.length - 1].y).toFixed(1)} ` +
@@ -577,65 +605,124 @@ export function T6ParetoStage() {
   }, [mode, res]);
 
   return (
-    <div className="t1-stage-wrap" data-testid="t6-pareto-stage">
-      <div className="t1-eq-ribbon" aria-label="帕累托最优前沿与工程折衷方程">
-        <div className="t1-eq-cell">
-          <span className="t1-eq-label">阵列前沿 · 切比雪夫极限</span>
-          <div className="t1-eq-math">
-            <Formula tex={String.raw`\min\;\mathrm{HPBW}\quad\text{s.t.}\;\mathrm{SLL}\le -R_{\mathrm{dB}}`} />
-          </div>
-        </div>
-        <div className="t1-eq-cell">
-          <span className="t1-eq-label">反射面折衷 · 截获 × 均匀</span>
-          <div className="t1-eq-math">
-            <Formula tex={String.raw`\eta_{\mathrm{a}}=\eta_{\mathrm{sp}}(T)\cdot\eta_{\mathrm{ill}}(T)`} />
-          </div>
-        </div>
-        <div className="t1-eq-cell">
-          <span className="t1-eq-label">对称破缺 · 辐射之源</span>
-          <div className="t1-eq-math">
-            <Formula tex={String.raw`\text{双线张开}\;\Rightarrow\;\text{抵消破缺}\;\Rightarrow\;\text{高效辐射}`} />
-          </div>
-        </div>
-      </div>
-
+    <div className="t1-stage-wrap t6-practice" data-testid="t6-pareto-stage">
+      <style>{`
+        .t6-practice { container: t6 / inline-size; }
+        .t6-practice .t6-layout { display:grid; gap:16px; align-items:start; grid-template-columns:minmax(0,1fr); }
+        .t6-practice .t6-panel { min-width:0; display:grid; gap:12px; }
+        .t6-practice .t6-checks { display:grid; font-size:13px; line-height:1.6; font-variant-numeric:tabular-nums; }
+        .t6-practice .t6-checks > div {
+          display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:4px 10px; align-items:center;
+          border-bottom:1px solid var(--c-binding); padding:8px 0;
+        }
+        .t6-practice .t6-checks b { color:var(--c-copper); }
+        .t6-practice .t6-checks [data-met=true] b { color:var(--iq-accent,var(--c-pine)); }
+        .t6-practice .t6-setup { display:flex; gap:8px 16px; align-items:center; flex-wrap:wrap; margin:0 0 14px; }
+        .t6-practice .t6-setup svg { flex:0 1 290px; max-width:100%; }
+        .t6-practice .t6-setup figcaption { flex:1 1 240px; color:var(--c-ink2); font-size:14px; }
+        .t6-practice .t1-canvas-topbar, .t6-practice .t1-canvas-foot { flex-wrap:wrap; gap:4px 10px; font-size:12px; }
+        .t6-practice .t1-slider-head { font-size:14px; flex-wrap:wrap; }
+        .t6-practice input[type=range] { min-height:25px; margin:0; }
+        .t6-practice .t1-preset-row button { padding:5px 7px; }
+        .t6-practice .t1-act-bar button { padding-inline:9px; }
+        .t6-practice .th-fold { margin-top:14px; }
+        .t6-practice .t1-eq-ribbon { margin-block:12px; grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr)); }
+        @container t6 (max-width: 400px) {
+          .t6-practice .t1-svg text { font-size:20px; }
+          .t6-practice .t1-act-bar .pub-seg { width:100%; }
+        }
+        @container t6 (min-width: 720px) {
+          .t6-practice .t6-layout { grid-template-columns:minmax(0,1.3fr) minmax(300px,1fr); }
+          .t6-practice .t1-canvas-shell { grid-area:1/1; }
+          .t6-practice .t6-panel { grid-area:1/2; }
+        }
+      `}</style>
       <div className="t1-act-bar">
-        <div className="pub-seg" role="tablist" aria-label="切换帕累托前沿案例">
-          <button
-            type="button"
-            role="tab"
-            data-testid="t6-mode-array"
-            aria-selected={mode === 'array-sll'}
-            className={mode === 'array-sll' ? 'on' : ''}
-            onClick={() => setMode('array-sll')}
-          >
-            <Target size={13} />
-            案例一 · 12 元阵：主瓣宽度 vs 副瓣抑制
+        <div className="pub-seg" role="tablist" aria-label="切换折衷实验">
+          <button type="button" role="tab" data-testid="t6-mode-array" aria-selected={array}
+            className={array ? 'on' : ''} onClick={() => setMode('array-sll')}>
+            <Target size={14} />12 元直线阵
           </button>
-          <button
-            type="button"
-            role="tab"
-            data-testid="t6-mode-dish"
-            aria-selected={mode === 'dish-taper'}
-            className={mode === 'dish-taper' ? 'on' : ''}
-            onClick={() => setMode('dish-taper')}
-          >
-            <Layers size={13} />
-            案例二 · 抛物面：溢漏截获 vs 口径均匀
+          <button type="button" role="tab" data-testid="t6-mode-dish" aria-selected={!array}
+            className={!array ? 'on' : ''} onClick={() => setMode('dish-taper')}>
+            <Layers size={14} />抛物面反射器
           </button>
         </div>
-        <span className="t1-act-hint">
-          拖动右侧滑块沿帕累托边界滑动，直观区分“物理禁区”与“可改进次优区”
-        </span>
       </div>
 
-      <div className="t1-split-grid">
+      <figure className="t6-setup">
+        {array ? (
+          <svg viewBox="0 0 286 62" role="img" aria-label="12 元直线阵，间距半波长，首尾相距 5.5 个波长">
+            <path d="M11 22H275 M11 32V45M275 32V45 M11 41H275" stroke="var(--c-ink2)" fill="none" />
+            <path d="M11 14V4M35 14V4M11 7H35" stroke="var(--c-copper)" fill="none" />
+            <text x={44} y={12} fill="var(--c-copper)" fontSize="13">d = λ/2</text>
+            {Array.from({ length: 12 }, (_, i) =>
+              <circle key={i} cx={11 + i * 24} cy={22} r="5" strokeWidth="2" stroke="var(--c-pine)" fill="var(--c-sheet)" />
+            )}
+            <text x={143} y={58} fill="var(--c-ink)" fontSize="13" textAnchor="middle">阵长 5.5λ</text>
+          </svg>
+        ) : (
+          <svg viewBox="0 0 286 62" role="img" aria-label="焦点馈源照射抛物面，边缘照射随滑块改变">
+            <path d="M143 31L128 5Q113 31 128 57Z" fill="var(--c-copper)" fillOpacity=".1" />
+            <path d="M143 31L128 5 M143 31L128 57" stroke="var(--c-copper)"
+              strokeOpacity={Math.pow(10, -edgeTaperDb / 20)} strokeWidth="2.5" />
+            <path d="M143 31L123 16 M143 31H120.5 M143 31L123 46" stroke="var(--c-copper)" />
+            <path d="M128 5Q113 31 128 57" fill="none" stroke="var(--c-pine)" strokeWidth="3" />
+            <circle cx="143" cy="31" r="4" fill="var(--c-copper)" />
+            <path d="M79 31H114M151 31H190" stroke="var(--c-ink2)" strokeDasharray="3 3" />
+            <text x="72" y="36" fill="var(--c-ink)" fontSize="13" textAnchor="end">反射面</text>
+            <text x="196" y="36" fill="var(--c-ink)" fontSize="13">焦点馈源</text>
+          </svg>
+        )}
+        <figcaption>
+          {array ? '固定 12 个阵元和半波长间距，只调整阵元加权。先在同一副瓣电平下切换任务，再找出两项都达标的设置。'
+            : '固定反射面和馈源位置。调整边缘照射，让反射面截获至少 90% 的馈源功率，同时让照射效率达到 80%。'}
+        </figcaption>
+      </figure>
+
+      <div className="t6-layout">
+        <div className="t6-panel">
+          {array && (
+            <div className="iq-controls" role="group" aria-label="选择阵列任务">
+              <button type="button" className="iq-choice" aria-pressed={resolve}
+                onClick={() => setPriority('resolution')}>优先分辨</button>
+              <button type="button" className="iq-choice" aria-pressed={!resolve}
+                onClick={() => setPriority('suppression')}>优先抑制</button>
+            </div>
+          )}
+          <div className="t6-checks" role="status" aria-label="逐项核对任务要求" aria-atomic="true">
+            {checks.map(check => (
+              <div key={check.label} data-met={check.met}>
+                <span>{check.label}</span>
+                <strong>{check.value}</strong>
+                <b>{check.met ? '已满足' : '未满足'}</b>
+              </div>
+            ))}
+          </div>
+          <div className="t1-sub-ctrl">
+            <div className="t1-slider-head">
+              <span>{array ? '目标副瓣电平' : '馈源边缘照射电平'}</span>
+              <strong className="num">−{res.paramValue.toFixed(1)} dB</strong>
+            </div>
+            <input type="range" min={array ? 13.3 : 2} max={array ? 45 : 22} step={array ? 0.1 : 0.5}
+              value={res.paramValue} aria-valuetext={`−${res.paramValue.toFixed(1)} dB`}
+              aria-label={array ? '目标副瓣抑制电平' : '馈源边缘照射电平'}
+              onChange={e => (array ? setSllAbsDb : setEdgeTaperDb)(e.currentTarget.valueAsNumber)} />
+            <div className="t1-preset-row" role="group" aria-label="快速试值">
+              {(array ? [13.3, 25, 30, 40] : [3, 11, 20]).map(value =>
+                <button type="button" key={value} className="iq-choice" aria-pressed={value === res.paramValue}
+                  onClick={() => (array ? setSllAbsDb : setEdgeTaperDb)(value)}>−{value} dB</button>
+              )}
+            </div>
+          </div>
+          <div className="iq-hint">{nextMove()}</div>
+        </div>
         <div className="t1-canvas-shell">
           <div className="t1-canvas-topbar">
             <span className="num">
-              T6 · {mode === 'array-sll' ? '切比雪夫帕累托前沿观测图' : '抛物面边缘照射效率帕累托图'}
+              {array ? '切比雪夫加权 · 估算前沿' : '反射面 · 效率折衷'}
             </span>
-            <span className="num">{res.compositeLabel}：{res.compositeValue}</span>
+            <span className="num">{array ? '相对均匀阵的展宽代价' : '两项效率乘积'} {res.compositeValue}</span>
           </div>
 
           <svg
@@ -643,7 +730,7 @@ export function T6ParetoStage() {
             className="t1-svg"
             data-testid="t6-pareto-svg"
             role="img"
-            aria-label="帕累托最优前沿与物理禁区图"
+            aria-label={`折衷曲线与当前方案。${checks.map(c => c.label + (c.met ? ' 已满足' : ' 未满足')).join('，')}`}
           >
             {/* Forbidden zone shading */}
             <path d={svg.forbiddenPoly} fill="rgba(240, 154, 126, 0.14)" />
@@ -688,9 +775,9 @@ export function T6ParetoStage() {
                   />
                   <text
                     x={svg.mapX(xv)}
-                    y={svg.padT + svg.plotH + 16}
+                    y={svg.padT + svg.plotH + 22}
                     textAnchor="middle"
-                    fontSize="9.5"
+                    fontSize="15"
                     fill="#a4c6c1"
                     fontFamily="var(--f-mono)"
                   >
@@ -700,40 +787,26 @@ export function T6ParetoStage() {
                     x={svg.padL - 8}
                     y={svg.mapY(yv) + 3}
                     textAnchor="end"
-                    fontSize="9.5"
+                    fontSize="15"
                     fill="#a4c6c1"
                     fontFamily="var(--f-mono)"
                   >
-                    {mode === 'array-sll' ? `${yv.toFixed(1)}°` : `${yv.toFixed(0)}%`}
+                    {array ? `${yv}°` : `${yv}%`}
                   </text>
                 </g>
               );
             })}
 
-            {/* Zone labels */}
-            <text
-              x={mode === 'array-sll' ? svg.padL + svg.plotW - 14 : svg.padL + svg.plotW - 14}
-              y={mode === 'array-sll' ? svg.padT + svg.plotH - 20 : svg.padT + 26}
-              textAnchor="end"
-              fontSize="11"
-              fill="#f5b7a1"
-              fontFamily="var(--f-ui)"
-            >
-              物理禁区（不可逾越）
-            </text>
-            <text
-              x={svg.padL + 14}
-              y={mode === 'array-sll' ? svg.padT + 24 : svg.padT + svg.plotH - 18}
-              fontSize="10.5"
-              fill="#a4c6c1"
-              fontFamily="var(--f-ui)"
-            >
-              可改进次优区（浪费口径）
-            </text>
+            {/* The rectangle shows requested limits, not every constructible design. */}
+            <rect x={svg.mapX(limits.x)} y={array ? svg.mapY(limits.y) : svg.padT}
+              width={svg.mapX(svg.xMax) - svg.mapX(limits.x)}
+              height={array ? svg.mapY(svg.yMin) - svg.mapY(limits.y) : svg.mapY(limits.y) - svg.padT}
+              fill="none" stroke="#def4e1" strokeDasharray="8 6" strokeWidth="1.8" />
 
             {/* Dominated suboptimal sample points */}
             {res.dominatedSamples.map((d) => (
               <g key={d.label}>
+                <title>{d.label}</title>
                 <polygon
                   points={`${svg.mapX(d.x)},${svg.mapY(d.y) - 5} ${svg.mapX(d.x) + 5},${svg.mapY(d.y)} ${svg.mapX(d.x)},${svg.mapY(d.y) + 5} ${svg.mapX(d.x) - 5},${svg.mapY(d.y)}`}
                   fill="#7ca59f"
@@ -741,13 +814,13 @@ export function T6ParetoStage() {
                   strokeWidth="1"
                 />
                 <text
-                  x={svg.mapX(d.x) + 8}
-                  y={svg.mapY(d.y) + 3}
-                  fontSize="9.5"
+                  x={svg.mapX(d.x) + 10}
+                  y={svg.mapY(d.y) + 5}
+                  fontSize="15"
                   fill="#a4c6c1"
                   fontFamily="var(--f-ui)"
                 >
-                  {d.label}
+                  {d.label.split('（')[0]}
                 </text>
               </g>
             ))}
@@ -792,135 +865,60 @@ export function T6ParetoStage() {
               x={svg.padL + svg.plotW / 2}
               y={svg.H - 12}
               textAnchor="middle"
-              fontSize="10.5"
+              fontSize="15"
               fill="#d8eee8"
               fontFamily="var(--f-ui)"
             >
-              {mode === 'array-sll' ? '副瓣抑制深度 SLL (dB，越右越干净)' : '溢漏截获效率 η_sp（越右接得越全）'}
+              {mode === 'array-sll' ? '副瓣电平 / dB　向右降低' : '截获效率　向右增大'}
             </text>
             <text
-              x={16}
-              y={svg.padT + svg.plotH / 2}
-              textAnchor="middle"
-              fontSize="10.5"
+              x={svg.padL}
+              y={24}
+              fontSize="15"
               fill="#d8eee8"
               fontFamily="var(--f-ui)"
-              transform={`rotate(-90 16 ${svg.padT + svg.plotH / 2})`}
             >
-              {mode === 'array-sll' ? '主瓣宽度 HPBW（越低越尖）' : '口径均匀度 η_ill（越高越均）'}
+              {mode === 'array-sll' ? '半功率波束宽度' : '照射效率'}
             </text>
           </svg>
 
           <div className="t1-canvas-foot">
-            <span className="num">青线 = 帕累托最优前沿 · 灰菱形 = 被支配的次优解</span>
-            <span className="t1-tone-focus">精准站上最优边界</span>
+            <span className="num">青线为估算前沿，灰菱形为被支配的示例。</span>
+            <span className="t1-tone-focus">虚线框为任务要求，金点为当前设置。</span>
           </div>
-        </div>
-
-        <div className="t1-ctrl-deck">
-          {mode === 'array-sll' ? (
-            <div className="t1-sub-ctrl">
-              <div className="t1-slider-head">
-                <span>目标副瓣抑制电平 SLL</span>
-                <strong className="num">−{sllAbsDb.toFixed(1)} dB</strong>
-              </div>
-              <input
-                type="range"
-                min={13.3}
-                max={45}
-                step={0.5}
-                value={sllAbsDb}
-                aria-label="目标副瓣抑制电平"
-                onChange={(e) => setSllAbsDb(parseFloat(e.target.value))}
-              />
-              <div className="t1-preset-row">
-                <button
-                  type="button"
-                  className={`ibtn sm ${sllAbsDb <= 14 ? 'pri' : 'ghost'}`}
-                  onClick={() => setSllAbsDb(13.3)}
-                >
-                  −13.3 dB 均匀阵最窄
-                </button>
-                <button
-                  type="button"
-                  className={`ibtn sm ${Math.abs(sllAbsDb - 25) < 1 ? 'pri' : 'ghost'}`}
-                  onClick={() => setSllAbsDb(25)}
-                >
-                  −25 dB 雷达经典
-                </button>
-                <button
-                  type="button"
-                  className={`ibtn sm ${sllAbsDb >= 38 ? 'pri' : 'ghost'}`}
-                  onClick={() => setSllAbsDb(40)}
-                >
-                  −40 dB 极低副瓣
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="t1-sub-ctrl">
-              <div className="t1-slider-head">
-                <span>馈源边缘照射电平 Taper</span>
-                <strong className="num">−{edgeTaperDb.toFixed(1)} dB</strong>
-              </div>
-              <input
-                type="range"
-                min={2}
-                max={22}
-                step={0.5}
-                value={edgeTaperDb}
-                aria-label="馈源边缘照射电平"
-                onChange={(e) => setEdgeTaperDb(parseFloat(e.target.value))}
-              />
-              <div className="t1-preset-row">
-                <button
-                  type="button"
-                  className={`ibtn sm ${edgeTaperDb <= 4 ? 'pri' : 'ghost'}`}
-                  onClick={() => setEdgeTaperDb(3)}
-                >
-                  −3 dB 溢漏严重
-                </button>
-                <button
-                  type="button"
-                  className={`ibtn sm ${Math.abs(edgeTaperDb - 11) <= 1 ? 'pri' : 'ghost'}`}
-                  onClick={() => setEdgeTaperDb(11)}
-                >
-                  −11 dB 黄金峰顶
-                </button>
-                <button
-                  type="button"
-                  className={`ibtn sm ${edgeTaperDb >= 19 ? 'pri' : 'ghost'}`}
-                  onClick={() => setEdgeTaperDb(20)}
-                >
-                  −20 dB 边缘闲置
-                </button>
-              </div>
-            </div>
-          )}
-
-          <div className="t1-kpi-row t1-kpi-3">
-            <div className="t1-kpi-box">
-              <span>{res.metricALabel}</span>
-              <strong className="num">{res.metricAValue}</strong>
-            </div>
-            <div className="t1-kpi-box">
-              <span>{res.metricBLabel}</span>
-              <strong className="num">{res.metricBValue}</strong>
-            </div>
-            <div className="t1-kpi-box">
-              <span>{res.compositeLabel}</span>
-              <strong className="num">{res.compositeValue}</strong>
-            </div>
-          </div>
-
-          <p className="t1-physics-copy">{res.physicsSummary}</p>
-
-          <blockquote className="t1-coda">
-            <Sparkles size={13} className="t1-coda-ico" />
-            <span>{res.reflectionNote}</span>
-          </blockquote>
         </div>
       </div>
+      <details className="th-fold">
+        <summary>查看估算依据与适用范围</summary>
+        <div className="t1-eq-ribbon" aria-label="帕累托最优前沿与工程折衷方程">
+          <div className="t1-eq-cell">
+            <span className="t1-eq-label">{resolve ? '阵列 · 优先分辨' : '阵列 · 优先抑制'}</span>
+            <div className="t1-eq-math">
+              <Formula tex={resolve
+                ? String.raw`\min\;\mathrm{HPBW},\quad \mathrm{SLL}\le -20\,\mathrm{dB}`
+                : String.raw`\min\;\mathrm{SLL},\quad \mathrm{HPBW}\le 12^\circ`} />
+            </div>
+          </div>
+          <div className="t1-eq-cell">
+            <span className="t1-eq-label">反射面折衷 · 截获 × 均匀</span>
+            <div className="t1-eq-math">
+              <Formula tex={String.raw`\eta_{\mathrm{a}}=\eta_{\mathrm{sp}}(T)\cdot\eta_{\mathrm{ill}}(T)`} />
+            </div>
+          </div>
+          <div className="t1-eq-cell">
+            <span className="t1-eq-label">双目标最小化 · A 支配 B</span>
+            <div className="t1-eq-math">
+              <Formula tex={String.raw`J_i(A)\le J_i(B)\ \forall i,\quad J_k(A)<J_k(B)\ \text{对某个 } k`} />
+            </div>
+          </div>
+        </div>
+        <p className="t1-physics-copy">
+          {array
+            ? '均匀阵的半功率宽度约为 8.47°。模型用副瓣电平估计展宽因子，再乘以这个参考宽度。展宽代价为 10 log₁₀（估计宽度 / 均匀阵宽度），单位为 dB。'
+            : '馈源的功率方向图按余弦幂估算，反射面半张角取 60°，照射效率用近似式计算。这里只比较截获和照射两项，未计入遮挡、面形等损耗。'}
+          图中暖色区位于示例前沿之外。更换结构或模型，边界也可能改变。
+        </p>
+      </details>
     </div>
   );
 }
@@ -962,13 +960,13 @@ export function T7OrthogonalModesStage() {
     <div className="t1-stage-wrap" data-testid="t7-mimo-stage">
       <div className="t1-eq-ribbon" aria-label="SVD 正交解耦、注水功率分配与有效秩">
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">奇异值解耦 · 化纠缠为平行</span>
+          <span className="t1-eq-label">奇异值分解 · 正交子信道</span>
           <div className="t1-eq-math">
             <Formula tex={String.raw`\mathbf{H}=\mathbf{U}\mathbf{\Sigma}\mathbf{V}^{\mathrm{H}}\;\Rightarrow\;\tilde{y}_{i}=\sigma_{i}\tilde{x}_{i}+\tilde{n}_{i}`} />
           </div>
         </div>
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">香农注水定理 · 优管多注</span>
+          <span className="t1-eq-label">注水分配 · 各路功率</span>
           <div className="t1-eq-math">
             <Formula tex={String.raw`P_{i}=\left(\mu-\frac{1}{\mathrm{SNR}\cdot\sigma_{i}^{2}}\right)^{+}`} />
           </div>
@@ -984,8 +982,8 @@ export function T7OrthogonalModesStage() {
       <div className="t1-split-grid">
         <div className="t1-canvas-shell">
           <div className="t1-canvas-topbar">
-            <span className="num">T7 · 4×4 MIMO 正交特征管道与注水容器</span>
-            <span className="num">有效秩 Rank = {res.effectiveRank.toFixed(2)} / 4.00</span>
+            <span className="num">T7 · 4×4 MIMO 子信道与注水分配</span>
+            <span className="num">有效秩 = {res.effectiveRank.toFixed(2)} / 4.00</span>
           </div>
 
           <svg
@@ -1144,14 +1142,14 @@ export function T7OrthogonalModesStage() {
           <div className="t1-canvas-foot">
             <span className="num">总信道功率 Σσᵢ² ≡ 4.00 恒定 · 仅改变散射相关性 ρ</span>
             <span className={res.effectiveRank < 1.6 ? 't1-tone-blocked' : 't1-tone-boost'}>
-              {res.activeStreamCount} 条正交流激活 · {res.totalCapacityBpsHz.toFixed(1)} bps/Hz
+              {res.activeStreamCount} 路数据流 · {res.totalCapacityBpsHz.toFixed(1)} bps/Hz
             </span>
           </div>
         </div>
 
         <div className="t1-ctrl-deck">
           <div className="t1-ctrl-group">
-            <span className="t1-ctrl-label">典型无线传播散射环境</span>
+            <span className="t1-ctrl-label">空间相关性示例</span>
             <div className="t1-choice-row">
               <button
                 type="button"
@@ -1159,7 +1157,7 @@ export function T7OrthogonalModesStage() {
                 className={`t1-choice-btn${rho <= 0.25 ? ' is-active' : ''}`}
                 onClick={() => setRho(0.1)}
               >
-                城市丰富散射
+                低相关
               </button>
               <button
                 type="button"
@@ -1167,7 +1165,7 @@ export function T7OrthogonalModesStage() {
                 className={`t1-choice-btn${rho > 0.25 && rho < 0.85 ? ' is-active' : ''}`}
                 onClick={() => setRho(0.65)}
               >
-                中等天线互耦
+                中等相关
               </button>
               <button
                 type="button"
@@ -1175,14 +1173,14 @@ export function T7OrthogonalModesStage() {
                 className={`t1-choice-btn${rho >= 0.85 ? ' is-active' : ''}`}
                 onClick={() => setRho(0.97)}
               >
-                空旷视距塌缩
+                强相关
               </button>
             </div>
           </div>
 
           <div className="t1-sub-ctrl">
             <div className="t1-slider-head">
-              <span>阵元空间相关性 ρ（0=完全正交，0.99=秩塌缩）</span>
+              <span>阵元空间相关性 ρ</span>
               <strong className="num">ρ = {rho.toFixed(2)}</strong>
             </div>
             <input
@@ -1212,7 +1210,7 @@ export function T7OrthogonalModesStage() {
 
           <div className="t1-kpi-row t1-kpi-3">
             <div className="t1-kpi-box">
-              <span>有效空间秩 Rank</span>
+              <span>有效秩</span>
               <strong className="num">{res.effectiveRank.toFixed(2)} / 4</strong>
             </div>
             <div className="t1-kpi-box">
@@ -1243,8 +1241,8 @@ export function T7OrthogonalModesStage() {
  * T8 · 拥抱不确定性：独立分集 p^M 护城河 + Ruze 随机误差悬崖
  * ============================================================================ */
 
-export function T8UncertaintyStage() {
-  const [act, setAct] = useState<'diversity' | 'ruze'>('diversity');
+export function T8UncertaintyStage({start='diversity'}:{start?:'diversity'|'ruze'}={}) {
+  const [act, setAct] = useState(start);
 
   // Act 1: Diversity state
   const [branchesM, setBranchesM] = useState<number>(3);
@@ -1320,21 +1318,21 @@ export function T8UncertaintyStage() {
 
   return (
     <div className="t1-stage-wrap" data-testid="t8-uncertainty-stage">
-      <div className="t1-eq-ribbon" aria-label="分集护城河、瑞利衰落与 Ruze 误差悬崖公式">
+      <div className="t1-eq-ribbon" aria-label="支路同时中断、最大比合并与 Ruze 公式">
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">统计护城河 · 独立分集</span>
+          <span className="t1-eq-label">独立等风险支路 · 全部中断</span>
           <div className="t1-eq-math">
-            <Formula tex={String.raw`P_{\mathrm{out}}(M)\approx p_{\mathrm{single}}^{M}`} />
+            <Formula tex={String.raw`P(\text{全部中断})=p^M`} />
           </div>
         </div>
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">最大比合并 · Erlang-M 分布</span>
+          <span className="t1-eq-label">最大比合并 · 信噪比相加</span>
           <div className="t1-eq-math">
-            <Formula tex={String.raw`\gamma_{\mathrm{MRC}}=\sum_{m=1}^{M}|h_{m}|^{2}`} />
+            <Formula tex={String.raw`\gamma_{\mathrm{MRC}}=\sum_{m=1}^{M}\gamma_m`} />
           </div>
         </div>
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">随机相移悬崖 · Ruze 公式</span>
+          <span className="t1-eq-label">随机表面误差 · Ruze 公式</span>
           <div className="t1-eq-math">
             <Formula tex={String.raw`\frac{G}{G_{0}}=\exp\!\left[-\left(\frac{4\pi\sigma}{\lambda}\right)^{2}\right]`} />
           </div>
@@ -1352,7 +1350,7 @@ export function T8UncertaintyStage() {
             onClick={() => setAct('diversity')}
           >
             <ShieldCheck size={13} />
-            第一幕 · 独立分集 pᴹ 护城河
+            第一幕 · 独立支路的最大比合并
           </button>
           <button
             type="button"
@@ -1363,13 +1361,13 @@ export function T8UncertaintyStage() {
             onClick={() => setAct('ruze')}
           >
             <Activity size={13} />
-            第二幕 · Ruze 制造公差指数悬崖
+            第二幕 · Ruze 公式与制造公差
           </button>
         </div>
         <span className="t1-act-hint">
           {act === 'diversity'
-            ? '把独立支路数 M 从 1 拨到 4，看深衰落掉线如何被统计学指数级抹平'
-            : '调高工作频率至毫米波段，看同样的 0.45 mm 加工误差如何引发断崖式增益塌缩'}
+            ? '把独立支路数 M 从 1 调到 4，比较本次中断帧数和理论中断率。'
+            : '固定表面均方根误差，逐渐提高频率，观察相干效率。'}
         </span>
       </div>
 
@@ -1479,7 +1477,7 @@ export function T8UncertaintyStage() {
             <div className="t1-canvas-foot">
               <span className="num">单路风险 {formatOutage(divRes.singleOutagePct)} → {branchesM} 路合并 {formatOutage(divRes.mrcOutagePct)}</span>
               <span className="t1-tone-boost">
-                风险骤降 {Math.round(divRes.outageReductionFactor).toLocaleString()}×
+                中断率之比 {Math.round(divRes.outageReductionFactor).toLocaleString()}×
               </span>
             </div>
           </div>
@@ -1539,7 +1537,7 @@ export function T8UncertaintyStage() {
                 <strong className="num">{formatOutage(divRes.mrcOutagePct)}</strong>
               </div>
               <div className="t1-kpi-box">
-                <span>可靠性提升倍数</span>
+                <span>单路与合并中断率之比</span>
                 <strong className="num">
                   {divRes.outageReductionFactor >= 1e5
                     ? `${(divRes.outageReductionFactor / 1e4).toFixed(0)}万×`
@@ -1560,7 +1558,7 @@ export function T8UncertaintyStage() {
         <div className="t1-split-grid">
           <div className="t1-canvas-shell">
             <div className="t1-canvas-topbar">
-              <span className="num">ACT II · Ruze 随机表面误差增益塌缩曲线（σ = {sigmaMm.toFixed(2)} mm）</span>
+              <span className="num">ACT II · Ruze 随机表面误差增益损耗曲线（σ = {sigmaMm.toFixed(2)} mm）</span>
               <span className="num">σ / λ = 1 / {(1 / ruzeRes.sigmaOverLambda).toFixed(1)}</span>
             </div>
 
@@ -1569,7 +1567,7 @@ export function T8UncertaintyStage() {
               className="t1-svg"
               data-testid="t8-ruze-svg"
               role="img"
-              aria-label="Ruze 公式随频率升高的增益损耗悬崖曲线"
+              aria-label="Ruze 公式随频率升高的增益损耗曲线"
             >
               {/* Grid lines */}
               {[0, 3, 10, 20].map((loss) => {
@@ -1611,7 +1609,7 @@ export function T8UncertaintyStage() {
               })}
 
               <text x={ruzeSvg.W - ruzeSvg.padR - 4} y={ruzeSvg.mapL(3) - 6} textAnchor="end" fontSize="10" fill="#ffe4bc" fontFamily="var(--f-ui)">
-                −3 dB 工程半功率红线（σ ≈ λ / 15）
+                −3 dB 参考线（σ 约为 λ / 15）
               </text>
 
               {/* Ruze loss cliff curve */}
@@ -1639,7 +1637,7 @@ export function T8UncertaintyStage() {
               </text>
 
               <text x={ruzeSvg.padL + ruzeSvg.plotW / 2} y={ruzeSvg.H - 12} textAnchor="middle" fontSize="10.5" fill="#a4c6c1" fontFamily="var(--f-ui)">
-                工作频率 f (GHz) — 频率翻倍，损耗 dB 数直接乘 4！
+                工作频率 f (GHz)　固定 σ 时，频率翻倍，按此模型估计的损耗 dB 值为原来的 4 倍
               </text>
             </svg>
 

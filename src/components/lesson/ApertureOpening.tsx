@@ -24,14 +24,14 @@ function describe(delta: number, state: ApertureState) {
   return ['两处的波峰错开了。', '同时改变两个色标的位置，观察波峰的间隔。再保持色标不动，转动金点，比较哪一种操作会改变整个口径的场幅。'];
 }
 
-export function ApertureOpening({ position: delta, setPosition, observation, go, onTransfer }: LessonOpeningProps) {
+export function ApertureOpening({ position: delta, setPosition, observation, onTransfer }: LessonOpeningProps) {
   const state = observation?.kind === 'aperture' ? observation : firstPair;
   const { pair, cosine } = state;
   const { all, pairAmplitude, uniform } = pairReading(delta, state);
   const [headline, hint] = describe(delta, state);
   const change = (patch: Partial<ApertureState>, value = delta) => setPosition(value, { ...state, ...patch });
   const point = (value: number) => change({}, value);
-  return <OpeningPage id="6.2" go={go}
+  return <OpeningPage id="6.2"
     lead="一整面开口都在辐射。转动金色观察线，能让远处的探针读零吗？">
     <div className="story-pair aperture-experiment">
       <div className="story-stage">

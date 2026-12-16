@@ -68,7 +68,7 @@ function ScanReadout({ angle, t, extra, running }: {
   </div>;
 }
 
-export function SamplingOpening({ position: angle, setPosition, observation, go, onTransfer, pauseForReading }: LessonOpeningProps) {
+export function SamplingOpening({ position: angle, setPosition, observation, onTransfer, pauseForReading }: LessonOpeningProps) {
   const state = observation?.kind === 'sampling' ? observation : firstScan;
   const { extra, reveal } = state;
   const { ref, time, running, play, seek } = useCycle(6600, state.time, false);
@@ -88,7 +88,7 @@ export function SamplingOpening({ position: angle, setPosition, observation, go,
     freeze({}, theta);
   }
 
-  return <OpeningPage id="8.4" go={go}
+  return <OpeningPage id="8.4"
     lead="两次实验，电波分别从法线两侧入射。只看五支探头的记录，你能把两个来向分开吗？">
     <div className="story-pair sampling-experiment" ref={ref}>
       <div className="story-stage">

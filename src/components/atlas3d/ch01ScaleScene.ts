@@ -1,3 +1,4 @@
+import groundUrl from './los/ground.webp';
 import {
   addDaylightRig,
   createBenchMicroBump,
@@ -961,7 +962,7 @@ export function buildCh01ScaleScene(): Ch01ScaleSceneHandle {
   // --- 3. Architectural Lab Window Frame + Sunlit Outdoor Antenna Range ---
   const wallMat = new THREE.MeshStandardMaterial({ color: '#f3eee4', roughness: 0.88, metalness: 0.02 });
   const mullionMat = new THREE.MeshStandardMaterial({ color: '#47535e', roughness: 0.42, metalness: 0.55 });
-  const meadowTex = new THREE.TextureLoader().load(new URL('./los/ground.webp', import.meta.url).href);
+  const meadowTex = new THREE.TextureLoader().load(groundUrl);
   meadowTex.colorSpace = THREE.SRGBColorSpace;
   meadowTex.wrapS = meadowTex.wrapT = THREE.MirroredRepeatWrapping;
   meadowTex.repeat.set(16, 10);

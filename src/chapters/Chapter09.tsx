@@ -1,3 +1,4 @@
+import { scrollToChapterTarget as scrollToEl } from './scrollToChapterTarget.ts';
 import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
@@ -70,14 +71,14 @@ import type { TerrainPresetId } from '../kernel/propGround/profile.ts';
 const STORAGE_KEY = 'em_ch09_progress_v1';
 
 const CH09_SECTIONS: Array<{ id: string; num: string; title: string; lane: Ch09LaneId }> = [
-  { id: 's9-0', num: '9.0', title: '开篇：地球表面与地形对传播的影响', lane: 'clear' },
+  { id: 's9-0', num: '9.0', title: '开篇：考虑地球表面与地形的传播链路', lane: 'clear' },
   { id: 's9-1', num: '9.1', title: '电波传播机制概览', lane: 'clear' },
   { id: 's9-2', num: '9.2', title: '自由空间损耗、几何视距与等效地球半径', lane: 'clear' },
   { id: 's9-3', num: '9.3', title: '第一菲涅耳区与余隙判据', lane: 'clear' },
   { id: 's9-4', num: '9.4', title: '地面反射、布儒斯特角与双径干涉', lane: 'bounce' },
-  { id: 's9-5', num: '9.5', title: '刃形绕射与科纽螺线', lane: 'bend' },
-  { id: 'surface-wave', num: '9.6', title: '贴地传播与地表面波', lane: 'bend' },
-  { id: 's9-w', num: '9.7', title: '近地链路综合设计实验', lane: 'clear' },
+  { id: 's9-5', num: '9.5', title: '刃形绕射与地表面波', lane: 'bend' },
+  { id: 'surface-wave', num: '9.6', title: '贴地传播与地表面波实验', lane: 'bend' },
+  { id: 's9-w', num: '9.7', title: '近地链路综合设计实验（9.W）', lane: 'clear' },
   { id: 's9-r', num: '9.8', title: '本章回顾与知识图谱', lane: 'bend' },
 ];
 
@@ -107,12 +108,6 @@ function loadProgress(): SavedProgress {
     // ignore storage errors
   }
   return { completedChecks: [], passedDerivs: [], passedGates: [], challengeScores: {} };
-}
-
-function scrollToEl(id: string) {
-  const cleanId = id.startsWith('#') ? id.slice(1) : id;
-  const el = document.getElementById(cleanId);
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 interface Chapter09Props {

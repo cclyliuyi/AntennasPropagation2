@@ -122,15 +122,15 @@ export function LearningDiagnosticsPanel({
   };
 
   return (
-    <div className="pub-diag-wrap" aria-label="T1至T8方法论能力诊断与档案同步">
+    <div className="pub-diag-wrap" aria-label="跨课程学习记录与档案同步">
       <div className="pub-diag-grid">
         {/* Left Column: 8-Axis Radar + 3 Book Highways */}
         <div className="pub-diag-card">
           <div className="pub-diag-head">
             <div>
-              <h3>八大跨课程方法论（T1–T8）掌握度画像</h3>
+              <h3>跨课程工具（T1–T8）关联章节进度</h3>
               <p className="pub-diag-sub">
-                综合各章阅读完备度、复习卡片掌握率、随堂自测与迁移思辨实时聚合 · 当前综合掌握度{' '}
+                各轴按相关章节的阅读、复习和答题情况汇总。“从公式到思想”的手册单独保存，不计入分数。综合进度{' '}
                 <strong className="num">{report.overallPercent}%</strong>
               </p>
             </div>
@@ -141,7 +141,7 @@ export function LearningDiagnosticsPanel({
               viewBox="0 0 340 296"
               className="pub-diag-radar-svg"
               role="img"
-              aria-label={`T1至T8方法论掌握度八轴雷达图，当前综合掌握度${report.overallPercent}%`}
+              aria-label={`T1至T8关联章节进度图，当前综合进度${report.overallPercent}%`}
             >
               {/* Concentric octagonal rings */}
               {[0.25, 0.5, 0.75, 1.0].map((lvl) => {
@@ -284,7 +284,7 @@ export function LearningDiagnosticsPanel({
             </p>
             {report.recommendations.length === 0 ? (
               <p className="pub-diag-complete-note">
-                全书 T1–T8 八大方法论与 12 章核心学习项均已达到高掌握度，可前往综合设计实验巩固工程折衷分析。
+                相关章节的阅读和练习完成度较高。可以到“从公式到思想”挑一个陌生情境，独立提出方法和反例。
               </p>
             ) : (
               <ul className="pub-diag-rec-list">

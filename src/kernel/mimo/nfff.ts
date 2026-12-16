@@ -66,7 +66,6 @@ export function planNearFieldScan(params: {
 export type NfAutPreset = 'uniform_sq' | 'cosine_sq' | 'circ_dish';
 
 export interface NfFfSimulationResult {
-  autPreset: NfAutPreset;
   nGrid: number;
   scanLambda: number;
   spacingLambda: number;
@@ -74,7 +73,7 @@ export interface NfFfSimulationResult {
   validAngleDeg: number;
   samplePointsPerAxis: number;
   aliased: boolean;
-  // Measured complex samples before applying a window. Same lattice as the FFT input.
+  // 2D near-field plane snapshot (for heatmap display, subsampled to 32x32)
   nfMapSize: number;
   nfAmp: Float64Array; // normalized [0, 1]
   nfPhaseRad: Float64Array; // [-pi, pi]
@@ -191,11 +190,24 @@ export function simulatePlanarNfFf(params: {
   fftshift2d(propRe, nFine);
   fftshift2d(propIm, nFine);
 
-  // Keep a fixed amplitude reference across all probe spacings and scan widths.
+  // Extract 32x32 heatmap for UI visualization
+  const nfMapSize = 32;
+  const nfAmp = new Float64Array(nfMapSize * nfMapSize);
+  const nfPhaseRad = new Float64Array(nfMapSize * nfMapSize);
   let maxNfAmp = 1e-12;
-  for (let i = 0; i < propRe.length; i++) {
-    maxNfAmp = Math.max(maxNfAmp, Math.hypot(propRe[i], propIm[i]));
+  for (let my = 0; my < nfMapSize; my++) {
+    const fy = Math.floor(((my + 0.5) / nfMapSize) * nFine);
+    for (let mx = 0; mx < nfMapSize; mx++) {
+      const fx = Math.floor(((mx + 0.5) / nfMapSize) * nFine);
+      const idxF = fy * nFine + fx;
+      const amp = Math.hypot(propRe[idxF], propIm[idxF]);
+      const ph = Math.atan2(propIm[idxF], propRe[idxF]);
+      nfAmp[my * nfMapSize + mx] = amp;
+      nfPhaseRad[my * nfMapSize + mx] = ph;
+      if (amp > maxNfAmp) maxNfAmp = amp;
+    }
   }
+  for (let i = 0; i < nfAmp.length; i++) nfAmp[i] /= maxNfAmp;
 
   // Step 3: Sample E(x, y, d) at spacingLambda and truncate to [-L/2, L/2]^2
   const halfL = Math.min(scanLambda, boxLam - 0.5) * 0.5;
@@ -225,10 +237,7 @@ export function simulatePlanarNfFf(params: {
   const transRe = new Float64Array(nTrans * nTrans);
   const transIm = new Float64Array(nTrans * nTrans);
   const actualSpacing = spacingLambda;
-  const nSampHalf = Math.min((nTrans >> 1) - 1, Math.floor(halfL / actualSpacing));
-  const nfMapSize = 2 * nSampHalf + 1;
-  const nfAmp = new Float64Array(nfMapSize * nfMapSize);
-  const nfPhaseRad = new Float64Array(nfAmp.length);
+  const nSampHalf = Math.floor(halfL / actualSpacing);
 
   for (let jy = -nSampHalf; jy <= nSampHalf; jy++) {
     const y = jy * actualSpacing;
@@ -249,9 +258,6 @@ export function simulatePlanarNfFf(params: {
           : 1
         : 1;
       const [er, ei] = sampleFine(x, y);
-      const idx = (jy + nSampHalf) * nfMapSize + (jx + nSampHalf);
-      nfAmp[idx] = Math.hypot(er, ei) / maxNfAmp;
-      nfPhaseRad[idx] = Math.atan2(ei, er);
       const w = wx * wy;
       transRe[gy * nTrans + gx] = er * w;
       transIm[gy * nTrans + gx] = ei * w;
@@ -279,12 +285,10 @@ export function simulatePlanarNfFf(params: {
     // Periodic aliasing wrap into [-uPeriod/2, +uPeriod/2)
     const uEff = ((((u + uPeriod * 0.5) % uPeriod) + uPeriod) % uPeriod) - uPeriod * 0.5;
     const idxF = uEff / duTrans + nTrans / 2;
-    // A DFT is periodic. The sample just beyond the right edge is sample 0.
-    const i0 = Math.floor(idxF) % nTrans;
-    const i1 = (i0 + 1) % nTrans;
-    const t = idxF - Math.floor(idxF);
-    const reV = transCutRe[i0] * (1 - t) + transCutRe[i1] * t;
-    const imV = transCutIm[i0] * (1 - t) + transCutIm[i1] * t;
+    const i0 = Math.max(0, Math.min(nTrans - 2, Math.floor(idxF)));
+    const t = Math.max(0, Math.min(1, idxF - i0));
+    const reV = transCutRe[i0] * (1 - t) + transCutRe[i0 + 1] * t;
+    const imV = transCutIm[i0] * (1 - t) + transCutIm[i0 + 1] * t;
     return Math.hypot(reV, imV);
   };
 
@@ -332,13 +336,12 @@ export function simulatePlanarNfFf(params: {
   }
 
   return {
-    autPreset,
     nGrid: nTrans,
     scanLambda,
     spacingLambda,
     probeDistLambda,
     validAngleDeg: vAngle,
-    samplePointsPerAxis: nfMapSize,
+    samplePointsPerAxis: 2 * nSampHalf + 1,
     aliased: spacingLambda > 0.5 + 1e-9,
     nfMapSize,
     nfAmp,

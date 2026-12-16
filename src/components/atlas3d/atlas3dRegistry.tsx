@@ -1,6 +1,4 @@
-import React from 'react';
-import { Ch01ScaleAtlas3D } from './Ch01ScaleAtlas3D';
-import { SpecimenAtlas3D } from './SpecimenAtlas3D';
+import { lazy } from 'react';
 import { SPECIMEN_3D_CONFIGS, type Specimen3DId } from './specimenPhysics';
 
 export type Atlas3DEnabledId = 'ch01-electrical-scale' | Specimen3DId;
@@ -14,12 +12,10 @@ export function hasAtlas3D(antennaId: string): antennaId is Atlas3DEnabledId {
   return ATLAS_3D_ENABLED_IDS.has(antennaId);
 }
 
-export const Atlas3DPlateViewer: React.FC<{
-  antennaId: Atlas3DEnabledId;
-  compact?: boolean;
-}> = ({ antennaId, compact = true }) => {
-  if (antennaId === 'ch01-electrical-scale') {
-    return <Ch01ScaleAtlas3D compact={compact} />;
-  }
-  return <SpecimenAtlas3D specimenId={antennaId} compact={compact} />;
-};
+// Keep Three.js, scene geometry and environment maps off the book's opening path.
+export const Ch01ScaleAtlas3D = lazy(() =>
+  import('./Ch01ScaleAtlas3D').then(m => ({ default: m.Ch01ScaleAtlas3D })),
+);
+export const SpecimenAtlas3D = lazy(() =>
+  import('./SpecimenAtlas3D').then(m => ({ default: m.SpecimenAtlas3D })),
+);

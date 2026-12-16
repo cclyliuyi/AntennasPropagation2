@@ -1,40 +1,13 @@
-import { detectCurrentBookAnchor } from '../utils/navHistory.ts';
 import { inquiries } from '../data/inquiries.ts';
 import { useEffect, useRef, useState } from 'react';
-import { Orbit, ArrowLeft, ArrowRight, BookOpen, Menu, Moon, Search, Sun, X, Bookmark } from 'lucide-react';
+import { ArrowRight, BookOpen, Menu, Moon, Search, Sun, X, Bookmark, Landmark, Orbit } from 'lucide-react';
 import { BOOK_IMPRINT, type ActiveChapter } from '../data/bookCatalog.ts';
 import { prefetchChapter } from '../utils/chapterPrefetch.ts';
 import { withBaseUrl } from '../utils/assetUrl.ts';
-import { ProofIndex } from '../components/proof/Proof.tsx';
-
-function FlightLaunch() {
-  const [open,setOpen]=useState(false);
-  const modal=useRef<HTMLDialogElement>(null);
-  const frame=useRef<HTMLIFrameElement>(null);
-  useEffect(()=>{
-    if(!open)return;
-    const el=modal.current!;
-    el.showModal();
-    const onMessage=(e:MessageEvent)=>{
-      if(e.source===frame.current?.contentWindow&&e.data==='close-wave-flight')el.close();
-    };
-    window.addEventListener('message',onMessage);
-    return ()=>window.removeEventListener('message',onMessage);
-  },[open]);
-  return <>
-    <button type="button" className="flight-launch" aria-haspopup="dialog" onClick={()=>setOpen(true)}>
-      <Orbit size={19}/> 电波之旅 · 3D
-    </button>
-    {open && <dialog className="book-flight" ref={modal} aria-label="电波之旅" onClose={()=>setOpen(false)}
-      onKeyDown={e=>e.stopPropagation()} data-no-math="true">
-      <button type="button" onClick={()=>modal.current?.close()}><ArrowLeft size={16}/> 返回封面</button>
-      <iframe ref={frame} title="电波之旅三维探索" src={withBaseUrl('src/flight/index.html')}/>
-    </dialog>}
-  </>;
-}
+import { detectCurrentBookAnchor } from '../utils/navHistory.ts';
 
 const links = [
-  ['toc', '全书目录'], ['field-atlas', '电磁图志'], ['preface', '写给读者'], ['methodology', '方法论'],
+  ['field-atlas', '电磁图志'], ['toc', '全书目录'], ['preface', '写给读者'], ['methodology', '从公式到思想'],
   ['antenna-atlas', '天线图谱'], ['studio', '导学与演练'], ['appendix', '附录'],
 ];
 
@@ -53,7 +26,6 @@ export function BookOpening({ theme, onToggleTheme, onOpenSearch, navigate, resu
   const bar = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const chapter = resume ?? 1;
-  const frontispiece = current === 'field-atlas' || current === 'preface';
 
   useEffect(() => {
     const update = () => setCurrent(detectCurrentBookAnchor(document));
@@ -78,7 +50,7 @@ export function BookOpening({ theme, onToggleTheme, onOpenSearch, navigate, resu
   }
 
   return <>
-    <header className={frontispiece ? 'edition-bar is-frontispiece' : 'edition-bar'} ref={bar} onKeyDown={e => {
+    <header className="edition-bar" ref={bar} onKeyDown={e => {
       if (e.key === 'Escape' && menu) {
         setMenu(false);
         menuButton.current?.focus();
@@ -130,16 +102,20 @@ export function BookOpening({ theme, onToggleTheme, onOpenSearch, navigate, resu
             onFocus={() => prefetchChapter(chapter)} onClick={() => onSelectChapter(chapter)}>
             <BookOpen size={18}/>{resume ? `继续第 ${resume} 章` : '开始阅读'}<ArrowRight size={17}/>
           </button>
-          <FlightLaunch />
-          <button type="button" onClick={() => onSelectChapter(1, '1.2')}>
-            试读 · 电流与三维远场
-          </button>
+          <a href="#book/spectrum" onClick={e => {
+            if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) { e.preventDefault(); jump('spectrum'); }
+          }}><Orbit size={19}/>电磁空间大作战</a>
+          <a href="#book/antenna-museum" onClick={e => {
+            if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) { e.preventDefault(); jump('antenna-museum'); }
+          }}><Landmark size={19}/>天线博物馆</a>
         </div>
         <div className="edition-facts">
           <span>全书 <b>{BOOK_IMPRINT.totalChapters}</b> 章</span>
           <span><b>{inquiries.size}</b> 组交互探究</span>
-          <ProofIndex enter={(ch, id) => onSelectChapter(ch, id)} />
           <span><b>{BOOK_IMPRINT.totalChapters}</b> 项综合设计实验</span>
+          <a className="th-cover" href="#book/methodology" onClick={e=>{
+            if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) { e.preventDefault(); jump('methodology'); }
+          }}>八种方法论 <ArrowRight size={14}/></a>
         </div>
       </div>
     </section>

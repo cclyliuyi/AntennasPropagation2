@@ -142,12 +142,6 @@ export function findSectionElement(
   chapter: ActiveChapter,
   rawSection: string,
 ): HTMLElement | null {
-  // Chapters 1, 5, 6 and 7 also have a text preface below the 3D stage.
-  // Canonical .0 links should land at the interactive chapter title.
-  if (normalizeSectionToken(rawSection) === chapter + '.0') {
-    const entry = doc.getElementById('opening-' + chapter + '.0');
-    if (entry) return entry;
-  }
   const candidates = resolveSectionDomIds(chapter, rawSection);
   for (const id of candidates) {
     const el = doc.getElementById(id);
@@ -162,10 +156,17 @@ export function findSectionElement(
   return null;
 }
 
+// An explicit visit starts on the picture. Scrolling through a chapter leaves
+// the reader's chosen exercise in place, along with its current measurements.
+export function showLessonOpening(section: HTMLElement) {
+  section.querySelector('[data-lesson]')?.dispatchEvent(new Event('show-lesson-opening'));
+}
+
 /**
  * Scroll a section element into view and briefly flash an editorial focus outline (1.8s).
  */
 export function scrollAndFlashSection(el: HTMLElement): void {
+  showLessonOpening(el);
   const jump = Math.abs(el.getBoundingClientRect().top) > 2 * window.innerHeight ||
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   el.scrollIntoView({ behavior: jump ? 'instant' : 'smooth', block: 'start' });

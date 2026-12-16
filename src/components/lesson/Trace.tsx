@@ -9,18 +9,17 @@ export function Trace({
   x,
   setX,
   measurement,
-  step = 2,
+  startWithCurve = false,
 }: {
   q: Inquiry;
   x: number;
   setX: (value: number) => void;
   measurement?: Entry['measurement'];
-  step?: number;
+  startWithCurve?: boolean;
 }) {
   const [held, setHeld] = useState<number | null>(null);
-  const [showSceneOverride, setShowSceneOverride] = useState<boolean | null>(null);
+  const [showCurve, setShowCurve] = useState(startWithCurve);
   const apparatus = getLessonScene(q.id);
-  const showScene = showSceneOverride ?? step === 1;
   const n = Math.round((q.max - q.min) / q.step);
   const points = useMemo(() => {
     return Array.from({ length: n + 1 }, (_, i) => {
@@ -63,20 +62,15 @@ export function Trace({
         <button
           type="button"
           className="iq-scene-toggle"
-          aria-pressed={showScene}
-          onClick={() => setShowSceneOverride(!showScene)}
+          onClick={() => setShowCurve(!showCurve)}
         >
-          {showScene ? '隐藏示意' : '显示物理示意'}
+          {showCurve ? '看实验装置' : '看变化曲线'}
         </button>
       </div>
-      {showScene && (
+      {!showCurve && (
         <ApparatusScene lessonId={q.id} x={x} normX={normX} result={y} minimal />
       )}
-      <div className="iq-value">
-        <span>{q.output}</span>
-        <output htmlFor={'sweep-' + q.id}>{fmt(y)}</output>
-      </div>
-      <svg
+      {showCurve && <svg
         viewBox="0 0 506 244"
         className="dv-graph"
         role="img"
@@ -91,8 +85,8 @@ export function Trace({
       >
         <defs>
           <linearGradient id={'fill-' + label} x1="0" x2="0" y1="0" y2="1">
-            <stop stopColor="var(--sc-teal, #0f6b67)" stopOpacity=".24" />
-            <stop offset="1" stopColor="var(--sc-teal, #0f6b67)" stopOpacity=".02" />
+            <stop stopColor="#7ddfce" stopOpacity=".35" />
+            <stop offset="1" stopColor="#7ddfce" stopOpacity=".02" />
           </linearGradient>
         </defs>
         <text x="68" y="20" textAnchor="start" className="iq-axis-title">
@@ -106,7 +100,7 @@ export function Trace({
               <path
                 fill="none"
                 d={`M68 ${py(b)}H472 M${px(a)} 40V186`}
-                stroke="var(--sc-grid, rgba(19, 63, 64, 0.16))"
+                stroke="#a9cfc93d"
                 strokeDasharray={t ? '2 4' : ''}
               />
               <text textAnchor="end" x="58" y={py(b) + 4}>
@@ -124,8 +118,8 @@ export function Trace({
         {discrete ? (
           points.map((p) => (
             <g key={p.x}>
-              <path d={`M${px(p.x)} 186V${py(p.y)}`} stroke="var(--sc-teal, #0f6b67)" />
-              <circle cx={px(p.x)} cy={py(p.y)} r="3.5" fill="var(--sc-teal, #0f6b67)" />
+              <path d={`M${px(p.x)} 186V${py(p.y)}`} stroke="#83dacf" />
+              <circle cx={px(p.x)} cy={py(p.y)} r="3.5" fill="#83dacf" />
             </g>
           ))
         ) : (
@@ -134,7 +128,7 @@ export function Trace({
             <polyline
               points={path}
               fill="none"
-              stroke="var(--sc-teal, #0f6b67)"
+              stroke="#8ee7d7"
               strokeWidth="2.6"
               strokeLinejoin="round"
             />
@@ -146,14 +140,7 @@ export function Trace({
           { tag: 'B', vx: q.trial, vy: trialY },
         ].map((pt) => (
           <g key={pt.tag}>
-            <circle
-              cx={px(pt.vx)}
-              cy={py(pt.vy)}
-              r="4.2"
-              fill="var(--sc-dot-bg, #fffcf7)"
-              stroke="var(--sc-teal, #0f6b67)"
-              strokeWidth="2"
-            />
+            <circle cx={px(pt.vx)} cy={py(pt.vy)} r="4" fill="#0d282c" stroke="#9be7da" strokeWidth="1.8" />
             <text
               x={px(pt.vx)}
               y={py(pt.vy) < 62 ? py(pt.vy) + 17 : py(pt.vy) - 10}
@@ -165,35 +152,27 @@ export function Trace({
           </g>
         ))}
         {held !== null && (
-          <g stroke="var(--sc-ink, #173a3b)" fill="none" strokeWidth="1.8">
+          <g stroke="#f9f6eb" fill="none" strokeWidth="1.8">
             <path strokeDasharray="5 4" d={`M${px(held)} 186V${py(q.evaluate(held))}`} />
             <rect x={px(held) - 5} y={py(q.evaluate(held)) - 5} width="10" height="10" />
           </g>
         )}
-        <path
-          fill="none"
-          d={`M68 ${py(y)}H${px(x)}V186`}
-          stroke="var(--sc-copper, #b84b18)"
-          strokeDasharray="5 3"
-        />
-        <circle cx={px(x)} cy={py(y)} r="10" fill="var(--sc-copper-soft, rgba(184, 75, 24, 0.14))" />
-        <circle
-          cx={px(x)}
-          cy={py(y)}
-          r="5"
-          fill="var(--sc-copper, #b84b18)"
-          stroke="var(--sc-dot-bg, #fffcf7)"
-          strokeWidth="1.6"
-        />
+        <path fill="none" d={`M68 ${py(y)}H${px(x)}V186`} stroke="#ffbf87" strokeDasharray="5 3" />
+        <circle cx={px(x)} cy={py(y)} r="10" fill="#ffb67433" />
+        <circle cx={px(x)} cy={py(y)} r="5" fill="#ffc38f" stroke="#112f30" strokeWidth="1.3" />
         {measurement && (
           <path
             d={`M${px(measurement.x)} ${py(measurement.value) - 8}l8 8 -8 8 -8 -8Z`}
-            stroke="var(--sc-ink, #173a3b)"
+            stroke="white"
             strokeWidth="2"
             fill="none"
           />
         )}
-      </svg>
+      </svg>}
+      <div className="iq-value">
+        <span>{q.output}</span>
+        <output htmlFor={'sweep-' + q.id}>{fmt(y)}</output>
+      </div>
       <div className="iq-controls">
         <label htmlFor={'sweep-' + q.id}>
           {q.input}

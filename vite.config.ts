@@ -19,19 +19,6 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
-      {
-        // The isolated WebGL document carries its own inline theme.
-        // cssCodeSplit:false would otherwise import the entire book's resets here.
-        name: 'isolate-flight-css',
-        transformIndexHtml: {
-          order: 'post',
-          handler(html,ctx){
-            return ctx.path.endsWith('/src/flight/index.html')
-              ? html.replace(/<link rel="stylesheet"[^>]*>/g,'')
-              : html;
-          },
-        },
-      },
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
@@ -51,7 +38,7 @@ export default defineConfig(() => {
           name: '天线与电波传播 · 交互式数字教材',
           short_name: '天线与传播',
           description:
-            '《天线与电波传播》全十二章交互式数字教材：内置双精度物理计算内核、跨课程方法论总谱、工程反演过程评估与上下文 AI 导师。',
+            '《天线与电波传播》全十二章交互式数字教材：内置双精度物理计算内核、跨课程方法论总谱与防 AI 代写反演考核系统。',
           theme_color: '#FBFAF7',
           background_color: '#FBFAF7',
           display: 'standalone',
@@ -81,8 +68,14 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['field-engraving.webp', 'frontispieces/*.webp', '**/*.{js,css,html,ico,png,svg,woff2}'],
-          globIgnores: ['**/*.map'],
+          globPatterns: [
+            'field-engraving.webp', 'frontispieces/*.webp', 'spectrum/*.webp',
+            'hero3d/*.{webp,jpg}', 'src/assets/images/*.{webp,jpg}', 'assets/*.{webp,jpg}',
+            '**/*.{js,css,html,ico,png,svg,woff2}',
+          ],
+          // The embedded chapter's JS/CSS is already versioned by includeAssets.
+          // A second match under assets/ produces conflicting Workbox cache keys.
+          globIgnores: ['**/*.map', 'assets/aistudio/*.{js,css}'],
           maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           runtimeCaching: [
             {
@@ -123,10 +116,7 @@ export default defineConfig(() => {
       },
     ],
     build: {
-      // Keep the web and offline editions in Vite's same CSS cascade order.
-      cssCodeSplit: false,
       rollupOptions: {
-        input: ['index.html', 'src/flight/index.html', 'antenna-museum/index.html'],
         output: {
           manualChunks(id: string) {
             if (id.includes('node_modules')) {
@@ -159,16 +149,6 @@ export default defineConfig(() => {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
       },
-      dedupe: ['react', 'react-dom', 'three'],
-    },
-    optimizeDeps: {
-      include: [
-        'react',
-        'react-dom',
-        'three',
-        'three/addons/controls/OrbitControls.js',
-        'three/addons/environments/RoomEnvironment.js',
-      ],
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

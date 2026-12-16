@@ -1,6 +1,5 @@
 /* The chapter's short route shares the page, ink and type of the print edition. */
 body .sec:has(> .inquiry .opening-story) { padding-top: 24px; }
-body:has(.opening-story) .pub-nav-dock { right: 140px; }
 body .inquiry .opening-story {
   padding-top: 10px;
   color: var(--c-pine);
@@ -72,7 +71,7 @@ body .inquiry .opening-story .story-lead {
 .story-control label { display: flex; align-items: center; gap: 12px; color: #effaf6; font: 15px/1.6 var(--f-ui); white-space: nowrap; }
 .story-control output { color: #ffd29e; min-width: 4.4em; font: 600 16px/1.6 var(--f-mono,monospace); }
 .story-control input[type=range] { flex: 1; min-width: 50px; margin: 0; accent-color: #ffbe79; cursor: pointer; height: 26px; }
-.story-control > div, .story-choices, .story-path { display: flex; flex-wrap: wrap; gap: 7px; }
+.story-control > div, .story-choices { display: flex; flex-wrap: wrap; gap: 7px; }
 .story-control > div { margin-top: 10px; }
 body .inquiry .story-control button, body .inquiry .story-choices button {
   padding: 6px 13px;
@@ -101,9 +100,38 @@ body .inquiry .opening-story details p { max-width: 47em; margin: 10px 0; }
 .opening-story details .katex-display { overflow-x: auto; overflow-y: hidden; }
 body .inquiry .opening-story summary { padding: 8px 0; cursor: pointer; color: var(--c-copper); font: 600 16px/1.6 var(--f-edition); }
 body .inquiry .opening-story .transfer-link { margin-bottom: 12px; padding-block: 7px; font-size: 15px; }
-.story-path { align-items: center; gap: 6px 20px; border-block: 1px solid var(--c-binding); padding-block: 9px; }
-body .inquiry .story-path .story-next { margin-left: 0; background: var(--c-pine); color: var(--c-sheet); border-radius: 5px; padding: 10px 14px; }
-body .inquiry .story-path .story-next:hover { background: var(--c-copper); text-decoration: none; }
+.story-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  border-block: 1px solid var(--c-binding);
+  padding-block: 12px;
+}
+.story-steps { display: flex; flex-wrap: wrap; gap: 8px; }
+body .inquiry .story-steps button {
+  padding: 9px 15px;
+  border: 1px solid var(--c-binding);
+  border-radius: 5px;
+  background: var(--c-sheet);
+  color: var(--c-pine);
+}
+body .inquiry .story-steps button span { font: 500 12px var(--f-mono, monospace); color: var(--c-copper); }
+body .inquiry .story-steps button:hover {
+  background: var(--c-pine);
+  color: var(--c-sheet);
+  text-decoration: none;
+  border-color: var(--c-pine);
+}
+body .inquiry .story-steps button:hover span { color: inherit; }
+body .inquiry .story-path .story-next { color: var(--c-pine); white-space: normal; text-align: left; }
+body .inquiry .story-path .story-next svg { flex-shrink: 0; }
+body .inquiry .story-path .story-next:hover { color: var(--c-copper); }
+@container (max-width: 480px) {
+  .story-steps { display: grid; grid-template-columns: 1fr 1fr 1.2fr; width: 100%; gap: 5px; }
+  body .inquiry .story-steps button { padding-inline: 2px; flex-direction: column; gap: 2px; }
+}
 body .inquiry :is(.story-repeat,.reading-back) { color: var(--c-copper); font-size: 13px; }
 @container (max-width: 750px) {
   .story-pair { grid-template-columns: 1fr; }
@@ -116,11 +144,6 @@ body .inquiry :is(.story-repeat,.reading-back) { color: var(--c-copper); font-si
   .story-path { gap: 5px 13px; }
   body .inquiry .story-path button { font-size: 13px; }
   body .inquiry .story-path .story-next { width: 100%; font-size: 14px; }
-}
-@media (max-width: 680px) {
-  body:has(.opening-story) .pub-nav-dock { right: 54px; bottom: max(8px, env(safe-area-inset-bottom)); }
-  body:has(.opening-story,.ch05-embed-frame) [data-testid="ai-tutor-trigger"] { padding: 10px !important; right: 6px !important; bottom: 8px !important; }
-  body:has(.opening-story,.ch05-embed-frame) [data-testid="ai-tutor-trigger"] span { display: none; }
 }
 
 .field-motion { margin-block:auto; }

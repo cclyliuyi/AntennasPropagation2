@@ -25,6 +25,7 @@ export function formatNumberCompact(val: number): string {
 export function formatWavenumberRange(minMHz: number, maxMHz: number): string {
   const kMin = computeWavenumber(minMHz);
   const kMax = computeWavenumber(maxMHz);
+  if (minMHz === maxMHz) return kMax < 0.01 ? `${formatNumberCompact(kMax * 1000)} mrad/m` : `${formatNumberCompact(kMax)} rad/m`;
   if (kMax < 0.01) {
     return `${formatNumberCompact(kMin * 1000)} – ${formatNumberCompact(kMax * 1000)} mrad/m`;
   }
@@ -41,7 +42,7 @@ export function formatWavelengthRange(minMHz: number, maxMHz: number): string {
     if (m >= 0.001) return `${formatNumberCompact(m * 1000)} mm`;
     return `${formatNumberCompact(m * 1e6)} μm`;
   };
-  return `${fmt(lMin)} – ${fmt(lMax)}`;
+  return minMHz === maxMHz ? fmt(lMin) : `${fmt(lMin)} – ${fmt(lMax)}`;
 }
 
 /**
@@ -90,13 +91,6 @@ export function besselJ1(x: number): number {
 export interface PolarSample {
   angleDeg: number;
   normGain: number;
-}
-
-function wrapAngleRad(rad: number): number {
-  let a = rad;
-  while (a > Math.PI) a -= 2 * Math.PI;
-  while (a < -Math.PI) a += 2 * Math.PI;
-  return a;
 }
 
 function evalAiry(angleRad: number, ka: number): number {
@@ -171,7 +165,7 @@ export function eval3DRadiationGain(
       // Electrically small shielded magnetic loop: symmetry/null axis is `b` (loop normal),
       // radiating a clean 3D torus in the loop plane (theta = pi/2) with strict deep null along `b` (theta = 0, pi).
       if (Math.abs(sinT) < 1e-5) return 0;
-      return Math.pow(Math.abs(sinT), 1.35);
+      return Math.abs(sinT);
     }
     case 'hfswr': {
       // Vertical sea-surface monopole along `b` (vertical): strong low-elevation coastal torus hugging horizon, zenith null
@@ -274,8 +268,8 @@ export function eval3DRadiationGain(
     }
     case 'hrs_curtain': {
       if (db <= 0) return 0.04 * Math.abs(db);
-      const afU = evalUniformArrayFactor(uAngle, 4, 0.52, 0);
-      const afV = evalUniformArrayFactor(vAngle, 4, 0.52, 0);
+      const afU = evalUniformArrayFactor(Math.asin(du), 2, 0.52);
+      const afV = evalUniformArrayFactor(Math.asin(dv), 4, 0.52);
       return Math.min(1, afU * afV * Math.pow(db, 0.6));
     }
     case 'archimedean_spiral': {
@@ -388,8 +382,7 @@ export function eval3DRadiationGain(
     }
     case 'rotman_lens': {
       if (db <= 0) return 0.02 * Math.abs(db);
-      const af = evalAiry(angleFromSteer, 10.2);
-      return Math.min(1, af * Math.pow(db, 0.65));
+      return evalUniformArrayFactor(Math.asin(du), 8, 0.5, steerRad) * Math.pow(db, 0.65);
     }
     case 'choke_ring_gnss': {
       // Geodetic choke-ring anti-multipath GNSS: smooth upper-hemisphere RHCP coverage,
@@ -448,11 +441,11 @@ export function eval3DRadiationGain(
       return Math.pow(0.5 * (1 + Math.max(-1, db)), 1.42);
     }
     case 'butler_matrix': {
-      // 4x4 Butler Matrix passive multibeam array: 4-element uniform array factor steered in azimuth
+      // Two of the four ideal input states are shown. With half-wave spacing,
+      // phase steps ±π/4, ±3π/4 give sin θ = ±1/4, ±3/4.
       if (db <= 0) return 0.025 * Math.abs(db);
-      const af = evalUniformArrayFactor(uAngle, 4, 0.5, steerRad);
-      const elem = Math.pow(db, 0.72) * Math.pow(Math.max(0, Math.cos(vAngle)), 0.9);
-      return Math.min(1, af * elem);
+      const steer = steerRad || Math.asin(0.25);
+      return evalUniformArrayFactor(Math.asin(du), 4, 0.5, steer) * Math.pow(Math.cos(vAngle), 1.5);
     }
     case 'quadrifilar_helix': {
       // QHA shaped wide-hemisphere RHCP dome for low-elevation satellite tracking with deep nadir null
@@ -467,9 +460,14 @@ export function eval3DRadiationGain(
       return Math.min(1, airy * Math.pow(db, 0.62));
     }
     case 'fullwave_quad_loop': {
-      // Full-wave (1 lambda perimeter) square loop: bidirectional broadside maxima PERPENDICULAR to loop plane (theta=0, pi),
-      // deep nulls in the loop plane (theta = pi/2) — opposite of electrically small magnetic loop!
-      return Math.pow(Math.abs(cosT), 1.65);
+      // Bottom-centre feed, one-wavelength perimeter. Integrate a cosine current
+      // around the four sides (half-side ka = π/4), then remove the radial field.
+      const a = Math.PI / 4;
+      const sinc = (x: number) => Math.abs(x) < 1e-8 ? 1 : Math.sin(x) / x;
+      const scale = a / (2 * Math.sin(a));
+      const fx = scale * Math.cos(a * dv) * (sinc(a * (1 - du)) + sinc(a * (1 + du)));
+      const fy = scale * Math.sin(a * du) * (sinc(a * (1 - dv)) - sinc(a * (1 + dv)));
+      return Math.sqrt(Math.max(0, fx * fx + fy * fy - (du * fx + dv * fy) ** 2));
     }
     case 'hf_cage_dipole':
     case 'biconical_emc':
@@ -555,9 +553,7 @@ export function eval3DRadiationGain(
       // Millimeter-wave SIW staggered longitudinal slot array:
       // TRUE 3D FAN BLADE — narrow along waveguide propagation axis `u`, wide fan across narrow PCB `v`
       if (db <= 0) return 0.02 * Math.abs(db);
-      const sinProp = Math.max(-1, Math.min(1, du));
-      const psi = Math.PI * 0.52 * sinProp;
-      const af = Math.abs(Math.sin(psi)) < 1e-5 ? 1 : Math.abs(Math.sin(7 * psi) / (7 * Math.sin(psi)));
+      const af = evalUniformArrayFactor(Math.asin(Math.max(-1, Math.min(1, du))), 10, 0.52);
       const broadFan = Math.pow(Math.max(0, Math.cos(vAngle * 0.65)), 0.85) * Math.pow(db, 0.22);
       return Math.min(1, af * broadFan);
     }
@@ -661,14 +657,11 @@ export function eval3DRadiationGain(
       const gnssDome = cosT > 0 ? 0.62 * Math.pow(cosT, 1.35) : 0;
       return Math.min(1, Math.max(omniRing, gnssDome) * aboveRoof);
     }
-    case 'nfc_ferrite_coil': {
-      // 13.56 MHz ferrite-backed NFC coil: unidirectional upper-hemisphere magnetic flux lobe, sharp rear ferrite shielding
-      if (db <= 0) return 0.015 * Math.exp(-3.0 * Math.abs(db));
-      return Math.pow(db, 1.65);
-    }
+    case 'nfc_ferrite_coil':
+      throw new RangeError('NFC coupling is represented by a near-field flux diagram, not a far-field lobe.');
     case 'ingestible_capsule': {
       // 403 MHz MICS conformal capsule endoscopy antenna: near-isotropic / quasi-omni coverage resilient to GI tumbling
-      const quasiIso = 0.62 + 0.36 * Math.pow(Math.abs(sinT), 1.15) + 0.02 * Math.cos(2 * phi);
+      const quasiIso = 0.62 + 0.36 * Math.pow(Math.abs(sinT), 1.15) + 0.02 * Math.cos(2 * phi) * sinT;
       return Math.max(0.55, Math.min(1, quasiIso));
     }
     case 'beverage_wire': {
@@ -713,7 +706,7 @@ export function eval3DRadiationGain(
     case 'mmwave_aip_module': {
       // 28 GHz smartphone 1x4 linear AiP module: narrow electronically steered beam along 1x4 row (u), wide orthogonal fan (v)
       if (db <= 0) return 0.02 * Math.abs(db);
-      const af = evalUniformArrayFactor(uAngle, 4, 0.5, steerRad);
+      const af = evalUniformArrayFactor(Math.asin(du), 4, 0.5, steerRad);
       const broadV = Math.pow(Math.max(0, Math.cos(vAngle * 0.78)), 1.05) * Math.pow(db, 0.35);
       return Math.min(1, af * broadV);
     }
@@ -728,7 +721,7 @@ export function eval3DRadiationGain(
       // Wrist-worn 3D LDS bezel loop/slot antenna: upward/off-wrist biased dome suppressing wrist tissue absorption
       if (db <= -0.15) return 0.08;
       const dome = Math.pow(0.5 * (1 + Math.max(-1, db)), 1.15);
-      const azimMod = 0.88 + 0.12 * Math.cos(2 * phi);
+      const azimMod = 1 - 0.24 * dv * dv;
       return Math.min(1, dome * azimMod);
     }
     case 'lc_metasurface_satcom': {
@@ -741,710 +734,51 @@ export function eval3DRadiationGain(
       // Characteristic-mode (TCM/CMA) 4-port single-plate MIMO: orthogonal modal pattern diversity over upper hemisphere
       if (db <= -0.08) return 0.03;
       const env = Math.pow(0.5 * (1 + Math.max(-1, db)), 1.35);
-      const modalClover = 0.76 + 0.24 * Math.abs(Math.cos(2 * phi));
+      const modalClover = 1 - 0.24 * sinT * (1 - Math.abs(Math.cos(2 * phi)));
       return Math.min(1, env * modalClover);
     }
   }
 }
 
-/**
- * Generates normalized linear field pattern E(theta) in [0, 1] over 0..360 deg
- * in the antenna's LOCAL coordinate frame where angle = 0 deg is the antenna's primary boresight axis.
- */
+// A cut through the symmetry axis and a cut around it are different planes.
+// Both the polar plot and the projected shell sample these same directions.
+type Cut = 'bu' | 'bv' | 'uv';
+type Plane = 'E' | 'H';
+
+const axialKinds = new Set<PatternKind>([
+  'dipole', 'hertzian_dipole', 'inverted_v_dipole', 'folded_dipole', 'hf_cage_dipole',
+  'biconical_emc', 'liquid_metal_dipole', 'gp_monopole', 'sleeve_monopole',
+  'cpw_printed_monopole', 'bowtie_uwb', 'vlf_umbrella', 'vlf_valley_catenary',
+  'mf_mast_radiator', 'sharkfin_multiband', 'wifi7_ceiling_mimo', 'discone', 'hfswr',
+]);
+
+export function cutPlane(kind: PatternKind, plane: Plane): Cut {
+  if (axialKinds.has(kind)) return plane === 'E' ? 'bu' : 'uv';
+  if (kind === 'magnetic_loop' || kind === 'batwing_turnstile') return plane === 'E' ? 'uv' : 'bu';
+  // The electric field across a longitudinal slot is transverse to the array.
+  if (kind === 'slotted_waveguide' || kind === 'siw_slotted_array') return plane === 'E' ? 'bv' : 'bu';
+  return plane === 'E' ? 'bu' : 'bv';
+}
+
+function cutDirection(cut: Cut, rad: number): [number, number] {
+  if (cut === 'uv') return [Math.PI / 2, rad];
+  const phi0 = cut === 'bu' ? 0 : Math.PI / 2;
+  return rad <= Math.PI ? [rad, phi0] : [2 * Math.PI - rad, phi0 + Math.PI];
+}
+
 export function samplePolarPattern(
   kind: PatternKind,
-  plane: 'E' | 'H',
+  plane: Plane,
   samples = 360,
   steerAngleDeg = 0
 ): PolarSample[] {
-  const raw: PolarSample[] = [];
-  const steerRad = (steerAngleDeg * Math.PI) / 180;
-
-  for (let i = 0; i < samples; i++) {
-    const angleDeg = (i * 360) / samples;
-    const rad = (angleDeg * Math.PI) / 180;
-    const d = wrapAngleRad(rad - steerRad);
-    let val = 0;
-
-    switch (kind) {
-      case 'dipole':
-      case 'folded_dipole': {
-        if (plane === 'H') {
-          val = 0.88;
-        } else {
-          const sinT = Math.sin(rad);
-          val = Math.abs(sinT) < 1e-5 ? 0 : Math.abs(Math.cos((Math.PI / 2) * Math.cos(rad)) / sinT);
-        }
-        break;
-      }
-      case 'vlf_umbrella': {
-        if (plane === 'H') {
-          val = 0.9;
-        } else {
-          const cosT = Math.abs(Math.cos(rad));
-          const above = Math.sin(rad) >= -0.06 ? 1.0 : 0.14;
-          val = Math.pow(cosT, 1.25) * above;
-        }
-        break;
-      }
-      case 'gp_monopole': {
-        if (plane === 'H') {
-          val = 0.88;
-        } else {
-          const sinT = Math.sin(rad);
-          const base = Math.abs(sinT) < 1e-5 ? 0 : Math.abs(Math.cos((Math.PI / 2) * Math.cos(rad)) / sinT);
-          const upper = Math.cos(rad) >= -0.25 ? 1.0 : 0.35;
-          val = base * upper;
-        }
-        break;
-      }
-      case 'magnetic_loop': {
-        if (plane === 'E') {
-          // Null along 90/270 (loop axis), figure-8 maxima along loop plane 0/180
-          val = Math.abs(Math.cos(rad));
-        } else {
-          val = 0.85;
-        }
-        break;
-      }
-      case 'discone': {
-        if (plane === 'H') {
-          val = 0.9;
-        } else {
-          const elev = Math.PI / 2 - Math.abs(wrapAngleRad(rad));
-          val = Math.pow(Math.max(0, Math.cos(elev - 0.12)), 1.3) * Math.min(1, Math.abs(Math.sin(rad)) * 2.2);
-        }
-        break;
-      }
-      case 'yagi': {
-        const cosD = Math.cos(d);
-        if (cosD > 0) {
-          const p = plane === 'E' ? 4.8 : 3.6;
-          const main = Math.pow(cosD, p);
-          const side = 0.19 * Math.abs(Math.sin(3.2 * d)) * Math.pow(cosD, 0.8);
-          val = Math.max(main, side);
-        } else {
-          val = 0.12 * Math.pow(Math.abs(cosD), 2.2);
-        }
-        break;
-      }
-      case 'helix': {
-        const cosD = Math.cos(d);
-        if (cosD > 0) {
-          const p = plane === 'E' ? 6.8 : 6.4;
-          const main = Math.pow(cosD, p);
-          const side = 0.16 * Math.abs(Math.sin(4.4 * d)) * Math.pow(cosD, 1.3);
-          val = Math.max(main, side);
-        } else {
-          val = 0.05 * Math.pow(Math.abs(cosD), 2);
-        }
-        break;
-      }
-      case 'rhombic': {
-        if (plane === 'E') {
-          const forward = Math.cos(d);
-          if (forward > -0.15) {
-            const main = Math.pow(Math.max(0, Math.cos(d / 1.15)), 11);
-            const side = 0.24 * Math.abs(Math.sin(4.2 * d)) * Math.pow(Math.max(0, Math.cos(d / 1.6)), 2.5);
-            val = Math.max(main, side);
-          } else {
-            val = 0.06 * Math.abs(Math.cos(d));
-          }
-        } else {
-          const elev = wrapAngleRad(rad - (16 * Math.PI) / 180);
-          const main = Math.cos(elev) > 0 ? Math.pow(Math.max(0, Math.cos(elev)), 9) : 0.04;
-          const secondary =
-            Math.cos(rad - (44 * Math.PI) / 180) > 0
-              ? 0.25 * Math.pow(Math.max(0, Math.cos(rad - (44 * Math.PI) / 180)), 12)
-              : 0;
-          val = Math.max(main, secondary);
-        }
-        break;
-      }
-      case 'hrs_curtain': {
-        const cosD = Math.cos(d);
-        if (cosD > 0) {
-          const n = plane === 'E' ? 4 : 4;
-          val = evalUniformArrayFactor(d, n, 0.52, 0) * Math.pow(cosD, 0.85);
-        } else {
-          val = 0.04 * Math.abs(cosD);
-        }
-        break;
-      }
-      case 'archimedean_spiral': {
-        const card = 0.5 * (1 + Math.cos(d));
-        val = Math.pow(card, plane === 'E' ? 1.85 : 1.78);
-        break;
-      }
-      case 'vivaldi': {
-        const cardioid = 0.5 * (1 + Math.cos(d));
-        const expPower = plane === 'E' ? 3.2 : 2.3;
-        val = Math.pow(cardioid, expPower) + 0.08 * Math.pow(0.5 * (1 - Math.cos(d)), 2);
-        break;
-      }
-      case 'drgh': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? Math.pow(cosD, plane === 'E' ? 3.8 : 3.0) : 0.04 * Math.abs(cosD);
-        break;
-      }
-      case 'pyramidal_horn': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? Math.pow(cosD, plane === 'E' ? 4.8 : 3.8) : 0.03 * Math.abs(cosD);
-        break;
-      }
-      case 'corrugated_horn': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? Math.pow(cosD, plane === 'E' ? 5.6 : 5.3) : 0.03 * Math.pow(Math.abs(cosD), 2);
-        break;
-      }
-      case 'slotted_waveguide': {
-        const cosD = Math.cos(d);
-        if (cosD > 0) {
-          if (plane === 'E') {
-            val = evalUniformArrayFactor(d, 10, 0.54, 0) * Math.pow(cosD, 0.6);
-          } else {
-            val = Math.pow(cosD, 1.15);
-          }
-        } else {
-          val = 0.03 * Math.abs(cosD);
-        }
-        break;
-      }
-      case 'cassegrain': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? evalAiry(d, plane === 'E' ? 14.5 : 14.0) * Math.pow(cosD, 0.6) : 0.025 * Math.abs(cosD);
-        break;
-      }
-      case 'fast_telescope': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? evalAiry(d, plane === 'E' ? 17.0 : 16.5) * Math.pow(cosD, 0.5) : 0.015 * Math.abs(cosD);
-        break;
-      }
-      case 'luneburg_lens': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? evalAiry(d, plane === 'E' ? 11.5 : 11.0) * Math.pow(cosD, 0.7) : 0.03 * Math.abs(cosD);
-        break;
-      }
-      case 'othr_lpda': {
-        const card = 0.5 * (1 + Math.cos(d));
-        val = Math.pow(card, plane === 'E' ? 4.2 : 3.1) + 0.08 * Math.pow(0.5 * (1 - Math.cos(d)), 2);
-        break;
-      }
-      case 'hfswr': {
-        if (plane === 'E') {
-          const cosT = Math.abs(Math.cos(rad));
-          const aboveSea = Math.sin(rad) >= -0.08 ? 1.0 : 0.28;
-          val = Math.pow(cosT, 1.35) * aboveSea;
-        } else {
-          val = Math.abs(Math.cos(rad - Math.PI / 4)) * 0.85;
-        }
-        break;
-      }
-      case 'vhf_radar': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? evalUniformArrayFactor(d, plane === 'E' ? 4 : 5, 0.55, 0) * Math.pow(cosD, 1.1) : 0.05 * Math.pow(Math.abs(cosD), 2);
-        break;
-      }
-      case 'naval_aesa': {
-        const forward = Math.cos(rad);
-        val = forward > 0 ? evalUniformArrayFactor(rad, 12, 0.5, steerRad) * Math.pow(forward, 0.7) : 0.02 * Math.abs(forward);
-        break;
-      }
-      case 'radar_77g': {
-        const cosD = Math.cos(d);
-        if (cosD > 0) {
-          if (plane === 'E') {
-            const main = Math.pow(cosD, 13.5);
-            const chebSide = 0.08 * Math.abs(Math.sin(6.0 * d)) * Math.pow(cosD, 1.5);
-            val = Math.max(main, chebSide);
-          } else {
-            val = Math.pow(cosD, 1.2);
-          }
-        } else {
-          val = 0.02 * Math.abs(cosD);
-        }
-        break;
-      }
-      case 'gnss_patch': {
-        const card = 0.5 * (1 + Math.cos(d));
-        val = Math.pow(card, plane === 'E' ? 1.4 : 1.35);
-        break;
-      }
-      case 'me_dipole': {
-        const huygens = 0.5 * (1 + Math.cos(d));
-        val = Math.pow(huygens, plane === 'E' ? 1.55 : 1.45);
-        break;
-      }
-      case 'leo_phased': {
-        const forward = Math.cos(rad);
-        val = forward > 0 ? evalUniformArrayFactor(rad, 10, 0.52, steerRad) * Math.pow(forward, 0.75) : 0.02 * Math.abs(forward);
-        break;
-      }
-      case 'massive_mimo': {
-        const forward = Math.cos(rad);
-        val = forward > 0 ? evalUniformArrayFactor(rad, 8, 0.5, steerRad) * Math.pow(forward, 0.85) : 0.03 * Math.abs(forward);
-        break;
-      }
-      case 'smartphone_mimo': {
-        if (plane === 'E') {
-          val = 0.76 + 0.2 * Math.cos(2 * rad) + 0.08 * Math.sin(3 * rad);
-        } else {
-          val = 0.72 + 0.22 * Math.sin(2 * rad) - 0.06 * Math.cos(4 * rad);
-        }
-        break;
-      }
-      case 'ris_metasurface': {
-        const forward = Math.cos(rad);
-        const target = steerAngleDeg === 0 ? (34 * Math.PI) / 180 : steerRad;
-        if (forward > 0) {
-          const af = evalUniformArrayFactor(rad, 8, 0.45, target);
-          const specularResidue = 0.14 * Math.pow(Math.max(0, Math.cos(rad - (24 * Math.PI) / 180)), 18);
-          val = Math.max(af * Math.pow(forward, 0.65), specularResidue);
-        } else {
-          val = 0.02;
-        }
-        break;
-      }
-      case 'oam_vortex': {
-        const forward = Math.cos(d);
-        if (forward > 0) {
-          if (plane === 'E') {
-            const u = 4.65 * Math.sin(d);
-            val = Math.abs(besselJ1(u)) * Math.pow(forward, 0.85);
-          } else {
-            val = Math.pow(forward, 5.2) * 0.82;
-          }
-        } else {
-          val = 0.02 * Math.abs(forward);
-        }
-        break;
-      }
-      case 'lpda_vhf': {
-        const card = 0.5 * (1 + Math.cos(d));
-        val = Math.pow(card, plane === 'E' ? 3.8 : 2.8) + 0.06 * Math.pow(0.5 * (1 - Math.cos(d)), 2);
-        break;
-      }
-      case 'hog_horn': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? Math.pow(cosD, 11.0) : 0.01 * Math.abs(cosD);
-        break;
-      }
-      case 'cosecant_reflector': {
-        const cosD = Math.cos(d);
-        if (cosD > 0) {
-          if (plane === 'E') {
-            const deg = (d * 180) / Math.PI;
-            if (deg < -6) val = 0.02;
-            else if (deg < 7) val = Math.pow((deg + 6) / 13, 1.4);
-            else if (deg <= 56) val = Math.min(1, Math.pow(Math.sin((7 * Math.PI) / 180) / Math.sin((deg * Math.PI) / 180), 0.72));
-            else val = 0.03;
-          } else {
-            val = Math.pow(cosD, 16);
-          }
-        } else {
-          val = 0.02 * Math.abs(cosD);
-        }
-        break;
-      }
-      case 'space_mesh_dish': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? evalAiry(d, plane === 'E' ? 14.0 : 13.5) * Math.pow(cosD, 0.55) : 0.02 * Math.abs(cosD);
-        break;
-      }
-      case 'sar_deployable': {
-        const cosD = Math.cos(d);
-        if (cosD > 0) {
-          val = plane === 'E' ? evalUniformArrayFactor(d, 10, 0.52, 0) * Math.pow(cosD, 0.5) : Math.pow(cosD, 1.25);
-        } else {
-          val = 0.02 * Math.abs(cosD);
-        }
-        break;
-      }
-      case 'dielectric_resonator': {
-        val = Math.pow(0.5 * (1 + Math.cos(d)), plane === 'E' ? 1.7 : 1.55);
-        break;
-      }
-      case 'tcda_array': {
-        const forward = Math.cos(rad);
-        val = forward > 0 ? evalUniformArrayFactor(rad, 8, 0.48, steerRad) * Math.pow(forward, 0.6) : 0.02 * Math.abs(forward);
-        break;
-      }
-      case 'rotman_lens': {
-        const forward = Math.cos(rad);
-        val = forward > 0 ? evalUniformArrayFactor(rad, 8, 0.5, steerRad) * Math.pow(forward, 0.65) : 0.02 * Math.abs(forward);
-        break;
-      }
-      case 'choke_ring_gnss': {
-        const cosD = Math.cos(d);
-        val = cosD > 0.08 ? Math.pow(cosD, 1.35) : 0.012;
-        break;
-      }
-      case 'holographic_metasurface': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? evalAiry(d, plane === 'E' ? 12.2 : 11.8) * Math.pow(cosD, 0.6) : 0.02 * Math.abs(cosD);
-        break;
-      }
-      case 'thz_lens': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? evalAiry(d, plane === 'E' ? 12.5 : 12.0) * Math.pow(cosD, 0.65) : 0.02 * Math.abs(cosD);
-        break;
-      }
-      case 'sleeve_monopole':
-      case 'bowtie_uwb': {
-        val = plane === 'H' ? 0.88 : Math.pow(Math.abs(Math.sin(rad)), 1.15);
-        break;
-      }
-      case 'batwing_turnstile': {
-        val = plane === 'H' ? 0.86 + 0.05 * Math.cos(4 * rad) : Math.pow(Math.abs(Math.sin(rad)), 1.65);
-        break;
-      }
-      case 'nvis_dipole': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? Math.pow(cosD, 1.45) : 0.015 * Math.abs(cosD);
-        break;
-      }
-      case 'rlsa_slot': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? evalAiry(d, 13.2) * Math.pow(cosD, 0.58) : 0.018 * Math.abs(cosD);
-        break;
-      }
-      case 'corner_reflector': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? Math.pow(cosD, plane === 'E' ? 5.6 : 4.2) : 0.025 * Math.abs(cosD);
-        break;
-      }
-      case 'reflectarray': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? evalAiry(d, 13.0) * Math.pow(cosD, 0.6) : 0.018 * Math.abs(cosD);
-        break;
-      }
-      case 'airborne_slotted': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? evalAiry(d, 14.8) * Math.pow(cosD, 0.55) : 0.012 * Math.abs(cosD);
-        break;
-      }
-      case 'pifa_planar': {
-        val = Math.pow(0.5 * (1 + Math.cos(d)), 1.42);
-        break;
-      }
-      case 'butler_matrix': {
-        const cosD = Math.cos(rad);
-        val =
-          cosD > 0
-            ? (plane === 'E'
-                ? evalUniformArrayFactor(rad, 4, 0.5, steerRad) * Math.pow(cosD, 0.7)
-                : Math.pow(cosD, 1.3))
-            : 0.025 * Math.abs(cosD);
-        break;
-      }
-      case 'quadrifilar_helix': {
-        const cosD = Math.cos(d);
-        val = cosD > -0.05 ? Math.min(1, Math.pow(Math.max(0, cosD), 0.38) * (0.76 + 0.24 * Math.abs(Math.sin(d * 1.3)))) : 0.02;
-        break;
-      }
-      case 'fabry_perot_prs': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? evalAiry(d, 10.6) * Math.pow(cosD, 0.62) : 0.02 * Math.abs(cosD);
-        break;
-      }
-      case 'fullwave_quad_loop': {
-        val = Math.pow(Math.abs(Math.cos(rad)), 1.65);
-        break;
-      }
-      case 'hf_cage_dipole':
-      case 'biconical_emc':
-      case 'liquid_metal_dipole': {
-        if (plane === 'H') {
-          val = 0.88;
-        } else {
-          const sinT = Math.sin(rad);
-          val = Math.abs(sinT) < 1e-5 ? 0 : Math.abs(Math.cos((Math.PI / 2) * Math.cos(rad)) / sinT);
-        }
-        break;
-      }
-      case 'dielectric_polyrod': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? Math.max(Math.pow(cosD, 7.2), 0.12 * Math.abs(Math.sin(4.6 * d)) * Math.pow(cosD, 1.4)) : 0.025 * Math.abs(cosD);
-        break;
-      }
-      case 'offset_parabolic': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? evalAiry(d, 13.8) * Math.pow(cosD, 0.58) : 0.015 * Math.abs(cosD);
-        break;
-      }
-      case 'monopulse_four_horn': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? evalAiry(d, 9.4) * Math.pow(cosD, 0.65) : 0.02 * Math.abs(cosD);
-        break;
-      }
-      case 'rectangular_patch': {
-        val = Math.pow(0.5 * (1 + Math.cos(d)), plane === 'E' ? 1.55 : 1.48);
-        break;
-      }
-      case 'uslot_patch': {
-        val = Math.pow(0.5 * (1 + Math.cos(d)), plane === 'E' ? 1.85 : 1.75);
-        break;
-      }
-      case 'cylindrical_conformal': {
-        const forward = Math.cos(rad);
-        val = forward > 0 ? evalUniformArrayFactor(rad, 8, 0.5, steerRad) * Math.pow(forward, 0.65) : 0.02 * Math.abs(forward);
-        break;
-      }
-      case 'serpentine_waveguide': {
-        const forward = Math.cos(rad);
-        val =
-          forward > 0
-            ? (plane === 'E'
-                ? evalUniformArrayFactor(rad, 7, 0.54, steerRad) * Math.pow(forward, 0.65)
-                : Math.pow(forward, 1.2))
-            : 0.02 * Math.abs(forward);
-        break;
-      }
-      case 'crossed_dipole_45': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? Math.pow(cosD, 2.25) : 0.02 * Math.abs(cosD);
-        break;
-      }
-      case 'hertzian_dipole': {
-        val = plane === 'H' ? 0.88 : Math.abs(Math.sin(rad));
-        break;
-      }
-      case 'inverted_v_dipole': {
-        if (plane === 'H') {
-          val = 0.86;
-        } else {
-          const sinT = Math.sin(rad);
-          const base = Math.abs(sinT) < 1e-5 ? 0 : Math.abs(Math.cos((Math.PI / 2) * Math.cos(rad)) / sinT);
-          val = Math.max(base, 0.28 * Math.pow(Math.abs(Math.cos(rad)), 0.9));
-        }
-        break;
-      }
-      case 'sinuous_dual_pol': {
-        val = Math.pow(0.5 * (1 + Math.cos(d)), 1.85);
-        break;
-      }
-      case 'tem_pulsed_horn': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? Math.pow(cosD, plane === 'E' ? 4.0 : 3.0) : 0.04 * Math.abs(cosD);
-        break;
-      }
-      case 'potter_dual_mode_horn': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? Math.pow(cosD, 6.2) : 0.018 * Math.abs(cosD);
-        break;
-      }
-      case 'siw_slotted_array': {
-        const cosD = Math.cos(d);
-        val =
-          cosD > 0
-            ? (plane === 'E' ? evalUniformArrayFactor(d, 6, 0.52, 0) * Math.pow(cosD, 0.55) : Math.pow(cosD, 1.65))
-            : 0.02 * Math.abs(cosD);
-        break;
-      }
-      case 'prime_focus_parabolic': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? evalAiry(d, 13.4) * Math.pow(cosD, 0.55) : 0.02 * Math.abs(cosD);
-        break;
-      }
-      case 'awacs_slotted_beam': {
-        const cosD = Math.cos(d);
-        val =
-          cosD > 0
-            ? (plane === 'E' ? evalUniformArrayFactor(d, 12, 0.52, 0) * Math.pow(cosD, 0.5) : Math.pow(cosD, 4.2))
-            : 0.012 * Math.abs(cosD);
-        break;
-      }
-      case 'microstrip_quasi_yagi': {
-        const cosD = Math.cos(d);
-        val =
-          cosD > 0
-            ? Math.max(Math.pow(cosD, plane === 'E' ? 3.8 : 2.8), 0.14 * Math.abs(Math.sin(3.0 * d)) * Math.pow(cosD, 1.0))
-            : 0.08 * Math.pow(Math.abs(cosD), 2.0);
-        break;
-      }
-      case 'brick_aesa_subarray': {
-        const forward = Math.cos(rad);
-        val = forward > 0 ? evalUniformArrayFactor(rad, 8, 0.5, steerRad) * Math.pow(forward, 0.7) : 0.02 * Math.abs(forward);
-        break;
-      }
-      case 'uhf_rfid_antimetal': {
-        val = Math.pow(0.5 * (1 + Math.cos(d)), 1.45);
-        break;
-      }
-      case 'textile_embroidered_patch': {
-        val = Math.pow(0.5 * (1 + Math.cos(d)), 1.48);
-        break;
-      }
-      case 'fishbone_array': {
-        const cosD = Math.cos(d);
-        val =
-          cosD > 0
-            ? Math.max(Math.pow(cosD, plane === 'E' ? 6.2 : 4.8), 0.16 * Math.abs(Math.sin(4.2 * d)) * Math.pow(cosD, 1.3))
-            : 0.04 * Math.pow(Math.abs(cosD), 2.0);
-        break;
-      }
-      case 'mf_mast_radiator': {
-        if (plane === 'H') {
-          val = 0.9;
-        } else {
-          const sinT = Math.abs(Math.sin(rad));
-          const cosT = Math.cos(rad);
-          const above = cosT >= -0.05 ? 1.0 : 0.12;
-          val = Math.pow(sinT, 2.45) * above;
-        }
-        break;
-      }
-      case 'conical_log_spiral': {
-        val = Math.pow(0.5 * (1 + Math.cos(d)), 2.25);
-        break;
-      }
-      case 'sectoral_horn': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? Math.pow(cosD, plane === 'E' ? 1.25 : 7.4) : 0.025 * Math.abs(cosD);
-        break;
-      }
-      case 'offset_gregorian': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? evalAiry(d, 15.2) * Math.pow(cosD, 0.55) : 0.012 * Math.abs(cosD);
-        break;
-      }
-      case 'othr_rx_array': {
-        const cosD = Math.cos(rad);
-        val =
-          cosD > 0
-            ? (plane === 'E' ? evalUniformArrayFactor(rad, 12, 0.52, steerRad) * Math.pow(cosD, 0.45) : Math.pow(cosD, 1.15))
-            : 0.02 * Math.abs(cosD);
-        break;
-      }
-      case 'stacked_patch': {
-        val = Math.pow(0.5 * (1 + Math.cos(d)), 1.95);
-        break;
-      }
-      case 'tile_aesa_array': {
-        const forward = Math.cos(rad);
-        val = forward > 0 ? evalUniformArrayFactor(rad, 8, 0.5, steerRad) * Math.pow(forward, 0.62) : 0.018 * Math.abs(forward);
-        break;
-      }
-      case 'sharkfin_multiband': {
-        if (plane === 'H') {
-          val = 0.88;
-        } else {
-          const cosT = Math.cos(rad);
-          const above = cosT >= -0.06 ? 1.0 : 0.1;
-          val = Math.max(Math.pow(Math.abs(Math.sin(rad)), 1.25), cosT > 0 ? 0.62 * Math.pow(cosT, 1.35) : 0) * above;
-        }
-        break;
-      }
-      case 'nfc_ferrite_coil': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? Math.pow(cosD, 1.65) : 0.015 * Math.exp(-3.0 * Math.abs(cosD));
-        break;
-      }
-      case 'ingestible_capsule': {
-        val = plane === 'H' ? 0.92 : 0.62 + 0.36 * Math.pow(Math.abs(Math.sin(rad)), 1.15);
-        break;
-      }
-      case 'beverage_wire': {
-        const cosD = Math.cos(d);
-        val =
-          cosD > 0
-            ? Math.max(Math.pow(cosD, 7.6), 0.16 * Math.abs(Math.sin(4.4 * d)) * Math.pow(cosD, 1.45))
-            : 0.04 * Math.pow(Math.abs(cosD), 2.2);
-        break;
-      }
-      case 'vlf_valley_catenary': {
-        if (plane === 'H') {
-          val = 0.9;
-        } else {
-          const sinT = Math.abs(Math.sin(rad));
-          const above = Math.cos(rad) >= -0.05 ? 1.0 : 0.12;
-          val = Math.pow(sinT, 1.32) * above;
-        }
-        break;
-      }
-      case 'cavity_backed_slot': {
-        const cosD = Math.cos(d);
-        val = cosD > -0.05 ? Math.pow(Math.max(0, cosD), plane === 'E' ? 1.45 : 2.35) : 0.015;
-        break;
-      }
-      case 'cpw_printed_monopole': {
-        val = plane === 'H' ? 0.88 : Math.max(0.06, Math.pow(Math.abs(Math.sin(rad)), 1.18));
-        break;
-      }
-      case 'microstrip_grid_array': {
-        const cosD = Math.cos(d);
-        val = cosD > 0 ? evalAiry(d, 10.4) * Math.pow(cosD, 0.58) : 0.018 * Math.abs(cosD);
-        break;
-      }
-      case 'sparse_aperiodic_array': {
-        const forward = Math.cos(rad);
-        val = forward > 0 ? evalAiry(d, 13.6) * Math.pow(forward, 0.6) : 0.015 * Math.abs(forward);
-        break;
-      }
-      case 'mmwave_aip_module': {
-        const forward = Math.cos(rad);
-        val =
-          forward > 0
-            ? (plane === 'E'
-                ? evalUniformArrayFactor(rad, 4, 0.5, steerRad) * Math.pow(forward, 0.55)
-                : Math.pow(forward, 1.15))
-            : 0.02 * Math.abs(forward);
-        break;
-      }
-      case 'wifi7_ceiling_mimo': {
-        val = plane === 'H' ? 0.88 + 0.05 * Math.cos(6 * rad) : Math.max(0.08, Math.pow(Math.abs(Math.sin(rad)), 1.38));
-        break;
-      }
-      case 'smartwatch_bezel_lds': {
-        val = Math.pow(0.5 * (1 + Math.cos(d)), 1.15);
-        break;
-      }
-      case 'lc_metasurface_satcom': {
-        const forward = Math.cos(rad);
-        val = forward > 0 ? evalAiry(d, 12.6) * Math.pow(forward, 0.62) : 0.015 * Math.abs(forward);
-        break;
-      }
-      case 'tcm_multiport_mimo': {
-        const env = Math.pow(0.5 * (1 + Math.cos(d)), 1.35);
-        val = env * (plane === 'E' ? 0.88 + 0.12 * Math.abs(Math.cos(2 * d)) : 0.82 + 0.18 * Math.abs(Math.sin(2 * d)));
-        break;
-      }
-    }
-
-    raw.push({ angleDeg, normGain: Math.max(0, val) });
-  }
-
-  const maxVal = raw.reduce((m, s) => (s.normGain > m ? s.normGain : m), 1e-6);
-  if (
-    ((kind === 'dipole' ||
-      kind === 'hertzian_dipole' ||
-      kind === 'inverted_v_dipole' ||
-      kind === 'folded_dipole' ||
-      kind === 'hf_cage_dipole' ||
-      kind === 'biconical_emc' ||
-      kind === 'liquid_metal_dipole' ||
-      kind === 'gp_monopole' ||
-      kind === 'sleeve_monopole' ||
-      kind === 'cpw_printed_monopole' ||
-      kind === 'batwing_turnstile' ||
-      kind === 'bowtie_uwb' ||
-      kind === 'vlf_umbrella' ||
-      kind === 'vlf_valley_catenary' ||
-      kind === 'mf_mast_radiator' ||
-      kind === 'sharkfin_multiband' ||
-      kind === 'wifi7_ceiling_mimo' ||
-      kind === 'discone' ||
-      kind === 'magnetic_loop') &&
-      plane === 'H') ||
-    kind === 'smartphone_mimo' ||
-    kind === 'ingestible_capsule'
-  ) {
-    return raw;
-  }
-  return raw.map((s) => ({
-    angleDeg: s.angleDeg,
-    normGain: Math.min(1, s.normGain / maxVal),
-  }));
+  const cut = cutPlane(kind, plane);
+  const steer = steerAngleDeg * Math.PI / 180;
+  return Array.from({ length: samples }, (_, i) => {
+    const angleDeg = i * 360 / samples;
+    const [theta, phi] = cutDirection(cut, angleDeg * Math.PI / 180);
+    return { angleDeg, normGain: eval3DRadiationGain(kind, theta, phi, steer) };
+  });
 }
 
 interface Vec3 {
@@ -1542,9 +876,8 @@ export function sample3DRadiationMesh(
     z: Math.sin(gamma),
   });
 
-  // Reference vector chooses a stable screen-aligned u0 orthogonal to b
-  const ref: Vec3 = Math.abs(b.z) < 0.9 ? { x: 0, y: 0, z: 1 } : { x: 0, y: 1, z: 0 };
-  const u0 = normalize3(cross3(ref, b));
+  // Define roll even when b points straight at the camera.
+  const u0: Vec3 = { x: -Math.sin(alpha), y: Math.cos(alpha), z: 0 };
   const v0 = normalize3(cross3(b, u0));
 
   const u: Vec3 = {
@@ -1584,6 +917,8 @@ export function sample3DRadiationMesh(
 
   // Adaptive resolution: higher resolution for sharp fan blades & Airy pencil shells
   const isFan =
+    kind === 'rotman_lens' ||
+    kind === 'butler_matrix' ||
     kind === 'slotted_waveguide' ||
     kind === 'siw_slotted_array' ||
     kind === 'sectoral_horn' ||
@@ -1593,32 +928,10 @@ export function sample3DRadiationMesh(
     kind === 'radar_77g' ||
     kind === 'cosecant_reflector' ||
     kind === 'sar_deployable';
-  const isTorus =
-    kind === 'dipole' ||
-    kind === 'hertzian_dipole' ||
-    kind === 'inverted_v_dipole' ||
-    kind === 'folded_dipole' ||
-    kind === 'fullwave_quad_loop' ||
-    kind === 'hf_cage_dipole' ||
-    kind === 'biconical_emc' ||
-    kind === 'liquid_metal_dipole' ||
-    kind === 'gp_monopole' ||
-    kind === 'sleeve_monopole' ||
-    kind === 'cpw_printed_monopole' ||
-    kind === 'batwing_turnstile' ||
-    kind === 'bowtie_uwb' ||
-    kind === 'vlf_umbrella' ||
-    kind === 'vlf_valley_catenary' ||
-    kind === 'mf_mast_radiator' ||
-    kind === 'sharkfin_multiband' ||
-    kind === 'wifi7_ceiling_mimo' ||
-    kind === 'ingestible_capsule' ||
-    kind === 'discone' ||
-    kind === 'hfswr' ||
-    kind === 'magnetic_loop' ||
-    kind === 'smartphone_mimo';
+  const isTorus = axialKinds.has(kind) || kind === 'batwing_turnstile' || kind === 'magnetic_loop'
+    || kind === 'fullwave_quad_loop' || kind === 'ingestible_capsule' || kind === 'smartphone_mimo';
   const thetaMax = isTorus ? Math.PI : Math.PI * 0.62;
-  const nTheta = isFan ? 22 : isTorus ? 18 : 18;
+  const nTheta = isFan ? 32 : isTorus ? 24 : 26;
   const nPhi = isFan ? 32 : 24;
 
   // Build vertex grid in 3D & 2D
@@ -1737,24 +1050,19 @@ export function sample3DRadiationMesh(
     lonCurves.push({ d: parts.join(' '), avgZ: sumZ / (nTheta + 1) });
   }
 
-  // Exact principal E-plane cut (in b-u plane: phi = 0 and phi = pi) & H-plane cut (in b-v plane: phi = pi/2 and 3pi/2)
-  const buildPrincipalCut = (phiPos: number, phiNeg: number): string => {
-    const steps = 64;
+  const buildPrincipalCut = (plane: Plane): string => {
+    const cut = cutPlane(kind, plane);
     const cmds: string[] = [];
-    for (let k = 0; k < steps * 2; k++) {
-      const frac = k / (steps * 2);
-      const ang = frac * Math.PI * 2; // 0..2pi around the cut plane
-      const theta = ang <= Math.PI ? ang : 2 * Math.PI - ang;
-      const phi = ang <= Math.PI ? phiPos : phiNeg;
-      const q = project(evalPoint(theta, phi, 0));
+    for (let k = 0; k < 360; k++) {
+      const [theta, phi] = cutDirection(cut, k * Math.PI / 180);
+      const q = project(evalPoint(theta, phi));
       cmds.push(`${k === 0 ? 'M' : 'L'}${q.x.toFixed(1)},${q.y.toFixed(1)}`);
     }
-    cmds.push('Z');
-    return cmds.join(' ');
+    return cmds.join(' ') + ' Z';
   };
 
-  const eCutPath = buildPrincipalCut(0, Math.PI);
-  const hCutPath = buildPrincipalCut(Math.PI / 2, (3 * Math.PI) / 2);
+  const eCutPath = buildPrincipalCut('E');
+  const hCutPath = buildPrincipalCut('H');
 
   // Optional secondary electronically scanned / multi-feed 3D wireframe beam
   const secondaryWireCurves: string[] = [];

@@ -1,4 +1,3 @@
-import { hertzStreamFunction as sphericalFlux } from './radiation/hertz.ts';
 import { ETA0 } from './constants.ts';
 
 export interface HertzTermsResult {
@@ -60,12 +59,16 @@ export function hertzComplexPower(
  * between equally spaced contour levels C!
  *
  * Units: r in wavelengths (lambda = 1, k = 2*pi), phase = omega * t (radians).
- * Psi(r, theta, phi0) = sin^2(theta) * [ cos(phi0 - kr) + sin(phi0 - kr)/(kr) ]
+ * Psi(r, theta, phi0) = sin^2(theta) * [ cos(phi0 - kr)/(kr) - sin(phi0 - kr) ]
  */
 export function hertzStreamFunction(xLambda: number, zLambda: number, phaseRad: number): number {
   const r2 = xLambda * xLambda + zLambda * zLambda;
   if (r2 < 1e-6) return 0;
-  return sphericalFlux(Math.sqrt(r2), Math.atan2(Math.abs(xLambda), zLambda), phaseRad);
+  const r = Math.sqrt(r2);
+  const sin2Theta = (xLambda * xLambda) / r2;
+  const kr = 2 * Math.PI * r;
+  const arg = phaseRad - kr;
+  return sin2Theta * (Math.cos(arg) / kr - Math.sin(arg));
 }
 
 /**
@@ -108,7 +111,7 @@ export function hertzFieldLineSegments(
   phaseRad: number,
   halfSpanLambda: number,
   gridN = 96,
-  levels: number[] = [-0.9, -0.7, -0.5, -0.3, -0.1, 0.1, 0.3, 0.5, 0.7, 0.9]
+  levels: number[] = [-0.85, -0.55, -0.32, -0.15, -0.05, 0.05, 0.15, 0.32, 0.55, 0.85]
 ): ContourSegment[] {
   const stride = gridN + 1;
   const vals = new Float64Array(stride * stride);

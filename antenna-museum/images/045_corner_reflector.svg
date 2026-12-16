@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="1000" height="750">
+  <title>带折合振子的直角反射器天线</title>
+  <desc>两面竖直栅杆相交成直角，前方折合振子与栅杆、交棱平行，位于开口角平分面内。</desc>
+  <defs>
+    <linearGradient id="aluminum">
+      <stop stop-color="#4b5153"/><stop offset=".09" stop-color="#909595"/>
+      <stop offset=".22" stop-color="#e4e4e2"/><stop offset=".36" stop-color="#f7f7f6"/>
+      <stop offset=".44" stop-color="#dfdfdf"/><stop offset=".59" stop-color="#acafb1"/>
+      <stop offset=".75" stop-color="#878986"/><stop offset=".89" stop-color="#5d5f5e"/>
+      <stop offset="1" stop-color="#858a86"/>
+    </linearGradient>
+    <linearGradient id="rail" x1="0" y1=".3" x2=".1" y2="1">
+      <stop stop-color="#a7a8a6"/><stop offset=".26" stop-color="#b7b7b6"/>
+      <stop offset=".78" stop-color="#d2d3d1"/><stop offset="1" stop-color="#989896"/>
+    </linearGradient>
+    <linearGradient id="ridge">
+      <stop stop-color="#606362"/><stop offset=".04" stop-color="#b2b7b6"/>
+      <stop offset=".31" stop-color="#dcdbd9"/><stop offset=".54" stop-color="#c8c9ca"/>
+      <stop offset=".61" stop-color="#eee"/><stop offset=".64" stop-color="#555b5c"/>
+      <stop offset=".92" stop-color="#a2a7a7"/><stop offset="1" stop-color="#686a68"/>
+    </linearGradient>
+    <linearGradient id="boom" x2="0" y2="1">
+      <stop stop-color="#797873"/><stop offset=".13" stop-color="#d4d3ce"/>
+      <stop offset=".29" stop-color="#f4f4f2"/><stop offset=".49" stop-color="#b8b8b8"/>
+      <stop offset=".68" stop-color="#8b8c8b"/><stop offset=".88" stop-color="#646761"/>
+      <stop offset="1" stop-color="#868981"/>
+    </linearGradient>
+    <linearGradient id="housing" x1="0" x2=".8" y1=".25" y2="1">
+      <stop stop-color="#454745"/><stop offset=".38" stop-color="#242424"/>
+      <stop offset=".74" stop-color="#131414"/><stop offset="1" stop-color="#282a2a"/>
+    </linearGradient>
+    <linearGradient id="collar">
+      <stop stop-color="#34373b"/><stop offset=".18" stop-color="#626261"/>
+      <stop offset=".26" stop-color="#3c3e3f"/><stop offset=".77" stop-color="#101012"/>
+      <stop offset="1" stop-color="#34353a"/>
+    </linearGradient>
+    <linearGradient id="bend" x1=".07" x2=".88" y1=".43" y2=".1">
+      <stop stop-color="#b5b7b6"/><stop offset=".24" stop-color="#e5e4e2"/>
+      <stop offset=".46" stop-color="#a5a6a6"/><stop offset=".78" stop-color="#bcbdbb"/>
+      <stop offset="1" stop-color="#676967"/>
+    </linearGradient>
+    <radialGradient id="foot">
+      <stop stop-color="#756e61" stop-opacity=".24"/><stop offset=".56" stop-color="#716454" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#726551" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bolt" cx=".35" cy=".23" r=".79">
+      <stop stop-color="white"/><stop offset=".65" stop-color="#b1b4b4"/>
+      <stop offset="1" stop-color="#666763"/>
+    </radialGradient>
+    <g id="screw">
+      <circle r="1.44" fill="#555"/>
+      <circle r="1.18" fill="url(#bolt)"/>
+      <path d="M-.65 0h1.3M0-.65v1.3" stroke="#555555" stroke-width=".34"/>
+    </g>
+    <g id="rod">
+      <rect x="-.4" y="-88.5" width="4.55" height="8.6" rx=".5" fill="#24271d" opacity=".18"/>
+      <rect x="-.4" y="79.5" width="4.55" height="8.6" rx=".5" fill="#24271d" opacity=".18"/>
+      <path d="M-2.35-102h4.7v203.85c0 .79-4.7 .79-4.7 0Z" fill="url(#aluminum)" stroke="#646865" stroke-width=".22"/>
+      <ellipse cy="-102" rx="2.46" ry=".51" fill="#c1c3c0" stroke="#777976" stroke-width=".16"/>
+      <ellipse cy="-102" rx="1.88" ry=".35" fill="#3e403f"/>
+      <use href="#screw" y="-84"/>
+      <use href="#screw" y="84"/>
+    </g>
+    <filter id="soft" x="-.05" y="-.05" width="1.1" height="1.1"><feGaussianBlur stdDeviation=".34"/></filter>
+    <g id="braces">
+      <g>
+        <path d="M0 0l2.9 1.13L-203.1 11.13l-2.9 -1.13Z" fill="#e7e8e7" stroke="#898a89" stroke-width=".28"/>
+        <path d="M2.9 1.13L-203.1 11.13v10L2.9 11.13Z" fill="url(#rail)" stroke="#757876" stroke-width=".32"/>
+        <path d="M2.9 1.88l-206 10" stroke="#fff" opacity=".88" stroke-width=".6"/>
+        <path d="M2.9 10.38l-206 10" stroke="#555554" stroke-width=".32"/>
+        <path d="M-206 10l2.9 1.13v10l-2.9 -1.13Z" fill="#4d504f" stroke="#989795" stroke-width=".4"/>
+        <path d="M-206 10.65l2.9 1.13" stroke="#e8e9e8" stroke-width=".55"/>
+      </g>
+      <g>
+        <path d="M0 0l-8 0.4L67 29.5l8 -0.4Z" fill="#e7e8e7" stroke="#898a89" stroke-width=".28"/>
+        <path d="M-8 0.4L67 29.5v10L-8 10.4Z" fill="url(#rail)" stroke="#757876" stroke-width=".32"/>
+        <path d="M-8 1.15l75 29.1" stroke="#fff" opacity=".88" stroke-width=".6"/>
+        <path d="M-8 9.65l75 29.1" stroke="#555554" stroke-width=".32"/>
+        <path d="M75 29.1l-8 0.4v10l8 -0.4Z" fill="#4d504f" stroke="#989795" stroke-width=".4"/>
+        <path d="M75 29.75l-8 0.4" stroke="#e8e9e8" stroke-width=".55"/>
+      </g>
+    </g>
+    <g id="return">
+      <path d="M-9 0C-9-12 9-12 9 0" fill="none" stroke="#717370" stroke-width="6.3"/>
+      <path d="M-9 0C-9-12 9-12 9 0" fill="none" stroke="url(#bend)" stroke-width="5.6"/>
+      <path d="M-9.87 0C-9.87-13.2 9.87-13.2 9.87 0" fill="none" stroke="#faf9f4" opacity=".88" stroke-width=".96"/>
+      <path d="M-6.71 0C-6.71-8.9 6.71-8.9 6.71 0" fill="none" stroke="#5c5e5a" opacity=".6" stroke-width=".76"/>
+    </g>
+  </defs>
+  <path fill="#fff" d="M0 0h400v300H0z"/>
+  <ellipse cx="207" cy="267" rx="173" ry="12" fill="url(#foot)" opacity=".58"/>
+  <ellipse cx="292" cy="264.5" rx="79" ry="7.4" fill="url(#foot)" opacity=".76"/>
+  <!-- Both grid walls share the same upright ridge. -->
+  <g transform="translate(265 130)" opacity=".84" filter="url(#soft)">
+    <use href="#braces" y="-89"/>
+    <use href="#braces" y="79"/>
+    <rect x="-8" y="-99" width="14" height="198" rx=".82" fill="url(#ridge)" stroke="#7d7f7e" stroke-width=".4"/>
+    <path d="M-7.9-98.6l5.5-1.7 8.5 1.43-4.75 1.66Z" fill="#c5c6c4" stroke="#81817e" stroke-width=".38"/>
+    <path d="M-6.9-97.8V98m8-195v196" stroke="#f7f7f5" stroke-width=".55" opacity=".61"/>
+    <use href="#screw" x="-3" y="-84"/><use href="#screw" x="-3" y="84"/>
+    <use href="#rod" x="-12.55" y="1.88"/>
+    <use href="#rod" x="-30.97" y="2.77"/>
+    <use href="#rod" x="-49.38" y="3.67"/>
+    <use href="#rod" x="-67.8" y="4.56"/>
+    <use href="#rod" x="-86.22" y="5.46"/>
+    <use href="#rod" x="-104.63" y="6.35"/>
+    <use href="#rod" x="-123.05" y="7.24"/>
+    <use href="#rod" x="-141.46" y="8.14"/>
+    <use href="#rod" x="-159.88" y="9.03"/>
+    <use href="#rod" x="-178.3" y="9.93"/>
+    <use href="#rod" x="-196.71" y="10.82"/>
+    <use href="#rod" x="-2.38" y="2.58"/>
+    <use href="#rod" x="4.33" y="5.18"/>
+    <use href="#rod" x="11.03" y="7.79"/>
+    <use href="#rod" x="17.74" y="10.39"/>
+    <use href="#rod" x="24.45" y="12.99"/>
+    <use href="#rod" x="31.15" y="15.59"/>
+    <use href="#rod" x="37.85" y="18.19"/>
+    <use href="#rod" x="44.56" y="20.79"/>
+    <use href="#rod" x="51.26" y="23.39"/>
+    <use href="#rod" x="57.97" y="26"/>
+    <use href="#rod" x="64.67" y="28.6"/>
+    <rect x="-10.3" y="-13.1" width="16.5" height="26.2" rx="1.1" fill="url(#ridge)" stroke="#777" stroke-width=".4"/>
+    <use href="#screw" x="-5" y="-10"/><use href="#screw" x="-5" y="10"/>
+    <g transform="translate(-2 .8) rotate(-16.2)">
+      <ellipse rx="4" ry="7.2" fill="#555954"/>
+      <path d="M-49-5H0C3-5 3 5 0 5H-49Z" fill="url(#boom)" stroke="#696b68" stroke-width=".31"/>
+    </g>
+  </g>
+  <!-- Upright folded dipole. Two open ends terminate at the feed box. -->
+  <g transform="translate(215 145)">
+    <use href="#return" y="-48"/>
+    <use href="#return" transform="translate(0 48) scale(1 -1)"/>
+    <rect x="-12" y="-48.3" width="6" height="96.6" fill="url(#aluminum)"/>
+    <rect x="6" y="-48.3" width="6" height="41" fill="url(#aluminum)"/>
+    <rect x="6" y="7.3" width="6" height="41" fill="url(#aluminum)"/>
+    <rect x="4.75" y="-15.8" width="8.5" height="8.8" rx="1" fill="url(#collar)"/>
+    <rect x="4.75" y="7.2" width="8.5" height="8.8" rx="1" fill="url(#collar)"/>
+    <path d="M13.6-12l4 1.85v19l-4 2.9Z" fill="#191918" stroke="#282a28" stroke-width=".4"/>
+    <g transform="translate(10.8 11)">
+      <path fill="url(#aluminum)" stroke="#535453" stroke-width=".24" d="M-3.4 0h6.8v8h-6.8Z"/>
+      <path d="M-3.32 2.8h6.64m-6.64 1.1h6.64M-3.32 5h6.64m-6.64 1.1h6.64M-3.32 7.2h6.64" fill="none" stroke="#535451" stroke-width=".51"/>
+      <path fill="url(#ridge)" stroke="#585957" stroke-width=".25" d="M-4.1 0h8.2v2h-8.2Z"/>
+    </g>
+    <rect x="-.5" y="-12.65" width="16" height="25.3" rx="2.75" fill="url(#housing)" stroke="#151614" stroke-width=".42"/>
+    <rect x=".38" y="-11.9" width="14.1" height="23.8" rx="2.16" fill="none" stroke="#666661" stroke-width=".45"/>
+    <path d="M.5-4v-5.8q.2-2 2.5-2H11" fill="none" stroke="#848580" stroke-width=".5"/>
+    <use href="#screw" x="3.4" y="-8.6"/><use href="#screw" x="11.6" y="8.6"/>
+  </g>
+</svg>

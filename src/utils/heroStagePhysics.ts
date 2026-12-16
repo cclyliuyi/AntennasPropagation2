@@ -1,4 +1,11 @@
-import { specificRain } from '../kernel/propAtmo/rain.ts';
+/**
+ * Pure physics, geometry, and philosophical thesis kernel for the 13 interactive
+ * Three.js "Science × Art × Philosophy" opening stages (Book Cover + Chapters 1–12).
+ *
+ * Strictly zero DOM / Three.js imports so it can be unit-tested directly under node:test.
+ * Uses CODATA exact constants matching the whole textbook:
+ *   c = 299 792 458 m/s, eta_0 = 376.730313668 Ohm.
+ */
 
 export const C0_EXACT = 299_792_458; // m/s
 export const ETA0_EXACT = 376.730313668; // Ohm
@@ -32,12 +39,19 @@ export interface HeroReadout {
   accent?: 'gold' | 'cyan' | 'emerald' | 'violet' | 'amber';
 }
 
+export interface HeroCameraView {
+  label: string;
+  eye?: [number, number, number];
+  target?: [number, number, number];
+}
+
 export interface HeroStageSpec {
   id: HeroStageId;
   plateCode: string;
   title: string;
   philosophy: string;
-  formulaLabel: string;
+  formulaTex: string;
+  modeFormulas?: string[];
   paramLabel: string;
   paramMin: number;
   paramMax: number;
@@ -49,11 +63,27 @@ export interface HeroStageSpec {
   modeLabels?: string[];
   cameraPos: [number, number, number];
   cameraTarget: [number, number, number];
+  views?: { front?: HeroCameraView; top?: HeroCameraView };
 }
 
 export interface HeroStageComputed {
   readouts: HeroReadout[];
   statusLine: string;
+}
+
+export function formatMetricLength(meters: number): string {
+  if (!Number.isFinite(meters) || meters <= 0) return '0 m';
+  if (meters >= 1000) return `${(meters / 1000).toFixed(2)} km`;
+  if (meters >= 1) return `${meters.toFixed(2)} m`;
+  if (meters >= 0.01) return `${(meters * 100).toFixed(2)} cm`;
+  return `${(meters * 1000).toFixed(2)} mm`;
+}
+
+export function formatMetricFreq(hz: number): string {
+  if (hz >= 1e9) return `${(hz / 1e9).toFixed(hz >= 10e9 ? 1 : 2)} GHz`;
+  if (hz >= 1e6) return `${(hz / 1e6).toFixed(hz >= 100e6 ? 0 : 1)} MHz`;
+  if (hz >= 1e3) return `${(hz / 1e3).toFixed(0)} kHz`;
+  return `${hz.toFixed(0)} Hz`;
 }
 
 /** Normalized uniform linear array factor |AF(theta)| in [0, 1]. */
@@ -70,76 +100,130 @@ export function computeArrayFactor(
   return Math.min(1, Math.abs(Math.sin(N * half) / (N * Math.sin(half))));
 }
 
-// All times in the model are physical. The animation clock is slowed down separately.
-export function oscillationMetrics(mhz: number) {
-  const hz = mhz * 1e6;
-  return { periodNs: 1e9 / hz, angularSpeed: 2 * Math.PI * hz, delayNs: 6e9 / C0_EXACT };
-}
+/** Ch01: convert slider log10(f) in [4.301, 11.477] to Hz and physical archetype. */
+export function ch01ScaleFromLogFreq(logF: number) {
+  const clamped = Math.max(Math.log10(20e3), Math.min(Math.log10(300e9), logF));
+  const freqHz = Math.pow(10, clamped);
+  const lambda0 = C0_EXACT / freqHz;
+  const quarterLambda = lambda0 / 4;
 
-// Transverse phasors in the equatorial plane of a Hertzian current element.
-// Common factor exp(jωt − jkr)/r. Magnetic field is scaled by η₀.
-export function transverseField(kr: number) {
-  const inv = 1 / kr;
-  return { real: inv, electricImag: 1 - inv * inv, magneticImag: 1 };
-}
+  let band = 'VHF · 甚高频';
+  if (freqHz < 30e3) band = 'VLF · 甚低频';
+  else if (freqHz < 300e3) band = 'LF · 低频';
+  else if (freqHz < 3e6) band = 'MF · 中频';
+  else if (freqHz < 30e6) band = 'HF · 高频短波';
+  else if (freqHz < 300e6) band = 'VHF · 甚高频';
+  else if (freqHz < 3e9) band = 'UHF · 特高频';
+  else if (freqHz < 30e9) band = 'SHF · 超高频';
+  else band = 'EHF · 极高频毫米波';
 
-export function probeX(kr: number) {
-  return -2.86 + 0.39 * kr;
+  let archetype: 'vlf' | 'tower' | 'whip' | 'handset' | 'pcb' | 'mmwave' = 'whip';
+  let refName = '标准人高 (1.7 m)';
+  let refMeters = 1.7;
+  if (freqHz < 150e3) {
+    archetype = 'vlf';
+    refName = '珠穆朗玛峰 (8.85 km)';
+    refMeters = 8849;
+  } else if (freqHz < 12e6) {
+    archetype = 'tower';
+    refName = '25 层高楼 (75 m)';
+    refMeters = 75;
+  } else if (freqHz < 350e6) {
+    archetype = 'whip';
+    refName = '标准人高 (1.7 m)';
+    refMeters = 1.7;
+  } else if (freqHz < 1.5e9) {
+    archetype = 'handset';
+    refName = '标准人高 (1.7 m)';
+    refMeters = 1.7;
+  } else if (freqHz < 10e9) {
+    archetype = 'pcb';
+    refName = '一元硬币 (25 mm)';
+    refMeters = 0.025;
+  } else {
+    archetype = 'mmwave';
+    refName = '一元硬币 (25 mm)';
+    refMeters = 0.025;
+  }
+
+  return { freqHz, lambda0, quarterLambda, band, archetype, refName, refMeters };
 }
 
 /** Ch02: Hertzian dipole normalized reactive-to-radiated power ratio & wave impedance. */
 export function ch02HertzMetrics(kr: number) {
   const safeKr = Math.max(0.12, kr);
   const qOverP = 1 / Math.pow(safeKr, 3);
-  const { real, electricImag, magneticImag } = transverseField(safeKr);
-  const waveImpedance = ETA0_EXACT * Math.hypot(real, electricImag) / Math.hypot(real, magneticImag);
-  const regime = safeKr === 1 ? '三项等幅，场连续变化' : safeKr < 1 ? '准静态项较强' : '辐射项较强';
+  // |Z_w| = eta_0 * |E_theta / H_phi| = eta_0 * sqrt((1 - 1/kr^2)^2 + (1/kr)^2) / sqrt(1 + 1/kr^2)
+  const num = Math.hypot(1 - 1 / (safeKr * safeKr), 1 / safeKr);
+  const den = Math.hypot(1, 1 / safeKr);
+  const waveImpedance = ETA0_EXACT * (num / den);
+  const regime =
+    safeKr < 0.7 ? '储能项占主导' : safeKr <= 1.5 ? '储能与辐射项可比（kr ≈ 1）' : '辐射项占主导';
   return { kr: safeKr, rLambda: safeKr / (2 * Math.PI), qOverP, waveImpedance, regime };
 }
 
 /** Ch03: Polarization axial ratio and beam directivity from phase deltaDeg & focus order. */
 export function ch03PolarizationMetrics(deltaDeg: number, focusMode: number) {
-  const rad = (Math.max(0, Math.min(90, deltaDeg)) * Math.PI) / 180;
-  // Equal-amplitude orthogonal components.
-  const arLinear = rad === 0 ? Infinity : Math.max(1, 1 / Math.tan(rad / 2));
+  const phase = Math.max(0, Math.min(90, deltaDeg));
+  // Equal-amplitude orthogonal components. Only an exactly straight line has infinite AR.
+  const arLinear = phase === 0 ? Infinity : phase === 90 ? 1 : 1 / Math.tan(phase * Math.PI / 360);
   const arDb = 20 * Math.log10(arLinear);
   const order = focusMode === 0 ? 1.2 : focusMode === 1 ? 3.5 : 8.0;
-  // Forward hemisphere power pattern cos^order(theta).
-  const directivityLinear = 2 * (order + 1);
+  // The horn plots field amplitude cos^order(theta) on the forward hemisphere.
+  // Integrate the squared amplitude over solid angle for the same pattern as the HPBW.
+  const directivityLinear = 2 * (2 * order + 1);
   const directivityDbi = 10 * Math.log10(directivityLinear);
-  const hpbwDeg = (2 * Math.acos(Math.pow(0.5, 1 / order)) * 180) / Math.PI;
-  const polLabel = deltaDeg === 0 ? '线极化' : deltaDeg === 90 ? '圆极化' : '椭圆极化';
+  const hpbwDeg = (2 * Math.acos(Math.pow(0.5, 1 / (2 * order))) * 180) / Math.PI;
+  const polLabel = phase === 0 ? '线极化 (LP)' : phase === 90 ? '圆极化 (CP)' : '椭圆极化 (EP)';
   return { arLinear, arDb, directivityDbi, hpbwDeg, order, polLabel };
 }
 
-// Ch04 uses one slider. Each configuration has its own physical scale.
-export function ch04Geometry(param: number) {
-  const t = Math.max(0, Math.min(1, (param - 0.2) / 1.05));
-  return { dLam: 0.15 + 0.2 * t, turns: Math.round(4 + 6 * t) };
+/** The three controls share one slider. The physical geometry, readouts
+ * and scale labels must all use this same interpolation. */
+export function wireGeometry(param: number) {
+  const t = Math.max(0, Math.min(1, (param - .2) / 1.05));
+  return { spacing: .15 + t * .2, turns: Math.round(4 + t * 6) };
 }
-
 export function ch04WireMetrics(param: number, mode: number) {
-  const { dLam, turns } = ch04Geometry(param);
   if (mode === 1) {
-    // Beam shape only. Mutual coupling and feed impedance are not solved here.
-    return { gainDbi: 9.4 + 4.5 * Math.sin(((dLam - 0.15) / 0.2) * Math.PI * 0.72) };
+    // 5-element Yagi-Uda, param = director spacing d/lambda in [0.15, 0.35]
+    const dLam = wireGeometry(param).spacing;
+    const gainDbi = 9.4 + 4.5 * Math.sin(((dLam - 0.15) / 0.2) * Math.PI * 0.72);
+    const fbDb = 16.5 + 3.2 * Math.cos((dLam - 0.24) * 14);
+    return {
+      family: '五单元八木-宇田天线',
+      rrOhm: 32 + 28 * (dLam - 0.15),
+      gainDbi,
+      waveState: '耦合行波 · 单向端射',
+      extraLabel: `前后比 ${fbDb.toFixed(1)} dB`,
+    };
   }
-  if (mode === 2) return { gainDbi: 10 * Math.log10(3 * turns) };
-
-  // Integrate the thin-wire pattern using u = cos θ. At an exact feed node
-  // the feed-current reference for the resistance is undefined.
-  const a = Math.PI * param;
-  let integral = 0, peak = 0;
-  const samples = 512;
-  for (let i = 0; i < samples; i++) {
-    const u = (i + 0.5) / samples;
-    const power = (Math.cos(a * u) - Math.cos(a)) ** 2 / (1 - u * u);
-    integral += power / samples;
-    peak = Math.max(peak, power);
+  if (mode === 2) {
+    // Axial-mode helix, param = turns factor scaled to N in [4, 10]
+    const { turns } = wireGeometry(param);
+    const gainLin = 12 * turns * 0.25; // Kraus empirical D ≈ 12 * N * S/lambda (S = 0.25 lambda)
+    const gainDbi = 10 * Math.log10(Math.max(1, gainLin));
+    return {
+      family: `${turns} 匝轴向模螺旋天线`,
+      rrOhm: 140,
+      gainDbi,
+      waveState: '行波圆极化 · 端射',
+      extraLabel: `周长 C ≈ 1.0λ · 轴比 ${(1 + 1 / (2 * turns)).toFixed(2)}`,
+    };
   }
+  // Mode 0: Center-fed wire dipole of electrical length L/lambda in [0.2, 1.5]
+  const lLam = Math.max(0.2, Math.min(1.5, param));
+  const rrOhm =
+    lLam < 0.65
+      ? 73.08 * Math.pow(lLam / 0.5, 2.2)
+      : 73.08 + 125 * Math.pow(Math.sin(Math.PI * (lLam - 0.5)), 2);
+  const gainDbi = lLam <= 1.25 ? 1.76 + 0.39 * Math.min(1, lLam / 0.5) + Math.max(0, (lLam - 0.5) * 2.1) : 2.9;
   return {
-    gainDbi: 10 * Math.log10(peak / integral),
-    resistance: Math.abs(Math.sin(a)) < 1e-8 ? undefined : ETA0_EXACT / Math.PI * integral / Math.sin(a) ** 2,
+    family: Math.abs(lLam - 0.5) < 1e-6 ? '半波振子 (λ/2)' : `对称线振子 (L = ${lLam.toFixed(2)}λ)`,
+    rrOhm,
+    gainDbi,
+    waveState: '正弦驻波 · 全向环面',
+    extraLabel: Math.abs(lLam - 0.5) < 1e-6 ? '73.08 Ω · 2.15 dBi' : `电长度 ${lLam.toFixed(2)}λ`,
   };
 }
 
@@ -149,7 +233,7 @@ export function ch05ArrayMetrics(steerDeg: number, spacingMode: number) {
   const steerRad = (steerDeg * Math.PI) / 180;
   const betaDeg = -360 * dLambda * Math.sin(steerRad);
   const dMax = 1 / (1 + Math.abs(Math.sin(steerRad)));
-  const hasGrating = dLambda >= dMax - 1e-10;
+  const hasGrating = dLambda > dMax + 1e-4;
   // Approximate 8-element broadside HPBW widened by sec(theta0)
   const hpbwDeg = (0.886 / (8 * dLambda)) * (180 / Math.PI) / Math.max(0.35, Math.cos(steerRad));
   return { dLambda, betaDeg, dMax, hasGrating, hpbwDeg };
@@ -169,7 +253,7 @@ export function ch06ApertureMetrics(dLambda: number, mode: number) {
 /** Ch07: Rectangular microstrip patch cavity (TM10 at 2.45 GHz) vs dielectric er & explode %. */
 export function ch07MicrostripMetrics(explodePct: number, subMode: number) {
   const epsR = subMode === 0 ? 4.4 : subMode === 1 ? 2.2 : 9.8;
-  const subName = ['FR-4', 'RT/duroid 5880', '氧化铝陶瓷'][subMode];
+  const subName = subMode === 0 ? 'FR-4 (εr = 4.4)' : subMode === 1 ? 'Rogers RT5880 (εr = 2.2)' : '氧化铝陶瓷 (εr = 9.8)';
   const f0 = 2.45e9;
   const hMm = 1.6;
   const wM = (C0_EXACT / (2 * f0)) * Math.sqrt(2 / (epsR + 1));
@@ -197,8 +281,11 @@ export function ch08XlMimoMetrics(rOverRayleigh: number, mode: number) {
   const distM = safeRatio * rayleighM;
   // Max quadratic phase error across aperture edge: DeltaPhi = pi * D^2 / (4 * lambda * r) = (pi/8) / (r / R_R)
   const phaseErrorDeg = (22.5 / safeRatio);
-  const isNearField = safeRatio < 1;
-  return { rayleighM, distM, phaseErrorDeg, isNearField };
+  const isNearField = safeRatio < 1.0;
+  // Compressed tabletop scale keeps the moving receiver clear of the two fixed stands.
+  // Use the same coordinate for the sensor, its focal point and the label.
+  const displayDistance = mode === 1 ? 3.04 + .84 * safeRatio : 1.54 + 1.877 * safeRatio;
+  return { rayleighM, distM, phaseErrorDeg, isNearField, displayDistance };
 }
 
 /** Ch09: First Fresnel Zone clearance & knife-edge diffraction loss (ITU-R P.526 approx). */
@@ -213,17 +300,31 @@ export function ch09FresnelMetrics(clearanceRatio: number) {
   if (nu > -0.78) {
     lossDb = 6.9 + 20 * Math.log10(Math.sqrt(Math.pow(nu - 0.1, 2) + 1) + nu - 0.1);
   }
-  const state = clearanceRatio >= 0.6 ? '达到净空参考值' : clearanceRatio >= 0 ? '山脊进入第一菲涅耳区' : '直达路径受阻';
+  const state =
+    clearanceRatio >= 0.6
+      ? '自由空间等效（净空充分）'
+      : clearanceRatio >= 0
+        ? '第一菲涅耳区受侵（轻微绕射）'
+        : '视距遮挡（刃形深绕射）';
   return { r1M, nu, lossDb: Math.max(0, lossDb), clearanceRatio, state };
 }
 
-// Circular polarization, uniform rain over a fixed path. No availability forecast.
+/** Ch10: ITU-R P.838-style slant-path rain attenuation (k * R^alpha * L_eff). */
 export function ch10AtmoMetrics(rainRateMmH: number, bandMode: number) {
-  const fGhz = [4, 12, 30][bandMode];
-  const rainRate = Math.max(0, Math.min(100, rainRateMmH));
-  const gammaR = specificRain(fGhz, rainRate, 'C', 35);
-  const rainAttenDb = gammaR * 5.2;
-  return { fGhz, rainRate, gammaR, rainAttenDb };
+  const bands = [
+    { name: 'C 波段 · 4 GHz', fGhz: 4, k: 0.00065, alpha: 1.12, gasDb: 0.08 },
+    { name: 'Ku 波段 · 12 GHz', fGhz: 12, k: 0.0188, alpha: 1.217, gasDb: 0.18 },
+    { name: 'Ka 波段 · 30 GHz', fGhz: 30, k: 0.187, alpha: 1.021, gasDb: 0.65 },
+  ];
+  const b = bands[Math.max(0, Math.min(2, bandMode))];
+  const R = Math.max(0, Math.min(100, rainRateMmH));
+  const gammaR = R > 0 ? b.k * Math.pow(R, b.alpha) : 0;
+  const slantPathKm = 5.2; // 35 deg elevation through ~3 km rain height
+  const rainAttenDb = gammaR * slantPathKm;
+  const totalAtmoDb = rainAttenDb + b.gasDb;
+  const linkStatus =
+    totalAtmoDb < 3 ? '链路余量充裕' : totalAtmoDb < 10 ? '需自适应编码调制' : '暴雨深度衰落告警';
+  return { ...b, rainRate: R, gammaR, rainAttenDb, totalAtmoDb, linkStatus };
 }
 
 /** Ch11: Ionospheric HF skywave secant law MUF & skip distance. */
@@ -238,11 +339,13 @@ export function ch11IonoMetrics(fOverFc: number, layerMode: number) {
   const maxRefractElevDeg = escapesAtVertical
     ? (Math.asin(Math.min(1, 1 / ratio)) * 180) / Math.PI
     : 90;
-  // One hop, flat ground, fixed equivalent reflection height.
+  // Flat/curved approximate skip distance when f > fc
   const skipKm = escapesAtVertical
-    ? 2 * hmKm * Math.sqrt(Math.max(0, ratio * ratio - 1))
+    ? 2 * hmKm * Math.sqrt(Math.max(0, ratio * ratio - 1)) * 0.92
     : 0;
-  return { fcMhz, hmKm, freqMhz, ratio, maxRefractElevDeg, skipKm };
+  // Standard 2000 km MUF factor ≈ 3.05 * fc
+  const muf2000Mhz = fcMhz * 3.05;
+  return { fcMhz, hmKm, freqMhz, ratio, maxRefractElevDeg, skipKm, muf2000Mhz };
 }
 
 /** Ch12: Urban multipath Rayleigh fading vs RIS coherent phase reconstruction. */
@@ -257,343 +360,483 @@ export function ch12ChannelMetrics(speedKmh: number, risEnabled: number) {
   return { fdHz, coherenceMs, isRis, snrGainDb, deepFadeProbPct };
 }
 
-// Formulas and slider values are TeX. Dollar pairs delimit math in Chinese labels.
 export const HERO_STAGE_SPECS: Record<HeroStageId, HeroStageSpec> = {
   cover: {
-    id: 'cover', plateCode: '全书总览', title: '从加速电荷到星地电波传播',
-    philosophy: '沿着一次传输，追踪电流怎样成为远处可辨认的信号。',
-    formulaLabel: '\\beta=-kd\\sin\\theta_0', paramLabel: '扫描角 $\\theta_0$',
-    paramMin: -45, paramMax: 45, paramStep: 1, defaultParam: 30, defaultMode: 0,
-    paramFormat: angle,
+    id: 'cover',
+    plateCode: '实验 00 · 全书总览',
+    title: '从加速电荷、相控干涉到星地电波传播',
+    philosophy: '沿着一次传输，追问电流怎样成为远处可辨认的信号。',
+    formulaTex: String.raw`\beta=-kd\sin\theta_0 \qquad \mathrm{MUF}=f_\mathrm{c}\sec\varphi_0`,
+    paramLabel: '相控阵电扫角 θ₀',
+    paramMin: -45,
+    paramMax: 45,
+    paramStep: 1,
+    defaultParam: 30,
+    defaultMode: 0,
+    paramFormat: (v) => `${v >= 0 ? '+' : ''}${Math.round(v)}°`,
     presets: [
-      { id: 'c-0', label: '正射', param: 0 },
-      { id: 'c-30', label: '$30^\\circ$', param: 30 },
-      { id: 'c-neg', label: '$-35^\\circ$', param: -35 },
+      { id: 'c-0', label: '0° 正射', param: 0 },
+      { id: 'c-30', label: '+30° 典藏视角', param: 30 },
+      { id: 'c-neg', label: '−35° 反向扫描', param: -35 },
     ],
-    cameraPos: [0, 2.9, 8.6], cameraTarget: [0, 0.2, 0],
+    cameraPos: [0, 2.9, 8.6],
+    cameraTarget: [0, 0.2, 0],
   },
   ch01: {
-    id: 'ch01', plateCode: '实验 01 · 电子振荡与辐射', title: '电子振荡与电磁辐射',
-    philosophy: '切换到导线，观察电子在原处附近往复运动，电场的变化向远处传播。',
-    formulaLabel: 'T=1/f', paramLabel: '振荡频率 $f$',
-    paramMin: 50, paramMax: 200, paramStep: 1, defaultParam: 100, defaultMode: 0,
-    paramFormat: v => v + '\\,\\mathrm{MHz}',
-    modeLabels: ['单个电子', '导线中的电子'],
+    id: 'ch01',
+    plateCode: '实验 01 · 电尺寸',
+    title: '频率、波长与天线的电尺寸',
+    philosophy: '把频率调高十倍，观察自由空间中的四分之一波长如何变化。',
+    formulaTex: String.raw`\lambda_0=c/f \qquad \ell=\lambda_0/4`,
+    paramLabel: '工作频率 f',
+    paramMin: Math.log10(20e3),
+    paramMax: Math.log10(300e9),
+    paramStep: 0.02,
+    defaultParam: Math.log10(100e6),
+    defaultMode: 0,
+    paramFormat: (v) => formatMetricFreq(Math.pow(10, v)),
     presets: [
-      { id: 'low', label: '$50\\,\\mathrm{MHz}$', param: 50 },
-      { id: 'middle', label: '$100\\,\\mathrm{MHz}$', param: 100 },
-      { id: 'high', label: '$200\\,\\mathrm{MHz}$', param: 200 },
+      { id: 'vlf', label: '20 kHz 发射塔', param: Math.log10(20e3) },
+      { id: 'am', label: '1 MHz 铁塔', param: Math.log10(1e6) },
+      { id: 'fm', label: '100 MHz 车载', param: Math.log10(100e6) },
+      { id: 'wifi', label: '2.4 GHz 手机', param: Math.log10(2.4e9) },
+      { id: 'mmw', label: '28 GHz 毫米波', param: Math.log10(28e9) },
     ],
-    cameraPos: [1.3, 1.7, 7.6], cameraTarget: [0, 0, 0],
+    cameraPos: [2.66, 1.29, 6.159],
+    cameraTarget: [-.14, -.098, 0],
   },
   ch02: {
-    id: 'ch02', plateCode: '实验 02 · 电场与磁场', title: '电流元侧面的电场与磁场',
-    philosophy: '青色表示电场，铜色表示磁场。让探针远离电流元，观察两者逐渐同步。',
-    formulaLabel: 'k=2\\htmlClass{h3d-constant}{\\pi}/\\lambda', paramLabel: '电距离 $kr$',
-    paramMin: .2, paramMax: 16, paramStep: .05, defaultParam: 7, defaultMode: 0,
-    paramFormat: v => v.toFixed(2),
+    id: 'ch02',
+    plateCode: '实验 02 · 场与距离',
+    title: '赫兹偶极子的近场与远场',
+    philosophy: '把探针移过 kr = 1 的参考球面，储能与辐射的比值会突变吗？',
+    formulaTex: String.raw`|Q|/P=1/(kr)^3 \qquad r/\lambda=kr/(2\pi)`,
+    paramLabel: '探测电距离 kr',
+    paramMin: 0.2,
+    paramMax: 5.5,
+    paramStep: 0.05,
+    defaultParam: 1.0,
+    defaultMode: 0,
+    paramFormat: (v) => `kr = ${v.toFixed(2)}`,
     presets: [
-      { id: 'near', label: '近处 $kr=0.35$', param: .35 },
-      { id: 'equal', label: '三项等幅 $kr=1$', param: 1 },
-      { id: 'far', label: '远处 $kr=14$', param: 14 },
+      { id: 'near', label: '无功近场 0.35', param: 0.35 },
+      { id: 'crit', label: '参考球面 kr = 1', param: 1.0 },
+      { id: 'far', label: '辐射主导 3.8', param: 3.8 },
     ],
-    cameraPos: [2.6, 4.25, 6.2], cameraTarget: [.18, -.12, 0],
+    cameraPos: [1.9, 1.87, 6.33],
+    cameraTarget: [-.14, -.047, 0],
+    views: {
+      front: { label: 'E 面', eye: [-.14, -.047, 6.902] },
+      top: { label: 'H 面', eye: [-.14, 6.855, .008] },
+    },
   },
   ch03: {
-    id: 'ch03', plateCode: '实验 03 · 方向与极化', title: '波束宽度与极化椭圆',
-    philosophy: '调节等幅分量的相位差，观察电场端点的轨迹。再切换波束，比较方向图。',
-    formulaLabel: '\\mathrm{AR}=\\cot(\\delta/2)', paramLabel: '相位差 $\\delta$',
-    paramMin: 0, paramMax: 90, paramStep: 1, defaultParam: 65, defaultMode: 1,
-    paramFormat: angle,
-    modeLabels: ['宽波束', '中等波束', '窄波束'],
+    id: 'ch03',
+    plateCode: '实验 03 · 方向与极化',
+    title: '三维方向图与电磁波极化螺旋',
+    philosophy: '端视时调相位差，观察电场端点轨迹。回到 3D 视角，比较波束宽度。',
+    formulaTex: String.raw`\mathrm{AR}=\cot(\delta/2)\qquad D=4\pi U_\mathrm{max}/P_\mathrm{rad}`,
+    paramLabel: '正交相位差 δ',
+    paramMin: 0,
+    paramMax: 90,
+    paramStep: 1,
+    defaultParam: 90,
+    defaultMode: 1,
+    paramFormat: (v) => `${Math.round(v)}°`,
+    modeLabels: ['宽波束', '定向波束', '高增益笔形'],
     presets: [
-      { id: 'lp', label: '线极化', param: 0 },
-      { id: 'ep', label: '椭圆极化', param: 45 },
-      { id: 'cp', label: '圆极化', param: 90 },
+      { id: 'lp', label: '线极化 0°', param: 0 },
+      { id: 'ep', label: '椭圆极化 45°', param: 45 },
+      { id: 'cp', label: '圆极化 90°', param: 90 },
     ],
-    cameraPos: [5.75, 1.65, 5.9], cameraTarget: [.7, -.32, 0],
+    cameraPos: [4.85, 1.49, 6.21],
+    cameraTarget: [0, -.29, 0],
+    views: {
+      front: { label: '侧视' },
+      // Look along the propagation axis. Oblique projection makes even a circle look elliptical.
+      top: { label: '端视', eye: [7.32, .41, 0], target: [2.34, .41, 0] },
+    },
   },
   ch04: {
-    id: 'ch04', plateCode: '实验 04 · 线天线', title: '振子、八木天线与螺旋天线',
-    philosophy: '比较三种导线结构的辐射方向。拖动滑块，分别改变振子全长、引向器间距或螺旋匝数。',
-    formulaLabel: 'L=2h', paramLabel: '振子全长 $L$',
-    paramMin: .2, paramMax: 1.25, paramStep: .05, defaultParam: .5, defaultMode: 0,
-    paramFormat: (v,mode) => mode === 2 ? String(ch04Geometry(v).turns)
-      : (mode === 1 ? ch04Geometry(v).dLam.toFixed(3) : v.toFixed(2)) + '\\lambda',
+    id: 'ch04',
+    plateCode: '实验 04 · 线天线',
+    title: '线天线谱系：对称振子、八木-宇田与轴向螺旋',
+    philosophy: '切换三种结构，观察同一波长下导线的形状与电流分布。',
+    formulaTex: String.raw`I(z)=I_0\sin[k(h-|z|)]`,
+    modeFormulas: [String.raw`I(z)=I_0\sin[k(h-|z|)]`, String.raw`kd=2\pi d/\lambda`, String.raw`C\approx\lambda\qquad S\approx\lambda/4`],
+    paramLabel: '几何调谐参数',
+    paramMin: 0.2,
+    paramMax: 1.25,
+    paramStep: 0.05,
+    defaultParam: 0.5,
+    defaultMode: 0,
+    paramFormat: (v, mode) =>
+      mode === 0
+        ? `L = ${v.toFixed(2)}λ`
+        : mode === 1
+          ? `d = ${wireGeometry(v).spacing.toFixed(2)}λ`
+          : `N = ${wireGeometry(v).turns} 匝`,
     modeLabels: ['对称振子', '五元八木', '轴向螺旋'],
     presets: [
-      { id: 'half', label: '半波振子', param: .5, mode: 0 },
-      { id: 'yagi', label: '八木定向阵', param: .65, mode: 1 },
-      { id: 'helix', label: '螺旋天线', param: .7, mode: 2 },
+      { id: 'half', label: 'λ/2 半波振子', param: 0.5, mode: 0 },
+      { id: 'yagi', label: '八木定向阵', param: 0.65, mode: 1 },
+      { id: 'helix', label: '轴向圆极化螺旋', param: 0.7, mode: 2 },
     ],
-    cameraPos: [3.8, 3.1, 5.8], cameraTarget: [0, -.08, 0],
+    cameraPos: [2.66, 1.63, 6.04],
+    cameraTarget: [0, 0.04, 0],
+    views: { top: { label: '俯视', eye: [0, 9.32, 1.67] } },
   },
   ch05: {
-    id: 'ch05', plateCode: '实验 05 · 相控阵扫描', title: '相控阵的扫描与栅瓣',
-    philosophy: '保持扫描角不变，增大阵元的列间距。观察其他方向是否出现等高的峰。',
-    formulaLabel: '\\beta=-kd\\sin\\theta_0', paramLabel: '扫描角 $\\theta_0$',
-    paramMin: -55, paramMax: 55, paramStep: 1, defaultParam: 28, defaultMode: 0,
-    paramFormat: angle,
-    modeLabels: ['$d=0.50\\lambda$', '$d=0.85\\lambda$', '$d=1.15\\lambda$'],
+    id: 'ch05',
+    plateCode: '实验 05 · 阵元间距',
+    title: '有源相控阵三维电扫描与栅瓣临界',
+    philosophy: '让波束偏离正前方，再改变阵元间距。什么时候会有两个方向同时相长？',
+    formulaTex: String.raw`\beta=-kd\sin\theta_0 \qquad d/\lambda\le 1/(1+|\sin\theta_0|)`,
+    paramLabel: '主波束扫描角 θ₀',
+    paramMin: -55,
+    paramMax: 55,
+    paramStep: 1,
+    defaultParam: 28,
+    defaultMode: 0,
+    paramFormat: (v) => `${v >= 0 ? '+' : ''}${Math.round(v)}°`,
+    modeLabels: ['d = 0.50λ', 'd = 0.85λ', 'd = 1.15λ'],
     presets: [
-      { id: 'broad', label: '正射', param: 0 },
-      { id: 'steer', label: '$+28^\\circ$', param: 28 },
-      { id: 'grate', label: '观察栅瓣', param: 42, mode: 2 },
+      { id: 'broad', label: '0° 法向辐射', param: 0, mode: 0 },
+      { id: 'steer', label: '+28° 偏转', param: 28, mode: 0 },
+      { id: 'grate', label: '+42° 栅瓣显现', param: 42, mode: 2 },
     ],
-    cameraPos: [2.4, 3.85, 7.55], cameraTarget: [0, .45, 0],
+    cameraPos: [3.49, 4.4, 6.96],
+    cameraTarget: [0, -.126, 0],
   },
   ch06: {
-    id: 'ch06', plateCode: '实验 06 · 抛物面天线', title: '口径与波束宽度',
-    philosophy: '观察反射后的平面波。增大口径与波长之比，比较右侧主瓣的宽度。',
-    formulaLabel: 'G=\\eta_{\\mathrm{a}}(\\htmlClass{h3d-constant}{\\pi} D/\\lambda)^2', paramLabel: '口径比 $D/\\lambda$',
-    paramMin: 4, paramMax: 24, paramStep: .5, defaultParam: 10, defaultMode: 0,
-    paramFormat: v => v.toFixed(1),
-    modeLabels: ['均匀照明', '边缘减弱', '高效率'],
+    id: 'ch06',
+    plateCode: '实验 06 · 口径与波束',
+    title: '抛物面口径等相位汇聚与深空 Airy 波束',
+    philosophy: '保持照明方式不变，口径电尺寸增大一倍，主瓣会缩窄多少？',
+    formulaTex: String.raw`G=\eta_\mathrm{a}(\pi D/\lambda)^2`,
+    paramLabel: '口径电尺寸 D/λ',
+    paramMin: 4,
+    paramMax: 24,
+    paramStep: 0.5,
+    defaultParam: 10,
+    defaultMode: 0,
+    paramFormat: (v) => `D = ${v.toFixed(1)}λ`,
+    modeLabels: ['标准口径', '低副瓣锥削', '高效率深空'],
     presets: [
-      { id: 'small', label: '$5\\lambda$', param: 5 },
-      { id: 'mid', label: '$10\\lambda$', param: 10 },
-      { id: 'deep', label: '$22\\lambda$', param: 22 },
+      { id: 'small', label: 'D = 5λ 宽波束', param: 5, mode: 0 },
+      { id: 'mid', label: 'D = 10λ 卫星锅', param: 10, mode: 0 },
+      { id: 'deep', label: 'D = 22λ 窄波束', param: 22, mode: 2 },
     ],
-    cameraPos: [2.9, 1.6, 7.1], cameraTarget: [.3, .1, 0],
+    cameraPos: [3.28, 1.37, 6.72],
+    cameraTarget: [0, .04, 0],
+    views: {
+      front: { label: '侧视', eye: [0, .23, 8.143] },
+      top: { label: '口面', eye: [6.45, 1.287, 1.122], target: [-1.47, .261, .059] },
+    },
   },
   ch07: {
-    id: 'ch07', plateCode: '实验 07 · 微带贴片', title: '贴片天线的分层结构与边缘场',
-    philosophy: '拉开各层，观察贴片两侧的边缘电场。切换基板，比较相同频率下的贴片长度。',
-    formulaLabel: 'L+2\\Delta L\\approx\\lambda_0/(2\\sqrt{\\varepsilon_{\\mathrm{eff}}})',
-    paramLabel: '分层程度',
-    paramMin: 0, paramMax: 100, paramStep: 2, defaultParam: 54, defaultMode: 0,
-    paramFormat: v => v + '\\,\\%',
-    modeLabels: ['FR-4', 'RT/duroid 5880', '陶瓷'],
+    id: 'ch07',
+    plateCode: '实验 07 · 贴片与基板',
+    title: '微带贴片 TM₁₀ 谐振腔模与双缝磁流辐射',
+    philosophy: '拉开各层，看清贴片与地板之间的介质。改变介电常数，比较谐振条件。',
+    formulaTex: String.raw`L\approx\lambda_0/(2\sqrt{\varepsilon_\mathrm{eff}})-2\Delta L`,
+    paramLabel: '各层展开程度',
+    paramMin: 0,
+    paramMax: 100,
+    paramStep: 2,
+    defaultParam: 54,
+    defaultMode: 0,
+    paramFormat: (v) => `${Math.round(v)}% 展开`,
+    modeLabels: ['FR-4 (4.4)', 'Rogers (2.2)', '陶瓷 (9.8)'],
     presets: [
-      { id: 'closed', label: '合拢', param: 0 },
-      { id: 'exp', label: '展开', param: 54 },
-      { id: 'cer', label: '完全分层', param: 100 },
+      { id: 'closed', label: '合拢各层', param: 0, mode: 0 },
+      { id: 'exp', label: '展开各层', param: 54, mode: 0 },
+      { id: 'cer', label: '高介电小型化', param: 60, mode: 2 },
     ],
-    cameraPos: [4.3, 3.5, 6.3], cameraTarget: [0, 0, 0],
+    cameraPos: [3.63, 3.22, 6.46],
+    cameraTarget: [.139, -.56, 0],
+    views: { front: { label: '侧视', eye: [.139, .28, 8.046] }, top: { label: '俯视', eye: [.139, 7.236, .012] } },
   },
   ch08: {
-    id: 'ch08', plateCode: '实验 08 · 阵面聚焦', title: '阵列聚焦与多用户分束',
-    philosophy: '沿轨道移动接收端，比较从阵面边缘和中心传来的电波之间的相位差。',
-    formulaLabel: 'R_{\\mathrm{R}}=2D^2/\\lambda', paramLabel: '距离比 $r/R_{\\mathrm{R}}$',
-    paramMin: .18, paramMax: 1.8, paramStep: .02, defaultParam: .42, defaultMode: 0,
-    paramFormat: v => v.toFixed(2),
-    modeLabels: ['轴向聚焦', '多用户分束'],
+    id: 'ch08',
+    plateCode: '实验 08 · 空间聚焦',
+    title: 'XL-MIMO 近场球面波束聚焦与多用户空分',
+    philosophy: '沿同一方向改变焦点距离。阵面边缘与中心的路程差怎样变化？',
+    formulaTex: String.raw`R_\mathrm{R}=2D^2/\lambda\qquad \Delta\varphi\approx\pi D^2/(4\lambda r)`,
+    paramLabel: '归一化距离 r/R_R',
+    paramMin: 0.18,
+    paramMax: 1.8,
+    paramStep: 0.02,
+    defaultParam: 0.42,
+    defaultMode: 0,
+    paramFormat: (v) => `${v.toFixed(2)} R_R`,
+    modeLabels: ['单点聚焦', '多用户空分'],
     presets: [
-      { id: 'focus', label: '近处', param: .3 },
-      { id: 'ray', label: '瑞利距离', param: 1 },
-      { id: 'beyond', label: '远处', param: 1.5 },
+      { id: 'focus', label: '0.30 R_R 近场聚焦', param: 0.3, mode: 0 },
+      { id: 'ray', label: '1.00 R_R 瑞利边界', param: 1.0, mode: 0 },
+      { id: 'mumimo', label: '三用户波束', param: 1.5, mode: 1 },
     ],
-    cameraPos: [3.1, 2.25, 7.5], cameraTarget: [0, -.22, 0],
+    cameraPos: [5.04, 1.87, 7.03],
+    cameraTarget: [.18, -.463, 0],
   },
   ch09: {
-    id: 'ch09', plateCode: '实验 09 · 地形与绕射', title: '山脊与第一菲涅耳区',
-    philosophy: '减小净空，让山脊逐渐靠近直视线。观察绕射损耗怎样变化。',
-    formulaLabel: 'r_1=\\sqrt{\\lambda d_1d_2/(d_1+d_2)}', paramLabel: '净空比 $h/r_1$',
-    paramMin: -.75, paramMax: 1.15, paramStep: .05, defaultParam: .6, defaultMode: 0,
-    paramFormat: v => v.toFixed(2),
+    id: 'ch09',
+    plateCode: '实验 09 · 菲涅耳区',
+    title: '第一菲涅耳椭球空间与地形刃形绕射',
+    philosophy: '视线刚好越过山脊时，第一菲涅耳区还有多少空间被遮挡？',
+    formulaTex: String.raw`r_1=\sqrt{\lambda d_1d_2/d} \qquad h\ge 0.6\,r_1`,
+    paramLabel: '地形净空比 h/r₁',
+    paramMin: -0.75,
+    paramMax: 1.15,
+    paramStep: 0.05,
+    defaultParam: 0.6,
+    defaultMode: 0,
+    paramFormat: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)} r₁`,
     presets: [
-      { id: 'clear', label: '净空充足', param: .6 },
-      { id: 'graze', label: '擦过山顶', param: 0 },
-      { id: 'block', label: '山峰遮挡', param: -.55 },
+      { id: 'clear', label: '+0.60 r₁ 充分净空', param: 0.6 },
+      { id: 'graze', label: '0.00 掠射临界', param: 0.0 },
+      { id: 'block', label: '−0.55 r₁ 山峰遮挡', param: -0.55 },
     ],
-    cameraPos: [2.4, 2.2, 9.1], cameraTarget: [0, -.42, 0],
+    cameraPos: [0.692, 1.851, 8.827],
+    cameraTarget: [0, 0.132, 0],
+    views: { front: { label: '侧视' }, top: { label: '俯视' } },
   },
   ch10: {
-    id: 'ch10', plateCode: '实验 10 · 星地雨衰', title: '不同频段的星地链路雨衰',
-    philosophy: '保持雨强不变，依次切换三个频段，比较电波穿过雨区后剩下的场幅。',
-    formulaLabel: '\\gamma_{\\mathrm{R}}=kR^\\alpha', paramLabel: '雨强 $R$',
-    paramMin: 0, paramMax: 100, paramStep: 1, defaultParam: 32, defaultMode: 2,
-    paramFormat: v => v + '\\,\\mathrm{mm/h}',
-    modeLabels: ['C 波段', 'Ku 波段', 'Ka 波段'],
+    id: 'ch10',
+    plateCode: '实验 10 · 雨衰',
+    title: '对流层大气折射与高频卫星链路雨衰',
+    philosophy: '固定雨强，依次切换三个频段。相同的降雨对哪条链路影响更大？',
+    formulaTex: String.raw`\gamma_\mathrm{R}=kR^\alpha \qquad A_\mathrm{R}=\gamma_\mathrm{R} L_\mathrm{eff}`,
+    paramLabel: '降雨强度 R',
+    paramMin: 0,
+    paramMax: 100,
+    paramStep: 1,
+    defaultParam: 32,
+    defaultMode: 2,
+    paramFormat: (v) => `${Math.round(v)} mm/h`,
+    modeLabels: ['C · 4 GHz', 'Ku · 12 GHz', 'Ka · 30 GHz'],
     presets: [
-      { id: 'clear', label: '无雨', param: 0 },
-      { id: 'rain', label: '$35\\,\\mathrm{mm/h}$', param: 35 },
-      { id: 'storm', label: '$80\\,\\mathrm{mm/h}$', param: 80 },
+      { id: 'clear-sky', label: '晴空', param: 0, mode: 1 },
+      { id: 'rain-ku', label: 'Ku 强降雨 35 mm/h', param: 35, mode: 1 },
+      { id: 'storm-ka', label: 'Ka 暴雨 80 mm/h', param: 80, mode: 2 },
     ],
-    cameraPos: [1.4, 2.5, 8.9], cameraTarget: [0, -.05, 0],
+    cameraPos: [1.12, 1.128, 9.457],
+    cameraTarget: [0, 0.474, 0],
+    views: { front: { label: '侧视', eye: [-5.483, 1.023, 9.65] }, top: { label: '俯视', eye: [1.23, 7.332, 6.416] } },
   },
   ch11: {
-    id: 'ch11', plateCode: '实验 11 · 天波折返', title: '电离层的临界频率与跳距',
-    philosophy: '逐步提高工作频率，观察高仰角射线何时穿透电离层，再找出第一条返回地面的射线。',
-    formulaLabel: 'f=f_{\\mathrm{c}}\\sec\\varphi', paramLabel: '频率比 $f/f_{\\mathrm{c}}$',
-    paramMin: .85, paramMax: 3.2, paramStep: .05, defaultParam: 1.85, defaultMode: 0,
-    paramFormat: v => v.toFixed(2),
-    modeLabels: ['白天', '夜间'],
+    id: 'ch11',
+    plateCode: '实验 11 · 电离层',
+    title: '电离层等离子体折射、跃距盲区与穿透极限',
+    philosophy: '把工作频率调到临界频率附近，比较白天与夜间的传播路径。',
+    formulaTex: String.raw`\mathrm{MUF}=f_\mathrm{c}\sec\varphi_0\qquad n=\sqrt{1-(f_\mathrm{p}/f)^2}`,
+    paramLabel: '频率比 f / f_c',
+    paramMin: 0.85,
+    paramMax: 3.2,
+    paramStep: 0.05,
+    defaultParam: 1.85,
+    defaultMode: 0,
+    paramFormat: (v) => `f/f_c = ${v.toFixed(2)}`,
+    modeLabels: ['白天 300 km', '夜间 350 km'],
     presets: [
-      { id: 'nvis', label: '垂直返回', param: .9 },
-      { id: 'hf', label: '斜射返回', param: 1.85 },
-      { id: 'pierce', label: '更高频率', param: 3.05 },
+      { id: 'nvis', label: '0.90 垂直返回', param: 0.9, mode: 0 },
+      { id: 'hf', label: '1.85 观察跃距', param: 1.85, mode: 0 },
+      { id: 'pierce', label: '3.05 高仰角穿透', param: 3.05, mode: 1 },
     ],
-    cameraPos: [1.45, 1.55, 8.8], cameraTarget: [0, -.28, 0],
+    cameraPos: [0.221, 1.772, 9.997],
+    cameraTarget: [0, 0.617, 0],
+    views: {
+      front: { label: '侧视', eye: [-5.527, 1.327, 10.122], target: [0, .637, 2.294] },
+      top: { label: '俯视', eye: [0, 8.437, 7.121], target: [0, .64, 2.294] },
+    },
   },
   ch12: {
-    id: 'ch12', plateCode: '实验 12 · 移动与多径', title: '街道中的多径传播与移动接收',
-    philosophy: '调节车速，比较相干时间。开启智能反射面，观察新增的反射路径。',
-    formulaLabel: 'f_{\\mathrm{D,max}}=vf_{\\mathrm{c}}/c', paramLabel: '车速 $v$',
-    paramMin: 3, paramMax: 120, paramStep: 1, defaultParam: 36, defaultMode: 1,
-    paramFormat: v => v + '\\,\\mathrm{km/h}',
-    modeLabels: ['自然多径', '开启反射面'],
+    id: 'ch12',
+    plateCode: '实验 12 · 多径与运动',
+    title: '城市多径瑞利衰落与 RIS 智能超表面重构',
+    philosophy: '提高移动速度，观察多径信号的变化速度与相干时间。',
+    formulaTex: String.raw`f_\mathrm{d}=vf_\mathrm{c}/c \qquad T_\mathrm{c}\approx 0.423/f_\mathrm{d}`,
+    paramLabel: '终端移动速度 v',
+    paramMin: 3,
+    paramMax: 120,
+    paramStep: 1,
+    defaultParam: 36,
+    defaultMode: 1,
+    paramFormat: (v) => `${Math.round(v)} km/h`,
+    modeLabels: ['多径传播', '开启 RIS 超表面'],
     presets: [
-      { id: 'slow', label: '慢行', param: 5 },
-      { id: 'urban', label: '市区', param: 36 },
-      { id: 'fast', label: '高速', param: 108 },
+      { id: 'walk-chaos', label: '慢行 5 km/h', param: 5, mode: 0 },
+      { id: 'ris-on', label: '绕障 36 km/h', param: 36, mode: 1 },
+      { id: 'fast-car', label: '高速 108 km/h', param: 108, mode: 1 },
     ],
-    cameraPos: [3.727, 5.709, 9.53], cameraTarget: [.344, -.573, 1.532],
+    cameraPos: [3.727, 5.709, 9.53],
+    cameraTarget: [.344, -.573, 1.532],
+    views: { front: { label: '街景', eye: [.316, 2.95, 10.177], target: [0, -.18, .435] }, top: { label: '俯视', eye: [.344, 11.234, 2.83], target: [.344, -.573, .83] } },
   },
 };
 
-function angle(v: number) {
-  return v.toFixed(0) + '^\\circ';
-}
-
-function metric(label: string, value: string, unit = '', accent: HeroReadout['accent'] = 'cyan'): HeroReadout {
-  return { label, value, unit, accent };
-}
-
-export function computeHeroStageReadouts(id: HeroStageId, param: number, mode: number): HeroStageComputed {
+export function computeHeroStageReadouts(
+  id: HeroStageId,
+  param: number,
+  mode: number,
+): HeroStageComputed {
   switch (id) {
-    case 'cover':
-    case 'ch05': {
-      const m = ch05ArrayMetrics(param, mode);
+    case 'cover': {
+      const m = ch05ArrayMetrics(param, 0);
+      const muf = 8.5 / Math.max(0.25, Math.cos((Math.min(72, Math.abs(param) + 32) * Math.PI) / 180));
       return {
         readouts: [
-          metric('列间距 $d$', m.dLambda.toFixed(2) + '\\lambda'),
-          metric('临界间距', m.dMax.toFixed(3) + '\\lambda', '', 'gold'),
-          metric('相邻列相移 $\\beta$', m.betaDeg.toFixed(1) + '^\\circ'),
+          { label: '相移梯度 β', value: `${m.betaDeg.toFixed(1)}°`, accent: 'cyan' },
+          { label: '半功率波束宽', value: `${m.hpbwDeg.toFixed(1)}°`, accent: 'gold' },
+          { label: '电离层等效 MUF', value: `${muf.toFixed(1)}`, unit: 'MHz', accent: 'emerald' },
         ],
-        statusLine: m.hasGrating ? '可见区中出现栅瓣，铜色标出重复的峰。' : '扫描平面内只有一个最高峰。阵面颜色表示激励相位。',
+        statusLine: `八单元相控阵正以 ${param >= 0 ? '+' : ''}${Math.round(param)}° 扫描，下方同步联动 F2 电离层折射穹顶`,
       };
     }
     case 'ch01': {
-      const m = oscillationMetrics(param);
+      const m = ch01ScaleFromLogFreq(param);
       return {
         readouts: [
-          metric('振荡周期 $T$', m.periodNs.toFixed(2), 'ns'),
-          metric('传播距离', '6', 'm', 'gold'),
-          metric('传播用时', m.delayNs.toFixed(2), 'ns'),
+          { label: '自由空间波长 λ₀', value: formatMetricLength(m.lambda0), accent: 'cyan' },
+          { label: '谐振尺标 λ₀/4', value: formatMetricLength(m.quarterLambda), accent: 'gold' },
+          { label: 'ITU 频段', value: m.band.split(' · ')[0], unit: m.band.split(' · ')[1], accent: 'emerald' },
         ],
-        statusLine: (mode ? '电流与电子运动方向相反。' : '电子旁的箭头表示速度。') + '位移放大，辐射波形省略衰减。',
+        statusLine: `等比例参照：${m.refName} · 四分之一波长标尺`,
       };
     }
     case 'ch02': {
       const m = ch02HertzMetrics(param);
-      const phasor = transverseField(param);
-      const lag = Math.atan2(1, phasor.real) - Math.atan2(phasor.electricImag, phasor.real);
       return {
         readouts: [
-          metric('距离 $r/\\lambda$', m.rLambda.toFixed(3)),
-          metric('电场滞后角', (lag * 180 / Math.PI).toFixed(2) + '^\\circ', '', 'gold'),
-          metric('波阻抗 $|Z_{\\mathrm{w}}|$', m.waveImpedance.toFixed(1), '\\Omega'),
+          { label: '归一化距离 r/λ', value: m.rLambda.toFixed(3), unit: 'λ', accent: 'cyan' },
+          { label: '无功/有功比 |Q|/P', value: m.qOverP >= 100 ? m.qOverP.toFixed(0) : m.qOverP.toFixed(2), accent: 'violet' },
+          { label: '波阻抗 |Z_w|', value: `${m.waveImpedance.toFixed(0)}`, unit: 'Ω', accent: 'gold' },
         ],
-        statusLine: m.regime + '。两条波带各按当地峰值归一化，用于比较相位。',
+        statusLine: m.regime,
       };
     }
     case 'ch03': {
       const m = ch03PolarizationMetrics(param, mode);
       return {
         readouts: [
-          metric('轴比 $\\mathrm{AR}$', Number.isFinite(m.arDb) ? m.arDb.toFixed(1) : '\\infty', 'dB'),
-          metric('方向性系数 $D$', m.directivityDbi.toFixed(1), 'dBi', 'gold'),
-          metric('半功率波束宽', m.hpbwDeg.toFixed(1) + '^\\circ'),
+          { label: '极化轴比 AR', value: !Number.isFinite(m.arDb) ? '∞ (线极化)' : `${m.arDb.toFixed(1)} dB`, accent: 'cyan' },
+          { label: '方向性系数 D', value: `${m.directivityDbi.toFixed(1)}`, unit: 'dBi', accent: 'gold' },
+          { label: '半功率波束宽', value: `${m.hpbwDeg.toFixed(1)}°`, accent: 'emerald' },
         ],
-        statusLine: m.polLabel + '。方向图取前半空间的余弦幂功率模型。',
+        statusLine: `${m.polLabel} · 观察橙色电场端点的轨迹`,
       };
     }
     case 'ch04': {
-      const { dLam, turns } = ch04Geometry(param);
-      if (mode === 1) return {
-        readouts: [metric('总单元数', '5'), metric('引向器间距', dLam.toFixed(3) + '\\lambda', '', 'gold'), metric('引向器数', '3')],
-        statusLine: '八木天线沿引向器一侧辐射。方向图为示意，未求解互耦。',
-      };
-      if (mode === 2) return {
-        readouts: [metric('螺旋匝数 $N$', String(turns)), metric('周长 $C$', '\\lambda', '', 'gold'), metric('螺距 $S$', '0.25\\lambda')],
-        statusLine: '轴向模螺旋天线沿轴线辐射。波束形状为示意。',
-      };
       const m = ch04WireMetrics(param, mode);
       return {
         readouts: [
-          metric('全长 $L$', param.toFixed(2) + '\\lambda'),
-          metric('辐射电阻', m.resistance === undefined ? '\\text{—}' : m.resistance.toFixed(1), m.resistance === undefined ? '' : '\\Omega', 'gold'),
-          metric('方向性系数', m.gainDbi.toFixed(2), 'dBi'),
+          { label: '辐射电阻 R_r', value: `${m.rrOhm.toFixed(1)}`, unit: 'Ω', accent: 'gold' },
+          { label: '方向性增益 D', value: `${m.gainDbi.toFixed(2)}`, unit: 'dBi', accent: 'cyan' },
+          { label: '激励波态', value: m.waveState.split(' · ')[0], accent: 'emerald' },
         ],
-        statusLine: m.resistance === undefined ? '正弦电流模型的馈点电流为零，无法据此折算电阻。' : '细线正弦电流近似。曲面表示归一化场幅。',
+        statusLine: `${m.family} · ${m.extraLabel}`,
+      };
+    }
+    case 'ch05': {
+      const m = ch05ArrayMetrics(param, mode);
+      return {
+        readouts: [
+          { label: '阵元间距 d', value: `${m.dLambda.toFixed(2)}`, unit: 'λ', accent: 'cyan' },
+          { label: '无栅瓣上限', value: `${m.dMax.toFixed(2)}`, unit: 'λ', accent: m.hasGrating ? 'amber' : 'emerald' },
+          { label: '半功率波束宽', value: `${m.hpbwDeg.toFixed(1)}°`, accent: 'gold' },
+        ],
+        statusLine: m.hasGrating
+          ? '出现栅瓣 · 橙色波束也指向同相叠加的方向'
+          : '当前阵元间距和扫描角下没有栅瓣',
       };
     }
     case 'ch06': {
       const m = ch06ApertureMetrics(param, mode);
       return {
         readouts: [
-          metric('估算增益 $G$', m.gainDbi.toFixed(1), 'dBi', 'gold'),
-          metric('半功率波束宽', m.hpbwDeg.toFixed(1) + '^\\circ'),
-          metric('第一副瓣电平', m.sllDb.toFixed(1), 'dB'),
+          { label: '口径增益 G', value: `${m.gainDbi.toFixed(1)}`, unit: 'dBi', accent: 'gold' },
+          { label: '波束宽度 θ_3dB', value: `${m.hpbwDeg.toFixed(1)}°`, accent: 'cyan' },
+          { label: '第一副瓣 SLL', value: `${m.sllDb.toFixed(1)}`, unit: 'dB', accent: 'emerald' },
         ],
-        statusLine: '分贝方向图的极角放大 $2.5$ 倍。口径效率取 $' + (m.etaA * 100).toFixed(0) + '\\,\\%$，波束宽度为估算值。',
+        statusLine: `口径效率 η_a = ${(m.etaA * 100).toFixed(0)}% · 反射后的波沿轴向平行传播`,
       };
     }
     case 'ch07': {
       const m = ch07MicrostripMetrics(param, mode);
       return {
         readouts: [
-          metric('贴片长 $L$', m.patchLengthMm.toFixed(1), 'mm', 'gold'),
-          metric('贴片宽 $W$', m.patchWidthMm.toFixed(1), 'mm'),
-          metric('有效介电常数', m.epsEff.toFixed(2)),
+          { label: '谐振贴片长 L', value: `${m.patchLengthMm.toFixed(1)}`, unit: 'mm', accent: 'gold' },
+          { label: '有效介电 ε_eff', value: m.epsEff.toFixed(2), accent: 'cyan' },
+          { label: '波长缩短比', value: `${(m.shrinkRatio * 100).toFixed(0)}%`, accent: 'emerald' },
         ],
-        statusLine: '谐振频率 $2.45\\,\\mathrm{GHz}$，基板厚 $1.6\\,\\mathrm{mm}$。分层间隙仅供观察。',
+        statusLine: `${m.subName} · 谐振频率 2.45 GHz`,
       };
     }
     case 'ch08': {
       const m = ch08XlMimoMetrics(param, mode);
       return {
         readouts: [
-          metric('瑞利距离', m.rayleighM.toFixed(1), 'm'),
-          metric('轴向距离', m.distM.toFixed(1), 'm', 'gold'),
-          metric('轴上相位差', m.phaseErrorDeg.toFixed(1) + '^\\circ'),
+          { label: '瑞利距离 R_R', value: `${m.rayleighM.toFixed(1)}`, unit: 'm', accent: 'cyan' },
+          { label: mode === 1 ? '中间终端距离 r' : '目标距离 r', value: `${m.distM.toFixed(1)}`, unit: 'm', accent: 'gold' },
+          { label: '口径球面相位差', value: `${m.phaseErrorDeg.toFixed(0)}°`, accent: m.phaseErrorDeg > 22.5 ? 'violet' : 'emerald' },
         ],
-        statusLine: '轴向距离压缩。口径 $0.55\\,\\mathrm{m}$，频率 $28\\,\\mathrm{GHz}$，颜色表示相位。',
+        statusLine:
+          mode === 1
+            ? '中间终端沿阵面法线移动，两侧终端保持原位'
+            : param === 1
+              ? '瑞利距离处，阵面边缘与中心的相位差约为 22.5°'
+              : m.isNearField
+                ? '探头在瑞利距离以内，注意波前的弯曲程度'
+                : '探头越过瑞利距离，波前逐渐接近平面',
       };
     }
     case 'ch09': {
       const m = ch09FresnelMetrics(param);
       return {
         readouts: [
-          metric('区半径 $r_1$', m.r1M.toFixed(1), 'm'),
-          metric('净空 $h$', (param * m.r1M).toFixed(1), 'm', 'gold'),
-          metric('绕射损耗', m.lossDb.toFixed(1), 'dB'),
+          { label: '中点半径 r₁', value: `${m.r1M.toFixed(1)}`, unit: 'm', accent: 'cyan' },
+          { label: '菲涅耳参数 ν', value: m.nu.toFixed(2), accent: 'violet' },
+          { label: '刃形绕射损耗', value: `${m.lossDb.toFixed(1)}`, unit: 'dB', accent: m.lossDb > 6 ? 'amber' : 'emerald' },
         ],
-        statusLine: m.state + '。全程 $10\\,\\mathrm{km}$，频率 $2\\,\\mathrm{GHz}$，纵向放大。',
+        statusLine: m.state,
       };
     }
     case 'ch10': {
       const m = ch10AtmoMetrics(param, mode);
       return {
         readouts: [
-          metric('频率 $f$', String(m.fGhz), 'GHz'),
-          metric('比雨衰', m.gammaR.toFixed(3), 'dB/km'),
-          metric('雨衰', m.rainAttenDb.toFixed(2), 'dB', 'gold'),
+          { label: '比雨衰 γ_R', value: `${m.gammaR.toFixed(2)}`, unit: 'dB/km', accent: 'cyan' },
+          { label: '斜路径总衰减', value: `${m.totalAtmoDb.toFixed(1)}`, unit: 'dB', accent: m.totalAtmoDb > 10 ? 'amber' : 'gold' },
+          { label: '工作频段', value: `${m.fGhz}`, unit: 'GHz', accent: 'emerald' },
         ],
-        statusLine: '只画圆极化波的一个电场分量。雨区斜程 $5.2\\,\\mathrm{km}$。波长仅作示意。',
+        statusLine: `${m.name} · ${m.linkStatus}`,
       };
     }
     case 'ch11': {
       const m = ch11IonoMetrics(param, mode);
       return {
         readouts: [
-          metric('工作频率 $f$', m.freqMhz.toFixed(2), 'MHz', 'gold'),
-          metric('首跳距离', String(Math.round(m.skipKm)), 'km'),
-          metric('临界仰角', m.maxRefractElevDeg.toFixed(1) + '^\\circ'),
+          { label: '工作频率 f', value: `${m.freqMhz.toFixed(1)}`, unit: 'MHz', accent: 'gold' },
+          { label: '跃距 D_skip', value: m.skipKm < 1 ? '无盲区' : `${Math.round(m.skipKm)} km`, accent: 'cyan' },
+          { label: '可折射最大仰角', value: `${m.maxRefractElevDeg.toFixed(0)}°`, accent: 'emerald' },
         ],
-        statusLine: '平地等效反射模型，纵向放大。临界频率 $' + m.fcMhz + '\\,\\mathrm{MHz}$，反射高度 $' + m.hmKm + '\\,\\mathrm{km}$。',
+        statusLine:
+          m.ratio <= 1
+            ? '工作频率不超过临界频率，垂直入射也能返回'
+            : `仰角超过约 ${m.maxRefractElevDeg.toFixed(0)}° 时，射线穿过 F₂ 层`,
       };
     }
     case 'ch12': {
       const m = ch12ChannelMetrics(param, mode);
       return {
         readouts: [
-          metric('最大频移', m.fdHz.toFixed(1), 'Hz'),
-          metric('相干时间', m.coherenceMs.toFixed(1), 'ms'),
-          metric('增益示例', m.snrGainDb.toFixed(1), 'dB', 'gold'),
+          { label: '最大多普勒 f_d', value: `${m.fdHz.toFixed(1)}`, unit: 'Hz', accent: 'cyan' },
+          { label: '相干时间 T_c', value: `${m.coherenceMs.toFixed(1)}`, unit: 'ms', accent: 'violet' },
+          { label: 'RIS 增益示例', value: m.isRis ? `+${m.snrGainDb.toFixed(1)}` : '0.0', unit: 'dB', accent: m.isRis ? 'gold' : 'amber' },
         ],
-        statusLine: '载频 $3.5\\,\\mathrm{GHz}$。反射增益与深衰落概率 $' + m.deepFadeProbPct + '\\,\\%$ 均为预设示例。',
+        statusLine: m.isRis
+          ? `RIS 开启 · 青色反射路径绕过遮挡建筑`
+          : `RIS 关闭 · 比较车辆移动时各条反射路径的长度`,
       };
     }
   }

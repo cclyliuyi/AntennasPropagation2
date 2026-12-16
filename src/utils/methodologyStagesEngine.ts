@@ -122,22 +122,21 @@ export function evaluateT2Coherence(
   let physicsSummary = '';
   let reflectionNote = '';
 
-  if (mode === 'destruct') {
-    statusLabel = '交替反相 · 观察方向的相消';
-    physicsSummary = N + ' 支相量交替反向，这个方向的相对强度为 ' + powerTotal.toFixed(2) +
-      '。严格反相时，每一对的贡献为零。若总数为奇数，还会剩下一支。';
-    reflectionNote = '在 5.3，八支箭头也能首尾闭合。从这两种闭合图形里各去掉一支，剩下的合成场幅分别是多少？';
-  } else if (mode === 'aligned' || spreadDeg === 0) {
-    statusLabel = '同相叠加 · 该方向的相对强度 ' + powerTotal.toFixed(1);
-    physicsSummary = '每个阵元的场幅保持为 1。' + N + ' 支箭头合成长度为 ' + resultantMag.toFixed(2) +
-      '，在这个方向得到单元强度的 ' + powerTotal.toFixed(1) + ' 倍。完全同相时恰为 N²。';
-    reflectionNote = '求总辐射功率还要对所有方向积分。试着在 5.3 偏离正前方，看看这组阵元在哪些方向相消。';
+  if (mode === 'destruct' || coherenceEfficiencyPct < 4) {
+    statusLabel = '观测点 · 相消干涉';
+    physicsSummary = `在该观测点，${N} 路等幅波的相量有较强的抵消，合成场模平方为 ${powerTotal.toFixed(1)}。换一个观测点，各路传播相位可能随之改变。`;
+    reflectionNote =
+      '一个方向上出现零点，能否据此断言天线没有向外辐射？';
+  } else if (coherenceEfficiencyPct >= 75) {
+    statusLabel = `观测点 · 接近同相（${powerTotal.toFixed(1)}）`;
+    physicsSummary = `每路在观测点的场幅为 1。完全同相时，场幅为 ${N}，模平方为 ${maxCoherentPower}。当前模平方为 ${powerTotal.toFixed(1)}，比独立均匀相位下的均值高 ${gainOverIncoherentDb.toFixed(1)} dB。`;
+    reflectionNote =
+      '把探针移到其他方向，仍会得到这个数值吗？全空间功率还需要对方向积分。';
   } else {
-    statusLabel = '相位随机 · 一次读数与统计平均';
-    physicsSummary = '相位在 ±' + spreadDeg.toFixed(0) + '° 内独立均匀取样。本次相对强度为 ' +
-      powerTotal.toFixed(1) + '，按相同条件反复取样的理论平均值为 ' +
-      (maxCoherentPower * theoryRatio).toFixed(1) + '。范围扩到 ±180° 时，理论平均值才降到 ' + N + '。';
-    reflectionNote = '保持相位范围不变，重新取样。每次终点都不同，为什么场幅平方的平均值仍可以预测？';
+    statusLabel = '观测点 · 部分相干叠加';
+    physicsSummary = `各路相位在 ±${spreadDeg.toFixed(0)}° 范围内独立抽样，本次场模平方为 ${powerTotal.toFixed(1)}。若相位在整周内独立均匀分布，多次抽样的平均值趋近 ${N}。`;
+    reflectionNote =
+      '重复抽样，区分某一次的读数与大量样本的均值。';
   }
 
   return {
@@ -180,7 +179,7 @@ export const T3_SCALE_PRESETS: T3ScalePreset[] = [
     lengthMeters: 5_000_000,
     freqHz: 50,
     epsR: 1.0,
-    note: '频率低至 50 Hz，但 5000 km 达 0.83λ，必须按分布波动传输线计算！',
+    note: '本例把波速近似为光速。5000 km 约为 0.83λ，沿线相位变化不可忽略。',
   },
   {
     id: 'usb-cable',
@@ -188,7 +187,7 @@ export const T3_SCALE_PRESETS: T3ScalePreset[] = [
     lengthMeters: 1.0,
     freqHz: 50,
     epsR: 2.25,
-    note: '电尺寸仅 2.5×10⁻⁷λ，导线各处瞬时等压，完美适用基尔霍夫集总电路。',
+    note: '在 50 Hz 下，1 m 线缆上的传播时间只占周期的极小部分，常可采用集总近似。',
   },
   {
     id: 'wifi-dipole',
@@ -196,7 +195,7 @@ export const T3_SCALE_PRESETS: T3ScalePreset[] = [
     lengthMeters: 0.0625,
     freqHz: 2.4e9,
     epsR: 1.0,
-    note: 'ℓ/λ = 0.50，恰好满足半波谐振辐射条件，是天线与电路的分水岭。',
+    note: 'ℓ/λ 约为 0.50，可用作半波振子长度的初始估计。',
   },
   {
     id: 'ai-pcb',
@@ -204,7 +203,7 @@ export const T3_SCALE_PRESETS: T3ScalePreset[] = [
     lengthMeters: 0.03,
     freqHz: 10e9,
     epsR: 4.0,
-    note: '介质缩波使 λd 仅 1.5 cm，3 cm 走线已达 2.0λd，必须按强波动控阻抗。',
+    note: '按均匀介质模型，λd 约为 1.5 cm，3 cm 走线相当于两个波长。',
   },
 ];
 
@@ -242,22 +241,22 @@ export function evaluateT3Scale(
 
   if (electricalLength < 0.05) {
     regime = 'lumped';
-    regimeLabel = '准静态集总域（KCL/KVL 成立）';
-    physicsSummary = `电尺寸 ℓ/λ = ${electricalLength < 0.001 ? electricalLength.toExponential(2) : electricalLength.toFixed(4)} ≪ 0.05，两端相位差仅 ${phaseSpreadDeg < 0.1 ? phaseSpreadDeg.toExponential(1) : phaseSpreadDeg.toFixed(1)}°，波的延迟几乎为零，可用集总电路定律直接求解。`;
+    regimeLabel = '集总近似参考区';
+    physicsSummary = `电尺寸 ℓ/λ = ${electricalLength < 0.001 ? electricalLength.toExponential(2) : electricalLength.toFixed(4)}，沿线相位跨度为 ${phaseSpreadDeg < 0.1 ? phaseSpreadDeg.toExponential(1) : phaseSpreadDeg.toFixed(1)}°，若能接受这一近似误差，可先采用集总模型。`;
     reflectionNote =
-      '自然界从不关心绝对米数或绝对赫兹数，只看无量纲比值 ℓ/λ——先找对标尺，就能一眼判清模型边界。';
+      '保持长度不变，改变频率或介质，观察电尺寸如何变化。';
   } else if (electricalLength < 0.12) {
     regime = 'transition';
-    regimeLabel = '路—场过渡区（需计入分布参数）';
-    physicsSummary = `电尺寸 ℓ/λ = ${electricalLength.toFixed(3)}，导线首尾已出现 ${phaseSpreadDeg.toFixed(1)}° 的相位差，集总近似误差开始显现，必须引入传输线分布电感电容。`;
+    regimeLabel = '检验近似的过渡区';
+    physicsSummary = `电尺寸 ℓ/λ = ${electricalLength.toFixed(3)}，导线首尾已出现 ${phaseSpreadDeg.toFixed(1)}° 的相位差，可比较集总与传输线模型的结果。`;
     reflectionNote =
-      '任何工程定律都有隐含的尺度适用区，跨过 0.05λ–0.1λ 门槛时，旧直觉会悄然失效。';
+      '图中用 0.05λ 和 0.12λ 分区作参考。真正采用哪种模型取决于待求量和误差容限。';
   } else {
     regime = 'wave';
-    regimeLabel = '强波动与辐射域（麦克斯韦波动主导）';
-    physicsSummary = `电尺寸 ℓ/λ = ${electricalLength.toFixed(2)}（相位跨度 ${phaseSpreadDeg.toFixed(0)}°），电流与电压沿线形成鲜明行波/驻波起伏，张开即可高效辐射——无论是 5000 km 电网还是 3 cm 芯片走线，方程完全同构！`;
+    regimeLabel = '沿线传播效应显著';
+    physicsSummary = `电尺寸 ℓ/λ = ${electricalLength.toFixed(2)}（相位跨度 ${phaseSpreadDeg.toFixed(0)}°），需要考虑传播相位。是否出现明显的驻波还取决于反射条件。`;
     reflectionNote =
-      '看似天差地别的十个数量级工程问题，除以波长 λ 后瞬间塌缩为同一条无量纲曲线。';
+      '电尺寸相同意味着传播相位跨度相同。要判断辐射强弱，还需考察电流分布和边界。';
   }
 
   const waveSamples: { s: number; instant: number; envelope: number }[] = [];
@@ -478,8 +477,8 @@ export function evaluateT4FourierDuality(
       leftTitle: '口径激励分布 Eₐ(x′)',
       rightTitle: '远场角谱方向图 |f(u)|',
       leftAxis: '口径空间坐标 x′ / L',
-      rightAxis: '空间频率 u = sin θ',
-      formula: 'f(u)=\\int E_{\\mathrm{a}}(x\')\\,\\mathrm{e}^{\\mathrm{j}kx\'u}\\,\\mathrm{d}x\',\\quad \\Delta x \\cdot \\Delta u \\approx \\text{const}',
+      rightAxis: '归一化空间频率 L sin θ / λ',
+      formula: 'f(u)=\\int E_{\\mathrm{a}}(x\')\\,\\mathrm{e}^{\\mathrm{j}2\\pi x\'u}\\,\\mathrm{d}x\',\\quad u=\\sin\\theta/\\lambda',
     },
     'pulse-spectrum': {
       leftTitle: '时域发射脉冲 / FIR 窗 g(t)',
@@ -500,10 +499,10 @@ export function evaluateT4FourierDuality(
   const dMeta = domainCopy[domain];
   const windowDesc =
     windowId === 'rect'
-      ? '矩形均匀截断带来最窄主瓣，但陡峭边缘在傅里叶对偶域激发出高达 −13.3 dB 的第一副瓣'
+      ? '三种等宽窗中，矩形窗的主瓣较窄，第一副瓣约为 −13.3 dB'
       : windowId === 'cosine'
-        ? '余弦收边柔化了边界突变，第一副瓣骤降至约 −23 dB，代价是主瓣略微展宽'
-        : '高斯窗的傅里叶变换仍是高斯函数——边界极其平滑，旁瓣几乎完全消失（< −34 dB），乘积逼近测不准下界';
+        ? '余弦窗使边缘平滑下降，第一副瓣约为 −23 dB，主瓣比矩形窗宽'
+        : '这里采用截断高斯窗，可见主瓣展宽和副瓣降低';
 
   return {
     domain,
@@ -520,9 +519,9 @@ export function evaluateT4FourierDuality(
     leftTitle: dMeta.leftTitle,
     rightTitle: dMeta.rightTitle,
     dualityFormulaTex: dMeta.formula,
-    physicsSummary: `当前左侧宽度 Δ₁ = ${leftWidth.toFixed(2)}，对偶域半功率宽度 Δ₂ = ${rightHalfPowerWidth.toFixed(2)}，两者乘积锁定在 ${uncertaintyProduct.toFixed(2)}。${windowDesc}。`,
+    physicsSummary: `当前左侧宽度 Δ₁ = ${leftWidth.toFixed(2)}，对偶域半功率宽度 Δ₂ = ${rightHalfPowerWidth.toFixed(2)}，两者乘积约为 ${uncertaintyProduct.toFixed(2)}。${windowDesc}。`,
     reflectionNote:
-      '同一套傅里叶引擎同时支配天线波束、脉冲频谱与无线信道相干带宽：把硬币这一面压窄，另一面必然弹宽；边缘越生硬，对偶域的涟漪（旁瓣）就越剧烈。',
+      '保持窗形不变，检验两个域的宽度怎样随尺度变化。换一种窗形后，这个乘积还相同吗？',
   };
 }
 
@@ -613,9 +612,9 @@ export function evaluateT5Balloon(beamwidthDeg: number): T5BalloonResult {
     coveragePct,
     integralOver4Pi,
     polarPoints,
-    physicsSummary: `波束收窄至 ${bw.toFixed(0)}° 时，主向方向性跃升至 ${peakDirectivityDbi.toFixed(1)} dBi（${peakDirectivityLinear.toFixed(1)} 倍），但等效覆盖立体角同步萎缩至全空间的 ${coveragePct < 1 ? coveragePct.toFixed(2) : coveragePct.toFixed(1)}%，全空间总积分严格恒等于 4π（100.0%）。`,
+    physicsSummary: `本例波束宽度取 ${bw.toFixed(0)}°，峰值方向性为 ${peakDirectivityDbi.toFixed(1)} dBi（${peakDirectivityLinear.toFixed(1)} 倍），等效波束立体角占全空间的 ${coveragePct < 1 ? coveragePct.toFixed(2) : coveragePct.toFixed(1)}%。方向性系数对全空间的积分按定义为 4π。`,
     reflectionNote:
-      '无源天线从不凭空造能——高增益只是把能量气球朝一个方向捏尖，换取的聚焦深度完全来自其他方向的放弃。',
+      '比较两副天线时，先分清方向性与增益。损耗会改变辐射效率，增益也会随之改变。',
   };
 }
 
@@ -742,13 +741,13 @@ export function evaluateT6Pareto(
       ],
       metricALabel: '副瓣抑制深度 SLL',
       metricAValue: `−${targetSll.toFixed(1)} dB`,
-      metricBLabel: '最小主瓣宽度 HPBW',
+      metricBLabel: '估计主瓣宽度 HPBW',
       metricBValue: `${curHpbw.toFixed(2)}°`,
       compositeLabel: '相比均匀阵的展宽代价',
       compositeValue: `+${lossDbi.toFixed(2)} dB`,
-      physicsSummary: `在 12 元半波长阵列中，切比雪夫综合刻画了不可逾越的帕累托前沿：将副瓣压低至 −${targetSll.toFixed(1)} dB 时，物理允许的最窄主瓣精确为 ${curHpbw.toFixed(2)}°；曲线右下方为物理禁区，左上方则是浪费口径的次优解。`,
+      physicsSummary: `在间距为半波长的 12 元阵列中，给定副瓣电平 −${targetSll.toFixed(1)} dB，本模型估计半功率波束宽度为 ${curHpbw.toFixed(2)}°。图中的曲线用于演示这一组方案的折衷。`,
       reflectionNote:
-        '高阶工程思维不是盲目追求“既要又要”，而是先画出帕累托前沿：淘汰所有次优内耗，再按任务需求站在最优边界上精准落子。',
+        '若能改进至少一项而不损害其他指标，原方案就可以淘汰。余下的方案如何取舍，取决于任务。',
     };
   }
 
@@ -792,9 +791,9 @@ export function evaluateT6Pareto(
     metricBValue: `${(cur.etaIll * 100).toFixed(1)}%`,
     compositeLabel: '总口径效率 η = η_sp·η_ill',
     compositeValue: `${(cur.etaTot * 100).toFixed(1)}%`,
-    physicsSummary: `边缘照射电平调至 −${targetTaper.toFixed(1)} dB 时，截获效率 η_sp = ${(cur.etaSp * 100).toFixed(1)}% 与口径均匀度 η_ill = ${(cur.etaIll * 100).toFixed(1)}% 彼此拉锯，总效率在 −10 至 −12 dB 附近取得极大值（当前 ${(cur.etaTot * 100).toFixed(1)}%）。`,
+    physicsSummary: `边缘照射电平调至 −${targetTaper.toFixed(1)} dB 时，截获效率 η_sp = ${(cur.etaSp * 100).toFixed(1)}% 与口径均匀度 η_ill = ${(cur.etaIll * 100).toFixed(1)}%，两者的乘积为 ${(cur.etaTot * 100).toFixed(1)}%。`,
     reflectionNote:
-      '想把盘面照得处处均匀就会把能量洒出边缘，想把能量全接住又会让边缘闲置——最优解永远藏在两个极端中间的黄金驼峰上。',
+      '把边缘照射调强和调弱，分别记录两项效率。使其乘积最大的点是否也是任一单项的最大值？',
   };
 }
 
@@ -930,11 +929,11 @@ export function evaluateT7MimoModes(
 
   const physicsSummary =
     rho >= 0.85
-      ? `强相关 / 空旷视距下（ρ = ${rho.toFixed(2)}），通道矩阵发生“秩塌缩”（有效秩仅 ${effectiveRank.toFixed(2)}）：能量全挤进主特征模 σ₁，注水定理自动关闭劣质子道，仅剩 ${activeStreamCount} 条有效流，4×4 容量回落至 ${totalCapacityBpsHz.toFixed(1)} bps/Hz。`
-      : `丰富散射环境（ρ = ${rho.toFixed(2)}）撑起 ${effectiveRank.toFixed(2)} 个有效空间自由度，SVD 将耦合电磁场精确对角化为 ${activeStreamCount} 条互不干扰的正交通道，总容量跃升至 ${totalCapacityBpsHz.toFixed(1)} bps/Hz（SISO 单流仅 ${sisoCapacityBpsHz.toFixed(1)} bps/Hz）。`;
+      ? `空间相关性较强（ρ = ${rho.toFixed(2)}），信道能量集中在少数模式上。有效秩为 ${effectiveRank.toFixed(2)}，注水分配使用 ${activeStreamCount} 路，容量为 ${totalCapacityBpsHz.toFixed(1)} bps/Hz。`
+      : `在 ρ = ${rho.toFixed(2)} 时，有效秩为 ${effectiveRank.toFixed(2)}，注水分配使用 ${activeStreamCount} 路，总容量为 ${totalCapacityBpsHz.toFixed(1)} bps/Hz。作比较的单天线容量为 ${sisoCapacityBpsHz.toFixed(1)} bps/Hz。`;
 
   const reflectionNote =
-    '真正决定系统上限的，从来不是表面堆了多少根天线，而是背后存在多少个彼此正交的独立自由度（Rank）；没有正交性，多出来的只是冗余拷贝。';
+    '有效秩描述能量在各模式上的分布，可取小数。固定相关性、改变信噪比，观察实际使用的通道数。';
 
   return {
     correlationRho: rho,
@@ -1066,9 +1065,9 @@ export function evaluateT8Diversity(
     outageReductionFactor: pSingle / Math.max(1e-9, pMrc),
     singleDeepFadeCount,
     combinedDeepFadeCount,
-    physicsSummary: `单支路在 −${margin.toFixed(0)} dB 门限下的理论中断率为 ${(pSingle * 100).toFixed(2)}%；引入 M = ${M} 条独立分集支路后，最大比合并中断率骤降至 ${pMrc * 100 < 0.001 ? (pMrc * 100).toExponential(1) : (pMrc * 100).toFixed(3)}%（风险下降 ${Math.round(pSingle / Math.max(1e-9, pMrc)).toLocaleString()} 倍）。`,
+    physicsSummary: `单支路在 −${margin.toFixed(0)} dB 门限下的理论中断率为 ${(pSingle * 100).toFixed(2)}%。将 ${M} 路独立瑞利衰落支路作最大比合并，合并后中断率为 ${pMrc * 100 < 0.001 ? (pMrc * 100).toExponential(1) : (pMrc * 100).toFixed(3)}%。`,
     reflectionNote:
-      '面对不可预测的随机深衰落，死磕单点极限成本极高；用统计独立的多重冗余，风险会沿 pᴹ 指数坍塌——这是所有高可靠系统的底层密码。',
+      'pᴹ 对应独立、同中断概率的支路全部低于门限。最大比合并比较的是信噪比之和与门限，结果通常不同。',
   };
 }
 
@@ -1111,6 +1110,6 @@ export function evaluateT8Ruze(sigmaMm: number, freqGhz: number): T8RuzeResult {
     curve,
     physicsSummary: `面形均方根误差 σ = ${sigma.toFixed(2)} mm 在 ${freq.toFixed(0)} GHz（λ = ${wavelengthMm.toFixed(1)} mm）下相当于 λ/${(1 / ratio).toFixed(1)}，高斯特征函数给出 Ruze 增益损耗 ${lossDb.toFixed(2)} dB（相干效率 ${(eta * 100).toFixed(1)}%）。`,
     reflectionNote:
-      '随机相位抖动不会线性扣分，而是按 exp[−(4πσ/λ)²] 指数坍塌——越往高频与高精度走，微小误差的惩罚越像悬崖。',
+      '提高频率与缩小加工误差会怎样改变 σ/λ？试着让频率加倍，同时把误差减半。',
   };
 }

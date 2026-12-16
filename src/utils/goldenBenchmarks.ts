@@ -181,7 +181,7 @@ export function runLiveGoldenBenchmarks(forceRecompute = false): GoldenBenchmark
       id: 'CH02-G01',
       chapter: 2,
       section: '2.2',
-      name: '赫兹偶极子横向电场三项等幅点（kr = 1）',
+      name: '赫兹偶极子辐射/感应场交界点（kr = 1）',
       inputsSummary: 'r/λ = 1/(2π) ≈ 0.159155',
       formulaTex: '\\frac{|E_{\\mathrm{ind}}|}{|E_{\\mathrm{rad}}|} = \\frac{1}{kr}',
       computedValue: hertzAtBoundary.term2,

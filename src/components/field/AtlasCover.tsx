@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { withBaseUrl } from '../../utils/assetUrl.ts';
-import { plates } from './atlasStories.ts';
+import { plates } from './stories.ts';
 
 // The wavefronts and index marks are book illustrations. Only the plate below uses model coordinates.
 function TransmitterPrint() {

@@ -59,107 +59,107 @@ export const EE_SOURCE_COURSES: SourceCourseMeta[] = [
 export const CORE_METHODOLOGIES: CoreMethodology[] = [
   {
     id: 'T1',
-    name: 'T1 源与场的卷积：空间格林函数与时间因果积淀',
-    shortName: '源与场的时空卷积',
-    metaQuestion: '离开环境，孤立的源能辐射多远？离开过去，孤立的此刻能否定义现在的你？',
+    name: 'T1 源与环境怎样共同决定观测结果',
+    shortName: '源、环境与系统响应',
+    metaQuestion: '固定电流，改变反射面的位置，原来的观测点还能收到同样的场吗？',
     essence:
-      '磁矢位 $\\boldsymbol{A}(\\boldsymbol{r}) = \\mu\\iiint \\boldsymbol{J}(\\boldsymbol{r}\')G(\\boldsymbol{r},\\boldsymbol{r}\')\\,\\mathrm{d}V\'$ 揭示了一个深刻的统一规律：最终辐射出的场，从来不是源 $\\boldsymbol{J}$ 单方面决定的，而是源与环境平台（格林函数 $G$）的卷积；而在时间轴上，$y(t)=\\int_0^t x(\\tau)h(t-\\tau)\\,\\mathrm{d}\\tau$ 同样表明，此刻的状态不是这一瞬间的投影，而是从 $t=0$ 到现在全部经历经系统记忆核沉淀后的因果积分。',
+      '在线性介质中，把各处电流经格林函数传到观测点的贡献相加。若系统具有空间平移不变性，核只依赖位置差 $\\mathbf r-\\mathbf r^\\prime$，这时可写成空间卷积。一般边界下，核分别依赖源点和观测点。自由空间中的 $R/c$ 是传播延迟，系统对不同历史输入赋予何种权重则由冲激响应决定。',
     sourceCourses: ['em-microwave', 'signals-dsp', 'optics-thermo', 'comm-info'],
     mathSkeletonTex:
-      '\\boldsymbol{A}(\\boldsymbol{r},t) = \\frac{\\mu}{4\\pi}\\iiint \\frac{\\boldsymbol{J}(\\boldsymbol{r}\',\\,t-R/c)}{R}\\,\\mathrm{d}V\',\\quad y(t) = \\int_0^t x(\\tau)\\,h(t-\\tau)\\,\\mathrm{d}\\tau',
+      '\\boldsymbol{A}(\\boldsymbol{r},t) = \\frac{\\mu_0}{4\\pi}\\iiint \\frac{\\boldsymbol{J}(\\boldsymbol{r}\',\\,t-R/c)}{R}\\,\\mathrm{d}V\',\\quad y(t) = \\int_0^t x(\\tau)\\,h(t-\\tau)\\,\\mathrm{d}\\tau',
     aiEraValue:
-      '把《电磁场》格林函数、《信号与系统》因果卷积、《光学》点扩散函数与《无线传播》多径信道熔于一炉——既看清局部源头，更看懂系统环境与时间积淀的力量。',
+      '比较两个预测模型时，分别改变输入和传播条件，检验输出差异来自哪里。“人与环境共同塑造经历”是一种类比，人的反馈也会改变环境。',
     frontierDomains: ['电磁环境工程与超表面 RIS', '物理神经算子格林函数学习', '雷达与医学逆散射成像'],
   },
   {
     id: 'T2',
-    name: 'T2 相干叠加与相消干涉',
+    name: 'T2 同一方向上，各路波怎样相加',
     shortName: '相干叠加与干涉',
-    metaQuestion: '八副天线一起发射，为什么关掉一副，接收机的读数反而大了？',
+    metaQuestion: '保持每路波到达探针的幅度不变，仅改变相位，探针读数会怎样变化？',
     essence:
-      '在同一远场方向，把每个源单独贡献的同极化场幅取为 1。$N$ 支箭头同向时，合成场幅为 $N$，该方向的辐射强度为单个源的 $N^2$ 倍。若相位独立且在整周均匀分布，相对强度的平均值为 $N$。若箭头闭合，这一方向的场为零。求总辐射功率还得把各方向的强度对立体角积分。',
+      '固定观测点和极化分量，把每路场幅归一为 1。$N$ 路同相时，合成场幅为 $N$，模平方为 $N^2$。若各路相位独立且在整周均匀分布，模平方的期望为 $N$。偶数路等幅波两两反相时，该点的合成场为零。全空间辐射功率需要对辐射强度作立体角积分。',
     sourceCourses: ['signals-dsp', 'optics-thermo', 'comm-info', 'em-microwave'],
-    mathSkeletonTex: '\\frac{U}{U_1}=\\left|\\sum_{n=1}^{N}\\mathrm{e}^{\\mathrm{j}\\phi_n}\\right|^2\\le N^2,\\quad P_{\\rm rad}=\\int_{4\\pi} U\\,\\mathrm{d}\\Omega',
+    mathSkeletonTex: 'I_P=\\left|\\sum_{n=1}^{N}\\mathrm e^{\\mathrm j\\phi_n(P)}\\right|^2,\\qquad 0\\le I_P\\le N^2',
     aiEraValue:
-      '看到模型给出平方倍增的结论，先问它固定了单元激励还是总输入功率，再问它比较的是一个方向还是整个球面。',
-    frontierDomains: ['相控阵与激光相干合成', '智能超表面 RIS 相位重构', '量子干涉与多智能体协同对齐'],
+      '评价波束合成结果时，追问算法优化的是哪个方向的读数、总输入功率是否固定，以及其他方向发生了什么。',
+    frontierDomains: ['相控阵与激光相干合成', '智能超表面相位控制', '多径信道建模'],
   },
   {
     id: 'T3',
-    name: 'T3 无量纲尺度与视角拉直：自然界从不看米数，只看相对波长',
-    shortName: '尺度标尺与视角拉直',
-    metaQuestion: '为什么 5000 公里电网和 3 厘米芯片走线遵循同一套波动方程？换个坐标系，死结会不会瞬间拉直？',
+    name: 'T3 用相对尺度选模型，用合适的坐标看变化',
+    shortName: '无量纲化与坐标变换',
+    metaQuestion: '比较输电线与芯片走线，除了米数还要看什么？研究阻抗变化时，哪个量沿无耗线保持不变？',
     essence:
-      '绝对米数与赫兹数只是人类尺子的错觉，物理世界只认无量纲比值 $\\ell/\\lambda$ 与 $ka$——跨过 $0.1\\lambda$ 门槛，“路”瞬间变成“场”。同样，许多看似无从下手的非线性难题只是站错了坐标系：史密斯圆图把无穷大复阻抗半平面折叠进单位圆，等效地球半径 $k=4/3$ 把弯曲大气射线一尺拉直。',
+      '把线长除以介质波长，$\\ell/\\lambda$ 给出传播时间占一个周期的比例。能否忽略沿线相位变化，取决于允许的误差。另一种做法是更换变量。把归一化阻抗 $z$ 映到反射系数 $\\Gamma$，沿均匀无耗线移动时，模不变，只有相角变化。',
     sourceCourses: ['em-microwave', 'circuits', 'optics-thermo', 'control-comp'],
     mathSkeletonTex: '\\tilde{\\ell} = \\frac{\\ell}{\\lambda},\\quad \\Gamma = \\frac{z-1}{z+1},\\quad \\frac{1}{R_{\\mathrm{eff}}}=\\frac{1}{R_{\\mathrm{e}}}-\\frac{1}{R_{\\mathrm{ray}}}',
     aiEraValue:
-      '无量纲化与寻找自然坐标系是跨尺度建模的最高武器：无论芯片级还是星际级系统，只要对齐无量纲不变量，规律与神经网络（PINN）就能真正泛化。',
+      '把训练样本按电尺寸重新分组，再检查模型能否跨频段预测。还要比较材料损耗、几何比例和边界条件。',
     frontierDomains: ['高速芯片互连 SI/PI 工程', '物理信息神经网络无量纲化', '变换光学与隐身超材料'],
   },
   {
     id: 'T4',
-    name: 'T4 对偶与傅里叶同构：同一枚硬币的两面（空间↔角度 / 时域↔频域）',
-    shortName: '对偶与傅里叶同构',
-    metaQuestion: '把硬币这一面压窄时，傅里叶对偶的另一面必然发生什么？为什么天线、脉冲与信道共用同一条铁律？',
+    name: 'T4 从口径到远场，从脉冲到频谱',
+    shortName: '傅里叶变换与尺度',
+    metaQuestion: '把口径照明分布等比例拉宽，远场主瓣怎样变？如果改动边缘的形状呢？',
     essence:
-      '“空间口径 ↔ 远场波束”、“时间脉冲 ↔ 信号频谱”、“多径时延 ↔ 相干带宽”、“电场 ↔ 磁场”在数学上是严格的傅里叶/电磁对偶：一侧压缩，另一侧必按测不准关系 $\\Delta x\\cdot\\Delta k \\gtrsim 1$ 弹宽；一侧边缘截断越生硬，对偶域旁瓣涟漪越剧烈。吃透这一套同构，四门课的定理可以秒级互译。',
+      '在标量远场近似下，口径分布与远场角谱通过傅里叶变换联系，空间频率为 $u=\\sin\\theta/\\lambda$。与时间和频率相似，保持形状作尺度变换时，两个域的宽度反向缩放。改变窗形会改变主瓣与旁瓣。电磁对偶则依赖麦克斯韦方程的对称性，应与傅里叶关系区分。',
     sourceCourses: ['signals-dsp', 'optics-thermo', 'em-microwave', 'comm-info'],
-    mathSkeletonTex: 'F(u) = \\int g(x)\\,\\mathrm{e}^{\\mathrm{j}2\\pi x u}\\,\\mathrm{d}x,\\quad \\Delta x \\cdot \\Delta u \\gtrsim 1',
+    mathSkeletonTex: 'g(x/a)\\;\\xleftrightarrow{\\mathcal F}\\;aF(au),\\qquad a>0',
     aiEraValue:
-      '打通信号处理、物理光学、天线工程与无线通信的“任督二脉”，让一门课的直觉与窗函数工具无损平移到另一门课。',
+      '把信号处理里的窗函数用于波束设计时，先对应自变量和单位，再比较各自的可观测范围和宽度定义。',
     frontierDomains: ['合成孔径雷达 SAR 成像', '计算光学与衍射极限', '频域神经算子 FNO 与卷积核设计'],
   },
   {
     id: 'T5',
-    name: 'T5 守恒铁律与“没有免费午餐”：每份聚焦与缩小都必有代价',
-    shortName: '守恒与没有免费午餐',
-    metaQuestion: '无源天线能凭空放大能量吗？把手机天线缩小一半、或在暴雨中通信，自然界会收走哪几笔“隐形税”？',
+    name: 'T5 区分方向性、物理极限与热噪声',
+    shortName: '守恒与物理约束',
+    metaQuestion: '主瓣变强时，总辐射功率也增加了吗？评价小天线带宽或雨中链路时，还要检查哪些条件？',
     essence:
-      '三条守恒铁律把一切捷径彻底封死：① 全空间立体角守恒 $\\iint_{4\\pi} D\\,\\mathrm{d}\\Omega = 4\\pi$，增益提高只是把能量气球捏尖，聚焦换来的是覆盖萎缩；② Chu 极限 $Q_{\\min}=(ka)^{-3}+(ka)^{-1}$ 锁死小型化带宽，尺寸减半带宽骤缩近八倍；③ 基尔霍夫热辐射律表明有耗吸收体必同步辐射热噪声，雨衰永远是“减信号 + 增噪声”的双重打击。',
+      '方向性系数 $D$ 的全空间平均值按定义为 1。在总辐射功率固定时，某些方向增强意味着另一些方向减弱。另有两种约束需要分别处理。电小天线的最低阶单模 Chu 界限制品质因数。有耗介质在热平衡下的吸收率与发射率相等，分析雨衰时还需计入介质自身的热辐射。',
     sourceCourses: ['circuits', 'optics-thermo', 'comm-info'],
-    mathSkeletonTex: '\\iint_{4\\pi} D\\,\\mathrm{d}\\Omega = 4\\pi,\\quad Q_{\\min}=\\frac{1}{(ka)^3}+\\frac{1}{ka},\\quad T_{\\mathrm{sky}}=T_{\\mathrm{m}}\\bigl(1-L^{-1}\\bigr)',
+    mathSkeletonTex: '\\frac{1}{4\\pi}\\iint_{4\\pi} D\\,\\mathrm d\\Omega=1,\\qquad Q_{\\mathrm{Chu}}=(ka)^{-3}+(ka)^{-1}',
     aiEraValue:
-      '在 AI 自动生成方案无孔不入的时代，能量守恒、热力学与 Chu/香农物理极限是十秒内识破“永动机式幻觉方案”的终极照妖镜。',
+      '审核自动生成的设计时，先检查归一化基准、适用的物理界限和遗漏的噪声项，再比较性能。',
     frontierDomains: ['低噪射电天文与量子测控', '微型可穿戴与植入式天线', '物理约束强化学习与安全边界'],
   },
   {
     id: 'T6',
-    name: 'T6 帕累托最优边界与“破缺即生机”：在互斥约束里找黄金折衷',
+    name: 'T6 在可行方案中寻找帕累托前沿',
     shortName: '帕累托边界与折衷',
-    metaQuestion: '当两个核心指标天生互斥时，物理允许的最优边界画在哪里？为什么打破完美对称反而能生出新功能？',
+    metaQuestion: '两个设计相比，能否把一项指标做得更好，同时让其他指标都不变差？',
     essence:
-      '工程高手从不幻想“既要主瓣极窄又要副瓣为零、既要盘面全亮又要零溢漏”，而是先画出不可逾越的帕累托前沿（如切比雪夫主副瓣边界、抛物面 $-10.5\\ \\mathrm{dB}$ 最佳照射峰），把浪费资源的次优区一眼踢出局；更妙的是，当对称结构陷入简并死锁时，切掉微弱一角（破缺微扰）反而激发出圆极化新生机。',
+      '如果一个可行方案在全部指标上都不差于另一个，并至少有一项更好，它就支配后者。保留下来、没有被其他可行方案支配的点构成帕累托前沿。可用主瓣宽度与副瓣电平、反射面截获效率与照射效率练习比较。前沿随可选方案与约束变化。',
     sourceCourses: ['signals-dsp', 'linalg-opt', 'comm-info', 'em-microwave'],
     mathSkeletonTex: '\\min_{\\boldsymbol{w}} J_1(\\boldsymbol{w})\\;\\text{s.t.}\\; J_2(\\boldsymbol{w})\\le\\epsilon,\\quad \\eta_{\\mathrm{tot}}=\\eta_{\\mathrm{ill}}\\cdot\\eta_{\\mathrm{sp}}',
     aiEraValue:
-      '把含糊的“凭经验调参”升维为清晰的边界优化思维，直接衔接多目标贝叶斯优化、芯片 PPA 权衡与 6G 空口资源调度。',
+      '给优化程序明确的目标和约束，检查候选方案能否继续改进。前沿上的取舍由任务需求决定。',
     frontierDomains: ['多目标贝叶斯天线综合', '芯片面积—功耗—延迟 PPA 前沿', '6G 通感一体化 ISAC 权衡'],
   },
   {
     id: 'T7',
-    name: 'T7 正交解耦与空间自由度：把纠缠的混沌拆成互不打架的通道',
+    name: 'T7 通过正交分解识别可用的空间通道',
     shortName: '正交解耦与自由度',
-    metaQuestion: '多根天线发出的波在空中彻底混成一团，为什么仍能并行传多路信号？物理空间到底藏着几条独立车道？',
+    metaQuestion: '同样是四发四收，改变空间相关性后，为什么适合同时发送的数据流数会不同？',
     essence:
-      '借奇异值分解 $\\boldsymbol{H}=\\boldsymbol{U}\\boldsymbol{\\Sigma}\\boldsymbol{V}^{\\mathrm{H}}$ 与正交本征模，任何强耦合的复杂系统转到本征基下都会瞬间裂解为彼此正交、互不串扰的独立通道，再由注水定理把能量精准倾注给好车道。真正决定上限的不是堆了多少根天线，而是散射环境与几何撑起了多少有效自由度（Rank）——空旷远场再多天线也会发生“秩塌缩”。',
+      '对已知的窄带线性信道矩阵 $\\mathbf H$ 作奇异值分解，可在相应的收发基底下得到正交子信道。非零奇异值的个数给出矩阵秩，奇异值的集中程度反映有效秩。可用几路还取决于噪声、功率预算和分配方式。',
     sourceCourses: ['linalg-opt', 'comm-info', 'em-microwave'],
     mathSkeletonTex: '\\boldsymbol{H}=\\boldsymbol{U}\\boldsymbol{\\Sigma}\\boldsymbol{V}^{\\mathrm{H}},\\quad C=\\sum_{i=1}^{r}\\log_2\\!\\left(1+\\frac{P_i\\sigma_i^2}{N_0}\\right)',
     aiEraValue:
-      '特征分解、秩塌缩与正交子空间是连接电磁波 MIMO 物理与现代大模型低秩适配（LoRA）、主成分表征学习的统一数学底座。',
+      '比较多天线信道与低秩模型时，先看奇异值谱，再验证舍弃小奇异值会损失多少容量或预测精度。',
     frontierDomains: ['6G Massive MIMO 与近场聚焦', '大模型低秩适配 LoRA 与剪枝', '多模光学与硅光正交复用'],
   },
   {
     id: 'T8',
-    name: 'T8 拥抱不确定性：分集的 p^M 护城河与随机误差的指数悬崖',
-    shortName: '不确定性与统计护城河',
-    metaQuestion: '面对无法预测的深衰落与加工误差，为什么“多条独立冗余”能让风险指数坍塌，而微小抖动却在高频筑起悬崖？',
+    name: 'T8 从独立分集与表面误差看统计假设',
+    shortName: '随机性与可靠性',
+    metaQuestion: '多条支路可能同时失效吗？同一面反射天线换到更高频段，原有加工误差还可忽略吗？',
     essence:
-      '真实世界从不按理想确定性公式运行。概率论给出两面最锐利的镜子：① 独立分集魔法——单路有 $p=10\\%$ 中断风险，只要有 $M$ 条统计独立支路，同时中断的概率立刻按 $p^M$ 指数归零；② 特征函数误差崖（Ruze 公式）——零均值高斯加工误差按 $\\mathrm{e}^{-(4\\pi\\sigma/\\lambda)^2}$ 吞噬相干增益，频率一升便遭遇断崖式跌落。',
+      '若 $M$ 条支路相互独立且各自中断概率为 $p$，全部中断的概率为 $p^M$。最大比合并要判断各路信噪比之和是否低于门限，判据不同。另一个例子是 Ruze 公式，在小尺度随机高斯面形误差模型下，相干效率随均方根误差与波长之比下降。',
     sourceCourses: ['prob-stochastic', 'control-comp', 'comm-info'],
-    mathSkeletonTex: 'P_{\\text{out,div}} = p^M,\\quad \\eta_{\\mathrm{rms}} = \\left|\\mathbb{E}[\\mathrm{e}^{\\mathrm{j}\\Delta\\phi}]\\right|^2 = \\mathrm{e}^{-(4\\pi\\sigma/\\lambda)^2}',
+    mathSkeletonTex: 'P(\\text{全部中断})=p^M,\\qquad \\eta_{\\mathrm{Ruze}}=\\mathrm e^{-(4\\pi\\sigma/\\lambda)^2}',
     aiEraValue:
-      '从“脆弱的确定性最优解”跃迁到“不确定世界里的鲁棒系统设计”，这正是高可靠通信、自动驾驶感知与概率机器学习的共同内核。',
+      '模型给出很低的失效概率时，核对样本是否独立、失效如何定义、共同干扰是否被计入。',
     frontierDomains: ['5G/6G 多天线分集与抗雨衰余量', '自动驾驶雷达恶劣天气鲁棒性', '扩散模型与统计误差预算'],
   },
 ];
@@ -179,7 +179,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         courseName: '电路分析',
         sourceConcept: '集总参数假设与基尔霍夫定律（KCL/KVL）',
         sourceFormula: '\\sum i = 0,\\quad \\Delta t_{\\text{prop}} = \\frac{\\ell}{v} \\ll T',
-        sharedSkeleton: '无量纲尺度比决定模型层级：$\\ell/\\lambda \\ll 1$ 为准静态集总域，$\\ell/\\lambda \\gtrsim 0.1$ 必须进入波动分布域',
+        sharedSkeleton: '比较线路长度与介质波长。$\\ell/\\lambda\\ll 1$ 时可考虑集总近似，能否采用还要检验相位误差。',
         chapterCaseTitle: '50 Hz 5000 km 特高压电网 vs 5 GHz 10 cm PCB 走线',
         chapterCaseDetail:
           '50 Hz 特高压输电线因物理长度达 $0.83\\lambda$ 必须按分布参数波动处理，而桌面 1 m 充电线仅 $1.7\\times 10^{-7}\\lambda$ 满足集总电路。',
@@ -192,12 +192,12 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         courseName: '计算方法 / 偏微分方程数值解',
         sourceConcept: '显式有限差分蛙跳格式与 CFL 稳定性条件',
         sourceFormula: 'S = \\frac{c\\,\\Delta t}{\\Delta x} \\le 1',
-        sharedSkeleton: '因果光锥约束：数值更新步的传播速度不能超过真实物理波速 $c$',
+        sharedSkeleton: '在一维真空显式差分中，时间步和空间步需满足无量纲条件 $c\\Delta t/\\Delta x\\le 1$。',
         chapterCaseTitle: '一维 FDTD 麦克斯韦双向接力推演',
         chapterCaseDetail:
           '电场与磁场在时空网格上半步交错更新（法拉第半步 → 位移电流半步），魔数 $S=1$ 时恰好精确复现真空行波无色散传播。',
         chapterSection: '1.4',
-        methodId: 'T8',
+        methodId: 'T3',
       },
     ],
     protocol: {
@@ -205,7 +205,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
       sourcePrototype:
         '在《电路分析》中，我们习惯默认同一根导线各处电流瞬时相等、导线间不向外界漏能；只要频率看着“不高”，就套用 KCL/KVL。',
       migrationIntoChapter:
-        '引入无量纲电尺寸 $\\ell/\\lambda$ 后，把 100 MHz—5 GHz 乃至 50 Hz 电网放进同一把标尺（§1.1）；再把平行双线末端张开成半波振子（§1.2），可见辐射的充要条件是“尺度匹配 + 打破反向电流抵消 + 电荷加速”。',
+        '先用 $\\ell/\\lambda$ 比较不同频率下的电尺寸（§1.1）。再把平行双线逐渐张开，观察原本近似抵消的两路辐射怎样随电流分布和方向改变（§1.2）。',
       breakPoint:
         '类比在“开放端口”处断开：闭合回路里的损耗电阻把电能变成焦耳热，而天线的辐射电阻 $R_{\\mathrm{rad}}=73.08\\ \\Omega$ 并不发热，而是把功率以横电磁波送进无穷远自由空间。',
       frontierTransfer:
@@ -232,7 +232,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
     chapter: 2,
     chapterTitle: '电磁辐射基础',
     methodIds: ['T1', 'T4', 'T5'],
-    guidingQuestion: '信号与系统里的“冲激响应卷积”和电路里的“交流复功率”，如何一脉相承地导出三维电磁辐射？',
+    guidingQuestion: '电流元在远处产生的场，怎样体现传播延迟与环境的作用？',
     thesis:
       '第 2 章把《信号与系统》的冲激响应、线性叠加与《电路分析》的复功率、对偶性升级为三维推迟格林函数、复坡印廷定理与电磁对偶原理。',
     mappings: [
@@ -242,10 +242,10 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         courseName: '信号与系统',
         sourceConcept: 'LTI 系统的冲激响应 $h(t)$ 与卷积积分',
         sourceFormula: 'y(t) = \\int x(\\tau)\\,h(t-\\tau)\\,\\mathrm{d}\\tau',
-        sharedSkeleton: '最终响应 = 本源激励 × 环境格林函数（空间卷积）与过往经历 × 记忆核（时间因果卷积）的统一积分',
-        chapterCaseTitle: '推迟磁矢量位：源 J 与环境格林函数 G 的时空卷积',
+        sharedSkeleton: '先求单位激励的响应，再按源分布加权叠加。平移不变时，响应核取决于坐标差，叠加积分可写成卷积。',
+        chapterCaseTitle: '推迟磁矢位与格林函数',
         chapterCaseDetail:
-          '磁矢位 $\\boldsymbol{A}(\\boldsymbol{r},t)$ 是体电流源 $\\boldsymbol{J}(\\boldsymbol{r}\', t-R/c)$ 与空间环境格林函数 $G(\\boldsymbol{r},\\boldsymbol{r}\')$ 卷积的结果：同样的源放进真空、导体反射面或抛物面平台，辐射格局截然不同。',
+          '自由空间中，各源点对磁矢位 $\\mathbf A(\\mathbf r,t)$ 的贡献取决于 $t-R/c$ 时的电流，还要乘以与距离相关的权重。加入导体后，格林函数一般还依赖源点和观测点相对边界的位置。',
         chapterSection: '2.1',
         methodId: 'T1',
       },
@@ -255,10 +255,10 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         courseName: '电路分析',
         sourceConcept: '交流复功率 $S = P + \\mathrm{j}Q$ 与电压—电流对偶',
         sourceFormula: 'S = \\frac{1}{2}UI^* = P + \\mathrm{j}Q',
-        sharedSkeleton: '复能流实部对应净输出有功功率，虚部对应电感/电容间周期吞吐的无功储能；对称方程互换变量立得对偶解',
+        sharedSkeleton: '复功率的实部给出平均有功功率，虚部反映无功交换。把这一区分用于判断电磁场中的能量传递。',
         chapterCaseTitle: '复坡印廷矢量与电偶极子 ↔ 小磁环对偶',
         chapterCaseDetail:
-          '$\\boldsymbol{S} = \\frac{1}{2}\\boldsymbol{E}\\times\\boldsymbol{H}^*$ 的实部对应 $1/r^2$ 远场辐射，虚部对应 $1/r^3$ 近场储能（§2.4）；将 $\\boldsymbol{E}\\to\\boldsymbol{H}, \\boldsymbol{H}\\to -\\boldsymbol{E}$ 由电偶极子一步写出小磁环场（§2.6）。',
+          '复坡印廷矢量 $\\boldsymbol S=\\frac12\\boldsymbol E\\times\\boldsymbol H^*$ 的实部表示平均能流密度。对包围源的曲面求通量，可考察净输出功率（§2.4）。电偶极子与小磁环的电磁对偶另见 §2.6。',
         chapterSection: '2.4',
         methodId: 'T5',
       },
@@ -266,11 +266,11 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
     protocol: {
       caseName: '从 LTI 冲激响应与交流复功率迁移到赫兹偶极子三项场',
       sourcePrototype:
-        '在《信号与系统》里，只要测出系统对单位冲激 $\\delta(t)$ 的响应，一切输入都靠卷积算出；在《电路》里，复功率虚部 $Q$ 不消耗平均能量，却决定端口无功负担。',
+        '线性时不变系统在零初始条件下可由冲激响应与输入的卷积求得输出。交流电路中，复功率的实部和虚部分别反映有功与无功。',
       migrationIntoChapter:
-        '第 2 章把 $\\delta(t)$ 换成长度 $\\mathrm{d}l\\ll\\lambda$ 的赫兹电流元（§2.2），把复功率推广到三维空间积分 $\\oint \\boldsymbol{S}\\cdot\\mathrm{d}\\boldsymbol{a}$（§2.4），从而在数学上精确分离出 $1/r$ 辐射远场与 $1/r^2, 1/r^3$ 储能近场。',
+        '先求单个赫兹电流元的场，再按电流的幅相与方向叠加。精确解中有 $1/r$、$1/r^2$ 和 $1/r^3$ 项。对包围源的曲面积分复坡印廷矢量，可进一步研究净辐射功率。',
       breakPoint:
-        '类比在“矢量横向性”处断开：一维时间卷积是标量，而三维电磁源是矢量——沿偶极子轴线（$\\theta=0$）横向投影 $\\sin\\theta=0$，辐射为零；且三维近场存在 $kr<1$ 的强无功储能区，不能用远场平面波阻抗 $\\eta_0$ 近似。',
+        '传播推迟 $R/c$ 与系统的记忆要分开。固定距离的纯延迟只把波形后移，多条路径或有记忆的系统则可能让不同时刻的输入共同影响此刻的输出。',
       frontierTransfer:
         '格林函数点源叠加与互易定理直接通向医学超声/CT 反演成像、地震波逆时偏移以及探地雷达（GPR）近场目标重构。',
     },
@@ -278,22 +278,22 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
       id: 'tc-ch02',
       scenarioTitle: '迁移思辨 · 对偶与互易的快速推理',
       prompt:
-        '已知一台水下声纳/电磁成像系统已测得“发射源在 A、接收点在 B”时的信道传输函数；若将系统改为“小磁环发射”，想立即预测其远场极化与方向图而不重算积分，应分别调用哪两条可迁移原理？',
+        '在自由空间中，已知一对天线从 A 到 B 的传输参数，也已知短电偶极子的远场。要分别推断反向传输参数和同轴小磁环的远场极化，应调用哪些原理？',
       options: [
         '都依赖傅里叶变换的尺度展宽性质',
-        '用互易定理（T5）直接确认 A↔B 双向通道对称；用电磁对偶原理（T4）互换 $\\boldsymbol{E},\\boldsymbol{H}$ 立即得到小磁环正交极化与同形方向图',
+        '由互易性判断交换收发端口后的传输参数。由电磁对偶性推断同轴小磁环的远场极化和归一化方向图',
         '只能重新建立三维有限元网格进行全波数值仿真',
       ],
       correctIndex: 1,
       explanation:
-        '在线性各向同性介质中，互易定理保证收发互换方向图与传输对称（§2.7）；电磁对偶则无需重复积分，直接由电偶极子场导出小磁环的正交极化与 $\\sin\\theta$ 方向图（§2.6）。',
+        '在互易系统中，参考阻抗相同时 $S_{21}=S_{12}$（§2.7）。短电偶极子与同轴小磁环在远场有相同的归一化 $\\sin\\theta$ 方向图，极化相互正交（§2.6）。电磁对偶与傅里叶变换是不同的关系。',
     },
     relatedChapters: [1, 4, 6],
   },
 
   3: {
     chapter: 3,
-    chapterTitle: '天线的电参数',
+    chapterTitle: '天线的度量衡',
     methodIds: ['T2', 'T3', 'T5'],
     guidingQuestion: '微波网络的反射映射与通信原理的热噪声级联，怎样拼出无线链路的完整定量标尺？',
     thesis:
@@ -305,10 +305,10 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         courseName: '微波技术与射频电路',
         sourceConcept: '复反射系数 $\\Gamma$ 与莫比乌斯双线性共形映射',
         sourceFormula: '\\Gamma = \\frac{Z_{\\mathrm{L}} - Z_0}{Z_{\\mathrm{L}} + Z_0},\\quad \\mathrm{VSWR} = \\frac{1+|\\Gamma|}{1-|\\Gamma|}',
-        sharedSkeleton: '把无穷大半平面（$\\mathrm{Re}\\{Z\\}\\ge 0$）双线性压缩进单位圆 $|\\Gamma|\\le 1$，使沿线相位旋转变成纯圆周转动',
+        sharedSkeleton: '对正实参考阻抗，归一化阻抗右半平面映到 $|\\Gamma|\\le 1$。沿均匀无耗线移动时，反射系数在等模圆上旋转。',
         chapterCaseTitle: '天线输入阻抗匹配、史密斯圆图与回波损耗',
         chapterCaseDetail:
-          '将天线复输入阻抗 $Z_{\\mathrm{in}}$ 映射到史密斯圆图上，直观读取失配损耗 $1-|\\Gamma|^2$ 并设计串并联匹配元件（§3.4）。',
+          '将天线复输入阻抗 $Z_{\\mathrm{in}}$ 映射到史密斯圆图上，直观读取失配效率 $1-|\\Gamma|^2$ 并设计串并联匹配元件（§3.4）。',
         chapterSection: '3.4',
         methodId: 'T3',
       },
@@ -318,12 +318,12 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         courseName: '通信原理 / 统计物理',
         sourceConcept: '热噪声谱密度 $k_{\\mathrm{B}}T_0$ 与级联噪声系数 Friis 公式',
         sourceFormula: 'N_0 = k_{\\mathrm{B}} T_{\\mathrm{sys}},\\quad T_{\\mathrm{sys}} = T_{\\mathrm{a}} + T_{\\mathrm{r}}',
-        sharedSkeleton: '乘性链路经对数化为加减级联（dB 预算）；无源器件或天线不凭空生能，信噪比受首级热噪声温度支配',
+        sharedSkeleton: '把发射功率、收发增益和传播损耗逐项计入链路预算，再由系统噪声温度估算信噪比。',
         chapterCaseTitle: '天线噪声温度、弗里斯传输公式与雷达方程',
         chapterCaseDetail:
           '将发射功率、收发增益、极化失配、自由空间扩散损耗与系统噪声底 $-173.98\\ \\mathrm{dBm/Hz}$ 串成一条端到端信噪比链路（§3.5–3.7）。',
         chapterSection: '3.6',
-        methodId: 'T2',
+        methodId: 'T5',
       },
     ],
     protocol: {
@@ -331,7 +331,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
       sourcePrototype:
         '在《电路与微波》中，源与负载之间只有一段有线馈线，关注共轭匹配与端口回波损耗；在《通信原理》中，接收机前端噪声温度决定最小可检测灵敏度。',
       migrationIntoChapter:
-        '第 3 章把自由空间视作一个巨大的开放二端口网络：端口失配用史密斯圆图处理（§3.4），空间耦合用有效口径 $A_{\\mathrm{e}} = \\frac{\\lambda^2}{4\\pi}G$ 联系发射与接收（§3.5–3.6），并用 $4\\pi$ 立体角功率守恒界定增益上限（§3.2）。',
+        '第 3 章把自由空间视作一个巨大的开放二端口网络：端口失配用史密斯圆图处理（§3.4），空间耦合用有效口径 $A_{\\mathrm{e}} = \\frac{\\lambda^2}{4\\pi}G$ 联系发射与接收（§3.5–3.6），并用方向性系数的全空间平均值检查归一化（§3.2）。',
       breakPoint:
         '类比在“开放空间频率依赖”处断开：有线衰减器损耗通常随频率缓变，而固定增益天线的自由空间路径损耗含 $(4\\pi R/\\lambda)^2$——这并非空气吸收随频率变大，而是固定增益对应有效接收面积 $A_{\\mathrm{e}}\\propto \\lambda^2$ 随高频缩小。',
       frontierTransfer:
@@ -349,7 +349,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
       ],
       correctIndex: 1,
       explanation:
-        '按 T2 级联分解，单程通信链路是 $1/R^2$（弗里斯公式），而雷达包含“发射→目标”与“目标散射→接收”两段自由空间传播，级联后回波功率正比于 $1/R^4$，距离翻倍需功率增大 $2^4=16$ 倍（+12 dB，§3.7）。',
+        '在自由空间远场中，单程通信链路是 $1/R^2$（弗里斯公式），而雷达包含“发射→目标”与“目标散射→接收”两段自由空间传播，级联后回波功率正比于 $1/R^4$，距离翻倍需功率增大 $2^4=16$ 倍（+12 dB，§3.7）。',
     },
     relatedChapters: [5, 10, 12],
   },
@@ -368,10 +368,10 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         courseName: '电路分析 / 模拟电子技术',
         sourceConcept: 'RLC 谐振品质因数 $Q = \\omega_0 W_{\\text{stored}}/P$ 与带宽反比关系',
         sourceFormula: '\\mathrm{FBW} \\propto \\frac{1}{Q}',
-        sharedSkeleton: '结构储能与耗散（或辐射）功率之比锁定相对带宽上限，追求极致微型化必然付出高 $Q$ 窄带代价',
+        sharedSkeleton: '在单谐振近似和给定匹配要求下，品质因数 $Q$ 越高，相对带宽通常越窄。',
         chapterCaseTitle: '电小天线 Chu 物理极限与增益—带宽—尺寸三角折衷',
         chapterCaseDetail:
-          '当外接球半径满足 $ka \\ll 1$ 时，近场无功储能急剧攀升，最低品质因数满足 $Q_{\\min} = 1/(ka)^3 + 1/(ka)$，锁死电小天线的阻抗带宽（§4.7）。',
+          '对最低阶单模电小天线，$ka\\ll 1$ 时，Chu 界 $Q_{\\min}=1/(ka)^3+1/(ka)$ 由三次项主导，可估计阻抗带宽随尺寸变化的趋势（§4.7）。',
         chapterSection: '4.7',
         methodId: 'T5',
       },
@@ -423,7 +423,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
     methodIds: ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8'],
     guidingQuestion: '为什么相控阵、数字 FIR 滤波器与光学衍射光栅本质上是同一个离散傅里叶求和？',
     thesis:
-      '第 5 章是全书八大方法论（T1–T8）的集大成枢纽：把《数字信号处理》的采样、窗函数、零极点综合与《物理光学》的光栅干涉完整映射到空间波束调控。',
+      '在第 5 章，用数字信号处理的采样与窗函数、物理光学的光栅干涉解释同一张阵列方向图。比较不同课程的变量和适用条件。',
     mappings: [
       {
         id: 'm5-dsp',
@@ -520,7 +520,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         courseName: '概率论与数理统计',
         sourceConcept: '高斯随机变量的特征函数 $\\mathbb{E}[\\mathrm{e}^{\\mathrm{j}tX}] = \\mathrm{e}^{-\\sigma^2 t^2/2}$',
         sourceFormula: '\\eta_{\\mathrm{rms}} = \\left|\\mathbb{E}\\!\\left[\\mathrm{e}^{\\mathrm{j}\\Delta\\phi}\\right]\\right|^2 = \\exp\\!\\left[-\\left(\\frac{4\\pi\\sigma}{\\lambda}\\right)^2\\right]',
-        sharedSkeleton: '零均值高斯随机相位抖动对相干合成幅度的削弱，精确等于其特征函数的模平方',
+        sharedSkeleton: '在高斯随机相位误差模型中，以相位因子均值的模平方估计相干功率保留比例。',
         chapterCaseTitle: '大口径抛物面反射面 Ruze 表面精度公式',
         chapterCaseDetail:
           '反射面均方根加工误差 $\\sigma$ 引起双向光程相位误差 $\\Delta\\phi = 4\\pi\\delta/\\lambda$，套用特征函数一步导出 Ruze 增益损耗公式（§6.6）。',
@@ -582,11 +582,11 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         courseId: 'linalg-opt',
         courseName: '线性代数 / 物理本征模理论',
         sourceConcept: '对称系统简并特征值在微扰下的分裂（Degenerate Perturbation）',
-        sourceFormula: 'f_{1,2} = f_0 \\left(1 \\pm \\frac{\\Delta S}{S}\\right),\\quad \\angle(E_1/E_2) = \\pm 90^\\circ',
-        sharedSkeleton: '正方形对称结构拥有同频正交双本征模；施加微弱几何破缺使双模频率微裂，恰在中频处形成等幅 $90^\\circ$ 相位差',
+        sourceFormula: '|E_1|=|E_2|,\\qquad \\angle(E_1/E_2)=\\pm 90^\\circ',
+        sharedSkeleton: '方形贴片的一对正交模式可具有相同谐振频率。适当切角使两者分裂，频差、馈电与工作频率共同决定幅相。',
         chapterCaseTitle: '单馈切角圆极化微带贴片天线',
         chapterCaseDetail:
-          '在方形贴片对角切去微小三角形面积 $\\Delta S$，令简并正交模分裂为超前 $+45^\\circ$ 与滞后 $-45^\\circ$ 的双谐振，无需外部移相功分网络即可辐射圆极化（§7.5）。',
+          '在方形贴片的对角处切去小三角形，调节频差与馈点，使两正交模在设计频率等幅且相差 $90^\\circ$，可获得圆极化（§7.5）。',
         chapterSection: '7.5',
         methodId: 'T7',
       },
@@ -594,9 +594,9 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
     protocol: {
       caseName: '从对称腔模简并微扰迁移到单馈切角圆极化贴片',
       sourcePrototype:
-        '在《线性代数》与《微波谐振腔》中，对称矩阵或对称腔体存在重根（简并本征模）；只要施加一个小对称破缺微扰，重根便分裂为一对正交的分裂本征模。',
+        '对称结构可以存在同频的独立模式。扰动对两模的影响不同时，原来的简并频率可能分裂。',
       migrationIntoChapter:
-        '第 7 章把这一纯数学性质变成了极简硬件艺术：单点馈电的方形贴片只需切掉一对小角，便让两个正交线极化模式在中频点产生恰好 $90^\\circ$ 相差，直接得到紧凑低成本的北斗/GPS 圆极化接收天线（§7.5）。',
+        '在两模等强馈电、品质因数相同的模型中，调节切角使频差接近 $f_0/Q$。在中心频率观察轴比，再把频率移开作对照（§7.5）。',
       breakPoint:
         '类比在“宽带与厚基片表面波”处断开：简并微扰依赖高 $Q$ 陡峭相频斜率凑出 $90^\\circ$ 相差，因此 3 dB 轴比带宽极窄（常不足 1%）；且若试图通过加厚高 $\\varepsilon_{\\mathrm{r}}$ 基片展宽带宽，会激发介质表面波模态，导致辐射效率暴跌并破坏简单腔模假设（§7.4–7.5）。',
       frontierTransfer:
@@ -636,7 +636,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         sharedSkeleton: '通过酉矩阵旋转将强耦合多输入多输出系统对角化为 $r$ 条独立标量通道，把有限功率优先分配给信噪比更高的本征模',
         chapterCaseTitle: 'MIMO 空间复用容量与包络相关系数 ECC 制约',
         chapterCaseDetail:
-          '将多天线传输矩阵 $\\boldsymbol{H}$ 做 SVD，明确空间复用增益取决于非零奇异值个数；紧凑排布引发的高互耦与高 ECC 会使次级奇异值塌缩，吞噬理论容量（§8.1–8.2）。',
+          '对多天线信道矩阵 $\\mathbf H$ 作奇异值分解，非零奇异值个数给出可用空间维度的上限。信噪比有限时，要结合各个奇异值的大小判断可用几路（§8.1–8.2）。',
         chapterSection: '8.1',
         methodId: 'T7',
       },
@@ -785,7 +785,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         courseName: '热力学与统计物理',
         sourceConcept: '基尔霍夫热辐射定律（吸收率等于发射率）与涨落—耗散直觉',
         sourceFormula: 'T_{\\mathrm{sky}} = T_{\\mathrm{m}}\\left(1 - \\frac{1}{L}\\right) + \\frac{T_{\\mathrm{cosmic}}}{L}',
-        sharedSkeleton: '热平衡下，任何吸收电磁波能量的有耗介质必然以相同系数向外辐射热噪声——损耗从不“只减信号不增噪声”',
+        sharedSkeleton: '热平衡下，同一频率、方向和极化的吸收率与发射率相等。分析有耗介质时，要考虑背景亮温与介质自身热辐射。',
         chapterCaseTitle: '降雨衰减同步推高天空亮温与系统噪声温度',
         chapterCaseDetail:
           'Ka 频段暴雨导致 10 dB 雨衰（$L=10$）时，不仅信号跌 10 dB，天空噪声温度也从晴空 ~30 K 飙升至 ~245 K，给低噪卫星接收机带来额外数 dB 的 $C/N_0$ 恶化（§10.4）。',
@@ -861,7 +861,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         courseName: '物理光学 / 精密测控与差分消除',
         sourceConcept: '各向异性双折射特征波与双观测线性消元',
         sourceFormula: '\\Delta\\tau_{\\mathrm{iono}} \\propto \\frac{\\mathrm{TEC}}{f^2} \\implies \\rho_{\\mathrm{IF}} = \\frac{f_1^2\\rho_1 - f_2^2\\rho_2}{f_1^2 - f_2^2}',
-        sharedSkeleton: '利用已知函数形式（$\\propto 1/f^2$）在两个频率上同步采样，通过线性组合精确消去未知的共模干扰源（TEC）',
+        sharedSkeleton: '利用电离层一阶误差随 $1/f^2$ 变化的规律，将两路同步观测作线性组合，消去这一阶误差。',
         chapterCaseTitle: '地磁场法拉第旋转（O/X 特征波）与双频 GNSS 电离层消除',
         chapterCaseDetail:
           '外加地磁场打破各向同性，将线极化波拆成相速略异的左右旋特征波导致极化面旋转；卫星导航则用 L1/L2 双频线性组合一键剥离电离层一阶测距误差（§11.5）。',
@@ -911,12 +911,12 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         courseName: '概率论与随机过程',
         sourceConcept: '中心极限定理（CLT）与二维独立高斯模长分布',
         sourceFormula: 'h = \\sum_{i=1}^{N} a_i \\mathrm{e}^{\\mathrm{j}\\phi_i} \\to \\mathcal{CN}(0,\\sigma^2),\\; |h| \\sim \\mathrm{Rayleigh}',
-        sharedSkeleton: '大量独立同分布随机散射相量相加，实部与虚部趋于独立零均值高斯分布，包络必然服从瑞利分布；叠加强直射径即得莱斯分布',
+        sharedSkeleton: '大量弱散射分量相位独立且在整周均匀分布时，合成场的实部与虚部可近似为独立同方差的零均值高斯变量，包络近似服从瑞利分布。加入稳定直射分量可得到莱斯模型。',
         chapterCaseTitle: '从第 5 章相控相量链到第 12 章瑞利/莱斯小尺度衰落',
         chapterCaseDetail:
-          '同一根相量首尾相接的折线：相位按 $\\beta=-kd\\sin\\theta_0$ 精确对齐是相控阵主瓣（Ch05），相位在 $[0,2\\pi)$ 随机游走就是城市移动信道的深衰落谷（§12.2）。',
+          '第 5 章使相量在指定方向同相叠加。城市多径在某个观测点的相位各异，可能相长也可能相消（§12.2）。',
         chapterSection: '12.2',
-        methodId: 'T8',
+        methodId: 'T2',
       },
       {
         id: 'm12-wiener',
@@ -936,13 +936,13 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         courseId: 'comm-info',
         courseName: '通信原理与系统工程',
         sourceConcept: '多尺度级联建模与独立支路分集抗中断',
-        sourceFormula: 'P_{\\text{out,div}} = \\prod_{m=1}^{M} P_{\\text{out},m},\\quad \\overline{P}_{\\mathrm{b}} \\propto \\overline{\\gamma}^{-M}',
-        sharedSkeleton: '用多尺度分解隔离慢变宏观趋势与快变微观涨落；用统计独立冗余支路把衰落误码率由慢速 $1/\\mathrm{SNR}$ 陡降为 $1/\\mathrm{SNR}^M$',
+        sourceFormula: 'P(\\text{全部中断})=\\prod_{m=1}^{M} P_{\\mathrm{out},m},\\quad \\gamma_{\\mathrm{MRC}}=\\sum_{m=1}^M\\gamma_m',
+        sharedSkeleton: '支路中断事件独立时，可按乘积计算全部中断的概率。最大比合并则要用各路信噪比之和与门限比较。',
         chapterCaseTitle: '三级信道分解、分集增益、RIS 确定性重构与端到端 S8 预算',
         chapterCaseDetail:
           '以“路径损耗 + 阴影衰落 + 小尺度衰落”三级串联整本书 12 章物理模型（§12.1, §12.5, §12.7），并用智能超表面 RIS 把随机相位重新拉回相干同相（§12.6）。',
         chapterSection: '12.7',
-        methodId: 'T2',
+        methodId: 'T8',
       },
     ],
     protocol: {

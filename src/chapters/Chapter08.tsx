@@ -1,3 +1,4 @@
+import { scrollToChapterTarget as scrollToEl } from './scrollToChapterTarget.ts';
 import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { SamplingOpening } from '../components/lesson/SamplingOpening.tsx';
@@ -39,9 +40,8 @@ import { S1MimoPipes, S1Preset } from '../components/ch08/S1MimoPipes.tsx';
 import { S2CouplingEccBench, S2Preset } from '../components/ch08/S2CouplingEccBench.tsx';
 import { S3AdaptiveBeamBench, S3Preset } from '../components/ch08/S3AdaptiveBeamBench.tsx';
 import { S4CemLab, S4Preset } from '../components/ch08/S4CemLab.tsx';
-import type { S5Preset } from '../components/ch08/S5AnechoicChamber.tsx';
-import type { S6Preset } from '../components/ch08/S6NearFieldTransform.tsx';
-import { VirtualAnechoicChamberLab } from '../components/ch08/VirtualAnechoicChamberLab.tsx';
+import { S5AnechoicChamber, S5Preset } from '../components/ch08/S5AnechoicChamber.tsx';
+import { S6NearFieldTransform, S6Preset } from '../components/ch08/S6NearFieldTransform.tsx';
 import { S7VnaCalBench } from '../components/ch08/S7VnaCalBench.tsx';
 import { Ch08Workshop } from '../components/ch08/Ch08Workshop.tsx';
 import { NearFieldFocusingSandbox } from '../components/NearFieldFocusingSandbox.tsx';
@@ -80,11 +80,6 @@ function loadProgress(): SavedProgress {
     // ignore storage errors
   }
   return { completedChecks: [], passedDerivs: [], passedGates: [], challengeScores: {} };
-}
-
-function scrollToEl(id: string) {
-  const el = document.getElementById(id);
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 interface Chapter08Props {
@@ -575,31 +570,31 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
             })} />
 
           <p>
-            如果把这两份相同的记录交给一段程序，让它反推来向，会怎样？无论程序多精密，只看这五个位置，它都缺少区分 ±30° 的证据。
-            真实的天线测量也要先问<strong>这套装置能不能分开我要比较的两种场</strong>。探头间距只是其中一个条件。
+            仿真再漂亮，没有进过暗室的天线都不算交货。一间微波暗室的核心使命只有两件：
+            第一，利用壁面铺设的吸波材料吸收反射波，造出一块接近自由空间的<strong>静区</strong>；
+            第二，把发射源推得足够远，让球面波到达待测天线口径时弯得足够平——这就是第 2 章与第 5 章埋下的{' '}
+            <Formula tex="R \ge 2D_a^2/\lambda" />（边缘相位差不超过 <Formula tex="22.5^\circ" />）。
           </p>
+
           <p>
-            先考虑直接测远场。暗室用吸波材料减弱墙壁反射，还要让照到待测天线上的波面足够平。
-            以口径边缘相位误差约不超过 22.5° 为准，大口径天线常用的距离估计为 <Formula tex="R\ge 2D_a^2/\lambda" />。
-            直径 1.2 米的天线工作在 12 GHz 时，这个距离约为 <strong>115 米</strong>。暗室放不下这么长的测量路径，怎么办？
-          </p>
-          <p>
-            <strong>紧缩场</strong>用反射面把馈源的球面波变成近似平面波，在静区内直接照射天线。
-            <strong>平面近场扫描</strong>走另一条路。探头在较近的平面上逐点记录电场的幅度和相位，再用二维傅里叶变换估计各个方向的辐射。
-            刚才的五个点只是其中一行。进入下方的近场实验，先固定扫描面大小，把间距从 λ 改到 λ/2，再只缩小扫描面。两次操作各改变了哪一种误差？
+            可是当口径大、频率高时（比如 12 GHz 的 1.2 米碟形天线），远场距离瞬间飙到 <strong>115.3 米</strong>——
+            谁也建不起 120 米长的全吸波室内暗室。工程师于是发明了两条极具想象力的出路：
+            <strong>紧缩场（CATR）</strong>借用第 6 章的抛物反射面，在几米内把球面波直接拍成平面波；
+            <strong>平面近场扫描</strong>则在离口径仅 3–5 个波长的地方，按 <Formula tex="\Delta \le \lambda/2" /> 测出一张复电场矩阵，
+            再借用第 6 章的二维傅里叶对偶直接算出远场方向图！
           </p>
 
           <AntennaShowcasePlate antennaId="anechoic-chamber" />
-
-          <VirtualAnechoicChamberLab
-            s5Preset={s5Preset}
-            s6Preset={s6Preset}
-          />
 
           <DerivationTheater
             spec={CH08_DERIVATIONS.D5}
             onSyncSandbox={handleSyncSandbox}
             onCheckpointPass={handleDerivCheckpoint}
+          />
+
+          <S5AnechoicChamber
+            preset={s5Preset}
+            onJumpNearField={() => scrollToEl('sb-s6')}
           />
 
           <MisconceptionCard item={CH08_MISCONCEPTIONS[6]} onTryPreset={handleSyncSandbox} />
@@ -610,6 +605,8 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
             onSyncSandbox={handleSyncSandbox}
             onCheckpointPass={handleDerivCheckpoint}
           />
+
+          <S6NearFieldTransform preset={s6Preset} />
 
           <MisconceptionCard item={CH08_MISCONCEPTIONS[7]} onTryPreset={handleSyncSandbox} />
 
@@ -700,7 +697,7 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
             report={{
               labId: 'ch08',
               chapterNum: 8,
-              sectionLabel: '§8.8',
+              sectionLabel: '§8.W',
               labTitle: 'MIMO 互耦、物理引导反演与暗室测量规划',
               scenarioName: `${(nfLive?.params.freqGhz ?? 28).toFixed(1)} GHz ${nfLive?.params.nElements ?? 64} 元阵列近场聚焦（${(nfLive?.params.focalRangeM ?? 2.0).toFixed(1)} m）与物理引导反演`,
               objective: '综合评估大口径高频阵列夫琅禾费远场距离、无耗 S 参数 ECC 陷阱，以及稀疏角度采样下的物理引导阵流形反演稳定性。',

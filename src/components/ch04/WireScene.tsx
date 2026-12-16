@@ -76,7 +76,7 @@ export function WireScene({
   // Refs for persistent renderer & scene
   const sceneRef = useRef<THREE.Scene | null>(null);
   const groupRef = useRef<THREE.Group | null>(null);
-  const animMeshesRef = useRef<THREE.Mesh[]>([]);
+  const animMeshesRef = useRef<Array<{ mesh: THREE.Mesh; baseScale: number; sign: number }>>([]);
   const travelBeadsRef = useRef<
     Array<{
       mesh: THREE.Mesh;
@@ -95,7 +95,17 @@ export function WireScene({
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      // Share the canvas with Three so an unavailable context takes the existing
+      // SVG path immediately, including when WebGL is disabled in the browser.
+      const canvas = el.ownerDocument.createElement('canvas');
+      const context = canvas.getContext('webgl2', {
+        antialias: true, alpha: true, powerPreference: 'high-performance',
+      });
+      if (!context) {
+        setWebglFailed(true);
+        return;
+      }
+      renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
     } catch {
       setWebglFailed(true);
       return;
@@ -115,11 +125,8 @@ export function WireScene({
 
     // RoomEnvironment PBR reflections
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    const envTarget = pmrem.fromScene(room, 0.04);
-    room.dispose();
-    pmrem.dispose();
-    scene.environment = envTarget.texture;
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
 
     const hemi = new THREE.HemisphereLight(0xfffaf2, 0xc8d4e3, 0.9);
     scene.add(hemi);
@@ -177,12 +184,14 @@ export function WireScene({
       cancelAnimationFrame(renderRafId);
       ro.disconnect();
       controls.dispose();
-      envTarget.dispose();
+      pmrem.dispose();
+      envTex.dispose();
       renderer.dispose();
       renderFnRef.current = null;
       sceneRef.current = null;
       groupRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [height]);
 
   // Rebuild wire geometry whenever segments / ground change
@@ -398,24 +407,16 @@ export function WireScene({
               3,
             ),
           );
-          // Collapse only the outer edge onto the wire, keeping both endpoints fixed
-          // even on horizontal, tilted and offset segments.
-          quad.morphAttributes.position = [
-            new THREE.Float32BufferAttribute([
-              a0.x, a0.y, a0.z, a0.x, a0.y, a0.z, a1.x, a1.y, a1.z,
-              a0.x, a0.y, a0.z, a1.x, a1.y, a1.z, a1.x, a1.y, a1.z,
-            ], 3),
-          ];
           quad.computeVertexNormals();
           const ribbon = new THREE.Mesh(quad, sign >= 0 ? currentPosMat : currentNegMat);
           group.add(ribbon);
-          animMeshesRef.current.push(ribbon);
+          animMeshesRef.current.push({ mesh: ribbon, baseScale: 1, sign });
         }
       }
     }
 
     renderFnRef.current?.();
-  }, [segments, showGround, groundY, showAxes, height]);
+  }, [segments, showGround, groundY, showAxes]);
 
   const isVisible = useElementVisible(hostRef);
   const reducedMotion = usePrefersReducedMotion();
@@ -440,9 +441,9 @@ export function WireScene({
 
       // Pulse standing-wave current ribbons
       const cosWt = Math.cos(elapsedSec * 3.2);
-      const collapse = 1 - Math.max(0.08, Math.abs(cosWt));
-      for (const mesh of animMeshesRef.current) {
-        if (mesh.morphTargetInfluences) mesh.morphTargetInfluences[0] = collapse;
+      for (const item of animMeshesRef.current) {
+        const sc = Math.max(0.08, Math.abs(cosWt));
+        item.mesh.scale.set(sc, 1, 1);
       }
 
       renderFnRef.current?.();
@@ -462,10 +463,6 @@ export function WireScene({
       alive = false;
       cancelAnimationFrame(rafId);
       if (timerId !== undefined) window.clearTimeout(timerId);
-      for (const mesh of animMeshesRef.current) {
-        if (mesh.morphTargetInfluences) mesh.morphTargetInfluences[0] = 0;
-      }
-      renderFnRef.current?.();
     };
   }, [animatePhase, segments, isVisible, reducedMotion]);
 

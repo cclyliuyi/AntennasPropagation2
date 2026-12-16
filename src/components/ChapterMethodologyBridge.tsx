@@ -12,6 +12,7 @@ import { sectionToAnchorId } from '../utils/knowledgeGraphLayout.ts';
 import { Formula } from './Formula.tsx';
 import { RichText } from './RichText.tsx';
 import { ensureUnifiedReviewStyles } from './UnifiedKnowledgeGraph.tsx';
+import { ChapterInquiry } from './inquiry/Workshop.tsx';
 
 export interface ChapterMethodologyBridgeProps {
   chapter: ActiveChapter;
@@ -96,10 +97,13 @@ export function ChapterMethodologyBridge({
   };
 
   return (
+    <div data-methodology-bridge={`ch${String(chapter).padStart(2, '0')}`}>
+      <ChapterInquiry chapter={chapter} key={chapter}/>
+      <details className="th-legacy">
+        <summary>跨课程对照与迁移思辨 · {spec.methodIds.join(' / ')}{isChapterTransferDone?'　✓ 已答题':''}</summary>
     <section
       className="umb-shell"
       aria-label={`第 ${chapter} 章跨课程方法论与知识迁移`}
-      data-methodology-bridge={`ch${String(chapter).padStart(2, '0')}`}
     >
       <div className="umb-head">
         <div>
@@ -410,5 +414,7 @@ export function ChapterMethodologyBridge({
         </div>
       </div>
     </section>
+      </details>
+    </div>
   );
 }

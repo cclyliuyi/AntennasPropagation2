@@ -1,11 +1,11 @@
 import { useState, type Ref, useImperativeHandle, type ComponentType } from 'react';
-import { ArrowLeftRight, ArrowRight, Pause, Pin, Play, RotateCcw, SkipForward, X } from 'lucide-react';
-import { BOOK_CHAPTERS, type ActiveChapter } from '../../../data/bookCatalog.ts';
+import { ArrowLeftRight, Pause, Pin, Play, RotateCcw, SkipForward, X } from 'lucide-react';
+import { BOOK_CHAPTERS } from '../../../data/bookCatalog.ts';
 import { inquiries } from '../../../data/inquiries.ts';
-import { usePublication } from '../../../publication/PublicationContext.tsx';
 import { Formula } from '../../Formula.tsx';
 import { useCycle } from '../useCycle.ts';
 import type { LessonOpeningProps } from '../InquiryLesson.tsx';
+import { OpeningPath } from '../OpeningPage.tsx';
 import { axisText, positions, stepTo, studyPositions, type Axis, type Positions, type Study } from './study.ts';
 import { studies } from './registry.ts';
 import '../../../styles/radiationOpenings.css';
@@ -152,7 +152,7 @@ function Discovery({
   study,
   p,
   change,
-  go,
+  temporary = false,
   pause,
   comparison,
 }: {
@@ -160,11 +160,10 @@ function Discovery({
   study: Study;
   p: Positions;
   change: (p: Positions) => void;
-  go?: LessonOpeningProps['go'];
+  temporary?: boolean;
   pause?: Ref<() => void>;
 }) {
-  const { onSelectChapter } = usePublication();
-  const { id, axes, primary = 0, lead, caption, why, test, next } = study;
+  const { id, axes, primary = 0, lead, caption, why, test } = study;
   const [finding, follow] = study.notice(...p);
   const rows = study.readings(...p);
   const before = comparison?.before;
@@ -182,9 +181,6 @@ function Discovery({
   function setXY(x: number, y: number) {
     if (axes[1] && Number.isFinite(x) && Number.isFinite(y))
       change([stepTo(axes[0], x), stepTo(axes[1], y), p[2]]);
-  }
-  function visit() {
-    onSelectChapter(Number(next[0].split('.')[0]) as ActiveChapter, next[0]);
   }
   return (
     <div className="opening-story discovery" data-discovery={id}>
@@ -231,10 +227,10 @@ function Discovery({
                 <button
                   type="button"
                   onClick={comparison.keep}
-                  title={go ? '和本节探究笔记一起保存在本机' : '在本页临时保留，刷新或关闭页面后清除'}
+                  title={temporary ? '在本页临时保留，刷新或关闭页面后清除' : '和本节探究笔记一起保存在本机'}
                 >
                   <Pin size={14} />
-                  {go ? '留作参照' : '临时对照'}
+                  {temporary ? '临时对照' : '留作参照'}
                 </button>
               ) : (
                 <>
@@ -266,24 +262,6 @@ function Discovery({
         <summary>{test[0]}</summary>
         <p>{test[1]}</p>
       </details>
-      <div className="story-path">
-        {go && (
-          <>
-            <button type="button" onClick={() => go(0)}>
-              预测练习
-            </button>
-            <button type="button" onClick={() => go(2)}>
-              对照曲线
-            </button>
-            <button type="button" onClick={() => go(3)}>
-              逐步看公式
-            </button>
-          </>
-        )}
-        <button type="button" className="story-next" onClick={visit}>
-          {next[0]}　{next[1]} <ArrowRight size={16} />
-        </button>
-      </div>
     </div>
   );
 }
@@ -295,7 +273,7 @@ for (const [id, study] of studies) {
   if (!inquiries.has(id)) continue;
   discoveryOpenings.set(
     id,
-    function BookExperiment({ position, observation, setPosition, go, pauseForReading, reference }) {
+    function BookExperiment({ position, observation, setPosition, pauseForReading, reference }) {
       const p = studyPositions(study, position, observation);
       const held = reference?.reading;
       const before = held && studyPositions(study, held.position, held.observation);
@@ -303,7 +281,6 @@ for (const [id, study] of studies) {
         <Discovery
           study={study}
           p={p}
-          go={go}
           pause={pauseForReading}
           comparison={reference && { ...reference, before }}
           change={([x, y, z]) => setPosition(x, { kind: 'instrument', section: id, y, z })}
@@ -333,6 +310,7 @@ function TemporaryExperiment({ study }: { study: Study }) {
       <Discovery
         study={study}
         p={p}
+        temporary
         change={next => update({ p: next, before })}
         comparison={{
           before,
@@ -343,6 +321,7 @@ function TemporaryExperiment({ study }: { study: Study }) {
           },
         }}
       />
+      <OpeningPath id={id} />
     </div>
   );
 }

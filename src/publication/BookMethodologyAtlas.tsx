@@ -17,17 +17,21 @@ import {
 import { Formula } from '../components/Formula.tsx';
 import { RichText } from '../components/RichText.tsx';
 import { ensureUnifiedReviewStyles } from '../components/UnifiedKnowledgeGraph.tsx';
-import { MethodologyInteractiveStage } from './MethodologyInteractiveStage.tsx';
+import { methodById, type Topic } from '../components/inquiry/methods.ts';
+import { studies, studyTopics } from '../components/inquiry/study.ts';
 
 interface BookMethodologyAtlasProps {
   onSelectChapter: (ch: ActiveChapter, sectionNum?: string) => void;
+  openStudy: (topic:Topic, tool:MethodId)=>void;
+  activeMethodId: MethodId;
+  setActiveMethodId: (id:MethodId)=>void;
 }
 
 export function BookMethodologyAtlas({
   onSelectChapter,
+  openStudy,activeMethodId,setActiveMethodId,
 }: BookMethodologyAtlasProps) {
   const [viewMode, setViewMode] = useState<'method' | 'course'>('method');
-  const [activeMethodId, setActiveMethodId] = useState<MethodId>('T1');
   const [activeCourseId, setActiveCourseId] =
     useState<SourceCourseId>('signals-dsp');
 
@@ -69,23 +73,22 @@ export function BookMethodologyAtlas({
 
   return (
     <section
-      id="methodology"
-      className="pub-section pub-ruled-section"
-      aria-label="全书跨课程方法论与知识迁移总谱"
+      className="th-courses"
+      aria-label="原理与课程索引"
       data-book-methodology-atlas
       style={{ scrollMarginTop: 76 }}
     >
       <div className="pub-toc-header">
         <div style={{ flex: '1 1 520px', minWidth: 0, maxWidth: 740 }}>
           <span className="pub-sec-kicker">
-            METHODOLOGY ATLAS · 电子信息跨课程方法论总谱（T1–T8）
+            原理实验　/　跨课程对照
           </span>
-          <h2>打通电子信息核心课程的八大可迁移方法论</h2>
+          <h3>从一个原理出发</h3>
           <p className="pub-appendix-note" style={{ marginTop: 6 }}>
-            在 AI 时代，公式推导与数值计算可交由工具加速，真正决定工程师上限的是跨学科识别“共同数学与物理骨架”的能力。全书将{' '}
+            选择原理可直接进入深入实验，也可以按课程查找{' '}
             <span className="num">{stats.coveredCourses}</span> 门电子信息核心先修课与本教材{' '}
             <span className="num">{stats.totalChapters}</span> 章的{' '}
-            <span className="num">{stats.totalMappings}</span> 组核心案例打通，形成可反复迁移的八大方法论。
+            <span className="num">{stats.totalMappings}</span> 组案例。
           </p>
         </div>
 
@@ -108,7 +111,7 @@ export function BookMethodologyAtlas({
               className={viewMode === 'method' ? 'on' : ''}
               onClick={() => setViewMode('method')}
             >
-              按八大方法论（T1–T8）
+              按原理查实验
             </button>
             <button
               type="button"
@@ -117,7 +120,7 @@ export function BookMethodologyAtlas({
               className={viewMode === 'course' ? 'on' : ''}
               onClick={() => setViewMode('course')}
             >
-              按电子信息课程反查
+              按先修课查案例
             </button>
           </div>
         </div>
@@ -129,7 +132,7 @@ export function BookMethodologyAtlas({
             <div
               className="bma-tabs"
               role="tablist"
-              aria-label="选择八大通用方法论"
+              aria-label="选择跨课程工具"
             >
               {CORE_METHODOLOGIES.map((m) => {
                 const count = getChaptersByMethodId(
@@ -160,13 +163,17 @@ export function BookMethodologyAtlas({
             <div className="bma-detail">
               <div className="bma-detail-grid">
                 <div className="bma-detail-left">
-                  <p className="umb-iso-kicker">
-                    核心方法论 · {activeMethod.id}
-                  </p>
                   <h3 className="bma-detail-title">{activeMethod.name}</h3>
-                  <p className="bma-meta-q">
-                    <RichText text={activeMethod.metaQuestion} />
-                  </p>
+                  <div className="th-investigate">
+                    {studyTopics(activeMethod.id).map(topic=>{
+                      const path=studies[topic].find(p=>p.tool===activeMethod.id)!;
+                      return <button type="button" key={topic} data-open-study={topic}
+                        onClick={()=>openStudy(topic,activeMethod.id)}>
+                        <span>{methodById(topic).name} · {path.title} <ArrowRight size={15}/></span>
+                        {path.question}
+                      </button>;
+                    })}
+                  </div>
                   <div className="umb-iso-formula">
                     <Formula tex={activeMethod.mathSkeletonTex} />
                   </div>
@@ -230,7 +237,6 @@ export function BookMethodologyAtlas({
                 </div>
               </div>
 
-              <MethodologyInteractiveStage methodId={activeMethod.id} />
             </div>
           </>
         ) : (
@@ -267,7 +273,7 @@ export function BookMethodologyAtlas({
                     {activeCourse.coreObjects}
                   </p>
                   <p className="bma-copy">
-                    右侧列出该课程的思想如何逐章迁移进《天线与电波传播》的真实案例。点击任意章节卡片进入正文，并在章末“跨课程方法论与知识迁移”面板查看完整同构推导与类比断裂边界。
+                    选择一个案例进入正文。到章末展开“跨课程对照与迁移思辨”，比较两门课里的变量和类比成立的条件。
                   </p>
                 </div>
 

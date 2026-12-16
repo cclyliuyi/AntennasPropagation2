@@ -26,7 +26,7 @@ function explanation(psi: number, count: number) {
   return ['八支箭头一样长，合成场却变了。', '哪一个相位差能让金色终点第一次回到白色起点？可以拖动金点，也可以调节相位差。'];
 }
 
-export function ArrayOpening({ position: psi, observation, setPosition, go, onTransfer, pauseForReading }: LessonOpeningProps) {
+export function ArrayOpening({ position: psi, observation, setPosition, onTransfer, pauseForReading }: LessonOpeningProps) {
   const count = observation?.kind === 'array' ? observation.count : 8;
   const { length, normalized, closed } = arrayChain(psi, count);
   const [title, copy] = explanation(psi, count);
@@ -63,7 +63,7 @@ export function ArrayOpening({ position: psi, observation, setPosition, go, onTr
     return () => window.clearTimeout(timer);
   }, [play, visible, psi, count, setPosition]);
 
-  return <OpeningPage id="5.3" go={go}
+  return <OpeningPage id="5.3"
     lead="八副天线一起发射。沿圆弧拖动金点，能找到一个完全收不到信号的方向吗？">
     <div className="story-pair array-experiment">
       <div className="story-stage" ref={stage}>

@@ -35,6 +35,36 @@ test('Radiation has two nulls, mirror symmetry and the same angular normalizatio
     near(100 * transverse(i).power, inquiries.get('1.3')!.evaluate(i));
   }
 });
+test('The atlas changes one condition at a time and draws a legend for every view', () => {
+  for (const p of plates) {
+    p.modes.forEach((_, i) => assert.ok(p.guide(i).trim().length > 0));
+    for (let i = 1; i < p.steps.length; i++) {
+      const before = p.steps[i - 1], after = p.steps[i];
+      assert.notEqual(before.x !== after.x, before.mode !== after.mode, p.id);
+    }
+  }
+});
+test('Chapter resets retain the lesson conditions independently of the opening comparison', () => {
+  const start = (id: string) => {
+    const plate = byLesson.get(id)!;
+    const { x, mode } = plate.lessonStart ?? plate.steps[0];
+    return [x, plate.modes[mode]];
+  };
+  assert.deepEqual(start('5.6'), [30, '0.50 λ']);
+  assert.deepEqual(start('9.5'), [-1, '相对功率']);
+  assert.deepEqual(start('11.3'), [20, '10 MHz']);
+});
+test('Comparisons and transfer questions use the values students can actually reproduce', () => {
+  const readings = (id: string) => {
+    const p = byLesson.get(id)!;
+    return p.steps.map(s => p.read(s.x, s.mode).map(([, value]) => value));
+  };
+  assert.deepEqual(readings('1.3')[1], ['0.500', '25.0%']);
+  assert.deepEqual(readings('3.3')[1], ['62.5%', '62.5%']);
+  assert.deepEqual(readings('5.6').map(r => r[1]), ['可见区外', '-82.0°', '可见区外']);
+  assert.deepEqual(readings('9.5').map(r => r[1]), ['25.0%', '4.1%', '125.9%']);
+  assert.deepEqual(readings('11.3').map(r => r[2]), ['折返 167 km', '穿透', '折返 160 km']);
+});
 test('Accelerating-charge kink field lines stay straight on axis and propagate outward at broadside', () => {
   for (const t of [0, 0.2, 0.45, 0.75]) {
     for (const r of [40, 120, 200]) {

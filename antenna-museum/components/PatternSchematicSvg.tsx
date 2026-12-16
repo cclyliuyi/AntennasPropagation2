@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useId, useMemo } from 'react';
 import type { AntennaSpecimen } from '../data/catalog';
-import { sample3DRadiationMesh, samplePolarPattern } from '../utils/physics';
+import { cutPlane, sample3DRadiationMesh, samplePolarPattern } from '../utils/physics';
 
 interface PatternSchematicSvgProps {
   specimen: AntennaSpecimen;
@@ -27,67 +27,89 @@ function buildPolarPath(
   return cmds.join(' ');
 }
 
-function renderPolBadge(type: AntennaSpecimen['schematic']['polarizationType']) {
-  switch (type) {
-    case 'linear_v':
-      return (
-        <g transform="translate(332, 18)">
-          <line x1="0" y1="-7" x2="0" y2="7" stroke="#0E5A6D" strokeWidth="1.7" />
-          <polyline points="-3,-4 0,-8 3,-4" fill="none" stroke="#0E5A6D" strokeWidth="1.4" />
-          <polyline points="-3,4 0,8 3,4" fill="none" stroke="#0E5A6D" strokeWidth="1.4" />
-          <text x="10" y="3.5" fontSize="9" fill="#0F172A" fontWeight="600" fontFamily="ui-monospace, monospace">
-            V-Pol
-          </text>
-        </g>
-      );
-    case 'linear_h':
-      return (
-        <g transform="translate(324, 18)">
-          <line x1="-8" y1="0" x2="8" y2="0" stroke="#0E5A6D" strokeWidth="1.7" />
-          <polyline points="-5,-3 -9,0 -5,3" fill="none" stroke="#0E5A6D" strokeWidth="1.4" />
-          <polyline points="5,-3 9,0 5,3" fill="none" stroke="#0E5A6D" strokeWidth="1.4" />
-          <text x="13" y="3.5" fontSize="9" fill="#0F172A" fontWeight="600" fontFamily="ui-monospace, monospace">
-            Linear E
-          </text>
-        </g>
-      );
-    case 'dual_linear':
-      return (
-        <g transform="translate(322, 18)">
-          <line x1="-6" y1="-6" x2="6" y2="6" stroke="#0E5A6D" strokeWidth="1.6" />
-          <line x1="-6" y1="6" x2="6" y2="-6" stroke="#B45309" strokeWidth="1.6" />
-          <text x="11" y="3.5" fontSize="9" fill="#0F172A" fontWeight="600" fontFamily="ui-monospace, monospace">
-            Dual Pol
-          </text>
-        </g>
-      );
-    case 'circular':
-      return (
-        <g transform="translate(322, 18)">
-          <path d="M 6 0 A 6 6 0 1 1 0 -6" fill="none" stroke="#0E5A6D" strokeWidth="1.6" />
-          <polyline points="-2.5,-8 1,-6 -1.5,-3.5" fill="none" stroke="#0E5A6D" strokeWidth="1.4" />
-          <text x="11" y="3.5" fontSize="9" fill="#0F172A" fontWeight="600" fontFamily="ui-monospace, monospace">
-            RHCP/CP
-          </text>
-        </g>
-      );
-    case 'reconfigurable':
-      return (
-        <g transform="translate(322, 18)">
-          <rect x="-6" y="-6" width="12" height="12" fill="none" stroke="#0E5A6D" strokeWidth="1.4" strokeDasharray="2 1.5" />
-          <circle cx="0" cy="0" r="2.3" fill="#B45309" />
-          <text x="11" y="3.5" fontSize="9" fill="#0F172A" fontWeight="600" fontFamily="ui-monospace, monospace">
-            Δφ Prog.
-          </text>
-        </g>
-      );
+function polarizationLabel({ schematic: s, polarization }: AntennaSpecimen) {
+  switch (s.kind) {
+    case 'sharkfin_multiband': return 'V + RHCP';
+    case 'smartphone_mimo':
+    case 'wifi7_ceiling_mimo':
+    case 'tcm_multiport_mimo': return '极化分集';
+    case 'smartwatch_bezel_lds': return '混合极化';
+    case 'ingestible_capsule': return '随姿态变化';
+    case 'ris_metasurface': return '反射赋形';
   }
+  if (s.polarizationType === 'circular') {
+    if (polarization.includes('双圆')) return '双圆极化';
+    return polarization.includes('右旋') && !polarization.includes('左旋') ? 'RHCP' : '圆极化';
+  }
+  if (polarization.includes('或圆极化') || polarization.includes(' / 圆极化') || polarization.includes('线/圆')) return '线 / 圆极化';
+  if (s.polarizationType === 'dual_linear') return '双极化';
+  if (s.polarizationType === 'reconfigurable') return '可重构';
+  return '线极化';
 }
 
-export const PatternSchematicSvg: React.FC<PatternSchematicSvgProps> = ({
-  specimen,
-  mode = 'overlay',
-}) => {
+function cutLabels({ schematic: { kind, polarizationType } }: AntennaSpecimen): [string, string] {
+  switch (kind) {
+    case 'magnetic_loop': return ['E 面 · 环面内', 'H 面 · 含环轴'];
+    case 'batwing_turnstile': return ['水平面', '垂直面'];
+    case 'slotted_waveguide':
+    case 'siw_slotted_array': return ['E 面 · 横向宽', 'H 面 · 沿阵轴窄'];
+    case 'sectoral_horn': return ['E 面 · 宽', 'H 面 · 窄'];
+    case 'cosecant_reflector': return ['俯仰面 · 赋形', '方位面 · 窄'];
+    case 'radar_77g': return ['俯仰面 · 窄', '方位面 · 宽'];
+    case 'sar_deployable': return ['沿航迹', '跨航迹'];
+    case 'othr_rx_array':
+    case 'awacs_slotted_beam': return ['方位面', '俯仰面'];
+    case 'mmwave_aip_module':
+    case 'butler_matrix':
+    case 'rotman_lens': return ['沿阵轴切面', '横向切面'];
+    case 'hfswr':
+    case 'wifi7_ceiling_mimo':
+    case 'sharkfin_multiband': return ['垂直面', '水平面'];
+    case 'ingestible_capsule':
+    case 'smartphone_mimo':
+    case 'smartwatch_bezel_lds':
+    case 'tcm_multiport_mimo': return ['切面 1', '切面 2'];
+  }
+  if (cutPlane(kind, 'H') === 'uv') return ['E 面 · 含轴', 'H 面 · 垂轴'];
+  if (polarizationType === 'linear_h' || polarizationType === 'linear_v') return ['E 面', 'H 面'];
+  return ['切面 1', '正交切面 2'];
+}
+
+// A reader coil couples to flux. A far-field polar diagram would imply the wrong measurement.
+function CoilFlux({ overlay }: { overlay: boolean }) {
+  return <svg viewBox="0 0 400 300" className="h-full w-full" role="img" aria-label="NFC 线圈近场磁耦合示意">
+    <rect width="400" height="34" fill="white" opacity=".94"/>
+    <text x="14" y="22" fill="#0e5a6d" fontSize="12" fontWeight="600">近场磁耦合 · 13.56 MHz</text>
+    <g transform={overlay ? 'translate(205 133)' : 'translate(200 168)'}>
+      {!overlay && <>
+        <rect x="-110" y="6" width="220" height="13" rx="2" fill="#475569"/>
+        {[-1,1].flatMap(side => Array.from({length:6}, (_,i) =>
+          <circle key={side * (i + 1)} cx={side * (50 + i * 9)} cy="0" r="3.8" fill="#b45309"/>))}
+        <path d="M-94 -53 H94" stroke="#c08437" strokeWidth="6" strokeLinecap="round"/>
+        <text x="103" y="-50" fontSize="11" fill="#92400e">另一线圈</text>
+        <text x="0" y="38" textAnchor="middle" fontSize="11" fill="#475569">铁氧体背衬</text>
+      </>}
+      {[-1, 1].map(side => <g key={side} transform={`scale(${side} 1)`}>
+        {[0, 1, 2].map(i => <path key={i} d={`M ${8+i*14} 0
+          C ${8+i*14} ${-118+i*21} ${154-i*15} ${-112+i*21} ${143-i*13} 0
+          C ${139-i*14} ${38-i*9} ${8+i*14} ${40-i*10} ${8+i*14} 0 Z`}
+          fill="none" stroke="#036b82" strokeWidth="1.8" strokeOpacity=".85"/>)}
+        <path d="M9 -17 l-4 7 8 0Z" fill="#036b82"/>
+      </g>)}
+    </g>
+    <rect y="256" width="400" height="44" fill="white" opacity=".95"/>
+    <text x="200" y="274" textAnchor="middle" fill="#0e5a6d" fontSize="11">磁通穿过线圈并闭合，箭头表示某一时刻的方向</text>
+    <text x="200" y="291" textAnchor="middle" fill="#475569" fontSize="10">耦合程度取决于两线圈的间距、偏移与夹角</text>
+  </svg>;
+}
+
+export function PatternSchematicSvg(props: PatternSchematicSvgProps) {
+  return props.specimen.schematic.kind === 'nfc_ferrite_coil'
+    ? <CoilFlux overlay={props.mode !== 'standalone'} />
+    : <RadiationPattern {...props} />;
+}
+
+function RadiationPattern({ specimen, mode = 'overlay' }: PatternSchematicSvgProps) {
   const isOverlay = mode === 'overlay';
   const cx = isOverlay ? specimen.schematic.phaseCenter.x : 200;
   const cy = isOverlay ? specimen.schematic.phaseCenter.y : 154;
@@ -96,7 +118,8 @@ export const PatternSchematicSvg: React.FC<PatternSchematicSvgProps> = ({
   const tiltDeg = isOverlay ? (specimen.schematic.boresightTiltDeg ?? 20) : 22;
   const rollDeg = isOverlay ? (specimen.schematic.rollDeg ?? 0) : 0;
 
-  const gradId = `lobe-grad-${specimen.id}-${mode}`;
+  const gradId = useId();
+  const kind = specimen.schematic.kind;
 
   // True 3D translucent volumetric surface mesh for overlay mode
   const mesh3D = useMemo(() => {
@@ -143,41 +166,18 @@ export const PatternSchematicSvg: React.FC<PatternSchematicSvgProps> = ({
     return { ePath, hPath, scanPath };
   }, [isOverlay, specimen.schematic.kind, specimen.schematic.secondaryScanDeg, cx, cy, radius]);
 
-  const isCosecant = specimen.schematic.kind === 'cosecant_reflector';
-  const isSectoral = specimen.schematic.kind === 'sectoral_horn';
-  const isFanBeam =
-    specimen.schematic.kind === 'slotted_waveguide' ||
-    specimen.schematic.kind === 'siw_slotted_array' ||
-    specimen.schematic.kind === 'radar_77g' ||
-    specimen.schematic.kind === 'sar_deployable' ||
-    specimen.schematic.kind === 'othr_rx_array' ||
-    specimen.schematic.kind === 'awacs_slotted_beam' ||
-    specimen.schematic.kind === 'mmwave_aip_module';
-  const showFanAxes = isFanBeam || isCosecant || isSectoral;
-
-  const primaryLegend = isCosecant
-    ? '俯仰面 csc²θ 赋形'
-    : isSectoral
-      ? 'E 面宽扇面切面'
-      : isFanBeam
-        ? '窄波束切面（沿阵轴）'
-        : 'E 面主切面';
-  const secondaryLegend = isCosecant
-    ? '方位窄波束切面'
-    : isSectoral
-      ? 'H 面窄波束切面'
-      : isFanBeam
-        ? '宽扇面切面'
-        : 'H 面正交切面';
-  const legendOffset2 = isCosecant ? 112 : isSectoral ? 104 : isFanBeam ? 122 : 84;
-  const legendOffset3 = isCosecant ? 198 : isSectoral ? 190 : isFanBeam ? 204 : 176;
+  const [primaryLegend, secondaryLegend] = cutLabels(specimen);
+  const showFanAxes = ['slotted_waveguide', 'siw_slotted_array', 'sectoral_horn', 'sar_deployable',
+    'radar_77g', 'othr_rx_array', 'awacs_slotted_beam', 'mmwave_aip_module', 'rotman_lens',
+    'butler_matrix', 'cosecant_reflector'].includes(kind);
+  const scan = specimen.schematic.secondaryScanDeg;
 
   return (
     <svg
       viewBox="0 0 400 300"
       className={`h-full w-full select-none ${isOverlay ? 'bg-transparent' : 'bg-white'}`}
       role="img"
-      aria-label={`${specimen.nameZh}三维半透明辐射方向图与相位中心方案图`}
+      aria-label={`${specimen.nameZh}${isOverlay ? '三维方向图示意' : '二维方向图切面'}，${primaryLegend}和${secondaryLegend}`}
     >
       <defs>
         <radialGradient id={gradId} cx={cx} cy={cy} r={radius} gradientUnits="userSpaceOnUse">
@@ -189,9 +189,9 @@ export const PatternSchematicSvg: React.FC<PatternSchematicSvgProps> = ({
 
       {!isOverlay && <rect x="0" y="0" width="400" height="300" fill="#FFFFFF" />}
 
-      {/* Subtle reference rings centered strictly on the antenna physical phase center */}
+      {/* Radii are relative field amplitudes, not measured gain in dB */}
       <g opacity={isOverlay ? 0.42 : 0.9}>
-        {[1.0, 0.65].map((ratio, idx) => (
+        {!isOverlay && [1.0, Math.SQRT1_2].map((ratio, idx) => (
           <circle
             key={ratio}
             cx={cx}
@@ -223,9 +223,21 @@ export const PatternSchematicSvg: React.FC<PatternSchematicSvgProps> = ({
           })}
       </g>
 
+      {!isOverlay && <g fill="#475569" fontSize="10" textAnchor="middle">
+        <text x={cx + radius + 15} y={cy + 3}>0°</text>
+        <text x={cx} y={cy - radius - 6}>90°</text>
+        <text x={cx - radius - 20} y={cy + 3}>180°</text>
+        <text x={cx} y={cy + radius + 12}>270°</text>
+        <text x="14" y="56" textAnchor="start">相对场幅</text>
+        <text x="14" y="72" textAnchor="start">外圈 1</text>
+        <text x="14" y="88" textAnchor="start">内圈 0.707</text>
+      </g>}
+
       {/* Optional incident wave ray for RIS */}
       {specimen.schematic.incidentAngleDeg !== undefined && (() => {
-        const rad = ((specimen.schematic.incidentAngleDeg + rotateDeg) * Math.PI) / 180;
+        const incident = specimen.schematic.incidentAngleDeg * Math.PI / 180;
+        const rad = rotateDeg * Math.PI / 180 +
+          Math.atan2(Math.sin(incident), Math.cos(incident) * Math.cos(tiltDeg * Math.PI / 180));
         const rayLen = Math.min(radius + 10, 108);
         const xStart = Math.max(24, Math.min(378, cx + rayLen * Math.cos(rad)));
         const yStart = Math.max(46, Math.min(246, cy - rayLen * Math.sin(rad)));
@@ -271,13 +283,13 @@ export const PatternSchematicSvg: React.FC<PatternSchematicSvgProps> = ({
               fontWeight="700"
               fontFamily="ui-monospace, monospace"
             >
-              入射波 θᵢ
+              入射波
             </text>
           </g>
         );
       })()}
 
-      {/* MODE A: True 3D Translucent Volumetric Radiation Shell anchored at real physical phase center */}
+      {/* Projected surface in the specimen frame */}
       {isOverlay && mesh3D && (
         <g>
           {/* Subtle 3D local boresight & orthogonal plane guide axes */}
@@ -366,17 +378,6 @@ export const PatternSchematicSvg: React.FC<PatternSchematicSvgProps> = ({
             </g>
           )}
 
-          {/* Highlighted H-plane orthogonal 3D cut (dashed amber) */}
-          <path
-            d={mesh3D.hCutPath}
-            fill="none"
-            stroke="#B45309"
-            strokeWidth="1.55"
-            strokeDasharray="4 2.8"
-            strokeLinejoin="round"
-            opacity="0.9"
-          />
-
           {/* Highlighted E-plane primary 3D cut (solid cobalt with subtle white halo) */}
           <path
             d={mesh3D.eCutPath}
@@ -393,27 +394,29 @@ export const PatternSchematicSvg: React.FC<PatternSchematicSvgProps> = ({
             strokeWidth="1.75"
             strokeLinejoin="round"
           />
+          {/* Highlighted H-plane orthogonal 3D cut (dashed amber) */}
+          <path
+            d={mesh3D.hCutPath}
+            fill="none"
+            stroke="#B45309"
+            strokeWidth="1.55"
+            strokeDasharray="4 2.8"
+            strokeLinejoin="round"
+            opacity="0.9"
+          />
+
         </g>
       )}
 
       {/* MODE B: Crisp 2D polar principal cuts for standalone modal reference plate */}
       {!isOverlay && polar2D && (
         <g>
-          <path
-            d={polar2D.hPath}
-            fill="#D97706"
-            fillOpacity="0.08"
-            stroke="#B45309"
-            strokeWidth="1.5"
-            strokeDasharray="4.5 3"
-            strokeLinejoin="round"
-          />
           {polar2D.scanPath && (
             <path
               d={polar2D.scanPath}
               fill="#0284C7"
               fillOpacity="0.10"
-              stroke="#0E5A6D"
+              stroke="#0284C7"
               strokeWidth="1.4"
               strokeDasharray="3.5 2.5"
               strokeLinejoin="round"
@@ -426,10 +429,32 @@ export const PatternSchematicSvg: React.FC<PatternSchematicSvgProps> = ({
             strokeWidth="2.0"
             strokeLinejoin="round"
           />
+          <path
+            d={polar2D.hPath}
+            fill="#D97706"
+            fillOpacity="0.08"
+            stroke="#B45309"
+            strokeWidth="1.5"
+            strokeDasharray="4.5 4"
+            strokeLinejoin="round"
+          />
         </g>
       )}
 
-      {/* Exact Physical Phase Center Marker (⊕) pinned right onto the antenna */}
+      {isOverlay && Math.abs(tiltDeg) >= 75 && (
+        <text x="14" y="247" fill="#334155" stroke="white" paintOrder="stroke" strokeWidth="3" fontSize="10">
+          {kind === 'fullwave_quad_loop' ? '主瓣朝向屏内、屏外' :
+            kind === 'magnetic_loop' ? '环轴垂直屏幕' : '阵面法线朝向观者'}
+        </text>
+      )}
+
+      {isOverlay && tiltDeg === 0 && cutPlane(kind, 'H') === 'uv' && (
+        <text x="14" y="247" fill="#334155" stroke="white" paintOrder="stroke" strokeWidth="3" fontSize="10">
+          H 面圆环侧视
+        </text>
+      )}
+
+      {/* Drawing origin */}
       <g>
         <circle cx={cx} cy={cy} r="7.2" fill="none" stroke="#DC2626" strokeWidth="1.1" strokeOpacity="0.65" />
         <line x1={cx - 9.5} y1={cy} x2={cx + 9.5} y2={cy} stroke="#DC2626" strokeWidth="1.1" strokeOpacity="0.85" />
@@ -456,12 +481,14 @@ export const PatternSchematicSvg: React.FC<PatternSchematicSvgProps> = ({
         fill="#64748B"
         fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
       >
-        {isOverlay ? `3D PHASE-CENTER PATTERN · #${specimen.id}` : `2D PRINCIPAL CUTS · #${specimen.id}`}
+        {isOverlay ? `3D PATTERN · #${specimen.id}` : `2D PRINCIPAL CUTS · #${specimen.id}`}
       </text>
       <text x="14" y="27.5" fontSize="9.8" fontWeight="600" fill="#0F172A">
         {specimen.schematic.feedTopology}
       </text>
-      {renderPolBadge(specimen.schematic.polarizationType)}
+      <text x="386" y="14" fontSize="10" fontWeight="600" textAnchor="end" fill="#0E5A6D">
+        {polarizationLabel(specimen)}
+      </text>
 
       {/* Bottom translucent frosted legend bar */}
       <rect
@@ -481,22 +508,28 @@ export const PatternSchematicSvg: React.FC<PatternSchematicSvgProps> = ({
         </text>
 
         <line
-          x1={legendOffset2}
+          x1="104"
           y1="0"
-          x2={legendOffset2 + 13}
+          x2="117"
           y2="0"
           stroke="#B45309"
           strokeWidth="1.6"
           strokeDasharray="3.5 2.5"
         />
-        <text x={legendOffset2 + 18} y="3.2" fontSize="9" fill="#475569">
+        <text x="122" y="3.2" fontSize="9" fill="#475569">
           {secondaryLegend}
         </text>
 
-        <circle cx={legendOffset3} cy="0" r="2.8" fill="#DC2626" />
-        <text x={legendOffset3 + 7} y="3.2" fontSize="9" fill="#991B1B" fontWeight="500">
-          相位中心
+        <circle cx="216" cy="0" r="2.8" fill="#DC2626" />
+        <text x="223" y="3.2" fontSize="9" fill="#991B1B" fontWeight="500">
+          参考点
         </text>
+        {scan !== undefined && <>
+          <line x1="274" y1="0" x2="291" y2="0" stroke="#0284c7" strokeWidth="1.6" strokeDasharray="3 2"/>
+          <text x="295" y="3.2" fontSize="9" fill="#0369a1">
+            {kind === 'butler_matrix' || kind === 'rotman_lens' ? '另一端口' : '偏转'} {scan}°
+          </text>
+        </>}
       </g>
 
       <text x="14" y="290" fontSize="9.2" fill="#0E5A6D" fontWeight="500">
@@ -504,4 +537,4 @@ export const PatternSchematicSvg: React.FC<PatternSchematicSvgProps> = ({
       </text>
     </svg>
   );
-};
+}

@@ -1,21 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Box, Image as ImageIcon, PlayCircle, X } from 'lucide-react';
+import { ArrowRight, Box, Image as ImageIcon, X } from 'lucide-react';
 import type { AntennaShowcaseEntry } from '../../data/antennaGalleryData';
 import type { ActiveChapter } from '../../data/bookCatalog';
 import { withBaseUrl } from '../../utils/assetUrl';
 import { AntennaPatternOverlay } from '../AntennaPatternOverlay';
 import { AntennaSceneSvg } from '../AntennaSceneSvg';
-import { AntennaVideoExplainer } from '../AntennaVideoExplainer';
-import { Ch01ScaleAtlas3D } from './Ch01ScaleAtlas3D';
+import { Ch01ScaleAtlas3D, hasAtlas3D, SpecimenAtlas3D } from './atlas3dRegistry';
 import {
   CH01_ANTENNA_MAP,
   CH01_ANTENNA_SPECS,
   type Ch01AntennaId,
 } from './ch01ScalePhysics';
-import { SpecimenAtlas3D } from './SpecimenAtlas3D';
-import { SPECIMEN_3D_CONFIGS, type Specimen3DId } from './specimenPhysics';
-import type { Atlas3DEnabledId } from './atlas3dRegistry';
+import { SPECIMEN_3D_CONFIGS } from './specimenPhysics';
 
 export interface AntennaAtlasDetailModalProps {
   entry: AntennaShowcaseEntry;
@@ -23,14 +20,21 @@ export interface AntennaAtlasDetailModalProps {
   onSelectChapter: (ch: ActiveChapter, sectionNum?: string) => void;
 }
 
-type ModalViewMode = '3d' | 'photo' | 'video';
+type ModalViewMode = '3d' | 'photo';
 
 export const AntennaAtlasDetailModal: React.FC<AntennaAtlasDetailModalProps> = ({
   entry,
   onClose,
   onSelectChapter,
 }) => {
-  const [mode, setMode] = useState<ModalViewMode>('3d');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [mode, setMode] = useState<ModalViewMode>(hasAtlas3D(entry.id) ? '3d' : 'photo');
+  const [unavailable, setUnavailable] = useState(false);
+
+  const showPhotoFallback = () => {
+    setUnavailable(true);
+    setMode('photo');
+  };
 
   // Ch01 4-antenna sync state
   const [ch01HoverId, setCh01HoverId] = useState<Ch01AntennaId | null>(null);
@@ -40,36 +44,25 @@ export const AntennaAtlasDetailModal: React.FC<AntennaAtlasDetailModalProps> = (
   // Specimen 3-part sync state
   const [partHoverId, setPartHoverId] = useState<string | null>(null);
   const [partSelectedId, setPartSelectedId] = useState<string | null>(null);
-  const [partActiveId, setPartActiveId] = useState<string>('');
 
   const isCh01 = entry.id === 'ch01-electrical-scale';
-  const specimenId = !isCh01 ? (entry.id as Specimen3DId) : null;
+  const specimenId = hasAtlas3D(entry.id) && entry.id !== 'ch01-electrical-scale' ? entry.id : null;
   const specimenCfg = specimenId ? SPECIMEN_3D_CONFIGS[specimenId] : null;
 
-  useEffect(() => {
-    setMode('3d');
-    setCh01HoverId(null);
-    setCh01SelectedId(null);
-    setCh01ActiveId('am-tower');
-    setPartHoverId(null);
-    setPartSelectedId(null);
-    if (specimenCfg) {
-      setPartActiveId(specimenCfg.parts[0].id);
-    }
-  }, [entry.id, specimenCfg]);
+  const [partActiveId, setPartActiveId] = useState(specimenCfg?.parts[0].id ?? '');
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    const prevOverflow = document.body.style.overflow;
+  useLayoutEffect(() => {
+    const el = dialog.current!;
+    const previousOverflow = document.body.style.overflow;
+    const trigger = document.activeElement;
+    el.showModal();
     document.body.style.overflow = 'hidden';
     return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = prevOverflow;
+      el.close();
+      document.body.style.overflow = previousOverflow;
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
-  }, [onClose]);
+  }, []);
 
   const activeCh01Spec = CH01_ANTENNA_MAP[ch01HoverId ?? ch01SelectedId ?? ch01ActiveId];
   const activePart = specimenCfg
@@ -78,13 +71,15 @@ export const AntennaAtlasDetailModal: React.FC<AntennaAtlasDetailModalProps> = (
     : null;
 
   const modalNode = (
-    <div
+    <dialog
+      ref={dialog}
+      onCancel={onClose}
+      onKeyDown={event => event.stopPropagation()}
       className="atlas-3d-modal-backdrop"
-      role="dialog"
       aria-modal="true"
       aria-label={`${entry.nameZh} 3D 交互图谱`}
       data-testid="atlas-3d-detail-modal"
-      data-atlas-id={entry.id as Atlas3DEnabledId}
+      data-atlas-id={entry.id}
       data-view-mode={mode}
       onClick={onClose}
     >
@@ -111,7 +106,8 @@ export const AntennaAtlasDetailModal: React.FC<AntennaAtlasDetailModalProps> = (
                 role="tab"
                 aria-selected={mode === '3d'}
                 className={`atlas-3d-mode-tab${mode === '3d' ? ' is-on' : ''}`}
-                onClick={() => setMode('3d')}
+                disabled={!hasAtlas3D(entry.id)}
+                onClick={() => { setUnavailable(false); setMode('3d'); }}
               >
                 <Box size={13} aria-hidden="true" />
                 <span>3D 立体动态图谱</span>
@@ -126,18 +122,6 @@ export const AntennaAtlasDetailModal: React.FC<AntennaAtlasDetailModalProps> = (
                 <ImageIcon size={13} aria-hidden="true" />
                 <span>实物图版照片</span>
               </button>
-              {entry.videoExplainer && (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'video'}
-                  className={`atlas-3d-mode-tab${mode === 'video' ? ' is-on' : ''}`}
-                  onClick={() => setMode('video')}
-                >
-                  <PlayCircle size={13} aria-hidden="true" />
-                  <span>视频讲解 ({entry.videoExplainer.durationSec}s)</span>
-                </button>
-              )}
             </div>
 
             <button
@@ -156,22 +140,26 @@ export const AntennaAtlasDetailModal: React.FC<AntennaAtlasDetailModalProps> = (
         {mode === '3d' ? (
           <div className="atlas-3d-modal-split">
             <div className="atlas-3d-modal-stage">
-              {isCh01 ? (
-                <Ch01ScaleAtlas3D
-                  externalHoverId={ch01HoverId}
-                  selectedId={ch01SelectedId}
-                  onSelectAntenna={setCh01SelectedId}
-                  onActiveChange={setCh01ActiveId}
-                />
-              ) : specimenId ? (
-                <SpecimenAtlas3D
-                  specimenId={specimenId}
-                  externalHoverPartId={partHoverId}
-                  selectedPartId={partSelectedId}
-                  onSelectPart={setPartSelectedId}
-                  onActivePartChange={setPartActiveId}
-                />
-              ) : null}
+              <Suspense fallback={<div className="atlas-3d-loading" role="status">正在装入三维场景…</div>}>
+                {isCh01 ? (
+                  <Ch01ScaleAtlas3D
+                    onUnavailable={showPhotoFallback}
+                    externalHoverId={ch01HoverId}
+                    selectedId={ch01SelectedId}
+                    onSelectAntenna={setCh01SelectedId}
+                    onActiveChange={setCh01ActiveId}
+                  />
+                ) : specimenId ? (
+                  <SpecimenAtlas3D
+                    onUnavailable={showPhotoFallback}
+                    specimenId={specimenId}
+                    externalHoverPartId={partHoverId}
+                    selectedPartId={partSelectedId}
+                    onSelectPart={setPartSelectedId}
+                    onActivePartChange={setPartActiveId}
+                  />
+                ) : null}
+              </Suspense>
             </div>
 
             <aside className="atlas-3d-modal-side">
@@ -183,7 +171,7 @@ export const AntennaAtlasDetailModal: React.FC<AntennaAtlasDetailModalProps> = (
 
                   <div
                     className="ch01-specimen-list"
-                    role="list"
+                    role="group"
                     aria-label="第 1 章四类跨尺度天线列表"
                     onMouseLeave={() => setCh01HoverId(null)}
                   >
@@ -194,7 +182,6 @@ export const AntennaAtlasDetailModal: React.FC<AntennaAtlasDetailModalProps> = (
                         <button
                           key={spec.id}
                           type="button"
-                          role="listitem"
                           className={`ch01-specimen-row${isActive ? ' is-active' : ''}${isLocked ? ' is-locked' : ''}`}
                           onMouseEnter={() => setCh01HoverId(spec.id)}
                           onFocus={() => setCh01HoverId(spec.id)}
@@ -257,7 +244,7 @@ export const AntennaAtlasDetailModal: React.FC<AntennaAtlasDetailModalProps> = (
 
                   <div
                     className="ch01-specimen-list"
-                    role="list"
+                    role="group"
                     aria-label="切换 3D 观察视角与物理结构要点"
                     onMouseLeave={() => setPartHoverId(null)}
                   >
@@ -268,7 +255,6 @@ export const AntennaAtlasDetailModal: React.FC<AntennaAtlasDetailModalProps> = (
                         <button
                           key={part.id}
                           type="button"
-                          role="listitem"
                           className={`ch01-specimen-row${isActive ? ' is-active' : ''}${isLocked ? ' is-locked' : ''}`}
                           onMouseEnter={() => setPartHoverId(part.id)}
                           onFocus={() => setPartHoverId(part.id)}
@@ -320,37 +306,13 @@ export const AntennaAtlasDetailModal: React.FC<AntennaAtlasDetailModalProps> = (
               </div>
             </aside>
           </div>
-        ) : mode === 'video' && entry.videoExplainer ? (
-          <div className="atlas-3d-video-pane">
-            <AntennaVideoExplainer
-              antennaId={entry.id}
-              variant="modal-pane"
-              onJumpSection={(sec) => {
-                onClose();
-                onSelectChapter(entry.chapter as ActiveChapter, sec);
-              }}
-            />
-
-            <div className="atlas-3d-photo-footer">
-              <p className="atlas-3d-photo-sig">
-                <strong>微课精讲</strong>
-                {entry.videoExplainer.subtitle}
-              </p>
-              <button
-                type="button"
-                className="ant-atlas-featured-jump"
-                onClick={() => {
-                  onClose();
-                  onSelectChapter(entry.chapter as ActiveChapter, entry.sectionAnchor);
-                }}
-              >
-                <span>直达第 {entry.chapter} 章正文与实验台</span>
-                <ArrowRight size={14} aria-hidden="true" />
-              </button>
-            </div>
-          </div>
         ) : (
           <div className="atlas-3d-photo-pane">
+            {unavailable && (
+              <p role="status" className="atlas-3d-notice">
+                当前设备未能启动 WebGL 2，已为你打开实物照片。可点击「3D 立体动态图谱」重试。
+              </p>
+            )}
             <div className="atlas-3d-photo-grid">
               {entry.plates.map((plate) => (
                 <figure key={plate.figureCode} className="atlas-3d-photo-fig">
@@ -404,7 +366,7 @@ export const AntennaAtlasDetailModal: React.FC<AntennaAtlasDetailModalProps> = (
           </div>
         )}
       </div>
-    </div>
+    </dialog>
   );
 
   if (typeof document === 'undefined') return null;

@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 400 300" width="1000" height="750">
+  <title>八单元同极化圆形微带贴片阵</title>
+  <desc>正视阵面。八枚矩形贴片仅平移，馈电探针在各贴片上的相对位置相同。功分与移相网络位于背面。</desc>
+  <defs>
+    <linearGradient id="laminate" x1="0" y1="0" x2=".94" y2=".35">
+      <stop stop-color="#383727"/><stop offset=".12" stop-color="#a18e57"/>
+      <stop offset=".48" stop-color="#71623d"/><stop offset=".67" stop-color="#967840"/>
+      <stop offset=".91" stop-color="#4e4736"/><stop offset="1" stop-color="#24241f"/>
+    </linearGradient>
+    <linearGradient id="mask" x1="0" y1="0" x2=".85" y2=".93">
+      <stop stop-color="#246753"/><stop offset=".23" stop-color="#09513d"/>
+      <stop offset=".54" stop-color="#00402f"/><stop offset=".76" stop-color="#003727"/>
+      <stop offset="1" stop-color="#002a20"/>
+    </linearGradient>
+    <radialGradient id="satin" cx=".32" cy=".18" r=".84">
+      <stop stop-color="#b2cfb7" stop-opacity=".15"/>
+      <stop offset=".52" stop-color="#478267" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#07281c" stop-opacity=".12"/>
+    </radialGradient>
+    <linearGradient id="rim" x1=".22" y1="0" x2=".76" y2="1">
+      <stop stop-color="#7ba68f"/><stop offset=".26" stop-color="#346652"/>
+      <stop offset=".64" stop-color="#123f31"/><stop offset=".95" stop-color="#092419"/>
+      <stop offset="1" stop-color="#08281e"/>
+    </linearGradient>
+    <pattern id="weave" width="1.8" height="1.8" patternUnits="userSpaceOnUse">
+      <path d="M0 .35H1.8M.4 0V1.8" fill="none" stroke="#96c1a0" stroke-width=".26" opacity=".11"/>
+      <path d="M0 1.3H1.8M1.25 0V1.8" fill="none" stroke="#001409" stroke-width=".31" opacity=".19"/>
+      <rect x=".15" y=".15" width=".55" height=".48" fill="#cedac0" opacity=".061"/>
+    </pattern>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2=".75">
+      <stop stop-color="#eabb5f"/><stop offset=".14" stop-color="#f3cb73"/>
+      <stop offset=".38" stop-color="#ffdc88"/><stop offset=".64" stop-color="#f3cc79"/>
+      <stop offset=".85" stop-color="#efc067"/><stop offset="1" stop-color="#e9b356"/>
+    </linearGradient>
+    <pattern id="finish" width="4.8" height="2.2" patternUnits="userSpaceOnUse">
+      <path d="M0 .25H4.8M1.1 1.3H4.2" stroke="#fffbde" stroke-width=".28" opacity=".28"/>
+      <path d="M0 .7H4.8M.05 1.84H.58M.8 1.84H3.7" stroke="#84501b" stroke-width=".22" opacity=".21"/>
+    </pattern>
+    <radialGradient id="probe" cx=".3" cy=".2" r=".81">
+      <stop stop-color="#fffae6"/><stop offset=".23" stop-color="#e8e0c8"/>
+      <stop offset=".54" stop-color="#a9997a"/><stop offset=".74" stop-color="#776341"/>
+      <stop offset=".88" stop-color="#fff5d5"/><stop offset="1" stop-color="#b1935d"/>
+    </radialGradient>
+    <linearGradient id="bore" x1=".32" y1=".05" x2=".68" y2="1">
+      <stop stop-color="#352d22"/><stop offset=".55" stop-color="#796343"/>
+      <stop offset=".9" stop-color="#c3a777"/><stop offset="1" stop-color="#e4d3af"/>
+    </linearGradient>
+    <filter id="shadow" x="-.3" y="-.3" width="1.6" height="1.6">
+      <feGaussianBlur stdDeviation="4.1"/>
+    </filter>
+    <filter id="shadowTight" x="-.15" y="-.15" width="1.3" height="1.3">
+      <feGaussianBlur stdDeviation="1.1"/>
+    </filter>
+    <g id="mount">
+      <circle r="3.53" fill="#0d3326" stroke="#579178" stroke-width=".34"/>
+      <circle r="3.02" fill="url(#bore)"/>
+      <ellipse cx="-.08" cy=".41" rx="2.87" ry="2.46" fill="#f2f2ef"/>
+      <ellipse cx="-.08" cy=".7" rx="2.58" ry="2.1" fill="#fff"/>
+    </g>
+    <g id="patch">
+      <rect x="-20.5" y="-16.8" width="41.4" height="34.6" rx=".45" fill="#002015" opacity=".7"/>
+      <rect x="-20.45" y="-17.15" width="40.9" height="34.35" rx=".3" fill="#ad792c"/>
+      <rect x="-20.35" y="-17.1" width="40.5" height="34.05" rx=".22" fill="url(#metal)"/>
+      <rect x="-20.35" y="-17.1" width="40.5" height="34.05" fill="url(#finish)"/>
+      <path d="M-20.14 16.7V-16.88H19.94" fill="none" stroke="#ffeda6" stroke-width=".46"/>
+      <path d="M-20.2 16.85H20.09V-17" fill="none" stroke="#dda651" stroke-width=".3"/>
+      <!-- All probes have the same offset along the resonant dimension. -->
+      <circle cy="6.5" r="1.63" fill="#d4a754" stroke="#f5d996" stroke-width=".34"/>
+      <circle cy="6.5" r="1.25" fill="url(#probe)" stroke="#9e7841" stroke-width=".18"/>
+      <circle cy="6.5" r=".47" fill="#e5ba74" stroke="#8e6c3a" stroke-width=".19"/>
+    </g>
+    <linearGradient id="sheen" x1=".12" y1=".14" x2=".94" y2=".72">
+      <stop stop-color="#fff" stop-opacity=".07"/><stop offset=".32" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".58" stop-color="#ffe9b1" stop-opacity=".04"/><stop offset=".82" stop-color="#ffe9b1" stop-opacity="0"/>
+      <stop offset="1" stop-color="#151b12" stop-opacity=".09"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="white"/>
+  <g transform="translate(200 150)">
+    <circle cx="1.3" cy="5" r="122" fill="#132218" opacity=".19" filter="url(#shadow)"/>
+    <circle cx=".25" cy="2.8" r="122.3" fill="#1c211b" opacity=".26" filter="url(#shadowTight)"/>
+    <circle cy="1.13" r="122.5" fill="url(#laminate)"/>
+    <circle cy=".54" r="122.6" fill="#0c2a1e"/>
+    <circle r="122.45" fill="url(#rim)"/>
+    <circle r="121.75" fill="url(#mask)"/>
+    <circle r="121.6" fill="url(#satin)"/>
+    <circle r="121.6" fill="url(#weave)"/>
+    <circle r="120.45" fill="none" stroke="#032217" stroke-width=".37" opacity=".4"/>
+    <circle r="120" fill="none" stroke="#53836b" stroke-width=".29" opacity=".5"/>
+    <!-- Eight centers on r = 85, step = 45 degrees. No rotation of the elements. -->
+    <use xlink:href="#patch" x="85"/>
+    <use xlink:href="#patch" x="60.1040764" y="-60.1040764"/>
+    <use xlink:href="#patch" y="-85"/>
+    <use xlink:href="#patch" x="-60.1040764" y="-60.1040764"/>
+    <use xlink:href="#patch" x="-85"/>
+    <use xlink:href="#patch" x="-60.1040764" y="60.1040764"/>
+    <use xlink:href="#patch" y="85"/>
+    <use xlink:href="#patch" x="60.1040764" y="60.1040764"/>
+    <circle r="121.65" fill="url(#sheen)"/>
+    <use xlink:href="#mount" x="101.627" y="42.095"/>
+    <use xlink:href="#mount" x="42.095" y="101.627"/>
+    <use xlink:href="#mount" x="-42.095" y="101.627"/>
+    <use xlink:href="#mount" x="-101.627" y="42.095"/>
+    <use xlink:href="#mount" x="-101.627" y="-42.095"/>
+    <use xlink:href="#mount" x="-42.095" y="-101.627"/>
+    <use xlink:href="#mount" x="42.095" y="-101.627"/>
+    <use xlink:href="#mount" x="101.627" y="-42.095"/>
+  </g>
+</svg>

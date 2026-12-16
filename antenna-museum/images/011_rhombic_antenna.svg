@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 400 300">
+  <title>四塔支撑的终端负载菱形行波天线</title>
+  <defs>
+    <filter id="ambient" x="-50%" y="-300%" width="200%" height="700%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="4.2"/>
+    </filter>
+    <filter id="contact" x="-50%" y="-250%" width="200%" height="600%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="1.3"/>
+    </filter>
+    <linearGradient id="metal" >
+      <stop offset="0" stop-color="#697176"/>
+      <stop offset="0.143" stop-color="#a3a7aa"/>
+      <stop offset="0.286" stop-color="#e0e3e3"/>
+      <stop offset="0.429" stop-color="#a8acad"/>
+      <stop offset="0.571" stop-color="#f1f4f5"/>
+      <stop offset="0.714" stop-color="#b1b6ba"/>
+      <stop offset="0.857" stop-color="#7d8589"/>
+      <stop offset="1" stop-color="#565e64"/>
+    </linearGradient>
+    <linearGradient id="gold" >
+      <stop offset="0" stop-color="#713b14"/>
+      <stop offset="0.143" stop-color="#a76a22"/>
+      <stop offset="0.286" stop-color="#f9d986"/>
+      <stop offset="0.429" stop-color="#ffeeb4"/>
+      <stop offset="0.571" stop-color="#d8a144"/>
+      <stop offset="0.714" stop-color="#b58126"/>
+      <stop offset="0.857" stop-color="#7f4a1e"/>
+      <stop offset="1" stop-color="#db9e3c"/>
+    </linearGradient>
+    <linearGradient id="cable" gradientUnits="userSpaceOnUse" x1="52" x2="348">
+      <stop offset="0" stop-color="#66422d"/>
+      <stop offset="0.167" stop-color="#c08350"/>
+      <stop offset="0.333" stop-color="#98542a"/>
+      <stop offset="0.5" stop-color="#e0a070"/>
+      <stop offset="0.667" stop-color="#7f4a2e"/>
+      <stop offset="0.833" stop-color="#c27f43"/>
+      <stop offset="1" stop-color="#865633"/>
+    </linearGradient>
+    <linearGradient id="ceramic" x2="0" y2="1">
+      <stop offset="0" stop-color="#b7afa3"/>
+      <stop offset="0.2" stop-color="#dad4c6"/>
+      <stop offset="0.4" stop-color="#fffef8"/>
+      <stop offset="0.6" stop-color="#f0ece0"/>
+      <stop offset="0.8" stop-color="#b8b7b5"/>
+      <stop offset="1" stop-color="#97948d"/>
+    </linearGradient>
+    <linearGradient id="load" >
+      <stop offset="0" stop-color="#2e3030"/>
+      <stop offset="0.2" stop-color="#53352b"/>
+      <stop offset="0.4" stop-color="#b07a58"/>
+      <stop offset="0.6" stop-color="#8a5541"/>
+      <stop offset="0.8" stop-color="#60392b"/>
+      <stop offset="1" stop-color="#39221f"/>
+    </linearGradient>
+    <linearGradient id="box" >
+      <stop offset="0" stop-color="#444f56"/>
+      <stop offset="0.333" stop-color="#757f82"/>
+      <stop offset="0.667" stop-color="#555f61"/>
+      <stop offset="1" stop-color="#364549"/>
+    </linearGradient>
+    <g id="tower">
+      <ellipse rx="17" ry="2.2" cx="3" cy="80" opacity=".16" filter="url(#contact)" fill="#282d30"/>
+      <path d="M-10 79l6-3h12l3 3-5 3H-7Z" fill="#aab0b0"/>
+      <path d="M-10 79l5-3h13l3 2.4-6 2.5H-8Z" fill="#d4d6d6"/>
+      <path d="M5 80.9l6-2.5v1.1L5 82Z" fill="#7f8484"/>
+      <g stroke-width=".85" fill="none" stroke-linejoin="round">
+        <path stroke="#b6bdbf" d="M-5.8 -3l12 10m-12 0l12-10h-12 M-5.8 7l12 10m-12 0l12-10h-12 M-5.8 17l12 10m-12 0l12-10h-12 M-5.8 27l12 10m-12 0l12-10h-12 M-5.8 37l12 10m-12 0l12-10h-12 M-5.8 47l12 10m-12 0l12-10h-12 M-5.8 57l12 10m-12 0l12-10h-12 M-5.8 67l12 10m-12 0l12-10h-12"/>
+        <path stroke="#747f82" d="M6.2-3v80M-5.8-3v80" stroke-width="1.25"/>
+        <path stroke="#80898b" d="M6.2 -3l-3.4 13m0-10l3.4 7m-3.4-7l3.4-3 M6.2 7l-3.4 13m0-10l3.4 7m-3.4-7l3.4-3 M6.2 17l-3.4 13m0-10l3.4 7m-3.4-7l3.4-3 M6.2 27l-3.4 13m0-10l3.4 7m-3.4-7l3.4-3 M6.2 37l-3.4 13m0-10l3.4 7m-3.4-7l3.4-3 M6.2 47l-3.4 13m0-10l3.4 7m-3.4-7l3.4-3 M6.2 57l-3.4 13m0-10l3.4 7m-3.4-7l3.4-3 M6.2 67l-3.4 13m0-10l3.4 7m-3.4-7l3.4-3"/>
+        <path stroke="#596368" d="M-8.2 0l11 10m-11 0l11-10h-11 M-8.2 10l11 10m-11 0l11-10h-11 M-8.2 20l11 10m-11 0l11-10h-11 M-8.2 30l11 10m-11 0l11-10h-11 M-8.2 40l11 10m-11 0l11-10h-11 M-8.2 50l11 10m-11 0l11-10h-11 M-8.2 60l11 10m-11 0l11-10h-11 M-8.2 70l11 10m-11 0l11-10h-11"/>
+        <path stroke="#b3baba" stroke-width=".42" d="M-8.2 0.5l11 10m-11 0l11-10 M-8.2 10.5l11 10m-11 0l11-10 M-8.2 20.5l11 10m-11 0l11-10 M-8.2 30.5l11 10m-11 0l11-10 M-8.2 40.5l11 10m-11 0l11-10 M-8.2 50.5l11 10m-11 0l11-10 M-8.2 60.5l11 10m-11 0l11-10 M-8.2 70.5l11 10m-11 0l11-10"/>
+      </g>
+      <g stroke="#465157" stroke-width=".27" fill="url(#metal)">
+        <rect x="-8.85" width="1.58" height="80"/>
+        <rect x="2" width="1.58" height="80"/>
+        <rect x="5.85" y="-3" width="1.12" height="80"/>
+      </g>
+      <path d="M-9-.5L-5.4-3.7H7.3L3.7-.5Z" fill="#ccd0cf" stroke="#727e82" stroke-width=".5"/>
+      <path d="M-9 0H3.7L7-3M-9 79H3.7L7 76" stroke="#5f696c" fill="none" stroke-width="1.24"/>
+      <path d="M-8.9 19.8H4M-8.9 39.8H4M-8.9 59.8H4" stroke="#71797d" stroke-width="1.6"/>
+      <path d="M-9 19.3H4M-9 39.3H4M-9 59.3H4" stroke="#dce0e1" stroke-width=".48"/>
+    </g>
+    <g id="insulator">
+      <rect x="-4.6" y="-1.18" width="9.2" height="2.36" fill="url(#ceramic)" stroke="#756c60" stroke-width=".34" rx=".5"/>
+      <rect x="-3.5" y="-2.72" width="1.35" height="5.44" rx=".58" fill="url(#ceramic)" stroke="#888275" stroke-width=".36"/>
+      <rect x="-1.55" y="-2.72" width="1.35" height="5.44" rx=".58" fill="url(#ceramic)" stroke="#888275" stroke-width=".36"/>
+      <rect x="0.4" y="-2.72" width="1.35" height="5.44" rx=".58" fill="url(#ceramic)" stroke="#888275" stroke-width=".36"/>
+      <rect x="2.35" y="-2.72" width="1.35" height="5.44" rx=".58" fill="url(#ceramic)" stroke="#888275" stroke-width=".36"/>
+      <path d="M-5.4-1.2v2.4h1.4v-2.4ZM5.4-1.2v2.4H4v-2.4Z" fill="#5e686b"/>
+    </g>
+    <g id="lug">
+      <circle r="1.9" fill="url(#gold)" stroke="#65482d" stroke-width=".5"/>
+      <circle r=".76" fill="#403932"/>
+    </g>
+    <g id="strain">
+      <path d="M0 0L22 6M0 20L22 16" fill="none" stroke="#606563" stroke-width="1.16"/>
+      <use xlink:href="#insulator" transform="translate(11 3) rotate(15)"/>
+      <use xlink:href="#insulator" transform="translate(11 18) rotate(-10)"/>
+    </g>
+    <path id="wire" d="M52 117Q126 90.3 200 57Q274 90.3 348 117M52 127Q126 160.3 200 187Q274 160.3 348 127"/>
+    <path id="line" d="M52 117Q44 116 44 125V194M52 127V194"/>
+  </defs>
+  <rect width="400" height="300" fill="white"/>
+  <use xlink:href="#tower" transform="translate(200 37)"/>
+  <use xlink:href="#tower" transform="translate(24 111) scale(-1 1)"/>
+  <use xlink:href="#tower" transform="translate(376 111)"/>
+  <path d="M200 36V57M200 187V208" fill="none" stroke="#575f62" stroke-width="1.2"/>
+  <use xlink:href="#insulator" transform="translate(200 47) rotate(90)"/>
+  <use xlink:href="#insulator" transform="translate(200 197) rotate(90)"/>
+  <use xlink:href="#strain" transform="translate(30 111)"/>
+  <use xlink:href="#strain" transform="translate(370 111) scale(-1 1)"/>
+  <use xlink:href="#tower" transform="translate(200 207)"/>
+  <!-- The two conductors end on the left feed pair and the right load pair. -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <use xlink:href="#wire" stroke="url(#cable)" stroke-width="1.65"/>
+    <use xlink:href="#wire" transform="translate(0 -.32)" stroke="#ffd2a7" opacity=".78" stroke-width=".53"/>
+    <path d="M44 125V132" stroke="white" stroke-width="3"/>
+    <use xlink:href="#line" stroke="#76472b" stroke-width="1.48"/>
+    <use xlink:href="#line" transform="translate(-.22 0)" stroke="#e9af82" stroke-width=".56"/>
+  </g>
+  <use xlink:href="#lug" x="200" y="57"/>
+  <use xlink:href="#lug" x="200" y="187"/>
+  <use xlink:href="#lug" x="52" y="117"/>
+  <use xlink:href="#lug" x="52" y="127"/>
+  <!-- Insulated spacers and a balanced-line junction enclosure. -->
+  <g fill="url(#ceramic)" stroke="#6a6863" stroke-width=".47">
+    <rect x="42.8" y="142" width="10.4" height="1.84" rx=".58"/>
+    <rect x="42.8" y="160" width="10.4" height="1.84" rx=".58"/>
+    <rect x="42.8" y="178" width="10.4" height="1.84" rx=".58"/>
+  </g>
+  <ellipse cx="49" cy="207" rx="12" ry="2" fill="#3a3d40" opacity=".2" filter="url(#contact)"/>
+  <g transform="translate(48 193)">
+    <rect x="-5" y="-3.3" width="2" height="4" fill="url(#gold)"/>
+    <rect x="3" y="-3.3" width="2" height="4" fill="url(#gold)"/>
+    <path d="M-8 0l3-2H9l-2.5 2Z" fill="#a1aaa9"/>
+    <path d="M6.5 0L9-2v12l-2.5 2Z" fill="#394247"/>
+    <rect x="-8" width="14.5" height="12" rx=".6" fill="url(#box)" stroke="#394248" stroke-width=".53"/>
+    <rect x="-6.9" y="1.2" width="12.3" height="9.6" rx=".48" fill="#6b7476" stroke="#9ca3a1" stroke-width=".43"/>
+    <path d="M-5.8 2.1h.23m9.6 0h.23m0 7.8h-.23m-9.6 0h-.23" stroke="#373c3d" stroke-width="1" stroke-linecap="round"/>
+    <path d="M7 7Q16 7 17 12T36 17" fill="none" stroke="#26292b" stroke-width="1.45" stroke-linecap="round"/>
+    <rect x="34" y="15.65" width="4" height="2.7" rx=".3" fill="url(#metal)" stroke="#686668" stroke-width=".35"/>
+    <path d="M38 17h1.5" stroke="#be8f3a" stroke-width=".83"/>
+    <rect x="7.3" y="5.7" width="3" height="2.9" fill="url(#metal)" stroke="#5c5d5d" stroke-width=".45"/>
+  </g>
+  <g transform="translate(348 122)">
+    <path d="M0-5H-1.4V-3M0 5H-1.4V3" fill="none" stroke="#844f30" stroke-width="1.65"/>
+    <rect x="-4.25" y="-4.5" width="5.7" height="9" rx=".9" fill="url(#load)" stroke="#57321a" stroke-width=".52"/>
+    <path d="M-4.4-3.7H1.7M-4.4 3.7H1.7" fill="none" stroke="#9e9b83" stroke-width="1.1"/>
+    <use xlink:href="#lug" y="-5"/>
+    <use xlink:href="#lug" y="5"/>
+  </g>
+</svg>

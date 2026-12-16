@@ -5,11 +5,12 @@ import arrayStyles from '../styles/arrayOpening.css?raw';
 import gratingStyles from '../styles/gratingOpening.css?raw';
 import { GratingOpening } from '../components/lesson/GratingOpening.tsx';
 import { ArrayOpening } from '../components/lesson/ArrayOpening.tsx';
-import { findSectionElement } from '../utils/sectionAnchorResolver.ts';
+import { findSectionElement, showLessonOpening } from '../utils/sectionAnchorResolver.ts';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import readingStyles from '../styles/inquiry.css?raw';
+import methodStyles from '../styles/methods.css?raw';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import katex from 'katex';
@@ -32,10 +33,6 @@ import {
   AntennaShowcasePlate,
   ensureAntennaPlateStyles,
 } from '../components/AntennaShowcasePlate.tsx';
-import {
-  AntennaVideoExplainer,
-  ensureAntennaVideoStyles,
-} from '../components/AntennaVideoExplainer.tsx';
 import {
   WorkshopVisualShowcase,
   ensureWorkshopVisualStyles,
@@ -107,8 +104,7 @@ function parseLiveCh05ArrayParams(capsuleText: string): {
 }
 
 function getSafePostMessageOrigin(): string {
-  // file: srcdoc reports an opaque origin. Only the mounted frame may
-  // send messages to the host (see the source check below).
+  // The exported srcdoc has an opaque origin even where Chrome reports file://.
   if (typeof window === 'undefined' || window.location.protocol === 'file:') return '*';
   return window.location.origin && window.location.origin !== 'null'
     ? window.location.origin
@@ -224,7 +220,7 @@ const CH05_LINES = [
 ] as const;
 
 const CH05_SKIP_SELECTOR =
-  '.katex, .katex-html, .katex-mathml, .inline-math, svg, canvas, script, style, noscript, code, pre, input, textarea, select, option, .topbar, [data-no-math="true"], [data-unified-kg], [data-unified-srs], [data-methodology-bridge], [data-antenna-plate], [data-antenna-video], .ch05-fsym-popover';
+  '.katex, .katex-html, .katex-mathml, .inline-math, svg, canvas, script, style, noscript, code, pre, input, textarea, select, option, .topbar, [data-no-math="true"], [data-unified-kg], [data-unified-srs], [data-methodology-bridge], [data-antenna-plate], .ch05-fsym-popover';
 
 const CH05_TOKEN_SELECTOR =
   '.tk-phase, .tk-geom, .tk-beam, .tk-amp, .tk-efield, .tk-hfield, .tk-current, .tk-reactive, .tk-warn, .tk-approx, .c-phase, .c-geom, .c-beam';
@@ -874,7 +870,6 @@ export function Chapter05({
 }: Chapter05Props) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
-  const upgradeTimer = useRef<number | undefined>(undefined);
   const observerRef = useRef<MutationObserver | null>(null);
   const rafRef = useRef<number | null>(null);
   const {
@@ -916,16 +911,16 @@ export function Chapter05({
     };
   }, [capsuleText]);
 
-  const stopFrameUpgrade = useCallback(() => {
-    observerRef.current?.disconnect();
-    observerRef.current = null;
-    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-    rafRef.current = null;
-    window.clearTimeout(upgradeTimer.current);
-    upgradeTimer.current = undefined;
+  useEffect(() => {
+    return () => {
+      observerRef.current?.disconnect();
+      observerRef.current = null;
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
   }, []);
-
-  useEffect(() => stopFrameUpgrade, [stopFrameUpgrade]);
 
   // Sync theme, studyTrack, depthMode & presenterMode down to Chapter 5 iframe whenever they change
   useEffect(() => {
@@ -967,7 +962,7 @@ export function Chapter05({
   // Listen for navigation, search shortcut, and live reading metadata from Chapter 5
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
-      if (!iframeRef.current || ev.source !== iframeRef.current.contentWindow) return;
+      if (ev.source !== iframeRef.current?.contentWindow) return;
       const expectedOrigin = getSafePostMessageOrigin();
       if (expectedOrigin !== '*' && ev.origin !== expectedOrigin) return;
       if (!ev.data || typeof ev.data !== 'object') return;
@@ -1000,6 +995,7 @@ export function Chapter05({
     if (!iframeDoc) return;
     const el = (sectionId && iframeDoc.getElementById(sectionId)) || findSectionElement(iframeDoc, 5, sec);
     if (!el) return;
+    showLessonOpening(el);
     el.scrollIntoView({ behavior: 'instant', block: 'start' });
     el.classList.remove('anchor-flash');
     void el.offsetWidth;
@@ -1039,7 +1035,6 @@ export function Chapter05({
   });
 
   const handleFrameLoad = () => {
-    stopFrameUpgrade();
     const win = iframeRef.current?.contentWindow;
     const doc = iframeRef.current?.contentDocument;
     if (win) {
@@ -1055,14 +1050,13 @@ export function Chapter05({
       doc.documentElement.dataset.depth = depthMode;
     }
 
-    // Inject unified Knowledge Graph, Review Cards, Methodology Studio, Antenna Showcase, Video Explainer & Hero 3D styles into Chapter 5 iframe document
+    // Inject unified Knowledge Graph, Review Cards, Methodology Studio, Antenna Showcase & Hero 3D styles into Chapter 5 iframe document
     ensureUnifiedReviewStyles(doc);
     ensureAntennaPlateStyles(doc);
-    ensureAntennaVideoStyles(doc);
     ensureWorkshopVisualStyles(doc);
     ensureHero3DStyles(doc);
     const css = doc.createElement('style');
-    css.textContent = readingStyles + fieldStyles + openingStyles + arrayStyles + gratingStyles + discoveryStyles;
+    css.textContent = readingStyles + fieldStyles + methodStyles + openingStyles + arrayStyles + gratingStyles + discoveryStyles;
     doc.head.append(css);
     setIframeDoc(doc);
     setHero3dHost(doc.getElementById('ch05-hero3d-root'));
@@ -1071,6 +1065,7 @@ export function Chapter05({
     setSrsHost(doc.getElementById('ch05-unified-srs-root'));
     setAntennaHost(doc.getElementById('ch05-antenna-gallery-root'));
 
+    observerRef.current?.disconnect();
     const target = doc.querySelector('main') ?? doc.body;
 
     const runUpgrade = () => {
@@ -1098,7 +1093,7 @@ export function Chapter05({
 
     // Initial pass after Ch05's inline boot script hydrates sandboxes/derivations
     runUpgrade();
-    upgradeTimer.current = window.setTimeout(runUpgrade, 250);
+    setTimeout(runUpgrade, 250);
   };
 
   return (
@@ -1310,12 +1305,6 @@ export function Chapter05({
           <ChapterHeroStage
             stageId="ch05"
             portalDocument={iframeDoc ?? undefined}
-          />
-          <AntennaVideoExplainer
-            antennaId="phased-array"
-            variant="strip"
-            portalDocument={iframeDoc ?? undefined}
-            onJumpSection={handleNavigateCh05Section}
           />
           </>,
           hero3dHost

@@ -1,6 +1,6 @@
 /**
  * Pure Float64 physics engine for Methodology T1:
- *   "源与场的时空卷积：空间格林函数 × 时间因果积淀"
+ *   "源、环境与系统响应"
  *
  * Act 1 (Space):  A(r) = μ ∭ J(r') · G(r, r') dV'
  *   Same dipole current source J placed inside 4 distinct electromagnetic environments G:
@@ -193,12 +193,12 @@ export function evaluateSpatialEnvironment(
       peakGainDbi: 2.15,
       relativePowerDb: 0.0,
       zenithGainFactor: 1.0,
-      statusTag: '基准态 · 孤身散逸',
+      statusTag: '自由空间基准',
       statusTone: 'neutral',
       physicsSummary:
-        '真空格林函数对各个方向一视同仁，能量沿球面按 1/r² 均匀散开，半波振子最大方向性仅 2.15 dBi。',
+        '自由空间中，单个点源的传播因子只依赖源点到观测点的距离。振子本身仍有方向性，图中用半波振子的峰值 2.15 dBi 作参考。',
       reflectionNote:
-        '没有任何外部平台加持时，你的影响完全按平方反比自然扩散。',
+        '固定观测方向，把距离加倍，远区场幅约减半，功率密度约降到四分之一。',
       pattern,
       heightLambda: hLam,
     };
@@ -222,16 +222,16 @@ export function evaluateSpatialEnvironment(
       relativePowerDb: Number(zenithPowerDb.toFixed(2)),
       zenithGainFactor: Number(zenithFactor.toFixed(2)),
       statusTag: isCancel
-        ? '错位反相 · 天顶零陷抵消'
+        ? '天顶方向接近零点'
         : isOptimal
-          ? '节拍契合 · 天顶功率 ×4 (+6.0 dB)'
-          : '镜像干涉 · 方向重塑',
+          ? '天顶方向接近相长峰值'
+          : '镜像干涉改变方向图',
       statusTone: isCancel ? 'cancel' : 'boost',
       physicsSummary: isCancel
-        ? `当前离地高度 h = ${hLam.toFixed(2)}λ，往返波程差 2h ≈ λ 与导体反射 π 相移叠加，镜像波在天顶与源波反相抵消，能量被迫向两侧劈裂。`
-        : `当前离地高度 h = ${hLam.toFixed(2)}λ，导体镜像 −J 与原源 J 在天顶方向相长干涉，场强放大至 ${zenithFactor.toFixed(2)} 倍（${zenithPowerDb >= 0 ? '+' : ''}${zenithPowerDb.toFixed(1)} dB）。`,
+        ? `高度 h = ${hLam.toFixed(2)}λ。反向镜像与直射波在天顶方向接近相消。理想模型在 h = 0.50λ 时出现零点，其他方向仍可有场。`
+        : `高度 h = ${hLam.toFixed(2)}λ。天顶方向的直射与镜像两路相差 2h 的路程，镜像电流还反向。合成场幅为自由空间参考值的 ${zenithFactor.toFixed(2)} 倍。`,
       reflectionNote:
-        '同样的源遇到同样的反射面，站错节拍会被环境回声抵消，站对位置环境会为你托起一个“孪生镜像”。',
+        '只改变高度，观察天顶和最强辐射方向是否同步变化。',
       pattern,
       heightLambda: hLam,
     };
@@ -240,19 +240,19 @@ export function evaluateSpatialEnvironment(
   if (envId === 'parabolic-platform') {
     return {
       envId,
-      title: '抛物面反射器平台（口径相干聚焦）',
-      shortLabel: '抛物面平台',
+      title: '抛物面反射器（口径聚焦）',
+      shortLabel: '抛物面反射器',
       greenFormulaTex:
         'G_{\\text{dish}} \\implies E(\\theta) \\propto \\frac{2J_1(ka\\sin\\theta)}{ka\\sin\\theta}\\quad (D = 8\\lambda)',
       peakGainDbi: 25.52,
       relativePowerDb: 23.37,
       zenithGainFactor: 14.7,
-      statusTag: '平台汇聚 · 能量集中 217 倍',
+      statusTag: '主瓣集中在轴向',
       statusTone: 'focus',
       physicsSummary:
-        '同一个微小馈源电流 J，只需置于抛物面焦点，几何等程面把所有散射球面波拉平为同相平面波，主瓣增益跃升至 25.52 dBi。',
+        '馈源位于抛物面焦点时，反射波到口径面的光程相同，轴向叠加增强。图中采用直径 8λ 的圆口径近似，峰值增益为示意值。',
       reflectionNote:
-        '改变 J 是修己，改变 G 是择境；对的平台把你散逸的光校准为指向远方的光束。',
+        '需要增强某一方向的辐射，可以同时考虑如何布置馈源和改变反射边界。',
       pattern,
       heightLambda: hLam,
     };
@@ -260,19 +260,19 @@ export function evaluateSpatialEnvironment(
 
   return {
     envId: 'cutoff-shield',
-    title: '截止波导 / 金属屏蔽腔（失配衰减环境）',
+    title: '截止频率以下的波导',
     shortLabel: '截止屏蔽腔',
     greenFormulaTex:
       'G_{\\text{cutoff}}(z) \\propto \\mathrm{e}^{-\\alpha z},\\quad \\alpha = k_0\\sqrt{(f_{\\mathrm{c}}/f)^2 - 1}',
     peakGainDbi: -26.05,
     relativePowerDb: -28.2,
     zenithGainFactor: 0.04,
-    statusTag: '环境截止 · 指数衰减封锁',
+    statusTag: '低于截止频率',
     statusTone: 'blocked',
     physicsSummary:
-      '当工作频率低于波导截止频率 f < fc，环境格林函数从行波振荡变为纯实数指数衰减 e^{-αz}，源的激励全被憋在近场无功区，外界几乎收不到信号。',
+      '当工作频率低于所考察模式的截止频率时，该模式的场幅沿均匀波导按 exp(−αz) 衰减。图中取固定长度，展示出口场变弱的情形。',
     reflectionNote:
-      '如果环境与你的频率根本不匹配，再拼命的电流也传不出那道截止之墙。',
+      '在频率和源不变时，改变波导截面会影响截止频率。怎样检验它是否是传输受限的原因？',
     pattern,
     heightLambda: hLam,
   };
@@ -416,23 +416,23 @@ export function evaluateTemporalConvolution(
     'short-memory': {
       formula: 'h(t) = \\frac{1}{\\tau_1}\\mathrm{e}^{-t/\\tau_1}u(t),\\quad \\tau_1 = 0.45',
       physics:
-        '短时间常数系统对近期输入极敏感、遗忘极快，输出 y(t) 紧贴瞬时起伏 x(t)，难以平滑短暂波动。',
+        '短记忆核对近期输入赋予更大的权重。改变输入后，输出会较快跟随。',
       reflection:
-        '只看瞬时反馈的短记忆环境里，一次暂停就会迅速清零，但一次爆发也来得快去得快。',
+        '保持输入不变，只调传播延迟。远处的波形发生了平移，形状改变了吗？',
     },
     'long-accumulation': {
       formula: 'h(t) = \\frac{1.25}{\\tau_2}\\mathrm{e}^{-t/\\tau_2}u(t),\\quad \\tau_2 = 2.60',
       physics:
-        '长记忆低通核把 [0, t] 内全部历史加权积分：t ≈ 4.6 处的短暂低谷被平滑吸收，持续投入让 y(t) 稳步抬升。',
+        '长记忆核让较早的输入仍有较大权重，减缓了输出的起伏。这里长、短两种核的直流增益也有差别。',
       reflection:
-        '此刻的你并非此刻一瞬间 x(t) 的投影，而是从 t=0 到今天全部经历经记忆核沉淀出的积分。',
+        '把成长看成经历的积累可以启发提问。人的学习会改变后续反应，固定记忆核只能作类比。',
     },
     'resonant-platform': {
       formula: 'h(t) = 1.15\\,\\mathrm{e}^{-0.26t}\\cos(\\omega_0 t)\\,u(t)',
       physics:
-        '欠阻尼共振系统具有固有节拍 ω0：当外部投入周期与系统本征频率对齐时，历史每一周期的贡献同相叠加激发共振峰。',
+        '衰减振荡核有正负两种权重。即使输入脉冲都为正，改变间隔也能使它们在某一时刻的贡献相加或相消。',
       reflection:
-        '当你长期的节奏恰好踩中时代与平台的本征频率，过去每一次看似微小的积累都会在此刻同相放大。',
+        '试着改变脉冲间隔，让指定时刻的输出增大。要公平比较，还应固定哪些输入条件？',
     },
   };
 

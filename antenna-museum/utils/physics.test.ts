@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { PatternSchematicSvg } from '../components/PatternSchematicSvg.tsx';
+import { detectCurrentBookAnchor, formatNavLabels } from '../../src/utils/navHistory.ts';
+import { formatPublicationHash, parsePublicationHash } from '../../src/utils/urlHashRouter.ts';
 import {
   ANTENNA_CATEGORIES,
   PLANNED_100_ROADMAP,
@@ -98,7 +103,7 @@ test('cross-category tag filter spans multiple categories including radar, UWB, 
   assert.equal(counts['宽带 / UWB'], broadband.length);
 });
 
-test('analytical 2D & 3D radiation patterns obey physical laws for all 100 specimens', () => {
+test('far-field models cover the collection and agree with selected limiting cases', () => {
   // 1. Half-wave dipole E-plane nulls along axis, maxima broadside
   const dipE = samplePolarPattern('dipole', 'E', 360);
   assert.ok(dipE[0].normGain < 0.01);
@@ -134,10 +139,10 @@ test('analytical 2D & 3D radiation patterns obey physical laws for all 100 speci
   assert.ok(nvisZenith > 0.98, `NVIS dipole must peak straight up toward ionosphere, got ${nvisZenith}`);
   assert.ok(nvisGround < 0.02, `NVIS dipole must suppress below-ground radiation, got ${nvisGround}`);
 
-  // 7. Full-wave quad loop (#008): bidirectional broadside maxima perpendicular to loop (theta=0, pi) and null in loop plane (theta=pi/2)
+  // 7. Full-wave quad loop (#008): bidirectional broadside maxima perpendicular to loop (theta=0, pi) and an in-plane null along the fed edge
   assert.ok(eval3DRadiationGain('fullwave_quad_loop', 0, 0) > 0.99, '1-lambda quad loop peaks perpendicular to loop plane');
   assert.ok(eval3DRadiationGain('fullwave_quad_loop', Math.PI, 0) > 0.99, '1-lambda quad loop is bidirectional broadside');
-  assert.ok(eval3DRadiationGain('fullwave_quad_loop', Math.PI / 2, 0) < 0.01, '1-lambda quad loop nulls in loop plane');
+  assert.ok(eval3DRadiationGain('fullwave_quad_loop', Math.PI / 2, 0) < 0.01, 'quad loop null along the fed edge');
 
   // 8. Hertzian dipole (#001): exact sin(theta) law is strictly broader at 45 deg than half-wave dipole
   const hertz45 = eval3DRadiationGain('hertzian_dipole', Math.PI / 4, 0);
@@ -155,9 +160,8 @@ test('analytical 2D & 3D radiation patterns obey physical laws for all 100 speci
   const secH = eval3DRadiationGain('sectoral_horn', (25 * Math.PI) / 180, Math.PI / 2);
   assert.ok(secE > 0.78 && secH < 0.55, `Sectoral horn must be wide in E-plane (${secE}) and narrow in H-plane (${secH})`);
 
-  // 11. NFC ferrite-backed coil (#090): strong front magnetic flux (theta=0) vs near-zero rear ferrite shielding (theta=135 deg)
-  assert.ok(eval3DRadiationGain('nfc_ferrite_coil', 0, 0) > 0.98, 'NFC coil peaks normal to front face');
-  assert.ok(eval3DRadiationGain('nfc_ferrite_coil', (135 * Math.PI) / 180, 0) < 0.01, 'Ferrite sheet blocks rear magnetic flux');
+  // 11. Magnetically coupled NFC readers have a separate near-field illustration.
+  assert.throws(() => eval3DRadiationGain('nfc_ferrite_coil', 0, 0), /near-field/);
 
   // 12. Ingestible medical capsule (#100): quasi-isotropic coverage (> 0.55 everywhere) to survive GI tumbling
   assert.ok(eval3DRadiationGain('ingestible_capsule', 0, 0) > 0.55, 'Capsule must avoid deep axial nulls');
@@ -185,8 +189,9 @@ test('analytical 2D & 3D radiation patterns obey physical laws for all 100 speci
   assert.ok(eval3DRadiationGain('magnetic_loop', 0, 0) < 0.01, 'Magnetic loop must have strict axial null along loop normal');
   assert.ok(eval3DRadiationGain('magnetic_loop', Math.PI / 2, 0) > 0.99, 'Magnetic loop peaks in loop plane');
 
-  // 16. All 100 specimens generate finite, non-empty 3D translucent volumetric meshes and 2D cuts
+  // 16. All far-field models have finite, non-empty meshes and 2D cuts.
   for (const spec of SPECIMENS) {
+    if (spec.schematic.kind === 'nfc_ferrite_coil') continue;
     const mesh = sample3DRadiationMesh(spec.schematic.kind, {
       cx: spec.schematic.phaseCenter.x,
       cy: spec.schematic.phaseCenter.y,
@@ -201,6 +206,13 @@ test('analytical 2D & 3D radiation patterns obey physical laws for all 100 speci
     assert.ok(mesh.hCutPath.startsWith('M'), `Specimen ${spec.id} hCutPath valid`);
     assert.ok(Number.isFinite(mesh.boresightTip.x) && Number.isFinite(mesh.boresightTip.y));
 
+    // The top and bottom strips cover y=0..34 and 258..300.
+    const shapes = [mesh.eCutPath, mesh.hCutPath, ...mesh.secondaryWireCurves, ...mesh.quads.map(q => q.points)];
+    for (const path of shapes) {
+      for (const [, x, y] of path.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)) {
+        assert.ok(+x >= 1 && +x <= 399 && +y >= 35 && +y <= 257, `${spec.id}: clipped point (${x}, ${y})`);
+      }
+    }
     for (const plane of ['E', 'H'] as const) {
       const pts = samplePolarPattern(spec.schematic.kind, plane, 180);
       assert.equal(pts.length, 180);
@@ -209,5 +221,45 @@ test('analytical 2D & 3D radiation patterns obey physical laws for all 100 speci
         assert.ok(p.normGain >= 0 && p.normGain <= 1.0001);
       }
     }
+  }
+});
+
+test('museum URL, history label and restoration anchor agree', () => {
+  const hash = formatPublicationHash('book', 'antenna-museum');
+  assert.equal(hash, '#book/antenna-museum');
+  assert.deepEqual(parsePublicationHash(hash), {view: 'book', section: 'antenna-museum'});
+  assert.equal(formatNavLabels('book', 'antenna-museum').label, '天线博物馆');
+  const doc = {getElementById: (id: string) => id === 'antenna-museum' ? {} : null} as Document;
+  assert.equal(detectCurrentBookAnchor(doc), 'antenna-museum');
+});
+
+test('polar and projected cuts use the same local frame and the correct plane', () => {
+  for (const kind of ['dipole', 'folded_dipole', 'hertzian_dipole', 'gp_monopole'] as const) {
+    assert.ok(samplePolarPattern(kind, 'H').every(p => Math.abs(p.normGain - 1) < 1e-9));
+    assert.equal(samplePolarPattern(kind, 'E')[0].normGain, 0);
+  }
+  const mesh = sample3DRadiationMesh('dipole', {cx: 200, cy: 150, radius: 80, boresightAngleDeg: 0, boresightTiltDeg: 0});
+  assert.ok(mesh.hCutPath.startsWith('M200.0,70.0'));
+  assert.ok(mesh.eCutPath.startsWith('M200.0,150.0'));
+  assert.ok(samplePolarPattern('magnetic_loop', 'E').every(p => p.normGain === 1));
+  assert.equal(samplePolarPattern('magnetic_loop', 'H')[0].normGain, 0);
+  assert.ok(Math.abs(samplePolarPattern('magnetic_loop', 'H')[45].normGain - Math.SQRT1_2) < 1e-9);
+  assert.ok(Math.abs(samplePolarPattern('fullwave_quad_loop', 'H')[90].normGain - Math.SQRT1_2) < 1e-9);
+  for (const kind of ['slotted_waveguide', 'siw_slotted_array'] as const) {
+    assert.ok(samplePolarPattern(kind, 'E')[25].normGain > 0.75);
+    assert.ok(samplePolarPattern(kind, 'H')[25].normGain < 0.3);
+  }
+});
+
+test('fixed Butler ports and near-field NFC labels are represented separately', () => {
+  const primary = samplePolarPattern('butler_matrix', 'E', 3600);
+  const other = samplePolarPattern('butler_matrix', 'E', 3600, -48.6);
+  assert.ok(primary[145].normGain > 0.999 && other[3114].normGain > 0.999);
+  assert.ok(primary[0].normGain < 0.7);
+  const specimen = SPECIMENS.find(s => s.id === '090')!;
+  for (const mode of ['overlay', 'standalone'] as const) {
+    const html = renderToStaticMarkup(createElement(PatternSchematicSvg, {specimen, mode}));
+    assert.match(html, /近场磁耦合/);
+    assert.doesNotMatch(html, /E 面|H 面|参考点|增益|相位中心/);
   }
 });

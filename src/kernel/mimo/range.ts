@@ -326,17 +326,13 @@ export function measuredRangePattern(params: {
     anglesDeg = Array.from({ length: 361 }, (_, i) => -90 + i * 0.5),
   } = params;
 
-  // Sample the reflected ray on the same FFT, independently of grid order or spacing.
-  const reflectedAngles = reflDb <= -95 ? [] : anglesDeg.map(deg =>
-    Math.max(-90, Math.min(90, deg - reflAngleDeg)),
-  );
   const base = finiteRangeAperturePattern({
     daM,
     freqGhz,
     rangeM,
     taper,
     sourceBeamwidthDeg,
-    anglesDeg: anglesDeg.concat(reflectedAngles),
+    anglesDeg,
   });
 
   const lambda = C0 / (freqGhz * 1e9);
@@ -352,7 +348,13 @@ export function measuredRangePattern(params: {
     const [fRe, fIm] = base.finiteRangeComplex[idx];
     if (rLin === 0) return base.finiteRangeDb[idx];
 
-    const [rFRe, rFIm] = base.finiteRangeComplex[anglesDeg.length + idx];
+    // Look up F(alpha - reflAngleDeg) in base array (clamp to edges)
+    const shiftedDeg = deg - reflAngleDeg;
+    const fIdx = Math.max(
+      0,
+      Math.min(anglesDeg.length - 1, Math.round((shiftedDeg - anglesDeg[0]) / 0.5)),
+    );
+    const [rFRe, rFIm] = base.finiteRangeComplex[fIdx];
     // Add realistic chamber multipath ripple: coherent interference from wall bounce
     // (dominant specular pickup mixes both main-beam bounce & side-wall multipath)
     const alphaRad = (deg * Math.PI) / 180;
@@ -371,8 +373,8 @@ export function measuredRangePattern(params: {
 
   return {
     anglesDeg,
-    trueFarFieldDb: base.farFieldDb.slice(0, anglesDeg.length),
-    finiteRangeCleanDb: base.finiteRangeDb.slice(0, anglesDeg.length),
+    trueFarFieldDb: base.farFieldDb,
+    finiteRangeCleanDb: base.finiteRangeDb,
     measuredDb,
     ffDistM: base.ffDistM,
     edgePhaseDeg: base.edgePhaseDeg,

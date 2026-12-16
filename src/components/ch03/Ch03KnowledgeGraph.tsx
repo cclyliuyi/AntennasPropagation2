@@ -25,7 +25,7 @@ export function Ch03KnowledgeGraph({ onJumpSection, onSelectChapter }: Ch03Knowl
 
   return (
     <MathProse>
-      <div style={{ display: 'grid', gap: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 20 }}>
         {/* 1. Full Datasheet — All 6 rows lit up */}
         <div className="card">
           <div className="card-h">

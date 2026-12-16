@@ -1,6 +1,5 @@
 import { arrayField, beam, edgeField, kinkFieldPoint, projection, rad, ray, tau } from './models.ts';
-import type { PlateSetting } from './atlasStories.ts';
-import { gratingPresets as spacings } from '../lesson/grating.ts';
+import type { PlateSetting } from './stories.ts';
 type C = CanvasRenderingContext2D;
 type Point = [number, number];
 type Painter = (c: C, x: number, mode: number, t: number, reference?: PlateSetting) => void;
@@ -451,7 +450,7 @@ function drawReceivingDipole(
 
 // Plate 02 (3.3): Two opposite-sense elliptical waves arriving head-on toward a rotatable linear
 // half-wave dipole receiving antenna, with live port voltage / power waveform readouts.
-function polarization(c: C, x: number, m: number, t: number, reference?: PlateSetting, book = false) {
+function polarization(c: C, x: number, m: number, t: number, reference?: PlateSetting) {
   // Top physical orientation strip
   text(
     c,
@@ -473,7 +472,7 @@ function polarization(c: C, x: number, m: number, t: number, reference?: PlateSe
 
     // Keep the headings outside the full rotation swept by the antenna.
     const heading = sense === 1 ? 116 : 664;
-    text(c, sense === 1 ? (book ? '甲 · 逆时针' : 'A · 逆时针') : (book ? '乙 · 顺时针' : 'B · 顺时针'), heading, 24, ink, 'center', 19);
+    text(c, sense === 1 ? '甲 · 逆时针' : '乙 · 顺时针', heading, 24, ink, 'center', 19);
     dot(c, heading - 72, 24, 10, soft, 1.3);
     dot(c, heading - 72, 24, 2.8, ink);
 
@@ -617,6 +616,7 @@ function polarization(c: C, x: number, m: number, t: number, reference?: PlateSe
     grid,
   );
 }
+const spacings = [0.5, 0.7, 0.9];
 function array(c: C, x: number, m: number, t: number, reference?: PlateSetting) {
   const spacing = spacings[m],
     b = beam(x, spacing);
@@ -912,10 +912,10 @@ function ion(c: C, x: number, m: number, t: number, reference?: PlateSetting) {
     21,
   );
 }
-export function renderer(id: string, book = false) {
+export function renderer(id: string) {
   const draw: Record<string, Painter> = {
     '1.3': radiationRenderer(),
-    '3.3': (ctx, x, mode, t, ref) => polarization(ctx, x, mode, t, ref, book),
+    '3.3': polarization,
     '5.6': array,
     '9.5': edgeRenderer(),
     '11.3': ion,

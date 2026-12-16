@@ -1,3 +1,4 @@
+// Complete structured content data for Chapter 1 (strictly verbatim to Chapter 1 Spec v1.0)
 import { openingTitles } from './openingTitles.ts';
 
 export type MainlineKey = 'scale' | 'escape' | 'ledger';
@@ -12,7 +13,7 @@ export interface SectionMeta {
 }
 
 export const CH01_SECTIONS: SectionMeta[] = [
-  { id: 's1-0', num: '1.0', shortTitle: '开篇：从电子振荡到电磁辐射', title: '开篇：从电子振荡到电磁辐射', duration: '约 2 分钟' },
+  { id: 's1-0', num: '1.0', shortTitle: '从充电线到手机天线', title: '从充电线到手机天线', duration: '约 2 分钟' },
   { id: 's1-1', num: '1.1', shortTitle: '频谱、波长与电尺寸', title: '频谱、波长与电尺寸', mainline: 'scale', duration: '约 5 分钟' },
   { id: 's1-2', num: '1.2', shortTitle: openingTitles['1.2'], title: openingTitles['1.2'], mainline: 'escape', duration: '约 5 分钟' },
   { id: 's1-3', num: '1.3', shortTitle: openingTitles['1.3'], title: openingTitles['1.3'], mainline: 'escape', duration: '约 6 分钟' },
@@ -289,7 +290,7 @@ export const DERIVATIONS: Record<DerivationSpec['id'], DerivationSpec> = {
   D4: {
     id: 'D4',
     title: '麦克斯韦耦合机制',
-    gist: '联立两条描述电场和磁场如何变化的定律，看看传播速度 c 和波阻抗 η₀ 从哪里来。',
+    gist: '法拉第定律与位移电流把 E 和 H 咬合成一条自我推进的接力链，直接给出光速 c 与波阻抗 η₀。',
     section: '1.4',
     sandbox: 'S4',
     lo: 'LO4',
@@ -365,8 +366,8 @@ export const DERIVATIONS: Record<DerivationSpec['id'], DerivationSpec> = {
 
   D5: {
     id: 'D5',
-    title: '辐射场为什么按 1/r 衰减？',
-    gist: '把同一束能量分摊到越来越大的球面上，先算平均功率密度，再反推远区的场幅。',
+    title: '1/r 的奇迹',
+    gist: '球面面积按 r² 涨大，能量守恒直接逼出辐射场必须按 1/r 衰减。',
     section: '1.5',
     sandbox: 'S5',
     lo: 'LO5',
@@ -374,8 +375,8 @@ export const DERIVATIONS: Record<DerivationSpec['id'], DerivationSpec> = {
       {
         id: 's1',
         depth: 'core',
-        tex: '\\oint_{S_r}\\langle\\T{beam}{\\mathbf{S}}\\rangle\\cdot\\hat{\\mathbf r}\\,dA=\\T{beam}{P_{\\mathrm{rad}}}',
-        narration: '在无耗自由空间里，取包住源的两个同心球面。能量在两面之间来回流动，稳态下每个周期结束时储能回到原值。两面向外的净功率取周期平均后相等。',
+        tex: '\\oint_{\\text{半径 }r\\text{ 的球面}} \\T{beam}{S}\\,dA=\\T{beam}{P_{\\mathrm{rad}}}\\qquad(\\text{对任意 }r)',
+        narration: '空间不吃能量。源每秒辐射多少焦耳，就有多少焦耳穿过任何一个包住它的球面。',
         approx: { id: 'A5', drop: '介质损耗', condition: '无耗自由空间（大气吸收见第 10 章）', meter: 'S5' },
         sandboxActionLabel: '同步到 S5：观察球面 r = 2λ',
         sandboxPreset: { rLambda: 2.0 },
@@ -383,14 +384,14 @@ export const DERIVATIONS: Record<DerivationSpec['id'], DerivationSpec> = {
       {
         id: 's2',
         depth: 'core',
-        tex: 'dA=r^2\\,d\\Omega,\\qquad\\langle\\T{beam}{S_r}\\rangle=\\frac{U(\\theta,\\varphi)}{r^2}',
-        narration: '在远区固定一个很小的立体角。穿过这束方向的平均功率为 U dΩ，U 是该方向的辐射强度。距离加倍，这块球面面积就增至四倍，平均功率密度只剩四分之一。',
+        tex: 'dA\\propto r^{2}\\ \\Longrightarrow\\ \\T{beam}{S}\\propto\\frac{1}{r^{2}}',
+        narration: '球面面积随 r² 长大，功率密度必须按 1/r² 变稀。',
       },
       {
         id: 's3',
         depth: 'core',
-        tex: '\\langle\\T{beam}{S_r}\\rangle=\\frac{|\\T{efield}{E}|^{2}}{2\\eta_0}\\ \\Longrightarrow\\ \\boxed{|\\T{efield}{E}|\\propto\\frac{1}{r}},\\qquad |\\T{hfield}{H}|=\\frac{|E|}{\\eta_0}\\propto\\frac{1}{r}',
-        narration: '远区电场和磁场同相，场幅之比约等于自由空间波阻抗。用电场峰值表示平均功率密度，再开平方，就得到幅度随距离的变化。',
+        tex: '\\T{beam}{S}=\\frac{|\\T{efield}{E}|^{2}}{2\\eta_0}\\ \\Longrightarrow\\ \\boxed{|\\T{efield}{E}|\\propto\\frac{1}{r}},\\qquad |\\T{hfield}{H}|=\\frac{|E|}{\\eta_0}\\propto\\frac{1}{r}',
+        narration: '功率密度是场的平方。所以能把能量送到无穷远的场，只能按 1/r 衰减——不多也不少。',
         checkpoint: {
           type: 'mcq',
           prompt: '离天线的距离加倍，辐射场的电场幅度和功率密度分别变为？',
@@ -398,8 +399,8 @@ export const DERIVATIONS: Record<DerivationSpec['id'], DerivationSpec> = {
           answer: 'A',
           feedback: {
             A: '正确！辐射电场 ∝ 1/r（减半），功率密度 S ∝ |E|² ∝ 1/r²（降为 1/4，即 −6.02 dB）。',
-            B: '1/r² 描述这里的平均功率密度。要得到辐射场幅度，还得开平方。',
-            C: '远区平均功率密度正比于场幅的平方，场幅减半就要把功率密度除以四。',
+            B: '那是库仑场（1/r²）的行为，它送不走能量。',
+            C: '功率密度是场强的平方，不是线性关系。',
             D: '电场按 1/r 衰减，而非 1/r²。',
           },
         },
@@ -407,8 +408,8 @@ export const DERIVATIONS: Record<DerivationSpec['id'], DerivationSpec> = {
       {
         id: 's4',
         depth: 'core',
-        tex: '|E_2|\\propto r^{-2},\\quad |H_1|\\propto r^{-1}\\quad\\Rightarrow\\quad r^2|E_2H_1^*|\\propto r^{-1}\\to0',
-        narration: '近处必须用电场和磁场一起求能流。即使让感应电场与衰减最慢的辐射磁场相乘，再乘球面面积，这项贡献的上限也随距离趋于零。其他含高次衰减项的乘积同样如此。',
+        tex: '\\text{若}\\ |E|\\propto\\frac{1}{r^{2}}:\\quad S\\propto\\frac{1}{r^{4}},\\quad \\oint S\\,dA\\propto\\frac{1}{r^{2}}\\to0',
+        narration: '库仑场和感应场衰减得更快。它们穿过大球面的净功率趋于零：能量出去了又回来。',
         sandboxActionLabel: '同步到 S5：拉入近场 r = 0.05λ',
         sandboxPreset: { rLambda: 0.05, chartMode: 'power' },
       },
@@ -416,21 +417,21 @@ export const DERIVATIONS: Record<DerivationSpec['id'], DerivationSpec> = {
         id: 's5',
         depth: 'core',
         tex: '\\T{efield}{E_\\theta}=\\frac{j\\eta_0 k I\\ell\\,\\sin\\theta}{4\\pi r}\\Big[\\,\\T{t1}{1}+\\T{t2}{\\frac{1}{jkr}}-\\T{t3}{\\frac{1}{(kr)^{2}}}\\Big]e^{-jkr}',
-        narration: '回到开场的探针。电流元的横向电场里，括号外有共同的 1/r。把它乘进去，从左到右依次得到辐射项、感应项和准静态项。第 2 章会从场方程推出这个式子。',
-        why: '这里取简谐稳态，时间因子为 exp(jωt)。在电流元侧面，θ = 90°，横向电场就是该点的全部电场。',
+        narration: '预告：一小段电流的精确场正好有三项——辐射场、感应场、准静态场。第 2 章会把它推出来，这里先看它们怎么分家。',
+        why: '此式即第 2 章 ch02.D2 的结论，本章只引用不推导；方括号外的 1/r 与括号内三项相乘，分别对应总体的 1/r、1/r²、1/r³。',
       },
       {
         id: 's6',
         depth: 'core',
         tex: '\\T{t1}{1}=\\Big|\\T{t2}{\\tfrac{1}{kr}}\\Big|=\\T{t3}{\\tfrac{1}{(kr)^{2}}}\\iff kr=1\\iff \\boxed{r=\\frac{\\lambda}{2\\pi}\\approx0.159\\,\\lambda}',
-        narration: '在 kr = 1 处，三个相量一样长。取辐射项为 1，就得到 1、−j、−1。合成后只剩 −j。再往外走，感应项和准静态项相对于辐射项连续减小。',
-        sandboxActionLabel: '同步到 S5：跳到等幅点 r = 0.159λ',
-        sandboxPreset: { rLambda: 1 / (2 * Math.PI), chartMode: 'terms' },
+        narration: '三项在 kr = 1 处打成平手。往里，是“弹簧”的地盘；往外，是飞走的波的地盘。',
+        sandboxActionLabel: '同步到 S5：跳到交界点 r = 0.159λ',
+        sandboxPreset: { rLambda: 0.15915, chartMode: 'terms' },
       },
     ],
     recap: [
-      '远区同一方向的平均功率密度按 1/r² 衰减，辐射场幅度按 1/r 衰减。',
-      '在 r = λ/(2π) ≈ 0.159λ 处，电流元的三项横向电场幅度相等。',
+      '只有 1/r 场能保持球面总功率守恒，将能量送往远方。',
+      'r = λ/(2π) ≈ 0.159λ 是近场弹簧区与远场辐射区的交界。',
     ],
   },
 };
@@ -491,8 +492,8 @@ export const MISCONCEPTIONS: Record<'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6' | 'M
     id: 'M5',
     section: '1.5',
     myth: '“近场就是离天线近的地方，场也按 1/r 衰减，只是更强一点。”',
-    truth: '在电流元侧面，离源足够近时，电场的 1/r³ 项与磁场的 1/r² 项分别占主导，两场的相位差接近 90°。r = 0.05λ 时，无功功率的大小约为有功功率的 32.25 倍，仍有净能量向外传递。',
-    question: '把 S5 的观察球面拉到 0.05λ，切到复功率图，再拉远。代表有功的实线和代表无功幅值的虚线，哪一条保持不变？',
+    truth: '近场以 1/r² 感应项和 1/r³ 准静态项为主，电场和磁场相位相差 90°，能量主要在天线周围反复借出又收回（r = 0.05λ 时无功功率是有功功率的 32.25 倍）。',
+    question: '把 S5 的观察球面拉到 0.05λ 并切到复功率图：实线（有功）和虚线（无功）哪一条随距离基本保持不变？',
     actionLabel: '在 S5 里拉到 0.05λ 看复功率',
     targetSandbox: 'S5',
     preset: { rLambda: 0.05, chartMode: 'power' },
@@ -522,9 +523,9 @@ export const MISCONCEPTIONS: Record<'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6' | 'M
     section: '1.1',
     myth: '“手机天线那么小，是因为手机发射功率小。”',
     truth: '天线尺寸由波长决定，与功率毫无关系：5 W 的 150 MHz 对讲机天线约 50 cm，而 0.2 W 的 2.4 GHz 模块天线仅约 3 cm。',
-    question: '回到 1.1 节，把频率拖到 150 MHz 再拖回 2.4 GHz：滑块改变的是发射功率吗？',
-    actionLabel: '回 1.1 节对比 150 MHz 与 2.4 GHz',
-    targetSandbox: 'S1',
+    question: '回到 S0，把频率拖到 150 MHz 再拖回 2.4 GHz：滑块改变的是发射功率吗？',
+    actionLabel: '回 S0 对比 150 MHz 与 2.4 GHz',
+    targetSandbox: 'S0',
     preset: { freqHz: 150e6 },
   },
 };
@@ -800,7 +801,7 @@ export const MICRO_CHECKS: MicroCheckSpec[] = [
       C: '涡流存在于导体内，位移电流在真空中同样存在。',
       D: '磁场变化感应电场对应的是法拉第定律。',
     },
-    explanation: '在真空中，位移电流密度等于电场对时间的变化率乘以 ε₀。它把电场的变化与磁场的旋度联系起来。',
+    explanation: '位移电流 = 变化的电场，它闭合了 E 与 H 的自我接力。',
   },
   {
     id: 'MC-11',
@@ -831,7 +832,7 @@ export const MICRO_CHECKS: MicroCheckSpec[] = [
       A: '1/r 项在远场 kr ≫ 1 才占主导。',
       B: 'kr = 2π/100 ≈ 0.0628，1/kr ≈ 15.9，而 1/(kr)² ≈ 253 更大！',
       C: '正确！在 kr = 0.0628 处，准静态 1/r³ 项比辐射项大 253 倍（参见 M5）。',
-      D: '三项的幅度只在 kr = 1（r = λ/2π）处相等。',
+      D: '三项只在交界点 kr = 1（r = λ/2π）处相等。',
     },
     explanation: 'kr < 1 时幂次越高（1/r³）越占主导。',
   },
@@ -840,7 +841,7 @@ export const MICRO_CHECKS: MicroCheckSpec[] = [
     section: '1.5',
     lo: 'LO5',
     kind: 'numeric',
-    prompt: '手机刷卡（NFC）采用 13.56 MHz 时，自由空间中的参考距离 λ/(2π) 约是多少米？',
+    prompt: '13.56 MHz 的手机刷卡（NFC），感应场与辐射场的交界距离 r = λ/(2π) 约是多少米？',
     answer: 3.52,
     tolerance: 0.3,
     unit: 'm',
@@ -916,7 +917,7 @@ export const SRS_CARDS: SrsCardItem[] = [
   { id: 'SRS-07', nodeId: 'c.dispcur', front: '如果麦克斯韦方程中没有位移电流，世界会失去什么？', back: '失去滞后效应与电磁波；场变为全空间瞬时响应的准静态场。' },
   { id: 'SRS-08', nodeId: 'c.c_eta', front: '光速 c 与自由空间波阻抗 η₀ 由哪两个常数决定？', back: 'c = 1/√(μ₀ε₀) = 299 792 458 m/s；η₀ = √(μ₀/ε₀) = 376.73 Ω。' },
   { id: 'SRS-09', nodeId: 'c.oneoverr', front: '为什么只有 1/r 的场能把能量送到无穷远？', back: '球面面积 ∝ r²，能量守恒要求 S ∝ 1/r²，又 S ∝ |E|²，故 |E| 必 ∝ 1/r。' },
-  { id: 'SRS-10', nodeId: 'c.nearfar', front: '小电流元的三项横向电场在什么距离处等幅？', back: 'r = λ/(2π) ≈ 0.159λ（即 kr = 1）。各项相位不同。远场近似的精度还要单独判断。', contrastPair: ['NFC/无线充电', 'Wi-Fi'] },
+  { id: 'SRS-10', nodeId: 'c.nearfar', front: '感应近场与辐射远场的交界距离在哪里？', back: 'r = λ/(2π) ≈ 0.159λ（即 kr = 1）。往里靠弹簧储能，往外靠辐射波传播。', contrastPair: ['NFC/无线充电', 'Wi-Fi'] },
 ];
 
 export interface FrontierCardItem {
@@ -958,9 +959,9 @@ export const FRONTIER_CARDS: FrontierCardItem[] = [
     id: 'fr-nfc',
     title: '近场通信（NFC）与无线充电',
     updated: '2026-04',
-    conceptRef: '关联：参考距离 λ/2π (1.5)',
+    conceptRef: '关联：交界距离 λ/2π (1.5)',
     forwardRef: '→ 第 2 章近场能量耦合',
-    summary: '在 13.56 MHz 下，λ/(2π) 约为 3.52 m。手机离读卡器只有几厘米，主要靠两个线圈之间的磁耦合交换能量。',
+    summary: '不是所有无线技术都靠“飞走的波”。13.56 MHz 的交界距离 λ/(2π) = 3.52 m，4 cm 刷卡和 5 mm 无线充电都深处于那只“储能弹簧”内部，让能量只在贴近时传递。',
     metricHighlight: '13.56 MHz: λ/(2π) = 3.519 m',
     actionLabel: '在 S5 中看近场弹簧区',
     targetSandbox: 'S5',
@@ -1019,13 +1020,13 @@ export const KG_NODES: KgNode[] = [
   { id: 'c.sintheta', label: 'sinθ 与轴向哑区', type: 'concept', section: '1.3', mainline: 'escape', x: 430, y: 295, note: '沿加速度方向横向错位为零，振子两端是哑区。' },
   { id: 'c.larmor', label: 'Larmor 公式', type: 'theorem', section: '1.3', mainline: 'escape', x: 525, y: 295, note: 'P = q²a²/(6πε₀c³)，辐射总功率与距离无关。' },
   { id: 'c.dispcur', label: '位移电流', type: 'concept', section: '1.4', mainline: 'escape', x: 640, y: 120, note: 'ε₀∂E/∂t，随时间变化的电场本身可激发涡旋磁场。' },
-  { id: 'c.relay', label: '电场与磁场耦合', type: 'concept', section: '1.4', mainline: 'escape', x: 640, y: 205, note: '两条旋度方程联立可得到波动方程。' },
+  { id: 'c.relay', label: 'E-H 自我接力', type: 'concept', section: '1.4', mainline: 'escape', x: 640, y: 205, note: '法拉第与安培–麦克斯韦交替推进电磁波。' },
   { id: 'c.c_eta', label: '波速 c 与波阻抗 η₀', type: 'theorem', section: '1.4', mainline: 'escape', x: 640, y: 295, note: 'c = 1/√(μ₀ε₀)，η₀ = √(μ₀/ε₀) = 376.73 Ω。' },
   { id: 'c.retard', label: '滞后效应', type: 'concept', section: '1.3', mainline: 'escape', x: 560, y: 385, note: '场的变化以有限光速传播，t_r = t − r/c。' },
 
   // Ledger mainline (Right-center column)
   { id: 'c.oneoverr', label: '能量守恒与 1/r', type: 'theorem', section: '1.5', mainline: 'ledger', x: 790, y: 120, note: '球面面积 ∝ r² 逼出 S ∝ 1/r²、|E| ∝ 1/r。' },
-  { id: 'c.nearfar', label: '三项等幅 λ/2π', type: 'concept', section: '1.5', mainline: 'ledger', x: 790, y: 215, note: 'kr = 1 处三项平手，|Q|/P = 1/(kr)³。' },
+  { id: 'c.nearfar', label: '近/远场交界 λ/2π', type: 'concept', section: '1.5', mainline: 'ledger', x: 790, y: 215, note: 'kr = 1 处三项平手，|Q|/P = 1/(kr)³。' },
   { id: 'c.db', label: 'dB 与 dBm 定量核算', type: 'method', section: '1.6', mainline: 'ledger', x: 790, y: 310, note: '乘法变加法：+10 dB = ×10，0 dBm = 1 mW。' },
   { id: 'c.chain', label: '无线系统能量旅程', type: 'concept', section: '1.6', mainline: 'ledger', x: 790, y: 395, note: '从发射机经馈线、天线、空间到达接收机的完整链路。' },
   { id: 'c.freqsel', label: '工程选频权衡', type: 'engineering', section: '1.7', mainline: 'ledger', x: 690, y: 465, note: '在天线尺寸、路径损耗、带宽与穿透深度之间做决策。' },

@@ -3,11 +3,9 @@
  * Reference: D6-s1..s3, §9.2 & Appendix A G-10
  */
 
-import { C0, R_EARTH } from '../constants.ts';
-
 export const MU_EARTH_M3_S2 = 3.986004418e14;
-export const EARTH_RADIUS_SAT_KM = R_EARTH / 1000;
-export const C_LIGHT_M_S = C0;
+export const EARTH_RADIUS_SAT_KM = 6371.0;
+export const C_LIGHT_M_S = 299792458.0;
 export const GEO_ALTITUDE_KM = 35786.0;
 
 /**

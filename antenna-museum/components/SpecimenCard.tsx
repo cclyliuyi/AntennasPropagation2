@@ -16,7 +16,7 @@ export const SpecimenCard: React.FC<SpecimenCardProps> = ({
   onSelect,
 }) => {
   const [hovered, setHovered] = useState(false);
-  const [everHovered, setEverHovered] = useState(false);
+  const nearField = specimen.schematic.kind === 'nfc_ferrite_coil';
   const [imgError, setImgError] = useState(false);
 
   const imgSrc = SPECIMEN_IMAGES[specimen.imageKey];
@@ -24,7 +24,6 @@ export const SpecimenCard: React.FC<SpecimenCardProps> = ({
 
   const handleEnter = () => {
     setHovered(true);
-    setEverHovered(true);
   };
 
   return (
@@ -38,19 +37,19 @@ export const SpecimenCard: React.FC<SpecimenCardProps> = ({
         onClick={() => onSelect(specimen)}
         onFocus={handleEnter}
         onBlur={() => setHovered(false)}
-        className="text-left focus:outline-none flex flex-col h-full cursor-pointer"
-        aria-label={`查看 ${specimen.nameZh} 详情与三维相位中心辐射方向图`}
+        className="text-left flex w-full flex-col h-full cursor-pointer"
+        aria-label={`查看 ${specimen.nameZh} 详情与${nearField ? '近场示意' : '方向图'}`}
       >
-        {/* Pure-white studio media viewport: hardware stays visible while translucent 3D phase-center pattern overlays on hover */}
+        {/* Keep the drawing and its overlay in the same 4:3 frame. */}
         <div className="relative aspect-[4/3] w-full overflow-hidden bg-white border-b border-slate-100">
-          {/* Photorealistic studio render stays visible underneath so phase-center pattern aligns directly onto real hardware */}
           {imgSrc && !imgError ? (
             <img
               src={imgSrc}
-              alt={`${specimen.nameZh} (${specimen.nameEn}) 纯白摄影棚实物渲染`}
+              alt={`${specimen.nameZh} (${specimen.nameEn}) 结构示意图`}
               referrerPolicy="no-referrer"
               loading="lazy"
               onError={() => setImgError(true)}
+              style={{ scale: specimen.schematic.imageScale }}
               className="h-full w-full object-contain bg-white"
             />
           ) : (
@@ -59,14 +58,14 @@ export const SpecimenCard: React.FC<SpecimenCardProps> = ({
             </div>
           )}
 
-          {/* Translucent 3D phase-center radiation pattern & schematic overlaid directly on top of hardware */}
+          {/* Unmount hidden meshes to avoid accumulating SVG polygons while browsing. */}
           <div
             aria-hidden={!hovered}
             className={`absolute inset-0 transition-opacity duration-200 ease-out ${
               hovered ? 'opacity-100' : 'opacity-0 pointer-events-none'
             }`}
           >
-            {everHovered && <PatternSchematicSvg specimen={specimen} mode="overlay" />}
+            {hovered && <PatternSchematicSvg specimen={specimen} mode="overlay" />}
           </div>
 
           {/* Quiet archival corner catalog index (hidden while frosted HUD top bar is visible on hover) */}
@@ -84,17 +83,17 @@ export const SpecimenCard: React.FC<SpecimenCardProps> = ({
               hovered ? 'opacity-0' : 'text-slate-400 opacity-85'
             }`}
           >
-            悬停叠加方向图
+            {nearField ? '查看近场耦合' : '查看方向图'}
           </span>
         </div>
 
         {/* Clean editorial monograph caption — zero pills on static metadata */}
         <div className="flex flex-1 flex-col px-5 pt-4 pb-5">
           <div className="flex items-baseline justify-between gap-3">
-            <h3 className="text-[17px] font-semibold tracking-tight text-slate-900 group-hover:text-teal-900 transition-colors">
+            <h3 className="min-w-0 text-[17px] font-semibold tracking-tight text-slate-900 group-hover:text-teal-900 transition-colors">
               {specimen.nameZh}
             </h3>
-            <span className="shrink-0 font-mono text-[11px] text-slate-400">
+            <span className="max-w-[44%] shrink-0 text-right font-mono text-[11px] text-slate-500">
               {categoryLabel}
             </span>
           </div>
@@ -117,13 +116,13 @@ export const SpecimenCard: React.FC<SpecimenCardProps> = ({
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] tracking-wide text-slate-400">极化方式</dt>
+              <dt className="text-[11px] tracking-wide text-slate-400">{nearField ? '耦合方式' : '极化方式'}</dt>
               <dd className="mt-0.5 text-slate-800 leading-snug">
                 {specimen.polarization}
               </dd>
             </div>
             <div>
-              <dt className="text-[11px] tracking-wide text-slate-400">方向图形态</dt>
+              <dt className="text-[11px] tracking-wide text-slate-400">{nearField ? '近场分布' : '方向图形态'}</dt>
               <dd className="mt-0.5 text-slate-800 leading-snug">
                 {specimen.patternShape}
               </dd>

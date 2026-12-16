@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { configureAtlasRenderer, lightAtlas, observeAtlasFrame } from './atlasStudio';
+import { createAtlasRenderer, lightAtlas, observeAtlasFrame } from './atlasStudio';
 import { Eye, Layers, Pause, Play, RotateCcw } from 'lucide-react';
 import {
   CH01_ANTENNA_MAP,
@@ -26,32 +26,12 @@ export interface Ch01ScaleAtlas3DProps {
   onActiveChange?: (id: Ch01AntennaId) => void;
   /** Compact mode for narrower plates (e.g., Chapter 1 dual-plate column) */
   compact?: boolean;
+  onUnavailable: () => void;
 }
 
 const SCRATCH_CAM_POS = new THREE.Vector3();
 const SCRATCH_TARGET = new THREE.Vector3();
 const SCRATCH_POINTER = new THREE.Vector2();
-
-let cachedCh01SoftwareGl: boolean | null = null;
-
-function isCh01SoftwareWebGL(): boolean {
-  if (cachedCh01SoftwareGl !== null) return cachedCh01SoftwareGl;
-  try {
-    const probeCanvas = document.createElement('canvas');
-    const probeGl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
-    if (probeGl) {
-      const ext = probeGl.getExtension('WEBGL_debug_renderer_info');
-      const rendererName = ext ? String(probeGl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '') : '';
-      cachedCh01SoftwareGl = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(rendererName);
-      probeGl.getExtension('WEBGL_lose_context')?.loseContext();
-    } else {
-      cachedCh01SoftwareGl = false;
-    }
-  } catch {
-    cachedCh01SoftwareGl = false;
-  }
-  return cachedCh01SoftwareGl;
-}
 
 export const Ch01ScaleAtlas3D: React.FC<Ch01ScaleAtlas3DProps> = ({
   externalHoverId = null,
@@ -59,11 +39,12 @@ export const Ch01ScaleAtlas3D: React.FC<Ch01ScaleAtlas3DProps> = ({
   onSelectAntenna,
   onActiveChange,
   compact = false,
+  onUnavailable,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
 
-  const [isPlaying, setIsPlaying] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [viewPreset, setViewPreset] = useState<Ch01ViewPreset>('cinema');
   const [showAllLobes, setShowAllLobes] = useState(false);
   const [canvasHoverId, setCanvasHoverId] = useState<Ch01AntennaId | null>(null);
@@ -72,7 +53,7 @@ export const Ch01ScaleAtlas3D: React.FC<Ch01ScaleAtlas3DProps> = ({
 
   // Store reactive state & callbacks in refs so the WebGL renderer mounts once and never resets
   const stateRef = useRef({
-    isPlaying: true,
+    isPlaying,
     viewPreset: 'cinema' as Ch01ViewPreset,
     showAllLobes: false,
     externalHoverId: null as Ch01AntennaId | null,
@@ -116,15 +97,12 @@ export const Ch01ScaleAtlas3D: React.FC<Ch01ScaleAtlas3DProps> = ({
     const container = mountRef.current;
     if (!container) return;
 
-    const isSoftwareGl = isCh01SoftwareWebGL();
-
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: false,
-      preserveDrawingBuffer: isSoftwareGl,
-      powerPreference: 'high-performance',
-    });
-    configureAtlasRenderer(renderer, isSoftwareGl);
+    const context = createAtlasRenderer();
+    if (!context) {
+      onUnavailable();
+      return;
+    }
+    const { renderer, isSoftwareGl } = context;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';

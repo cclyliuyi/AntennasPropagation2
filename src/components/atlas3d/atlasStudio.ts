@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
+import { frameAtlasCamera } from './atlasCamera';
+import groundUrl from './los/ground.webp';
+import labUrl from './studio/lab-horizon.jpg';
+import rangeUrl from './studio/range-horizon.jpg';
+
 const textureLoader = new THREE.TextureLoader();
 
 function loadStudioTile(url: string) {
@@ -10,7 +15,30 @@ function loadStudioTile(url: string) {
   return map;
 }
 
-export function configureAtlasRenderer(renderer: THREE.WebGLRenderer, software: boolean) {
+// Probe only once. Software WebGL needs a preserved buffer and paced frames.
+let softwareGl: boolean | undefined;
+export function createAtlasRenderer() {
+  try {
+    if (softwareGl === undefined) {
+      const gl = document.createElement('canvas').getContext('webgl2');
+      if (!gl) return null;
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
+      softwareGl = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(name);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true, alpha: false, preserveDrawingBuffer: softwareGl, powerPreference: 'high-performance',
+    });
+    configureAtlasRenderer(renderer, softwareGl);
+    return { renderer, isSoftwareGl: softwareGl };
+  } catch {
+    // The browser can also refuse a context when it is low on GPU resources.
+    return null;
+  }
+}
+
+function configureAtlasRenderer(renderer: THREE.WebGLRenderer, software: boolean) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.94;
@@ -30,16 +58,6 @@ export function lightAtlas(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     target.dispose();
     pmrem.dispose();
   };
-}
-
-// Preserve the horizontal field of view on narrow cards. Move the optical
-// centre into the space between the title and the wrapping playback dock.
-export function frameAtlasCamera(
-  camera: THREE.PerspectiveCamera, w: number, h: number, top: number, bottom: number,
-) {
-  const scale = Math.max(1, 1.32 * h / w, 0.8 * h / Math.max(h * 0.6, h - top - bottom));
-  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(Math.PI / 9) * scale));
-  camera.setViewOffset(w, h, 0, (bottom - top) / 2, w, h);
 }
 
 export function observeAtlasFrame(container: HTMLElement, camera: THREE.PerspectiveCamera, resize: (w: number, h: number) => void) {
@@ -154,7 +172,7 @@ function mountOutdoorRangeMeadow(
   skyMap: THREE.Texture,
   disposables: { dispose(): void }[],
 ) {
-  const groundMap = loadStudioTile(new URL('./los/ground.webp', import.meta.url).href);
+  const groundMap = loadStudioTile(groundUrl);
   groundMap.repeat.set(14, 14);
   groundMap.anisotropy = 4;
 
@@ -203,7 +221,7 @@ export function addDaylightRig(
   const studio = kind === 'bench';
 
   if (studio) {
-    const labMap = loadStudioTile(new URL('./studio/lab-horizon.jpg', import.meta.url).href);
+    const labMap = loadStudioTile(labUrl);
     mountPanoramaDome(scene, labMap, labSkyFn, disposables);
     scene.background = new THREE.Color('#dbd8d0');
     scene.fog = new THREE.Fog('#dcdad2', 12, 34);
@@ -227,7 +245,7 @@ export function addDaylightRig(
   }
 
   // Outdoor sunlit antenna test range panorama + seamless meadow horizon
-  const rangeMap = loadStudioTile(new URL('./studio/range-horizon.jpg', import.meta.url).href);
+  const rangeMap = loadStudioTile(rangeUrl);
   mountPanoramaDome(scene, rangeMap, rangeSkyFn, disposables);
   scene.background = new THREE.Color('#c8dce6');
   scene.fog = new THREE.Fog('#d8e1d9', 10, 32);

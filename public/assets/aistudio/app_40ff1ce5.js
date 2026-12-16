@@ -1516,10 +1516,7 @@
 
   /* ---------- 预测卡 ---------- */
   function predict(root) {
-    const id = root.dataset.predict;
-    // A local variant uses its own progress key, so old answers remain intact.
-    const p = root.dataset.opts ? JSON.parse(root.dataset.opts) : (D.predict || {})[id];
-    if (!p) { root.textContent = '缺少预测 ' + id; return; }
+    const id = root.dataset.predict, p = (D.predict || {})[id]; if (!p) { root.textContent = '缺少预测 ' + id; return; }
     root.className = 'card predict'; root.id = 'p-' + id; root.innerHTML = ''; root.appendChild(h('div', { class: 'card-h' }, h('span', { class: 'tag', text: id }), '迁移练习 · 换一组条件'));
     const b = h('div', { class: 'card-b' }); root.appendChild(b); b.appendChild(h('p', { class: 'q', html: p.prompt }));
     const rev = h('div'); let btns = [];

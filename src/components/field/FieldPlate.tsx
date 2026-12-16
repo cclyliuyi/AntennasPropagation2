@@ -4,12 +4,9 @@ import { inquiries } from '../../data/inquiries.ts';
 import { usePublication } from '../../publication/PublicationContext.tsx';
 import type { ActiveChapter } from '../../data/bookCatalog.ts';
 import { renderer, W, H } from './paint.ts';
-import { insight as lessonInsight, type Plate as LessonPlate } from './stories.ts';
-import { plates, insight, type AtlasPlate, type PlateSetting } from './atlasStories.ts';
+import { plates, insight, type Plate, type PlateSetting } from './stories.ts';
 import { AtlasCover } from './AtlasCover.tsx';
 import { AtlasClosing } from './AtlasClosing.tsx';
-
-type Plate = LessonPlate | AtlasPlate;
 
 const stopValue = (v: number, min: number, max: number, step: number) =>
   Math.min(max, Math.max(min, Number((Math.round((v - min) / step) * step + min).toFixed(6))));
@@ -45,7 +42,7 @@ function downloadFigure(canvas: HTMLCanvasElement, p: Plate, x: number, mode: nu
       ' ' +
       p.modes[mode] +
       (isAverage(p.id, mode) ? '　·　周期平均' : '　·　演示进度 ' + (phase * 100).toFixed(1) + '%') +
-      (overlay && 'reference' in p ? '　·　紫色虚线 ' + p.reference : ''),
+      (overlay ? '　·　紫色虚线 ' + p.reference : ''),
     26,
     H + 90,
     W - 52,
@@ -87,7 +84,7 @@ function downloadFigure(canvas: HTMLCanvasElement, p: Plate, x: number, mode: nu
 }
 
 function Readings({ plate, values, compare }: {
-  plate: AtlasPlate;
+  plate: Plate;
   values: [string, string][];
   compare: boolean;
 }) {
@@ -121,20 +118,21 @@ export function FieldPlate({
   x,
   mode,
   onChange,
+  book = false,
 }: {
   plate: Plate;
   x: number;
   mode: number;
   onChange: (v: number, mode: number) => void;
+  book?: boolean;
 }) {
-  const book = 'guide' in p;
   const q = inquiries.get(p.id)!;
   const canvas = useRef<HTMLCanvasElement>(null);
   const loupe = useRef<HTMLDialogElement>(null);
   const enlarged = useRef<HTMLCanvasElement>(null);
   const scrub = useRef<HTMLInputElement>(null);
   const phase = useRef(0.16);
-  const paint = useMemo(() => renderer(p.id, book), [p.id, book]);
+  const paint = useMemo(() => renderer(p.id), [p.id]);
   const [playing, play] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [visible, show] = useState(false);
   const [overlay, setOverlay] = useState(true);
@@ -142,10 +140,10 @@ export function FieldPlate({
 
   // In the first, second and fourth plates the mode only changes the quantity displayed.
   const physicalMode = p.id === '5.6' || p.id === '11.3';
-  const picked = p.steps.findIndex((s) => s.x === x && ((book && !physicalMode) || s.mode === mode));
+  const picked = p.steps.findIndex((s) => s.x === x && (!physicalMode || s.mode === mode));
   const shot = p.steps[picked];
   const comparing = book && picked !== 0;
-  const initial = p.steps[0];
+  const initial = book ? p.steps[0] : p.lessonStart ?? p.steps[0];
   const reference = comparing && overlay ? p.steps[0] : undefined;
   const frozen = isAverage(p.id, mode);
   const running = playing && visible && !frozen && !magnifying;
@@ -238,7 +236,7 @@ export function FieldPlate({
               <span className="field-number">图 {p.num}　 /　</span>{p.topic}
             </span>
             <span className="field-hint">{hint}</span>
-            {book && comparing && (
+            {comparing && (
               <button type="button" className="atlas-overlay" aria-pressed={overlay}
                 aria-label={'叠加原图 ' + p.reference}
                 title={overlay ? '隐藏原图的紫色虚线' : '叠加原图的紫色虚线'}
@@ -349,7 +347,7 @@ export function FieldPlate({
           </div>
           <p className="field-observation" aria-live="polite">
             {book && <b>{['先猜一猜', '对照', '再试一步'][picked] ?? '自由观察'}</b>}
-            {shot?.text ?? (book ? insight : lessonInsight)(p.id, x, mode)}
+            {shot?.text ?? insight(p.id, x, mode)}
           </p>
           {!book && <div className="field-question">
             <span>追问</span>{p.prompt}
@@ -454,6 +452,7 @@ export function FieldAtlas() {
           atlasSettings = settings.map((s, i) => i === index ? { x, mode } : s);
           change(atlasSettings);
         }}
+        book
       />
       <footer className="atlas-notes">
         <details key={p.id}>

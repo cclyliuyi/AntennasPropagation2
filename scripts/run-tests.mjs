@@ -15,9 +15,9 @@ function collectTestFiles(dir) {
   return out;
 }
 
-const files = collectTestFiles(path.resolve('src')).sort();
+const files = ['src', 'antenna-museum'].flatMap(dir => collectTestFiles(path.resolve(dir))).sort();
 if (files.length === 0) {
-  console.error('No test files found under src/.');
+  console.error('No test files found.');
   process.exit(1);
 }
 

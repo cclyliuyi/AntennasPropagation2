@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { frameAtlasCamera } from './atlasStudio';
+import { frameAtlasCamera } from './atlasCamera';
 import {
   alpineHeight, fresnelRadius, groundwaveArrayX, groundwaveCreepingArc,
   groundwaveHeadlandHeight, groundwaveShipX, groundwaveSurfaceY,

@@ -77,7 +77,7 @@ test('T5 4pi solid angle conservation holds strictly across isotropic and narrow
   assert.ok(chuSmall.totalSnrDropDb > 6.0, '3 dB rain loss must cause >6 dB total SNR drop via Kirchhoff');
 });
 
-test('T6 Pareto frontier monotonically widens beam for lower SLL and peaks dish efficiency near -10.5 dB', () => {
+test('T6 narrower sidelobe limits widen the beam and a moderate feed taper beats both extremes', () => {
   const sllLow = evaluateT6Pareto('array-sll', 15);
   const sllDeep = evaluateT6Pareto('array-sll', 40);
   assert.ok(sllDeep.currentPoint.y > sllLow.currentPoint.y, 'Lower SLL requires wider HPBW');

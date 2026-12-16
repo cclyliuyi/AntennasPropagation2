@@ -88,8 +88,6 @@ export interface ChapterRawCounts {
   completed: boolean;
   mcDoneCount: number;
   gatesDoneCount: number;
-  inquiriesDoneCount?: number;
-  inquiriesTotalCount?: number;
   masteredCards: number;
   totalCards: number;
   transferDone: boolean;
@@ -99,15 +97,13 @@ export function computeChapterMastery(
   chapter: ActiveChapter,
   counts: ChapterRawCounts,
 ): ChapterMasteryBreakdown {
-  const inquiriesDone = Math.max(0, counts.inquiriesDoneCount ?? 0);
-  const checksDone = Math.max(0, counts.mcDoneCount + counts.gatesDoneCount + inquiriesDone);
+  const checksDone = Math.max(0, counts.mcDoneCount + counts.gatesDoneCount);
   let v = 0;
   if (counts.completed) v = 1.0;
   else if (counts.visited && (checksDone > 0 || counts.masteredCards > 0 || counts.transferDone)) {
-    v = 0.4;
+    v = 0.5;
   } else if (counts.visited) {
-    // Passive scroll/visit alone contributes strictly < 10% overall (0.10 * 0.25 = 2.5%)
-    v = 0.08;
+    v = 0.25;
   }
 
   const totalCards = Math.max(0, counts.totalCards);
@@ -119,8 +115,7 @@ export function computeChapterMastery(
 
   const t = counts.transferDone ? 1.0 : 0;
 
-  // Emphasize real interactive engagement & assessment (m: 0.40, r: 0.30, t: 0.20, v: 0.10)
-  const score = 0.10 * v + 0.30 * r + 0.40 * m + 0.20 * t;
+  const score = 0.25 * v + 0.30 * r + 0.25 * m + 0.20 * t;
 
   return {
     chapter,
@@ -199,7 +194,7 @@ export function computeDiagnosticsFromCounts(
         chapterTitle: ch1.title,
         section: '1.1',
         methodId: 'T3',
-        methodShortName: '坐标变换与不变量',
+        methodShortName: CORE_METHODOLOGIES.find(m=>m.id==='T3')!.shortName,
         reason: '建议从第 1 章 §1.1 无量纲电尺寸标尺起步，建立“路”与“场”的统一边界。',
       },
       {
@@ -207,16 +202,16 @@ export function computeDiagnosticsFromCounts(
         chapterTitle: ch2.title,
         section: '2.1',
         methodId: 'T1',
-        methodShortName: '源与场的时空卷积',
-        reason: '从第 2 章推迟磁矢位出发，打通“源 × 环境格林函数”空间卷积与时间因果积淀。',
+        methodShortName: CORE_METHODOLOGIES.find(m=>m.id==='T1')!.shortName,
+        reason: '从推迟磁矢位出发，分别改变源和环境，检验天顶信号为零的原因。',
       },
       {
         chapter: 5,
         chapterTitle: ch5.title,
         section: '5.4',
         methodId: 'T4',
-        methodShortName: '对偶与傅里叶同构',
-        reason: '第 5 章是全书 T1–T8 方法论核心枢纽，适合掌握基础后重点研读。',
+        methodShortName: CORE_METHODOLOGIES.find(m=>m.id==='T4')!.shortName,
+        reason: '对照阵列激励与可见区方向图，再到章末试着从目标波束反推激励。',
       },
     );
   } else {
@@ -278,7 +273,7 @@ export function buildLiveDiagnostics(
   const rawCounts = {} as Record<ActiveChapter, ChapterRawCounts>;
 
   for (const ch of BOOK_CHAPTERS) {
-    const act = readChapterActivity(ch.id, readerState, storage ?? undefined);
+    const act = readChapterActivity(ch.id, readerState);
     const bundle = ALL_CHAPTER_REVIEW_BUNDLES[ch.id];
     const totalCards = bundle ? bundle.cards.length : 0;
     const masteredSet = loadMasteredIds(ch.id, storage);
@@ -294,8 +289,6 @@ export function buildLiveDiagnostics(
       completed: act.completed,
       mcDoneCount: act.mcDoneCount,
       gatesDoneCount: act.gatesDoneCount,
-      inquiriesDoneCount: act.inquiriesDoneCount,
-      inquiriesTotalCount: act.inquiriesTotalCount,
       masteredCards,
       totalCards,
       transferDone: transferSet.has(ch.id),

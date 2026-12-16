@@ -39,7 +39,7 @@ function Meter({ label, value, max = 1, alt = false }: {
   </div>;
 }
 
-export function WireOpening({ position, setPosition, go }: LessonOpeningProps) {
+export function WireOpening({ position, setPosition }: LessonOpeningProps) {
   const angle = position;
   const [guess, setGuess] = useState<string>();
   const { normal, total } = useMemo(() => dipoleReading(angle), [angle]);
@@ -47,7 +47,7 @@ export function WireOpening({ position, setPosition, go }: LessonOpeningProps) {
     setGuess(choice);
     setPosition(90);
   }
-  return <Page id="1.2" go={go}
+  return <Page id="1.2"
     lead="把拉直的振子折成直角。只盯住一个方向，能猜出整副天线还向外辐射多少功率吗？">
     <div className="story-pair">
       <div className="story-stage">
@@ -93,10 +93,10 @@ export function WireOpening({ position, setPosition, go }: LessonOpeningProps) {
   </Page>;
 }
 
-export function ChargeOpening({ position, setPosition, go }: LessonOpeningProps) {
+export function ChargeOpening({ position, setPosition }: LessonOpeningProps) {
   const angle = position;
   const { amplitude, power } = transverse(angle);
-  return <Page id="1.3" go={go}
+  return <Page id="1.3"
     lead="电子一直在振荡。沿半圆拖动金色探针，能找到一个完全测不到辐射场的方向吗？">
     <div className="story-pair">
       <div className="story-stage">
@@ -168,7 +168,7 @@ function PhaseArrows({ x, magnetic, boundary, move }: { x: number; magnetic: boo
   </svg>;
 }
 
-export function MirrorOpening({ position:x, observation, setPosition, go }: LessonOpeningProps) {
+export function MirrorOpening({ position:x, observation, setPosition }: LessonOpeningProps) {
   const state = observation?.kind === 'reflection' ? observation :
     { kind: 'reflection', magnetic: false, plate: 'metal', removed: false } as const;
   const { magnetic, plate: lastPlate } = state;
@@ -185,7 +185,7 @@ export function MirrorOpening({ position:x, observation, setPosition, go }: Less
     setPosition(x, { ...state, plate: type === 'open' ? lastPlate : type, removed: type === 'open' });
   }
   const result=!plate?'只剩一列行波。':node?field+'波节，振幅为零。':peak?field+'波腹，振幅加倍。':'探针在波节和波腹之间。';
-  return <Page id="1.4" go={go}
+  return <Page id="1.4"
     lead="跟着白圈看，电场波峰碰到金属板后怎样返回？探针不动，换一块板试试。">
     <div className="story-pair">
       <div className="story-stage">

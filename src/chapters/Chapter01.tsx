@@ -1,3 +1,4 @@
+import { scrollToChapterTarget as scrollToEl } from './scrollToChapterTarget.ts';
 import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { openingTitles } from '../data/openingTitles.ts';
 import { DistanceOpening } from '../components/lesson/DistanceOpening.tsx';
@@ -63,7 +64,6 @@ import { MathProse } from '../components/RichText.tsx';
 import { EngineeringCaseCard } from '../components/EngineeringCaseCard.tsx';
 import { ENGINEERING_CASES } from '../data/engineeringCasesData.ts';
 import { AntennaShowcasePlate } from '../components/AntennaShowcasePlate.tsx';
-import { getChapterMeta } from '../data/bookCatalog.ts';
 
 const S1SpectrumRuler = memo(RawS1SpectrumRuler);
 const S2VDipole = memo(RawS2VDipole);
@@ -106,13 +106,6 @@ function loadProgress(): SavedProgress {
   };
 }
 
-function scrollToEl(id: string) {
-  const el = document.getElementById(id);
-  if (el) {
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-}
-
 interface Chapter01Props {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
@@ -120,7 +113,6 @@ interface Chapter01Props {
 }
 
 export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Props) {
-  const ch1Meta = getChapterMeta(1);
 
   // Active & visited sections for topbar and left rail
   const [activeSec, setActiveSec] = useState<string>('1.0');
@@ -139,6 +131,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
   }, [progress]);
 
   // Sandbox states
+  const [heroFreqHz, setHeroFreqHz] = useState<number>(100e6); // 100 MHz FM (λ0/4 = 75 cm)
 
   const [s1, setS1] = useState<S1State>({
     freqHz: 100e6, // Starts at 100 MHz so G1 (λ0/4 <= 12 cm) requires user interaction!
@@ -302,7 +295,11 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
   // Unified cross-component sandbox sync (Derivation Theater, Misconception, What-If, Frontier)
   const handleSyncSandbox = useCallback(
     (sandboxId: string, preset: Record<string, unknown>, shouldScroll = true) => {
-      if (sandboxId === 'S0') sandboxId = 'S1'; // Earlier frequency bookmarks
+      if (sandboxId === 'S0') {
+        if (typeof preset.freqHz === 'number') setHeroFreqHz(preset.freqHz);
+        if (shouldScroll) scrollToEl('sec-hero');
+        return;
+      }
       if (sandboxId === 'S1') {
         setS1((prev) => {
           const nextFreq = typeof preset.freqHz === 'number' ? preset.freqHz : prev.freqHz;
@@ -549,7 +546,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
       <div id="sec-hero">
         <section className="hero-ch01"><div className="hero-ch01-inner">
           <ChapterOpening chapter={1} />
-          <ChapterHeroStage stageId="ch01" />
+          <ChapterHeroStage stageId="ch01" controlledParam={Math.log10(heroFreqHz)} onParamChange={v => setHeroFreqHz(10 ** v)} />
         </div></section>
       </div>
 
@@ -562,25 +559,25 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
             <span className="ln" data-l="scale">
               电尺寸 · 辐射机理 · 能量传输
             </span>
-            <span>约 {ch1Meta.readMinutes} 分钟 · 零前置积分</span>
+            <span>约 45 分钟 · 零前置积分</span>
           </div>
-          <h2>导线里的电子，走了多远？</h2>
+          <h2>从充电线到手机天线：三个问题开启全书</h2>
           <p className="ask">
-            <b>传播时延</b>
-            发射天线中的电流开始振荡。六十米外，接收天线约在 200 纳秒后才有响应。跨过这六十米的，究竟是什么？
+            <b>本章目标</b>
+            借助直观物理图像、尺度标尺与六个交互仿真实验，系统建立电磁波的电尺寸概念，理解电磁波离开导线的辐射机理以及无线链路中的能量传输过程。
           </p>
 
           <p className="lead hasnote">
-            发射天线里的电子只在原地附近往复运动。接收机一端，也有电子跟着动了起来。两者之间没有导线，隔着六十米空气。想一想，手机里短短几厘米的天线能做到这件事，旁边那根长得多的充电线，为什么通常很少把信号送到远处？
+            充电数据线与手机中的 Wi-Fi 天线内部都流过交变电流，但前者将能量沿导线约束传输至负载，而后者仅凭约 3 cm 长的金属结构就能将电磁能量向自由空间辐射数十米。二者在物理机理上的根本差异是什么？
             <span className="mnote">
               <b>读法提示</b>
-              想先试一试？到 1.2 折一折导线，在 1.3 换个方向观察，再到 1.4 换一支探针。每次只改一件事。
-              <a className="echo" href="#ch01/1.2">从两根导线开始 →</a>
+              本章不解一个积分，也不写旋度分量展开。你在这里建立的每一条物理直觉，第 2 章会用麦克斯韦方程与矢量磁位严格推出来。
+              <span className="echo">→ 第 2 章 电磁场与辐射基础</span>
             </span>
           </p>
 
           <p>
-            接收端测不到信号，能断定发射天线没有辐射吗？从导线的尺寸、形状和场的空间分布入手，可以把这个问题分成三步。
+            答案藏在三个层层递进的问题里。它们是本章的<strong>三问契约</strong>——当你读到 1.9 节时，这三张卡片会各自长出一条精确的物理定律。
           </p>
 
           <div className="q3 wide">
@@ -589,17 +586,17 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
               <div className="q">为什么不同电台的天线，大到百米高塔、小到几毫米芯片？</div>
               <span className={`a${q1Done ? ' got' : ''}`}>
                 {q1Done
-                  ? '同一根导线换了频率，占的波长数也会变。'
+                  ? '✓ 已掌握：波长 λ = c/(f√εr) 与电尺寸 ℓ/λ 决定一切。'
                   : '在 1.1 节试一试，频率升高十倍，波长怎么变？'}
               </span>
             </div>
             <div>
               <span className="k">问题二 · 辐射机理（1.2–1.4）</span>
-              <div className="q">导线中明明有电流，为什么远处的探针会读零？</div>
+              <div className="q">交变电流局限于金属导体内，电磁波如何脱离导线并在真空中独立传播？</div>
               <span className={`a${q2Done ? ' got' : ''}`}>
                 {q2Done
-                  ? '先看各段导线发出的场怎样相加，再看自己站在哪里、测的是什么。'
-                  : '在 1.2–1.4 试试三种不同的零读数。'}
+                  ? '✓ 已掌握：张开导线打破抵消 → 加速电荷制造扭折 → 位移电流接力飞行。'
+                  : '待揭晓：在 1.2–1.4 分别从几何、电荷与场三个视角拆解。'}
               </span>
             </div>
             <div>
@@ -616,7 +613,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
           <div className="bridge wide">
             <div className="take">
               <span className="lb">这一节只记住一件事</span>
-              <p>远处的读数，既取决于<strong>天线怎样发射</strong>，也取决于<strong>你怎样观察</strong>。</p>
+              <p>天线的全部秘密只有两件：<strong>尺子够不够长</strong>（电尺寸），以及<strong>场能不能脱手</strong>（打破抵消与加速辐射）。</p>
             </div>
             <div className="next">
               <span className="lb">接下来去哪</span>
@@ -808,7 +805,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
             </div>
             <div className="next">
               <span className="lb">下一节</span>
-              <p>把两根靠得很近的平行导线接上高频信号。两股电流一样大、方向相反，远处几乎测不到辐射。长度和频率都不变，只把末端张开，会怎样？</p>
+              <p>明确了波长尺度后还需回答下一个问题：即使将 2.45 GHz 高频信号馈入 1 m 长的平行双线，它依然几乎不辐射。下一节通过将双线末端张开，分析辐射产生的几何条件。</p>
               <a
                 href="#sec-1.2"
                 onClick={(e) => {
@@ -826,20 +823,13 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
         <section className="sec" id="sec-1.2">
           <InquiryLesson id="1.2" opening={WireOpening}>{(angle, setAngle) => <DipolePlate initialAngle={angle} onAngle={setAngle} onTransfer={gamma => handleSyncSandbox('S2', { gamma, armLambda: 0.25 })} />}</InquiryLesson>
 
-          <h3>怎样知道整副天线一共发出了多少功率？</h3>
+          <h3>把理想模型放回真实的双线</h3>
           <p>
-            想象用一个很大的球面包住天线。把球面分成许多小块，算出每秒穿过每一块的能量，再相加。数学上，这就是对所有方向的辐射强度做积分。
-          </p>
-          <Formula display tex="P_{\mathrm{rad}}=\int_{4\pi} U(\theta,\varphi)\,\mathrm d\Omega" />
-          <p>
-            这里的 <Formula tex="\mathrm d\Omega" /> 是每一小块从天线中心看去所占的立体角。上图采用自由空间中细导线的正弦电流近似，把各个方向的贡献按立体角加起来，才得到直角时的 54.8%。
+            「直观实验」中的交互图假设自由空间中的细导线具有正弦电流分布。保持馈点电流峰值为 1 A，把辐射强度在整个球面上积分，就能得到总辐射功率，再由
+            <Formula tex="R_{\mathrm{rad}}=2P_{\mathrm{rad}}/|I_{\mathrm{in}}|^2" /> 算出辐射电阻。
           </p>
           <p>
-            从送入电流的接线处看，送往远方的功率也可以用一个熟悉的量来表示。设想一只电阻，让同样的正弦电流流过它，平均发热功率恰好等于天线的辐射功率。这只假想电阻的阻值就叫<strong>辐射电阻</strong>。用电流峰值计算，有
-            <Formula tex="R_{\mathrm{rad}}=2P_{\mathrm{rad}}/|I_{\mathrm{in}}|^2" />。
-          </p>
-          <p>
-            还有个细节。上图把两臂并拢到完全重合，真实的导线却总隔着一点距离。下面把张角调到 0°，再改变双线间距 <Formula tex="s" />，观察有限间距留下的残余场。这里的切面图按各自峰值归一化，只比较形状。
+            下面的实验还可以改变臂长。把张角调到 0°，再改变双线间距 <Formula tex="s" />，观察有限间距留下的残余场。这里的切面图按各自峰值归一化，只比较形状。
           </p>
 
           {/* Sandbox S2 */}
@@ -895,11 +885,11 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
           <div className="bridge wide">
             <div className="take">
               <span className="lb">1.2 带走一句话</span>
-              <p>一支探针告诉你一个方向的强弱。要知道天线总共发出了多少功率，得把整个球面上的贡献加起来。</p>
+              <p>辐射电阻 <Formula tex="R_{\mathrm{rad}}" /> 并非导体欧姆损耗电阻，而是表征天线向自由空间辐射功率能力的等效参数；将双线张开会改变电流的空间取向，也改变各个方向上远场叠加的结果。</p>
             </div>
             <div className="next">
               <span className="lb">下一节</span>
-              <p>两根导线发出的场可以在远处抵消。假如只剩一颗振动的电荷，还有哪个方向收不到辐射？</p>
+              <p>从宏观几何上看，张开导线解除了电流抵消；从微观物理上看，究竟是什么运动机制促使电场产生向外传播的横向扰动？下一节从单个电荷的运动规律展开分析。</p>
               <a
                 href="#sec-1.3"
                 onClick={(e) => {
@@ -918,15 +908,16 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
           <InquiryLesson id="1.3" opening={ChargeOpening} />
 
           <p className="hasnote">
-            以发射电流开始变化的时刻为零点。离天线 3 米的探针约等了 10 纳秒，60 米外的探针却要等 200 纳秒。就在这段间隔里，近处的场已经改变，远处的场还保留着先前的样子。两片区域之间是什么样的？
+            电磁场的消息不能瞬时传遍宇宙——它最快只能以光速 <Formula tex="c" /> 向外广播。如果一颗电荷一直静止，或一直匀速直线运动，所有远近观察者收到的消息都是彼此自洽的，电场线永远是笔直的放射线，没有任何“折痕”。
             <span className="mnote">
-              <b>一条场线表示什么？</b>
-              沿青色曲线取切线，就是此刻当地的电场方向。曲线不表示电子的运动轨迹。探针在时刻 t 读到的场与电荷在较早时刻 <Formula tex="t_{\mathrm{ret}} = t - R/c" /> 的运动有关。
+              <b>Tsien (1972) 精确构造</b>
+              下方 S3 画布上的每一条青色电场线都不是手绘曲线，而是由计算引擎严格求解推迟时间方程 <Formula tex="t_{\mathrm{ret}} = t - R/c" /> 实时算出的精确电场线；右侧探针直接调用 Liénard–Wiechert 精确场公式。
             </span>
           </p>
 
           <p>
-            在下面的实验里选<strong>“猛推”</strong>。让原本静止的电荷加速一小段时间 <Formula tex="\tau" />，再匀速前进。看那圈向外扩展的弯折。低速近似下，弯折所在的薄层厚约 <Formula tex="c\tau" />。沿加速度方向，场线几乎笔直。转到侧面，弯折最明显。刚才图里的横向分量，在这里有了形状。
+            只有当电荷发生<strong>加速或减速</strong>（持续时间为 <Formula tex="\T{phase}{\tau}" />，<span className="num">τ</span> 读作 tau），在光速球壳{' '}
+            <Formula tex="R = c t" /> 内外就会出现“新位置”与“旧位置”的衔接错位。电场线必须沿着球壳拐一个急弯——这个以光速膨胀的横向折痕（<Formula tex="\T{efield}{E_\theta}" />，<span className="num">θ</span> 读作 theta），就是电磁辐射本身。
           </p>
 
           {/* Sandbox S3 */}
@@ -999,11 +990,11 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
           <div className="bridge wide">
             <div className="take">
               <span className="lb">1.3 带走一句话</span>
-              <p>对低速运动的点电荷，远区辐射场取决于加速度垂直于视线的分量。沿轴测到零，换个方向再看。</p>
+              <p><strong>静态不辐射，匀速不辐射，只有加速才辐射</strong>；辐射场是光速有限导致的电场线横向扭折，且沿加速方向为零、垂直方向最强。</p>
             </div>
             <div className="next">
               <span className="lb">下一节</span>
-              <p>如果你不能换位置，只能换仪器呢？在一块反射板前，电场探针读零的地方，磁场探针会读到多少？</p>
+              <p>电荷只是把第一脚踢了出去。一旦电磁波离开导线进入茫茫真空，周围再也没有任何电荷和导线——谁来托着它飞越亿万公里？</p>
               <a
                 href="#sec-1.4"
                 onClick={(e) => {
@@ -1021,15 +1012,6 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
         <section className="sec" id="sec-1.4">
           <InquiryLesson id="1.4" opening={MirrorOpening} />
 
-          <h3>电场读零的地方，相隔多远？</h3>
-          <p>
-            回到理想金属板。把探针在各个位置测到的稳态幅度连成曲线，就得到下面的图。从一个电场零点走到下一个，中途会经过几个磁场零点？
-          </p>
-          <HertzNotebook />
-          <h3>离开导线以后，场的变化怎样传到下一处？</h3>
-          <p>
-            现在只剩一列向前传播的波。想象你在相邻两处同时量电场。两处的电场有差别，夹在中间的磁场就会随时间变化。反过来，磁场在空间里的变化也和电场随时间的变化有关。在这个一维例子里，这就是下面两条定律的意思。
-          </p>
           <p className="hasnote">
             在没有自由电荷和传导电流的真空里，法拉第定律把电场的旋度与磁场的时间变化联系起来。安培–麦克斯韦定律中的<strong>位移电流密度</strong>
             <Formula tex="\T{efield}{\varepsilon_0 \partial \mathbf{E}/\partial t}" /> 则把磁场的旋度与电场的时间变化联系起来。联立这两个关系，得到的波动方程允许场以
@@ -1065,6 +1047,8 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
             <Formula tex="|\T{efield}{E}|/|\T{hfield}{H}| = \sqrt{\mu_0/\varepsilon_0} = 376.73\ \Omega" />。
           </div>
 
+          <HertzNotebook />
+
           {/* Misconception M6 */}
           <MisconceptionCard item={MISCONCEPTIONS.M6} onTryPreset={handleSyncSandbox} />
 
@@ -1079,11 +1063,11 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
           <div className="bridge wide">
             <div className="take">
               <span className="lb">1.4 带走一句话</span>
-              <p>单列均匀平面行波的电场和磁场同相。加入反射波后，电场最弱的地方，磁场反而可能最强。</p>
+              <p>没有位移电流 <Formula tex="\varepsilon_0 \partial E/\partial t" /> 就没有电磁波；在自由行进的电磁波里，<strong>E 与 H 互相垂直、垂直于传播方向，且严格同相</strong>。</p>
             </div>
             <div className="next">
               <span className="lb">下一节</span>
-              <p>探针测到很强的场，能说明有很多能量正往远处走吗？把探针带回天线旁边，比较不同距离上的读数。</p>
+              <p>既然我们既看到了“拴在导线周围的静场”，又看到了“脱手飞走的辐射场”，那它们在天线周围到底在哪里分家？</p>
               <a
                 href="#sec-1.5"
                 onClick={(e) => {
@@ -1103,15 +1087,20 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
             onTransfer={rLambda => handleSyncSandbox('S5', { rLambda, chartMode: 'terms' })} />
 
           <p className="hasnote">
-            探针离开天线，三项都在变小。为什么越到远处，辐射项反而显得越大？下图沿用刚才的电流元，换了一个参照。<strong>每到一处，都把当地的辐射项定为 1</strong>。于是辐射项画成水平线，另外两条线告诉你感应项和准静态项相对它还剩多少。
+            离一根小天线距离为 <Formula tex="r" /> 的地方，电场其实同时叠着三项：按 <Formula tex="1/r^3" /> 骤降的<strong>准静态项</strong>、按{' '}
+            <Formula tex="1/r^2" /> 衰减的<strong>感应项</strong>，以及衰减最慢的 <Formula tex="1/r" /> <strong>辐射项</strong>。前两项对应天线的感应近场储能——前半个周期能量由源输入近场，后半个周期返回电路，一个周期内的净输出有功功率为零；只有{' '}
+            <Formula tex="1/r" /> 这一项对应的坡印亭能流按 <Formula tex="1/r^2" /> 衰减，乘以半径为 <Formula tex="r" /> 的球面积{' '}
+            <Formula tex="4\pi r^2" /> 后恰好是常数，才能一去不回头地飞往远方。
             <span className="mnote">
-              <b>怎样读左图</b>
-              绿线沿瞬时电场方向，来自电流元流函数 <Formula tex="\Psi(r,\theta,t)" /> 的等值线。圆周上的箭头表示瞬时能流穿过球面的方向，长度经过压缩。看一整个周期，才能判断能量净流向哪里。
+              <b>精确流函数等值线</b>
+              下方 S5 左侧画布不是示意动画，而是由计算引擎采用 marching-squares 算法实时提取赫兹偶极子精确流函数{' '}
+              <Formula tex="\Psi(r,\theta,t)" /> 的等值线。你直观看到的“闭合脱壳”，正是精确解析解本身的几何拓扑。
             </span>
           </p>
 
           <p>
-            把探针经过的位置想成一个球面上的点。球面半径加倍，面积就有四倍。远区同一方向的场幅减半，单位面积上通过的平均功率只剩四分之一。两者相乘，穿过整个球面的平均功率保持不变。切到复功率图，哪条线会随着球面扩大而下降？
+            拖动左侧画布中的观察球面（或调节右侧的 <Formula tex="r/\lambda" /> 标尺），把球面推近、拉远，同时盯着右侧双对数图上那三条斜率分别为{' '}
+            <span className="num">-3</span>、<span className="num">-2</span>、<span className="num">-1</span> 的直线在哪里交汇成一点。
           </p>
 
           {/* Sandbox S5 */}
@@ -1380,7 +1369,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
           <ChapterExperiment id="1.9" />
           <p className="ask">
             <b>本章小结</b>
-            发射天线有电流，接收端却测不到信号。改变观察方向、转动接收天线、把电场探针换成磁场探针，分别能检验哪一种解释？
+            将六个仿真实验建立的物理图像归纳为三条核心公式，并明确它们与后续章节的衔接关系。
           </p>
 
           {/* Final Three-Question Resolution */}
@@ -1399,7 +1388,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
               <div style={{ margin: '6px 0' }}>
                 <Formula tex="\T{beam}{P} \propto \T{current}{q^2 a^2},\quad c = \frac{1}{\sqrt{\mu_0\varepsilon_0}}" />
               </div>
-              <span className="a got">加速电荷产生辐射，不同部分发出的场按方向和相位叠加。离开导线后，变化的电磁场仍能在真空中传播。</span>
+              <span className="a got">张开导线打破反向抵消，加速电荷制造扭折，位移电流接力续飞。</span>
             </div>
             <div>
               <span className="k">问题三 · 能量传输（已解答）</span>

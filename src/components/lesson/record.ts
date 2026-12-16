@@ -7,6 +7,7 @@ import { readObservation, type Observation } from './observation.ts';
 import { relations } from '../proof/relations.ts';
 import { byLesson } from '../field/stories.ts';
 import { inquiries, type Inquiry } from '../../data/inquiries.ts';
+import { transferCases } from './transferCases.ts';
 
 export interface Reading {
   position: number;
@@ -17,6 +18,7 @@ export interface Entry {
   observation?: Observation;
   comparison?: Reading;
   prediction?: number;
+  transferPrediction?: number;
   position?: number;
   mode?: number;
   measurement?: { x: number; value: number };
@@ -63,6 +65,7 @@ export function readEntry(id: string): Entry {
       const observation = readObservation(id, data.observation);
       if (observation) entry.observation = observation;
       if ([-1, 0, 1].includes(data.prediction)) entry.prediction = data.prediction;
+      if ([-1, 0, 1].includes(data.transferPrediction)) entry.transferPrediction = data.transferPrediction;
       if (Number.isInteger(data.mode) && byLesson.get(id)?.modes[data.mode]) entry.mode = data.mode;
       if (id === '5.6' && !observation && entry.mode !== undefined)
         entry.observation = { kind: 'grating', spacing: gratingPresets[entry.mode] };
@@ -94,9 +97,9 @@ export function fmt(n: number) {
   if (Math.abs(n) < 1e-10) return '0';
   return String(Number(n.toPrecision(5)));
 }
-export function direction(model: Inquiry) {
-  const a = model.evaluate(model.reference),
-    b = model.evaluate(model.trial);
+export function direction(model: Inquiry, from = model.reference, to = model.trial) {
+  const a = model.evaluate(from),
+    b = model.evaluate(to);
   return Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(a), Math.abs(b)) ? 0 : Math.sign(b - a);
 }
 export const predictions = ['减小', '不变', '增大'];
@@ -107,7 +110,7 @@ export function notebook() {
   const lines = ['# 天线与电波传播 · 探究笔记', ''];
   for (const q of inquiries.values()) {
     const r = readEntry(q.id);
-    if (r.prediction === undefined && !r.measurement && !r.note?.trim() && r.position === undefined && !r.comparison)
+    if (r.prediction === undefined && r.transferPrediction === undefined && !r.measurement && !r.note?.trim() && r.position === undefined && !r.comparison)
       continue;
     const title = BOOK_CHAPTERS[Number(q.id.split('.')[0])-1].sections.find(s=>s.num===q.id)?.title;
     lines.push(
@@ -192,6 +195,15 @@ export function notebook() {
           '，与模型之差为 ' +
           fmt(m.value - q.evaluate(m.x)),
         '',
+      );
+    }
+    const { c, principle } = transferCases[q.id];
+    lines.push('### ' + principle, '');
+    if (r.transferPrediction !== undefined) {
+      lines.push(
+        '迁移检验　' + q.input + ' 从 ' + fmt(q.trial) + ' 变为 ' + fmt(c) +
+          '，我的预测为「' + predictions[r.transferPrediction + 1] + '」，' + q.output +
+          ' 从 ' + fmt(q.evaluate(q.trial)) + ' 变为 ' + fmt(q.evaluate(c)) + '。', '',
       );
     }
     lines.push('**' + q.reflection + '**', '', r.note?.trim() || '（待补充）', '');

@@ -1,3 +1,4 @@
+import { scrollToChapterTarget as scrollToEl } from './scrollToChapterTarget.ts';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
@@ -98,12 +99,6 @@ function loadProgress(): SavedProgress {
   return { completedChecks: [], passedDerivs: [], passedGates: [] };
 }
 
-function scrollToEl(id: string) {
-  const cleanId = id.startsWith('#') ? id.slice(1) : id;
-  const el = document.getElementById(cleanId);
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
 interface Chapter12Props {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
@@ -132,26 +127,26 @@ function computeCh12Benchmarks(): BenchmarkRow[] {
     pass: Math.abs(h900 - 126.4) <= 0.1 && Math.abs(c1800 - 149.8) <= 0.1,
   });
 
-  // G-02: 3GPP UMa 3.5 GHz 200 m LOS 89.57 / NLOS 114.46
+  // G-02: 3GPP UMa 3.5 GHz 200 m LOS 89.50 / NLOS 114.35
   const umaL = tr38901PathLoss({ scenario: 'UMa', los: true, fcGhz: 3.5, d2DM: 200 }).plDb;
   const umaN = tr38901PathLoss({ scenario: 'UMa', los: false, fcGhz: 3.5, d2DM: 200 }).plDb;
   rows.push({
     id: 'G-02',
     name: '3GPP UMa 3.5 GHz (200 m) 视距 / 非视距',
-    expected: '89.57 / 114.46 dB',
+    expected: '89.50 / 114.35 dB',
     actual: `${umaL.toFixed(2)} / ${umaN.toFixed(2)} dB`,
-    pass: Math.abs(umaL - 89.57) <= 0.1 && Math.abs(umaN - 114.46) <= 0.1,
+    pass: Math.abs(umaL - 89.5) <= 0.1 && Math.abs(umaN - 114.35) <= 0.1,
   });
 
-  // G-03: 3GPP UMi 28 GHz 200 m LOS 109.67 / NLOS 134.46
+  // G-03: 3GPP UMi 28 GHz 200 m LOS 109.66 / NLOS 134.45
   const umiL = tr38901PathLoss({ scenario: 'UMi', los: true, fcGhz: 28, d2DM: 200 }).plDb;
   const umiN = tr38901PathLoss({ scenario: 'UMi', los: false, fcGhz: 28, d2DM: 200 }).plDb;
   rows.push({
     id: 'G-03',
     name: '3GPP UMi 28 GHz (200 m) 视距 / 非视距',
-    expected: '109.67 / 134.46 dB',
+    expected: '109.66 / 134.45 dB',
     actual: `${umiL.toFixed(2)} / ${umiN.toFixed(2)} dB`,
-    pass: Math.abs(umiL - 109.67) <= 0.1 && Math.abs(umiN - 134.46) <= 0.1,
+    pass: Math.abs(umiL - 109.66) <= 0.1 && Math.abs(umiN - 134.45) <= 0.1,
   });
 
   // G-04: Shadow margin sigma=8, 90% = 10.25 dB; Area coverage n=3.5 -> 96.6%
@@ -267,15 +262,15 @@ function computeCh12Benchmarks(): BenchmarkRow[] {
     pass: Math.abs(ris.breakEvenN - 5337) <= 15 && Math.abs(q1 - 3.92) <= 0.05 && Math.abs(q2 - 0.91) <= 0.05,
   });
 
-  // G-13: W1 28 GHz LOS SNR_edge = +28.24 dB, NLOS SNR_edge = -1.45 dB
+  // G-13: W1 28 GHz LOS SNR_edge = +28.25 dB, NLOS SNR_edge = -1.43 dB
   const w1L = runE2ELink(E2E_PRESETS.w1_mmwave_los);
   const w1N = runE2ELink(E2E_PRESETS.w1_mmwave_nlos);
   rows.push({
     id: 'G-13',
     name: 'W1 28 GHz 街道热点 (200 m) 视距 / 非视距边缘 SNR',
-    expected: '+28.24 / −1.45 dB',
+    expected: '+28.25 / −1.43 dB',
     actual: `${w1L.snrEdgeDb >= 0 ? '+' : ''}${w1L.snrEdgeDb.toFixed(2)} / ${w1N.snrEdgeDb.toFixed(2)} dB`,
-    pass: Math.abs(w1L.snrEdgeDb - 28.24) <= 0.2 && Math.abs(w1N.snrEdgeDb + 1.45) <= 0.2,
+    pass: Math.abs(w1L.snrEdgeDb - 28.25) <= 0.2 && Math.abs(w1N.snrEdgeDb + 1.43) <= 0.2,
   });
 
   // G-14: W3 LEO D2C 550 km 2 GHz 30 deg -> outdoor SNR +18.4 dB, indoor (-20 dB) -1.6 dB

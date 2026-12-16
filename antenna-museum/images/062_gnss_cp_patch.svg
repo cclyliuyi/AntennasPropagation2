@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="1000" height="750">
+  <title>对角切角单馈圆极化微带贴片</title>
+  <desc>陶瓷介质上方的方形金属贴片只切去两个对角，一根偏离中心的同轴探针从背面馈电。</desc>
+  <defs>
+    <linearGradient id="pcb" x1="0" x2="1" y1=".12" y2="1">
+      <stop stop-color="#0a6153"/><stop offset=".48" stop-color="#064534"/>
+      <stop offset=".77" stop-color="#0c6452"/><stop offset="1" stop-color="#29745e"/>
+    </linearGradient>
+    <linearGradient id="layer" x2="1" y2="0">
+      <stop stop-color="#56553a"/><stop offset=".54" stop-color="#5a6143"/>
+      <stop offset=".552" stop-color="#bdb683"/><stop offset="1" stop-color="#8b8859"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1=".12" x2=".82" y2=".78">
+      <stop stop-color="#a77729"/><stop offset=".32" stop-color="#f7d47c"/>
+      <stop offset=".56" stop-color="#fff2ba"/><stop offset=".73" stop-color="#fbd676"/>
+      <stop offset="1" stop-color="#b88730"/>
+    </linearGradient>
+    <linearGradient id="hole" x1=".12" y1=".12" x2=".76" y2=".9">
+      <stop stop-color="#fff1bc"/><stop offset=".15" stop-color="#c58934"/>
+      <stop offset=".36" stop-color="#755019"/><stop offset=".94" stop-color="#362408"/>
+    </linearGradient>
+    <linearGradient id="ceramic" x1=".02" y1=".12" x2=".97" y2=".92">
+      <stop stop-color="#fdf7e7"/><stop offset=".55" stop-color="#ebdbb9"/><stop offset="1" stop-color="#dbc59e"/>
+    </linearGradient>
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="77" x2="323">
+      <stop stop-color="#dbcaac"/><stop offset=".04" stop-color="#bdab90"/>
+      <stop offset=".23" stop-color="#b9a684"/><stop offset=".5" stop-color="#aa9070"/>
+      <stop offset=".547" stop-color="#947b56"/><stop offset=".57" stop-color="#dac697"/>
+      <stop offset=".62" stop-color="#e9d8b2"/><stop offset=".96" stop-color="#eadab7"/>
+      <stop offset="1" stop-color="#b59f7e"/>
+    </linearGradient>
+    <linearGradient id="under" x2=".26" y2="1">
+      <stop stop-color="#543908" stop-opacity="0"/><stop offset=".94" stop-color="#543908" stop-opacity=".23"/>
+      <stop offset="1" stop-color="#3a2310" stop-opacity=".6"/>
+    </linearGradient>
+    <linearGradient id="plate" x1=".1" y1=".15" x2=".93" y2=".91">
+      <stop stop-color="#f9f8f3"/><stop offset=".24" stop-color="#fafaf9"/>
+      <stop offset=".47" stop-color="#ebebe7"/><stop offset=".59" stop-color="#fdfcf8"/>
+      <stop offset=".82" stop-color="#e5e4df"/><stop offset="1" stop-color="#d1d0cc"/>
+    </linearGradient>
+    <linearGradient id="solder" x2="1" y2=".25">
+      <stop stop-color="#a09e99"/><stop offset=".21" stop-color="#f5f4f0"/>
+      <stop offset=".46" stop-color="#98978f"/><stop offset=".66" stop-color="#6d6b65"/>
+      <stop offset=".84" stop-color="#fffcf1"/><stop offset="1" stop-color="#888581"/>
+    </linearGradient>
+    <radialGradient id="probe" cx=".32" cy=".24" r=".81">
+      <stop stop-color="#fff"/><stop offset=".36" stop-color="#d7d3cb"/>
+      <stop offset=".56" stop-color="#fbfaf6"/><stop offset=".66" stop-color="#9a9388"/>
+      <stop offset=".8" stop-color="#393637"/><stop offset=".91" stop-color="#ddd9cf"/>
+      <stop offset="1" stop-color="#756e65"/>
+    </radialGradient>
+    <filter id="blur" x="-.16" y="-.16" width="1.32" height="1.32"><feGaussianBlur stdDeviation="4.4"/></filter>
+    <filter id="small" x="-.12" y="-.12" width="1.24" height="1.24"><feGaussianBlur stdDeviation=".92"/></filter>
+    <filter id="grain" x="0" y="0" width="1" height="1">
+      <feTurbulence type="fractalNoise" baseFrequency=".86" numOctaves="3" seed="21" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <g id="via">
+      <circle r="2.94" fill="#114132"/><circle r="2.57" fill="url(#gold)"/>
+      <circle r="1.54" fill="url(#hole)"/>
+    </g>
+    <g id="mount">
+      <circle r="7.8" fill="#115344" stroke="#277059" stroke-width=".5"/>
+      <circle r="6.8" fill="url(#gold)"/><circle r="4.77" fill="url(#hole)"/>
+      <circle r="3.91" cy="1.12" fill="#3a2b0c" opacity=".4"/>
+    </g>
+    <g id="edge">
+      <use href="#mount" x="-109" y="109"/>
+      <use href="#via" x="-90" y="110"/>
+      <use href="#via" x="-72" y="110"/>
+      <use href="#via" x="-54" y="110"/>
+      <use href="#via" x="-36" y="110"/>
+      <use href="#via" x="-18" y="110"/>
+      <use href="#via" x="0" y="110"/>
+      <use href="#via" x="18" y="110"/>
+      <use href="#via" x="36" y="110"/>
+      <use href="#via" x="54" y="110"/>
+      <use href="#via" x="72" y="110"/>
+      <use href="#via" x="90" y="110"/>
+      <path d="M-93 99h186" stroke="#7eb09c" stroke-width=".35" opacity=".5"/>
+    </g>
+    <g id="pad">
+      <rect x="-10" y="83" width="20" height="14" rx="1.5" fill="url(#gold)"/>
+      <path d="M-9 86q3-2 7-1h7q5-1 4 3l-1.4 6Q6 96 3 95l-9 .35q-3 0-2-4Z" fill="url(#solder)" stroke="#858078" stroke-width=".4"/>
+      <path d="M-8 93q4 1 8 .6t7 .25" fill="none" stroke="#fff" opacity=".7"/>
+    </g>
+    <path id="package" d="M78.3 126.8Q77 128 77 130.5v32q0 2.8 3.5 4.8L207.8 237q5.3 3 9.5-.4l102-86q3.7-3.2 3.7-5.6v-34l-126-66Z"/>
+    <path id="patch" d="M-73-73H54L73-54V73H-54L-73 54Z"/>
+  </defs>
+  <path fill="#fff" d="M0 0h400v300H0z"/>
+  <g transform="matrix(.777 .431 -.629 .532 200 154)">
+    <rect x="-120" y="-120" width="240" height="240" rx="4" transform="translate(21 18)" fill="#4a3925" opacity=".25" filter="url(#blur)"/>
+    <rect x="-120" y="-120" width="240" height="240" rx="4" transform="translate(12 13)" fill="#3c3022" opacity=".25" filter="url(#blur)"/>
+  </g>
+  <!-- Glass-fibre core with thin solder-mask layers. -->
+  <path d="M31.3 165.7v8.1q0 1.5 3 3.2l179.6 99.6q4.2 2.1 7.7-.9l144.1-121.5q3.2-2.7 3.2-4v-8.6Z" fill="url(#layer)" stroke="#585639" stroke-width=".44"/>
+  <path d="M31.6 173q.1 1.3 2.8 2.8l179.5 99.6q4.2 2.1 7.7-.9l144.2-121.6q2.5-2.1 2.8-3.3" fill="none" stroke="#123527" stroke-width="1.65"/>
+  <path d="M34 174l179.9 99.6q4.2 2.1 7.7-.9L366 151" fill="none" stroke="#dbc99a" stroke-width=".54" opacity=".85"/>
+  <g transform="matrix(.777 .431 -.629 .532 200 154)">
+    <rect x="-121" y="-121" width="242" height="242" rx="3" fill="url(#pcb)" stroke="#124c3b" stroke-width="1"/>
+    <rect x="-120.2" y="-120.2" width="240.4" height="240.4" rx="2.4" fill="none" stroke="#589d84" stroke-width=".7"/>
+    <use href="#edge"/><use href="#edge" transform="rotate(90)"/><use href="#edge" transform="rotate(180)"/><use href="#edge" transform="rotate(270)"/>
+    <path d="M-92 92h184v-184H-92Z" fill="none" stroke="#e9eee9" stroke-width=".86"/>
+    <rect x="-90" y="-88" width="178" height="178" rx="4" filter="url(#blur)" fill="#001507" opacity=".9"/>
+    <use href="#pad"/><use href="#pad" transform="rotate(-90)"/>
+    <use href="#pad" transform="rotate(90)"/><use href="#pad" transform="rotate(180)"/>
+  </g>
+  <use href="#package" fill="url(#body)" stroke="#a78c62" stroke-width=".45"/>
+  <use href="#package" fill="url(#under)" opacity=".6"/>
+  <path d="M79 164.6l129.8 70.9q4.3 2 8.2-.8l103.7-87" fill="none" stroke="#6c5338" stroke-width=".83" opacity=".45"/>
+  <g transform="matrix(.777 .431 -.629 .532 200 118)">
+    <rect x="-88.6" y="-88.6" width="177.2" height="177.2" rx="6" fill="url(#ceramic)" stroke="#d4bf96" stroke-width=".64"/>
+    <rect x="-87.8" y="-87.8" width="175.6" height="175.6" rx="6" fill="none" stroke="#fffdf4" stroke-width="1.1" opacity=".72"/>
+    <!-- Only the upper-right and lower-left metal corners are truncated. -->
+    <use href="#patch" transform="translate(1 1)" fill="#796e53" filter="url(#small)" opacity=".42"/>
+    <use href="#patch" fill="url(#plate)" stroke="#b8af9c" stroke-width=".78" stroke-linejoin="round"/>
+    <use href="#patch" transform="scale(.991)" fill="none" stroke="white" stroke-opacity=".82" stroke-width=".57"/>
+    <rect x="-86" y="-86" width="172" height="172" rx="6" fill="#fff" filter="url(#grain)" opacity=".078"/>
+    <!-- Single offset probe on the patch's midline, through the substrate. -->
+    <g transform="translate(0 23)">
+      <circle cy="1.45" r="10.2" fill="#51442b" opacity=".18" filter="url(#small)"/>
+      <circle r="9.2" fill="url(#solder)" stroke="#867d69" stroke-width=".47"/>
+      <circle r="7.8" fill="url(#probe)"/>
+      <circle r="3.5" fill="url(#solder)" stroke="#9a978b" stroke-width=".5"/>
+      <circle r="2.6" cy="-.55" fill="url(#gold)" stroke="#946939" stroke-width=".42"/>
+    </g>
+  </g>
+</svg>

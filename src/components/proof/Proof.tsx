@@ -11,7 +11,7 @@ import { Plate, highlights } from './Plates.tsx';
 import { ApparatusScene, getLessonScene } from './ApparatusScene.tsx';
 
 type Props = { q: Inquiry; x: number; setX: (x: number) => void };
-const ink = ['var(--dv-ink-a, #0f6b67)', 'var(--dv-ink-b, #b85220)'];
+const ink = ['#87ecdc', '#ffbe7e'];
 const discrete = new Set(['4.6', '5.7', '5.10', '8.3']);
 const tiny = (n: number) => (abs(n) < 1e-10 ? '0' : String(Number(n.toPrecision(3))));
 const { abs } = Math;
@@ -59,93 +59,85 @@ function Graph({ q, x, setX, hidden }: Props & { hidden: boolean }) {
     >
       {[0, 0.25, 0.5, 0.75, 1].map((k) => (
         <g key={k}>
-          <path d={'M' + (92 + 384 * k) + ' 26v194'} stroke="var(--dv-grid, rgba(20,77,79,0.16))" strokeDasharray="3 4" />
+          <path d={'M' + (92 + 384 * k) + ' 26v194'} stroke="#89c4bf40" strokeDasharray="3 4" />
           {(!discrete.has(q.id) || Number.isInteger(n * k)) &&
             (q.id !== '10.4' || Number.isInteger(2 * k)) && (
-              <text x={92 + 384 * k} y="238" textAnchor={k === 1 ? 'end' : 'middle'} fill="var(--dv-axis, #465d5c)" fontSize="12.5">
+              <text x={92 + 384 * k} y="238" textAnchor={k === 1 ? 'end' : 'middle'} fill="#c4dad5" fontSize="13">
                 {Number((q.min + k * (q.max - q.min)).toFixed(4))}
               </text>
             )}
         </g>
       ))}
-      <text x="284" y="257" textAnchor="middle" fill="var(--dv-axis, #465d5c)" fontSize="12.5">
+      <text x="284" y="257" textAnchor="middle" fill="#9bc9c4" fontSize="12.5">
         共用横轴：{q.input}
       </text>
-      {graphs.map(({ lo, hi, base, py, path, fn }, i) => {
-        const midTick = (hi + lo) / 2;
-        return (
-          <g key={i}>
-            <text x="94" y={base - 78} textAnchor="start" fill={ink[i]} fontSize="13" fontWeight="600">
-              {panelTitles[i]}
+      {graphs.map(({ lo, hi, base, py, path, fn }, i) => (
+        <g key={i}>
+          <text x="94" y={base - 78} textAnchor="start" fill={ink[i]} fontSize="13">
+            {panelTitles[i]}
+          </text>
+          {i && hidden ? (
+            <text x="284" y="182" fill={ink[i]} textAnchor="middle" fontSize="14">
+              先预测结果，再揭晓下方曲线
             </text>
-            {i && hidden ? (
-              <text x="284" y="182" fill={ink[i]} textAnchor="middle" fontSize="14">
-                先预测结果，再揭晓下方曲线
+          ) : (
+            <>
+              <path d={'M92 ' + (base - 66) + 'v66h384'} fill="none" stroke="#8dcfc878" />
+              <text x="82" y={base - 60} textAnchor="end" fill={ink[i]} fontSize="13">
+                {tiny(hi)}
               </text>
-            ) : (
-              <>
-                <path d={'M92 ' + (base - 66) + 'v66h384'} fill="none" stroke="var(--dv-axis-line, rgba(20,77,79,0.42))" />
-                <text x="82" y={base - 60} textAnchor="end" fill={ink[i]} fontSize="12.5">
-                  {tiny(hi)}
-                </text>
-                {Math.abs(hi - lo) > 1e-9 && (
-                  <text x="82" y={base - 29} textAnchor="end" fill="var(--dv-axis, #465d5c)" fontSize="12">
-                    {tiny(midTick)}
-                  </text>
-                )}
-                <text x="82" y={base + 4} textAnchor="end" fill={ink[i]} fontSize="12.5">
-                  {tiny(lo)}
-                </text>
-                {lo < 0 && hi > 0 && (
-                  <path d={'M92 ' + py(0) + 'h384'} stroke="var(--dv-axis-line, rgba(20,77,79,0.42))" strokeDasharray="5 5" />
-                )}
-                {discrete.has(q.id) ? (
-                  path.map(([cx, cy], j) => <circle key={j} {...{ cx, cy }} r="3.5" fill={ink[i]} />)
-                ) : (
-                  <polyline points={path.join(' ')} stroke={ink[i]} strokeWidth="2.6" fill="none" />
-                )}
-                {[
-                  { tag: 'A', vx: q.reference },
-                  { tag: 'B', vx: q.trial },
-                ].map((pt) => {
-                  const px = project(pt.vx);
-                  const pyv = py(fn(pt.vx));
-                  return (
-                    <g key={pt.tag}>
-                      <circle
-                        cx={px}
-                        cy={pyv}
-                        r="3.5"
-                        fill="var(--dv-dot-bg, #f6f3eb)"
-                        stroke={ink[i]}
-                        strokeWidth="1.8"
-                      />
-                      {i === 1 && (
-                        <text x={px} y={Math.max(base - 56, pyv - 8)} textAnchor="middle" fill={ink[i]} fontSize="12" fontWeight="600">
-                          {pt.tag}
-                        </text>
-                      )}
-                    </g>
-                  );
-                })}
-                <path
-                  d={'M' + project(x) + ' ' + (base - 66) + 'v66'}
-                  stroke="var(--dv-cursor, #144d4f)"
-                  strokeDasharray="5 4"
-                />
-                <circle
-                  cx={project(x)}
-                  cy={py(fn(x))}
-                  r="6"
-                  fill={ink[i]}
-                  stroke="var(--dv-dot-bg, #f6f3eb)"
-                  strokeWidth="2"
-                />
-              </>
-            )}
-          </g>
-        );
-      })}
+              <text x="82" y={base + 4} textAnchor="end" fill={ink[i]} fontSize="13">
+                {tiny(lo)}
+              </text>
+              {lo < 0 && hi > 0 && (
+                <path d={'M92 ' + py(0) + 'h384'} stroke="#daeee681" strokeDasharray="5 5" />
+              )}
+              {discrete.has(q.id) ? (
+                path.map(([cx, cy], j) => <circle key={j} {...{ cx, cy }} r="3.5" fill={ink[i]} />)
+              ) : (
+                <polyline points={path.join(' ')} stroke={ink[i]} strokeWidth="2.6" fill="none" />
+              )}
+              {[
+                { tag: 'A', vx: q.reference },
+                { tag: 'B', vx: q.trial },
+              ].map((pt) => {
+                const px = project(pt.vx);
+                const pyv = py(fn(pt.vx));
+                return (
+                  <g key={pt.tag}>
+                    <circle
+                      cx={px}
+                      cy={pyv}
+                      r="3.5"
+                      fill="#0a2c31"
+                      stroke={ink[i]}
+                      strokeWidth="1.6"
+                    />
+                    {i === 1 && (
+                      <text x={px} y={Math.max(base - 56, pyv - 8)} textAnchor="middle" fill={ink[i]} fontSize="11">
+                        {pt.tag}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+              <path
+                d={'M' + project(x) + ' ' + (base - 66) + 'v66'}
+                stroke="white"
+                strokeDasharray="5 4"
+              />
+              <circle
+                cx={project(x)}
+                cy={py(fn(x))}
+                r="6"
+                fill={ink[i]}
+                stroke="#0a2c31"
+                strokeWidth="2"
+              />
+            </>
+          )}
+        </g>
+      ))}
     </svg>
   );
 }
@@ -175,7 +167,7 @@ export function Proof({ q, x, setX }: Props) {
       title: '建立物理出发点',
       role: '定义与几何/电路关系',
       tex: r.start,
-      note: apparatus.sceneHint || ('从「' + r.label + '」的物理定义与几何/电路关系出发建立初始方程。'),
+      note: q.intuition,
       bridgeHint: '引入中间量「' + midName + '」进行等价变形',
     },
     {
@@ -229,7 +221,7 @@ export function Proof({ q, x, setX }: Props) {
             {hidden ? '揭晓结论' : '遮住结论'}
           </button>
         </div>
-        <div className={viewMode === 'scene' && !(hidden && hasPlate) ? 'dv-plot dv-plot-dark' : 'dv-plot'}>
+        <div className="dv-plot">
           {viewMode === 'scene' && !(hidden && hasPlate) ? (
             hasPlate ? (
               <Plate q={q} x={x} step={active} />

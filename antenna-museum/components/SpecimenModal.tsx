@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { AntennaSpecimen } from '../data/catalog';
+import { references } from '../data/references';
 import { SPECIMEN_IMAGES } from '../data/images';
 import {
   computeWavenumber,
@@ -32,10 +33,13 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
   onSelectTag,
 }) => {
   const [viewMode, setViewMode] = useState<ViewMode>('overlay');
+  const nearField = specimen.schematic.kind === 'nfc_ferrite_coil';
+  const reference = references[specimen.id];
   const imgSrc = SPECIMEN_IMAGES[specimen.imageKey];
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowLeft' && hasMultiple) onPrev();
       if (e.key === 'ArrowRight' && hasMultiple) onNext();
@@ -61,12 +65,12 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top bar inside lightbox */}
-        <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-6 py-4">
+        <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-3 py-3 sm:px-6 sm:py-4">
           <div className="flex items-baseline gap-3 min-w-0">
             <span className="font-mono text-xs text-slate-400 shrink-0">NO.{specimen.id}</span>
             <h2
               id="specimen-modal-title"
-              className="truncate text-lg md:text-xl font-semibold tracking-tight text-slate-900"
+              className="text-sm leading-snug md:text-xl font-semibold tracking-tight text-slate-900"
             >
               {specimen.nameZh}
             </h2>
@@ -109,18 +113,18 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
         </div>
 
         {/* Scrollable interior */}
-        <div className="grid flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-12">
+        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto overscroll-contain lg:grid-cols-12">
           {/* Visual exhibition column */}
           <div className="flex flex-col border-b border-slate-200 bg-white lg:col-span-7 lg:border-r lg:border-b-0">
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-3 py-3 sm:px-6">
               <span className="text-xs text-slate-500">
                 {categoryLabel} · {specimen.eraTag}
               </span>
               <div className="inline-flex border border-slate-200 text-xs">
                 {(
                   [
-                    ['overlay', '相位中心叠加'],
-                    ['photo', '纯白实物'],
+                    ['overlay', nearField ? '近场叠加' : '方向图叠加'],
+                    ['photo', '结构图'],
                     ['split', '双图对照'],
                   ] as Array<[ViewMode, string]>
                 ).map(([mode, label]) => (
@@ -128,7 +132,8 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
                     key={mode}
                     type="button"
                     onClick={() => setViewMode(mode)}
-                    className={`px-3 py-1 transition-colors cursor-pointer whitespace-nowrap ${
+                    aria-pressed={viewMode === mode}
+                    className={`px-2 sm:px-3 py-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                       viewMode === mode
                         ? 'bg-slate-900 text-white font-medium'
                         : 'bg-white text-slate-600 hover:text-slate-900'
@@ -140,11 +145,12 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-1 flex-col justify-between bg-white p-6">
+            <div className="flex flex-1 flex-col justify-between bg-white p-3 sm:p-6">
               {viewMode === 'overlay' ? (
                 <div className="my-auto mx-auto relative aspect-[4/3] w-full max-w-[580px] border border-slate-100 bg-white overflow-hidden">
                   <img
                     src={imgSrc}
+                    style={{ scale: specimen.schematic.imageScale }}
                     alt={specimen.nameZh}
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-contain bg-white"
@@ -174,7 +180,7 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
                       />
                     </div>
                     <figcaption className="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400 font-mono">
-                      FIG A · 物理结构纯白棚拍渲染
+                      FIG A · 典型结构示意
                     </figcaption>
                   </figure>
                   <figure className="flex flex-col border border-slate-100 bg-white p-3">
@@ -182,15 +188,19 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
                       <PatternSchematicSvg specimen={specimen} mode="standalone" />
                     </div>
                     <figcaption className="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400 font-mono">
-                      FIG B · 独立极坐标解析辐射方向图
+                      FIG B · {nearField ? '近场磁通剖面示意' : '相对场幅度切面示意'}
                     </figcaption>
                   </figure>
                 </div>
               )}
 
               <div className="mt-5 border-t border-slate-100 pt-3.5 text-xs text-slate-500 flex flex-wrap gap-x-6 gap-y-1">
-                <span>E 面：{specimen.schematic.ePlaneLabel}</span>
-                <span>H 面：{specimen.schematic.hPlaneLabel}</span>
+                <span>{specimen.schematic.ePlaneLabel}</span>
+                <span>{specimen.schematic.hPlaneLabel}</span>
+                {!nearField && <p className="w-full leading-relaxed">
+                  红点是绘图原点，不代表实测相位中心。图示采用相对场幅度，波束宽度未按实测比例绘制。
+                  {viewMode === 'split' && '切面采用局部坐标，0° 指向参考轴，垂轴切面从横向起算。'}
+                </p>}
               </div>
             </div>
           </div>
@@ -222,16 +232,16 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
                 <dd className="col-span-8 text-xs text-slate-900">{specimen.electricalSize}</dd>
               </div>
               <div className="grid grid-cols-12 gap-2 py-2.5">
-                <dt className="col-span-4 text-xs text-slate-500">极化方式</dt>
+                <dt className="col-span-4 text-xs text-slate-500">{nearField ? '耦合方式' : '极化方式'}</dt>
                 <dd className="col-span-8 text-xs font-medium text-teal-900">{specimen.polarization}</dd>
               </div>
               <div className="grid grid-cols-12 gap-2 py-2.5">
-                <dt className="col-span-4 text-xs text-slate-500">方向图与增益</dt>
+                <dt className="col-span-4 text-xs text-slate-500">{nearField ? '近场分布' : '方向图与增益'}</dt>
                 <dd className="col-span-8 text-xs text-slate-900">
                   <div>{specimen.patternShape}</div>
-                  <div className="mt-0.5 font-mono text-slate-600">
+                  {!nearField && <div className="mt-0.5 font-mono text-slate-600">
                     增益 {specimen.gainTypical} · 波束宽度 {specimen.beamwidth}
-                  </div>
+                  </div>}
                 </dd>
               </div>
               <div className="grid grid-cols-12 gap-2 py-2.5">
@@ -242,7 +252,7 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
 
             <div className="mt-5">
               <h4 className="text-xs font-semibold uppercase tracking-widest text-slate-400">
-                辐射机理与工作原理
+                {nearField ? '磁耦合原理' : '辐射机理与工作原理'}
               </h4>
               <p className="mt-2 text-[13.5px] leading-relaxed text-slate-700">
                 {specimen.radiationMechanism}
@@ -271,6 +281,14 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
                 {specimen.curatorialNote}
               </p>
             </div>
+
+            {reference && (
+              <p className="mt-4 text-xs leading-relaxed text-slate-600">
+                同类实物与原理参考 ·{' '}
+                <a className="text-teal-800 underline underline-offset-4" href={reference.url}
+                  target="_blank" rel="noopener noreferrer">{reference.title} ↗</a>
+              </p>
+            )}
 
             {/* Interactive cross-tag filter jumps */}
             <div className="mt-6 border-t border-slate-200/80 pt-4">

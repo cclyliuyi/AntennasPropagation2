@@ -8,9 +8,8 @@
 .scan-lab .scan-lead h3 { font: 700 28px/1.5 var(--f-edition); color: var(--c-pine); margin: 8px 0; }
 .scan-lab p { font: 16px/1.85 var(--f-body); color: var(--c-ink); margin: 10px 0; }
 .scan-guess { display: flex; gap: 9px; }
-.scan-lab button { color: var(--c-pine); background: var(--c-sheet); border: 1px solid var(--c-binding); border-radius: 6px; padding: 6px 14px; cursor: pointer; }
-.scan-lab button:hover { background: color-mix(in srgb, var(--c-pine) 6%, var(--c-sheet)); border-color: color-mix(in srgb, var(--c-pine) 45%, var(--c-binding)); color: var(--c-pine); }
-.scan-lab button[aria-pressed=true] { background: color-mix(in srgb, var(--c-copper) 10%, var(--c-sheet)); color: var(--c-copper); border-color: var(--c-copper); font-weight: 600; }
+.scan-lab button { color: inherit; border: 1px solid var(--c-pine); border-radius: 6px; padding: 6px 14px; cursor: pointer; }
+.scan-lab button:hover,.scan-lab button[aria-pressed=true] { background: var(--c-pine); color: var(--c-sheet); }
 .scan-preview,.scan-plot { text-align: center; }
 .scan-preview { font-size: 13px; color: var(--c-caption); }
 .scan-lab svg { display: block; width: 100%; }

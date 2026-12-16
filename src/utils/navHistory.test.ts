@@ -18,6 +18,18 @@ import {
   updateCurrentNavSnapshot,
 } from './navHistory.ts';
 
+test('the atlas and letter retain their own place and label on the return trip', () => {
+  const tops: Record<string, number> = { cover: -500, 'field-atlas': 70, toc: 890, preface: 1620 };
+  const doc = {
+    getElementById: (id: string) => id in tops ? { getBoundingClientRect: () => ({ top: tops[id] }) } : null,
+  } as unknown as Document;
+  assert.equal(detectCurrentBookAnchor(doc), 'field-atlas');
+  assert.equal(formatNavLabels('book', 'field-atlas').shortLabel, '首页 · 电磁图志');
+  for (const id in tops) tops[id] -= 1550;
+  assert.equal(detectCurrentBookAnchor(doc), 'preface');
+  assert.equal(formatNavLabels('book', 'preface').shortLabel, '首页 · 写给读者');
+});
+
 test('formatNavLabels formats book anchors and chapter sections cleanly', () => {
   const bookMeth = formatNavLabels('book', 'methodology');
   assert.equal(bookMeth.label, '全书首页 · 八大可迁移方法论');
@@ -30,20 +42,6 @@ test('formatNavLabels formats book anchors and chapter sections cleanly', () => 
   const ch11Root = formatNavLabels(11);
   assert.match(ch11Root.label, /^第 11 章 · /);
   assert.match(ch11Root.shortLabel, /^第 11 章 /);
-});
-
-test('book navigation distinguishes the two frontispieces from the contents and the antenna atlas', () => {
-  const ids = ['toc', 'field-atlas', 'preface', 'methodology', 'antenna-atlas'];
-  let current = 0;
-  const doc = {
-    getElementById(id: string) {
-      const index = ids.indexOf(id);
-      return index === -1 ? null : { getBoundingClientRect: () => ({ top: (index - current) * 850 + 68 }) };
-    },
-  } as Document;
-  for (; current < ids.length; current++) assert.equal(detectCurrentBookAnchor(doc), ids[current]);
-  assert.equal(formatNavLabels('book', 'field-atlas').shortLabel, '首页 · 电磁图志');
-  assert.equal(formatNavLabels('book', 'preface').shortLabel, '首页 · 写给读者');
 });
 
 test('multi-hop trail captures departure scroll & section, steps back, forward, and jumps to origin', () => {

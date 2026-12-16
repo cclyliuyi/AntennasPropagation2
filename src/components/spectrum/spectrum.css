@@ -1,0 +1,239 @@
+/* The scene owns its palette and does not depend on the book's reading theme. */
+.spectrum-lab {
+  --aqua:#73efeb; --amber:#ffce7c; --muted:#a4bbcc; --rule:#263e51;
+  --ui:"Inter","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --mono:"Cascadia Mono",Consolas,monospace;
+  display:grid;grid-template-areas:"bar bar" "map panel" "nav panel";
+  grid-template-columns:minmax(0,1fr) clamp(330px,26vw,420px);
+  grid-template-rows:64px minmax(0,1fr) 86px;
+  margin:0; width:100%; height:100vh;height:100dvh; min-height:560px;
+  background:#071521;color:#f3f9ff;color-scheme:dark;
+  font:14px/1.6 var(--ui);letter-spacing:0;isolation:isolate;
+}
+.spectrum-lab *, .spectrum-lab *::before, .spectrum-lab *::after {box-sizing:border-box}
+.spectrum-lab :is(h1,h2,h3,p,button,small,span,div,header,section,aside,article,nav,img,svg){margin:0;padding:0}
+.spectrum-lab :is(h1,h2,h3){font-family:var(--ui);font-weight:650;line-height:1.35;text-wrap:initial;color:inherit}
+.spectrum-lab button {font:inherit;cursor:pointer;color:inherit;background:transparent;display:flex;justify-content:center;align-items:center;gap:7px;border:0;white-space:nowrap;transition:background .18s,color .18s,border-color .18s}
+.spectrum-lab button:hover,.spectrum-lab a:hover {color:var(--aqua)}
+.spectrum-lab :focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.spectrum-lab svg{flex:none;vertical-align:middle}
+.spectrum-lab :is(.sp-bar,.sp-brand,.sp-tabs,.sp-tools,.sp-model-actions,.sp-overlay-tools,.sp-layers,.sp-hint,.sp-caption,.sp-eyebrow,.sp-eyebrow b,.sp-links,.sp-setting label,.sp-setting>div,.sp-reading>div,.sp-answer strong,.sp-description h3,.sp-dialog header,.sp-citations){display:flex;align-items:center}
+.spectrum-lab .sp-bar{grid-area:bar;justify-content:space-between;padding:0 24px 0 21px;border-bottom:1px solid var(--rule);background:#081724;z-index:3}
+.spectrum-lab .sp-brand{gap:10px;color:var(--aqua)}
+.spectrum-lab .sp-home{padding-right:20px;margin-right:10px;border-right:1px solid #35485a;color:#c9dae5}
+.spectrum-lab h1{font-size:20px;letter-spacing:.055em;color:#f0faff}
+.spectrum-lab .sp-tabs {height:100%;gap:26px}
+.sp-tabs button {position:relative;color:var(--muted);font-size:15px;height:100%;padding:0 5px;font-weight:550}
+.sp-tabs button[aria-pressed=true]{color:var(--aqua)}
+.sp-tabs button[aria-pressed=true]::after{content:"";position:absolute;height:3px;inset:auto 0 -1px;background:var(--aqua);box-shadow:0 -3px 17px #65ffd356}
+.spectrum-lab .sp-tools{gap:24px;color:#d2dfeb;justify-content:end}
+.sp-tools button{min-height:36px}
+.spectrum-lab .sp-map{grid-area:map;position:relative;overflow:hidden;isolation:isolate;background:#0c2639;min-width:0;min-height:0}
+.spectrum-lab :is(.sp-panorama,.sp-landscape,.sp-land,.sp-vignette,.sp-beams,.sp-model,.sp-static,.sp-wait){position:absolute;inset:0;width:100%;height:100%}
+.spectrum-lab .sp-landscape{container-type:size;isolation:isolate;overflow:hidden}
+.spectrum-lab .sp-land{max-width:none;object-fit:fill;filter:saturate(.91) brightness(.88)}
+.spectrum-lab .sp-vignette{background:linear-gradient(180deg,#030e31a6,transparent 32%,#0121340f 65%,#02132730 76%,#031528cf),radial-gradient(ellipse at center,transparent 46%,#040f313b)}
+.spectrum-lab .sp-beams{pointer-events:none}
+.sp-signal{animation:sp-wave 1.05s linear infinite}
+.sp-drops{animation:sp-drop .62s linear infinite}
+@keyframes sp-wave{to{stroke-dashoffset:-63}}
+@keyframes sp-drop{to{stroke-dashoffset:-81}}
+.spectrum-lab .sp-actor{
+  display:block;position:absolute;z-index:1;transform:translate(-50%,-50%);
+  min-height:38px; line-height:1.3;text-align:center;touch-action:manipulation;
+}
+.spectrum-lab .sp-actor:is(:hover,:focus-visible){z-index:3}
+.spectrum-lab .sp-actor img {width:100%;height:auto;max-width:none;display:block;filter:drop-shadow(2px 5px 4px #01142690);transition:scale .26s;position:relative}
+.spectrum-lab .sp-actor:is(:hover,:focus-visible) img{scale:1.15}
+.spectrum-lab .sp-actor .sp-name,.spectrum-lab .sp-tag,.spectrum-lab .sp-overlay-tools,.spectrum-lab .sp-layers,.spectrum-lab .sp-zoom,.spectrum-lab .sp-return,.spectrum-lab .sp-model-actions{
+  background:rgba(4,19,34,.86);border:1px solid rgba(171,215,246,.32);box-shadow:0 3px 12px #020c2138;
+  border-radius:7px;color:#f8fcff;backdrop-filter:blur(9px)
+}
+.spectrum-lab .sp-actor .sp-name{position:absolute;display:inline-flex;align-items:center;gap:6px;left:50%;top:calc(100% + 5px);transform:translateX(-50%);font-size:clamp(12px,.93vw,15px);font-weight:500;padding:5px 9px;white-space:nowrap;border-radius:5px}
+.spectrum-lab .sp-actor .sp-name i{border-radius:50%;width:6px;height:6px;background:#c3dbe9}
+.spectrum-lab .sp-actor:is(.is-lit,:hover) .sp-name{border-color:#67f7f3c7;background:#05262deb;color:#a1fffa}
+.spectrum-lab .sp-actor:is(.is-lit,:hover) .sp-name i{background:#73fef4;box-shadow:0 0 7px #67f7f3}
+.spectrum-lab :is(.sp-truck,.sp-weather,.sp-coast,.sp-ship)::before{content:"";position:absolute;left:-8%;right:-5%;bottom:-1%;height:27%;background:radial-gradient(ellipse,#08142ad1 3%,transparent 68%);transform:rotate(5deg)}
+.spectrum-lab .sp-ship::before{transform:rotate(-6deg);background:radial-gradient(ellipse,#102b40 23%,#cafaff98 51%,transparent 68%)}
+.spectrum-lab .sp-motion{position:relative;display:block;width:100%}
+.spectrum-lab .sp-plane .sp-motion{animation:sp-fly 18s ease-in-out infinite alternate}
+.spectrum-lab .sp-survey .sp-motion{animation:sp-fly 15s ease-in-out infinite alternate-reverse}
+.spectrum-lab .sp-sar .sp-motion{animation:sp-orbit 19s ease-in-out infinite alternate}
+.spectrum-lab .sp-ship .sp-motion{animation:sp-ship 11s ease-in-out infinite alternate}
+@keyframes sp-fly{from{translate:14% 3%}to{translate:-19% -5%}}
+@keyframes sp-orbit{to{translate:-25% 5%}}
+@keyframes sp-ship{to{translate:-4% 2%}}
+.spectrum-lab .sp-paused .sp-motion,.spectrum-lab .sp-paused *,.spectrum-lab .sp-actor:is(:hover,:focus-visible) .sp-motion{animation-play-state:paused}
+.spectrum-lab .sp-tag{position:absolute;font:bold 12px/1.5 var(--ui);border:0;padding:3px 8px;background:#09243bd6;border-radius:4px;color:var(--aqua);transform:translate(-50%,-50%);white-space:nowrap}
+.spectrum-lab .sp-uplink{top:32%;left:36.5%;color:#ffdd90}
+.spectrum-lab .sp-downlink{top:50%;left:65%}
+.spectrum-lab .sp-ion{top:27%;left:38%}
+.spectrum-lab .sp-optical{top:26%;left:36%;color:#fff9be}
+.spectrum-lab .sp-reflect{top:81%;left:63%}
+.spectrum-lab .sp-strip{top:66%;left:33%}
+.spectrum-lab .sp-safety{top:47%;left:50%;color:var(--amber)}
+.spectrum-lab .sp-overlay-tools,.spectrum-lab .sp-zoom{position:absolute;top:18px;left:18px;padding:3px;gap:1px}
+.spectrum-lab :is(.sp-overlay-tools,.sp-zoom) button{height:32px;width:35px;border-radius:4px}
+.spectrum-lab :is(.sp-overlay-tools,.sp-zoom) button:hover,.spectrum-lab .sp-overlay-tools [aria-pressed=true]{background:#c0eeff1c;color:var(--aqua)}
+.spectrum-lab .sp-hint,.spectrum-lab .sp-caption{position:absolute;gap:6px;bottom:30px;left:22px;font-size:13px;color:#ecf8ff;text-shadow:0 1px 4px #001120}
+.spectrum-lab .sp-layers,.spectrum-lab .sp-model-actions{position:absolute;bottom:18px;right:20px;gap:3px;padding:4px;border-radius:9px}
+.spectrum-lab .sp-layers span{display:flex;align-items:center;gap:6px;font-size:13px;padding:0 12px;color:#ccdae6;border-right:1px solid var(--rule);white-space:nowrap}
+.spectrum-lab :is(.sp-layers,.sp-model-actions) button {font-size:13px;min-height:34px;min-width:52px;padding:0 11px;border-radius:5px}
+.spectrum-lab :is(.sp-layers,.sp-model-actions) button[aria-pressed=true]{color:#07242b;background:var(--aqua);font-weight:650}
+.spectrum-lab .sp-nav{grid-area:nav;display:flex;overflow-x:auto;position:relative;align-items:stretch;border-top:1px solid var(--rule);scrollbar-width:thin;scrollbar-color:#436171 transparent}
+.sp-nav button{position:relative;flex:1;gap:clamp(6px,.85vw,16px);min-width:105px;padding:6px;color:#9eb6c8;line-height:1.6;font-weight:550}
+.sp-nav button+button::before{content:"";background:#23374a;width:1px;position:absolute;left:0;height:47%}
+.sp-nav button[aria-current=true]{color:var(--aqua);background:linear-gradient(#1944509e,#13425138)}
+.sp-nav button[aria-current=true]::after{content:"";position:absolute;inset:-1px 0 auto;height:3px;background:var(--aqua)}
+.sp-nav button:hover{background:#122939}
+.sp-nav button span{text-align:left;display:block}
+.sp-nav button small{color:inherit;opacity:.87;display:flex;align-items:center;gap:6px;font:12px/1.6 var(--mono)}
+.sp-nav button small svg{color:var(--aqua)}
+.sp-nav.is-gallery button{flex-direction:column;gap:3px;font-size:13px;min-width:93px}
+.sp-nav img{width:68px;height:38px;object-fit:contain}
+.spectrum-lab .sp-panel{grid-area:panel;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#3b586b transparent;background:linear-gradient(155deg,#102537,#091a2a 58%,#0a1926);border-left:1px solid #2a4355}
+.spectrum-lab .sp-task,.spectrum-lab .sp-inspect{padding:clamp(20px,2.2vw,32px) clamp(20px,1.9vw,32px);margin:auto;max-width:590px}
+.spectrum-lab .sp-eyebrow{justify-content:space-between;font-size:13px}
+.spectrum-lab .sp-eyebrow span{color:var(--aqua);font-weight:650;letter-spacing:.06em}
+.spectrum-lab .sp-eyebrow em{font:500 13px var(--mono);color:#96afc3}
+.spectrum-lab .sp-eyebrow b{font-size:12px;font-weight:500;gap:6px;color:var(--amber)}
+.sp-panel h2{font-size:clamp(23px,1.85vw,30px);letter-spacing:.02em;margin:18px 0 11px}
+.sp-panel p,.sp-dialog p {font-size:15px;line-height:1.8;color:#bfd0de}
+.spectrum-lab .sp-setting{margin:23px 0 18px;border-top:1px solid var(--rule);padding-top:20px}
+.spectrum-lab .sp-setting label{gap:7px;font-size:14px;font-weight:550}
+.spectrum-lab .sp-setting output{margin-left:auto;color:var(--aqua);font:600 16px/1.2 var(--mono)}
+.spectrum-lab .sp-setting input{display:block;width:100%;appearance:none;padding:0;height:23px;min-height:23px;border:9px solid transparent;border-inline:0;background-clip:content-box!important;border-radius:8px;margin:11px 0 2px;cursor:pointer;accent-color:var(--aqua)}
+.spectrum-lab .sp-setting input::-webkit-slider-thumb{appearance:none;border:2px solid #d5ffff;height:15px;width:15px;border-radius:50%;background:#50d9d9;box-shadow:0 0 0 5px #7cf8fb1a}
+.spectrum-lab .sp-setting>div,.spectrum-lab .sp-links{justify-content:space-between;color:var(--muted);font-size:12px}
+.spectrum-lab .sp-setting button{gap:4px;font-size:12px}
+.spectrum-lab .sp-choices,.spectrum-lab .sp-list{display:grid;gap:10px}
+.spectrum-lab :is(.sp-choices,.sp-list) button{
+  padding:12px 15px;justify-content:space-between;text-align:left;white-space:normal;
+  line-height:1.5;border:1px solid #334b5e;background:#12283a;border-radius:8px
+}
+.spectrum-lab :is(.sp-choices,.sp-list) button:hover{background:#183347}
+.spectrum-lab :is(.sp-choices,.sp-list) button[aria-pressed=true]{border-color:#54dcd6;color:var(--aqua);background:#103538}
+.spectrum-lab .sp-choices button strong{font-weight:600;font-size:16px;display:block}
+.spectrum-lab .sp-choices button small,.spectrum-lab .sp-reading small{display:block;font-size:13px;color:#b4c8d9;margin-top:2px}
+.spectrum-lab .sp-choices button i{width:17px;height:17px;border-radius:50%;border:1px solid #7391a7}
+.spectrum-lab .sp-reading{padding:15px 0 16px;margin:9px 0}
+.spectrum-lab .sp-reading>div{justify-content:space-between;color:#d0e4f1;gap:7px}
+.spectrum-lab .sp-reading strong{font:600 clamp(16px,1.25vw,21px)/1.6 var(--mono);color:var(--amber)}
+.spectrum-lab .sp-trace{display:block;width:100%;height:80px;margin:14px auto 0;fill:var(--muted);font:11px var(--ui);overflow:visible}
+.spectrum-lab .sp-pin{position:absolute;pointer-events:none;width:21px;height:21px;border:2px solid #ffd176;border-radius:50%;transform:translate(-50%,-50%);box-shadow:inset 0 0 0 1px #56330ce0,0 0 0 1px #51310baf,0 0 14px #ffbe3990}
+.spectrum-lab .sp-pin::before{content:"";height:22px;position:absolute;top:-23px;left:8px;border-left:1px solid #ffd176}
+.spectrum-lab .sp-pin::after{content:"";width:6px;height:6px;border-radius:50%;position:absolute;top:-27px;left:5.5px;background:#ffd176}
+.spectrum-lab .sp-primary{background:var(--aqua);color:#07222a;font-weight:650;gap:10px;width:100%;height:46px;border-radius:7px;font-size:15px}
+.spectrum-lab .sp-primary:hover{background:#aefffc;color:#07222a}
+.spectrum-lab .sp-links{margin-top:17px;font-size:13px}
+.spectrum-lab .sp-links button{gap:5px}
+.spectrum-lab .sp-answer{border-left:2px solid var(--amber);padding-left:12px;font-size:13px;line-height:1.7;margin-bottom:16px;color:#ccdce5}
+.spectrum-lab .sp-answer strong{color:var(--amber);gap:6px;margin-bottom:3px}
+.spectrum-lab .sp-answer.is-right{border-color:var(--aqua)}
+.spectrum-lab .sp-answer.is-right strong{color:var(--aqua)}
+.spectrum-lab .sp-model,.spectrum-lab .sp-wait{background:radial-gradient(ellipse at center,#28526a 0%,#10293d 56%,#051625)}
+.spectrum-lab .sp-model::before{content:"";position:absolute;inset:0;background:linear-gradient(#d5f6ff0c 1px,transparent 1px),linear-gradient(90deg,#d5f6ff0c 1px,transparent 1px);background-size:40px 40px;mask-image:radial-gradient(ellipse,black,transparent 92%);pointer-events:none}
+.spectrum-lab .sp-model canvas{display:block;position:absolute;width:100%;height:100%;inset:0;cursor:grab;touch-action:none;outline:none}
+.spectrum-lab .sp-model canvas:active{cursor:grabbing}
+.spectrum-lab .sp-model canvas[hidden]{display:none}
+.spectrum-lab .sp-wait,.spectrum-lab .sp-static{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:22px;padding:36px;text-align:center;color:#c1cfdb}
+.spectrum-lab .sp-static img{max-width:75%;max-height:65%}
+.spectrum-lab .sp-return{position:absolute;top:18px;left:18px;padding:7px 14px}
+.spectrum-lab .sp-zoom{right:18px;left:auto}
+.spectrum-lab .sp-inspect h2{margin-bottom:24px}
+.spectrum-lab .sp-list button{justify-content:start;font-size:15px}
+.spectrum-lab .sp-list button b{font:13px var(--mono);opacity:.75;margin-right:4px}
+.spectrum-lab .sp-list button svg{margin-left:auto}
+.spectrum-lab .sp-description{margin:24px 0}
+.spectrum-lab .sp-description h3{gap:7px;font-size:15px;color:var(--amber);margin-bottom:10px}
+.spectrum-lab .sp-source{color:var(--aqua);margin-top:14px;font-size:13px}
+.spectrum-lab .sp-dialog{border-radius:15px;margin:auto;width:min(620px,94vw);max-height:85dvh;overflow:auto;padding:0;background:#0d2030;color:#f1f7fb;border:1px solid #3b5769;text-align:left;scrollbar-width:thin}
+.spectrum-lab .sp-dialog::backdrop{background:#000e1bd1;backdrop-filter:blur(5px)}
+.spectrum-lab .sp-dialog header{position:sticky;top:0;justify-content:space-between;padding:18px 24px;background:#102739;border-bottom:1px solid var(--rule)}
+.spectrum-lab .sp-dialog h2{font-size:20px}
+.spectrum-lab .sp-dialog article{padding:24px}
+.spectrum-lab .sp-dialog p{font-size:14px;margin-top:9px}
+.spectrum-lab .sp-dialog h3{font-size:16px;color:var(--amber)}
+.spectrum-lab .sp-citations{margin-top:24px;justify-content:space-between}
+.spectrum-lab .sp-citation{border-top:1px solid var(--rule);padding:15px 0}
+.spectrum-lab .sp-citation a,.spectrum-lab .sp-citations button{color:var(--aqua);text-decoration:none}
+.spectrum-lab .sp-citation a svg{display:inline;margin-left:6px}
+.spectrum-lab .sp-citation a:hover{text-decoration:underline}
+@media(max-height:825px) and (min-width:901px) {
+  .spectrum-lab .sp-trace{height:65px;margin-top:8px}
+  .spectrum-lab{grid-template-rows:56px minmax(0,1fr) 72px}
+  .spectrum-lab .sp-task,.spectrum-lab .sp-inspect{padding:19px 21px}
+  .sp-panel h2{margin:10px 0 7px;font-size:23px}
+  .sp-panel p{font-size:14px;line-height:1.65}
+  .spectrum-lab .sp-setting{margin:15px 0;padding-top:14px}
+  .spectrum-lab .sp-choices button{padding:9px 13px}
+  .spectrum-lab .sp-reading{padding:7px 0 9px}
+  .spectrum-lab .sp-links{margin-top:12px}
+  .spectrum-lab .sp-nav.is-gallery img{height:30px}
+}
+@media(max-height:740px) and (min-width:901px) {
+  .spectrum-lab .sp-trace{display:none}
+}
+@media(max-width:1140px) {
+  .sp-nav:not(.is-gallery) button{min-width:76px;font-size:13px;flex-direction:column;gap:2px}
+  .sp-nav:not(.is-gallery) button svg{width:19px;height:19px}
+  .sp-nav button small{display:none}
+  .spectrum-lab .sp-hint,.spectrum-lab .sp-caption{font-size:12px;bottom:25px;left:14px}
+  .spectrum-lab .sp-layers,.spectrum-lab .sp-model-actions{bottom:14px;right:14px}
+  .spectrum-lab :is(.sp-layers,.sp-model-actions) button{min-width:42px;padding:0 7px}
+  .spectrum-lab .sp-actor .sp-name{font-size:11px;gap:4px;padding:4px 7px}
+}
+@media(min-width:1141px) and (max-width:1199px) {
+  .sp-nav button{min-width:94px;gap:5px;font-size:13px}
+}
+@media(max-width:900px) {
+  .spectrum-lab{grid-template-areas:"bar" "map" "nav" "panel";grid-template-columns:100%;grid-template-rows:54px clamp(365px,73vw,560px) 70px auto;height:auto;min-height:100dvh}
+  .spectrum-lab .sp-bar{padding:0 13px;gap:10px}
+  .spectrum-lab .sp-tools,.spectrum-lab .sp-tabs{gap:10px}
+  .spectrum-lab .sp-tools span,.spectrum-lab .sp-home span{display:none}
+  .spectrum-lab .sp-panel{border:0;overflow:visible}
+  .spectrum-lab .sp-task,.spectrum-lab .sp-inspect{max-width:650px;padding:23px}
+  .spectrum-lab .sp-home{margin:0 2px 0 0;padding-right:9px}
+  .spectrum-lab .sp-brand{gap:6px}
+  .spectrum-lab h1{font-size:17px}
+  .spectrum-lab .sp-tabs button{font-size:14px;gap:5px}
+  .spectrum-lab .sp-setting{margin:14px 0 16px;padding-top:15px}
+  .spectrum-lab .sp-choices{grid-template-columns:1fr 1fr}
+  .spectrum-lab .sp-reading{padding:8px 0}
+  .spectrum-lab .sp-nav button{min-width:95px}
+  .spectrum-lab .sp-task h2,.spectrum-lab .sp-inspect h2{margin:9px 0}
+  .spectrum-lab .sp-choices button{padding:9px 12px}
+  .spectrum-lab:fullscreen{overflow:auto;height:100dvh}
+}
+@media(max-width:610px) {
+  .spectrum-lab .sp-trace{height:70px}
+  .spectrum-lab .sp-tools button:last-child:not(:first-child), .spectrum-lab .sp-brand>svg,.spectrum-lab .sp-tabs svg,.spectrum-lab .sp-panorama .sp-hint,.spectrum-lab .sp-model .sp-caption{display:none}
+  .spectrum-lab .sp-tabs button{font-size:13px;padding:0}
+  .spectrum-lab .sp-overlay-tools{left:7px;top:7px}
+  .spectrum-lab .sp-overlay-tools button,.spectrum-lab .sp-zoom button{width:29px;height:26px}
+  .spectrum-lab .sp-actor .sp-name{font-size:10px;padding:2px 4px;gap:3px;top:calc(100% + 2px)}
+  .spectrum-lab .sp-actor .sp-name i{width:4px;height:4px}
+  .spectrum-lab .sp-tag{font-size:10px;padding:1px 4px}
+  .spectrum-lab .sp-layers,.spectrum-lab .sp-model-actions{right:50%;transform:translateX(50%);bottom:7px;padding:2px}
+  .spectrum-lab .sp-layers span{font-size:12px;padding:0 6px}
+  .spectrum-lab .sp-layers button,.spectrum-lab .sp-model-actions button{font-size:12px;min-height:29px}
+  .spectrum-lab .sp-nav button{min-width:81px}
+  .spectrum-lab .sp-nav.is-gallery img{height:30px}
+  .spectrum-lab .sp-task,.spectrum-lab .sp-inspect{padding:17px}
+  .spectrum-lab .sp-panel p{font-size:14px}
+  .spectrum-lab .sp-choices button{padding:9px 8px}
+  .spectrum-lab .sp-choices button strong{font-size:14px}
+  .spectrum-lab .sp-choices button small{font-size:12px}
+  .spectrum-lab .sp-return,.spectrum-lab .sp-zoom{top:10px}
+  .spectrum-lab .sp-return{left:10px;font-size:13px;padding:5px 9px}
+  .spectrum-lab .sp-zoom{right:10px}
+  .spectrum-lab .sp-actor img{min-width:100%}
+}
+@media(max-width:375px) {
+  .spectrum-lab h1{font-size:14px}
+  .spectrum-lab .sp-bar{padding-inline:8px;gap:4px}
+  .spectrum-lab .sp-tabs{gap:7px}
+  .spectrum-lab .sp-tabs button{font-size:12px}
+  .spectrum-lab .sp-choices button svg,.spectrum-lab .sp-choices button i{display:none}
+}
+@media(prefers-reduced-motion:reduce){.spectrum-lab .sp-landscape *{animation:none}}

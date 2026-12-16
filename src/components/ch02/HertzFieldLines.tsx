@@ -7,7 +7,6 @@ import {
   electricWaveImpedance,
   loopFieldsPhasor,
   loopFieldsInstant,
-  loopStreamFunction,
   magneticWaveImpedance,
   cAbs,
   cArgDeg,
@@ -158,6 +157,7 @@ export function HertzFieldLines({
       const nt = typeof externalPreset.probeThetaDeg === 'number' ? externalPreset.probeThetaDeg : probeTheta;
       updateProbe(nr, nt, omegaT);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [externalPreset]);
 
   // Animation loop (~28fps, local omegaT only; auto-pauses offscreen or under prefers-reduced-motion)
@@ -284,9 +284,8 @@ export function HertzFieldLines({
     const grid = new Float32Array(nx * ny);
     const rCut = Math.max(0.08 / (2 * Math.PI), 0.03 * halfWidth);
 
-    const stream = mode === 'electric' ? hertzStreamFunction : loopStreamFunction;
-    // The dual field has the same shape with a +π/2 current-phase shift.
-    const psiWt = mode === 'electric' ? omegaT : omegaT + Math.PI / 2;
+    // Note: in magnetic mode, H-field lines follow Psi(r, theta, wt - pi/2) because H_theta has -1 vs j
+    const psiWt = mode === 'electric' ? omegaT : omegaT - Math.PI / 2;
 
     for (let j = 0; j < ny; j++) {
       const z = halfY - (j / (ny - 1)) * 2 * halfY;
@@ -298,7 +297,7 @@ export function HertzFieldLines({
           continue;
         }
         const theta = Math.atan2(Math.abs(x), z);
-        grid[j * nx + i] = stream(r, theta, omegaT, termShown);
+        grid[j * nx + i] = hertzStreamFunction(r, theta, psiWt, termShown);
       }
     }
 
@@ -327,10 +326,9 @@ export function HertzFieldLines({
 
       const halfCount = Math.max(2, Math.round(levels / 2));
       if (termShown === 'qs') {
-        // Follow the signed quasistatic flux through both half cycles.
-        const polarity = Math.sign(Math.sin(psiWt));
+        // Electrostatic sin^2(theta)/r > 0
         for (let k = 1; k <= levels; k++) {
-          const lv = polarity * (k / (levels + 1)) * (1.3 / halfWidth);
+          const lv = (k / (levels + 1)) * (2.6 / halfWidth);
           drawIsoContours(ctx, grid, nx, ny, lv, cellW, cellH);
         }
       } else {
@@ -433,7 +431,7 @@ export function HertzFieldLines({
           const r = Math.hypot(x, z);
           if (r < 0.1) continue;
           const theta = Math.atan2(Math.abs(x), z);
-          const inst = hertzFieldsInstant(r, theta, psiWt);
+          const inst = hertzFieldsInstant(r, theta, omegaT);
           const sr = inst.Etheta * inst.Hphi;
           const st = -inst.Er * inst.Hphi;
           const mag = Math.hypot(sr, st);
@@ -583,8 +581,8 @@ export function HertzFieldLines({
       const modeNote =
         mode === 'electric'
           ? termShown === 'qs'
-            ? '准静极限下，场线形状与静电偶极子 sin²θ/r = const 相同'
-            : `电基本振子 · 通量函数 Ψ 等值线 + Hφ ⊙/⊗ · ωt = ${((omegaT * 180) / Math.PI).toFixed(0)}°`
+            ? '此为 E 的 1/r³ 部分，场线与静电偶极子 sin²θ/r = const 相同'
+            : `电基本振子 · 电场线 Ψ 等值线 + Hφ ⊙/⊗ · ωt = ${((omegaT * 180) / Math.PI).toFixed(0)}°`
           : `磁基本振子（小环对偶）· 磁场线 Ψ 等值线 + Eφ ⊙/⊗`;
       ctx.fillText(modeNote, 10, cssH - 10);
     }
@@ -726,13 +724,13 @@ export function HertzFieldLines({
           </div>
 
           <div>
-            <div style={{ fontSize: 11.5, color: 'var(--c-ink3)', marginBottom: 4 }}>通量函数分解（仅全场等值线代表精确场线）</div>
+            <div style={{ fontSize: 11.5, color: 'var(--c-ink3)', marginBottom: 4 }}>只看某一项（三项三色三线型）</div>
             <div className="seg" style={{ width: '100%' }}>
               {([
                 { k: 'all', lb: '全部' },
-                { k: 'rad', lb: '辐射项' },
-                { k: 'ind', lb: '感应项' },
-                { k: 'qs', lb: '准静极限' },
+                { k: 'rad', lb: '1/r 辐射' },
+                { k: 'ind', lb: '1/r² 感应' },
+                { k: 'qs', lb: '1/r³ 准静' },
               ] as const).map((it) => (
                 <button
                   key={it.k}

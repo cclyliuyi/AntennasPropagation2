@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { inquiries } from '../../data/inquiries.ts';
-import { buildInquiryAiPrompt } from '../../utils/aiContextPack.ts';
 import { compareReadings } from './readingTable.ts';
 import { notebook, parseReading, readEntry, writeEntry, type Reading } from './record.ts';
 import { firstScan } from './sampling.ts';
@@ -45,7 +43,7 @@ test('One frozen frame cannot substitute for a whole cycle in the evidence table
   ]);
 });
 
-test('The live array, Markdown notebook and AI question all use the same two readings', () => {
+test('The live array, saved comparison and Markdown notebook use the same two readings', () => {
   const array = (count: number): Reading => ({ position: 45, observation: { kind: 'array', count } });
   const comparison = array(8);
   const current = array(7);
@@ -60,12 +58,12 @@ test('The live array, Markdown notebook and AI question all use the same two rea
   assert.ok(md.includes('| 相对单副 | 0.000 倍 | **1.000 倍** |'));
   assert.ok(md.includes('| 归一化场幅 | 0.000 | **0.143** |'));
   assert.ok(md.includes(note));
-  const prompt = buildInquiryAiPrompt({ inquiry: inquiries.get('5.3')!, entry: readEntry('5.3'), x: 45 });
-  assert.match(prompt, /保留的读数.*接入 8 副.*0\.000 倍/);
-  assert.match(prompt, /当前读数.*接入 7 副.*1\.000 倍/);
-  assert.match(prompt, /改变的条件　接入阵元数/);
-  assert.match(prompt, /等我回答后/);
-  assert.ok(prompt.includes(note));
+  const restored = readEntry('5.3');
+  assert.deepEqual(restored.comparison, comparison);
+  assert.equal(restored.note, note);
+  assert.deepEqual(compareReadings('5.3', restored.comparison!, {
+    position: restored.position!, observation: restored.observation,
+  }), table);
   writeEntry('5.3', { ...current, note });
   assert.ok(!notebook().includes('图解对照'));
   assert.ok(notebook().includes(note));

@@ -22,7 +22,7 @@ export function Ch02KnowledgeGraph({ onJumpSection, onSelectChapter }: Ch02Knowl
 
   return (
     <MathProse>
-      <div style={{ display: 'grid', gap: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 20 }}>
         {/* 1. Opening 3-question recap */}
         <div className="card">
           <div className="card-h">

@@ -1,3 +1,4 @@
+import { scrollToChapterTarget as scrollToEl } from './scrollToChapterTarget.ts';
 import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
@@ -52,7 +53,7 @@ import { S4QBudgetBench as RawS4QBudgetBench, S4State } from '../components/ch07
 import { S5CircularPolTuner as RawS5CircularPolTuner, S5State } from '../components/ch07/S5CircularPolTuner.tsx';
 import { S6BroadbandCoupled as RawS6BroadbandCoupled, S6State } from '../components/ch07/S6BroadbandCoupled.tsx';
 import { S7TerminalFrontier as RawS7TerminalFrontier, S7State } from '../components/ch07/S7TerminalFrontier.tsx';
-import { S8SlotWaveguide as RawS8SlotWaveguide, S8SlotState } from '../components/ch07/S8SlotWaveguide.tsx';
+import { S7SlotWaveguide as RawS8SlotWaveguide, S7SlotState } from '../components/ch06/S7SlotWaveguide.tsx';
 import { Ch07Workshop as RawCh07Workshop } from '../components/ch07/Ch07Workshop.tsx';
 import { LabExportToolbar } from '../components/LabExportToolbar.tsx';
 import { Ch07KnowledgeGraph as RawCh07KnowledgeGraph } from '../components/ch07/Ch07KnowledgeGraph.tsx';
@@ -99,11 +100,6 @@ function loadProgress(): SavedProgress {
     // ignore storage errors
   }
   return { completedChecks: [], passedDerivs: [], passedGates: [], challengeScores: {} };
-}
-
-function scrollToEl(id: string) {
-  const el = document.getElementById(id);
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 interface Chapter07Props {
@@ -269,13 +265,13 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
     bits: Infinity,
   });
 
-  const [s8, setS8] = useState<S8SlotState>({
+  const [s8, setS8] = useState<S7SlotState>({
     freqGhz: 10.0,
     f0Ghz: 10.0,
     nSlots: 16,
     taper: 'cosine',
   });
-  const handleS8Change = useCallback((p: Partial<S8SlotState>) => setS8((prev) => ({ ...prev, ...p })), []);
+  const handleS8Change = useCallback((p: Partial<S7SlotState>) => setS8((prev) => ({ ...prev, ...p })), []);
   const s8SlotSnap = useMemo(
     () => (kernelOpen ? analyzeSlotWaveguide(22.86, s8.freqGhz, s8.f0Ghz, s8.nSlots, s8.taper) : null),
     [kernelOpen, s8],
@@ -318,10 +314,8 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
         Q: s5.Q,
         splitFrac: s5.splitPct / 100,
         imbalanceDb: s5.imbalanceDb,
-        sense: s5.sense,
-        feedScheme: s5.feedScheme,
       }),
-    [s5.Q, s5.splitPct, s5.imbalanceDb, s5.sense, s5.feedScheme],
+    [s5.Q, s5.splitPct, s5.imbalanceDb],
   );
 
   useEffect(() => {
@@ -350,8 +344,8 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
           .filter((e) => e.isIntersecting)
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
         if (visible.length > 0) {
-          const matched = CH07_SECTIONS.find((s) => s.id === visible[0].target.id);
-          const secId = matched?.num ?? visible[0].target.id.replace('sec-', '');
+          const secId = CH07_SECTIONS.find(s => s.id === visible[0].target.id)?.num;
+          if (!secId) return;
           setActiveSec(secId);
           setVisitedSecs((prev) => {
             if (prev.has(secId)) return prev;
@@ -427,7 +421,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
       return;
     }
     if (sandboxId === 'S8') {
-      setS8((prev) => ({ ...prev, ...(preset as Partial<S8SlotState>) }));
+      setS8((prev) => ({ ...prev, ...(preset as Partial<S7SlotState>) }));
       if (shouldScroll) scrollToEl('sb-S8');
     }
   }, []);
@@ -1046,7 +1040,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
             onSyncSandbox={handleSyncSandbox}
           />
 
-          <div style={{ marginTop: 22 }}>
+          <div id="sb-S1" style={{ marginTop: 22 }}>
             <S1PatchDesigner
               state={s1}
               onChange={setS1}
@@ -1253,7 +1247,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
             ))}
           </div>
 
-          <div>
+          <div id="sb-S2">
             <S2CavitySimulator state={s2} onChange={setS2} />
           </div>
 
@@ -1308,7 +1302,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
             onSyncSandbox={handleSyncSandbox}
           />
 
-          <div style={{ marginTop: 22 }}>
+          <div id="sb-S3" style={{ marginTop: 22 }}>
             <S3FeedTuner
               state={s3}
               onChange={setS3}
@@ -1347,7 +1341,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
             onSyncSandbox={handleSyncSandbox}
           />
 
-          <div style={{ marginTop: 22 }}>
+          <div id="sb-S4" style={{ marginTop: 22 }}>
             <S4QBudgetBench state={s4} onChange={setS4} />
           </div>
 
@@ -1382,14 +1376,14 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
             既然不能靠提高 <Formula tex="\tan\delta" /> 发热来虚胖带宽，真正的宽带化只有两条路：一是<strong>降低辐射 Q</strong>（加厚基片、降低 <Formula tex="\varepsilon_r" />，如泡沫/空气层），二是<strong>引入第二个频率略错开的耦合谐振器</strong>（叠层寄生贴片、共面寄生、U 形槽或 E 形贴片），让史密斯圆图中心长出一个漂亮的“内纽结”，把单谷 <Formula tex="|S_{11}|" /> 展宽成双谷宽带。
           </p>
 
-          <div>
+          <div id="sb-S6">
             <S6BroadbandCoupled state={s6} onChange={setS6} />
           </div>
 
           {/* Act 2: Circular Polarization */}
           <h3 style={{ marginTop: 32 }}>第二幕 · 圆极化：微扰简并模与轴比带宽瓶颈</h3>
           <p className="prose">
-            GPS L1 信号（1575.42 MHz）采用右旋圆极化。许多卫星通信链路也采用圆极化，以减小电离层法拉第旋转和终端绕传播轴转动引起的极化失配。利用 7.3 节发现的方形贴片简并模（<Formula tex="\mathrm{TM}_{10}" /> 与 <Formula tex="\mathrm{TM}_{01}" />），在理想双模模型中，若沿一条对角线切去的两个角总面积约占贴片面积的 <Formula tex="1/(2Q)" />，两个正交模的相对频率间隔约为 <Formula tex="\Delta = 1/Q" />，适当选取馈点后，两模在中心频率处近似等幅，相位差约为 <Formula tex="90^\circ" />！
+            GNSS 卫星定位（1575.42 MHz RHCP）与卫星通信都要求圆极化，以消除电离层法拉第旋转和终端姿态变化带来的极化失配。利用 7.3 节发现的方形贴片简并模（<Formula tex="\mathrm{TM}_{10}" /> 与 <Formula tex="\mathrm{TM}_{01}" />），只要把一对角切掉约 <Formula tex="1/(2Q)" /> 的面积，两个正交模频率错开 <Formula tex="\Delta = 1/Q" />，在中心频率上就会恰好等幅且相差 <Formula tex="90^\circ" />！
           </p>
 
           <DerivationTheater
@@ -1398,14 +1392,19 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
             onSyncSandbox={handleSyncSandbox}
           />
 
-          <div style={{ marginTop: 22 }}>
-            <S5CircularPolTuner state={s5} onChange={setS5} />
+          <div id="sb-S5" style={{ marginTop: 22 }}>
+            <S5CircularPolTuner
+              state={s5}
+              onChange={setS5}
+              g3Passed={g3Passed}
+              onGateG3Pass={() => markGatePassed('G3')}
+            />
           </div>
 
           <GateCard
             id="G3"
             title="把方形贴片拧到轴比 AR ≤ 1 dB"
-            task="在上方 S5 仿真实验的「单馈微扰」模式下，调节模式频率分裂 Δ（对应切角面积比 ΔS/S），找到使中心频率处相位差的绝对值接近 90°、轴比 AR ≤ 1.0 dB 的最优工作点，同时留意下方 3 dB 轴比带宽为何只有阻抗带宽的一半。"
+            task="在上方 S5 仿真实验的「单馈微扰」模式下，调节模式频率分裂 Δ（对应切角面积比 ΔS/S），找到使中心频率处相位差接近 90°、轴比 AR ≤ 1.0 dB 的最优工作点，同时留意下方 3 dB 轴比带宽为何只有阻抗带宽的一半。"
             passed={g3Passed}
             statusChips={[
               { label: `Δ = ${s5.splitPct.toFixed(2)}%` },
@@ -1417,7 +1416,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
               { label: `Δφ = ${s5LiveAr.phaseDiffDeg.toFixed(1)}°`, ok: Math.abs(Math.abs(s5LiveAr.phaseDiffDeg) - 90) < 8 },
             ]}
             hintText={`当前 Q = ${s5.Q}，尝试将 Δ 调到 1/Q ≈ ${(100 / s5.Q).toFixed(2)}% 附近。`}
-            passMessage="轴比达标！你也直观看到了单馈切角的脆弱之处：3 dB 轴比带宽仅约 0.35/Q，稍微偏频或切角误差都会让椭圆迅速压扁。"
+            passMessage="完美圆极化！你也直观看到了单馈切角的脆弱之处：3 dB 轴比带宽仅约 0.35/Q，稍微偏频或切角误差都会让椭圆迅速压扁。"
             extraAction={{ label: '回到 S5 切换双馈 90° 电桥对比', onClick: () => scrollToEl('sb-S5') }}
           />
 
@@ -1524,7 +1523,9 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
 
           <AntennaShowcasePlate antennaId="pifa-terminal" />
 
-          <S7TerminalFrontier state={s7} onChange={setS7} />
+          <div id="sb-S7">
+            <S7TerminalFrontier state={s7} onChange={setS7} />
+          </div>
 
           {/* Engineering Case E4: Smartphone Terminal Hand/Head Loading & SAR Safety */}
           <div style={{ marginTop: 18 }}>
@@ -1591,7 +1592,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
           />
         </section>
 
-        {/* ================= 7.8 本章回顾、一页纸与知识图谱 ================= */}
+        {/* ================= 7.R 本章回顾、一页纸与知识图谱 ================= */}
         <section className="sec" id="sec-7.R">
           <ChapterExperiment id="7.8" />
           <p className="prose">
@@ -1601,7 +1602,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
           <div className="wide">
             <Ch07KnowledgeGraph
               masteredSections={masteredSections}
-              onJumpSection={(sec) => scrollToEl(`sec-${sec}`)}
+              onJumpSection={(sec) => scrollToEl(CH07_SECTIONS.find(s => s.num === sec)?.id ?? `sec-${sec}`)}
               onSwitchChapter={onSelectChapter}
             />
           </div>

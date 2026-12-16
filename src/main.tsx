@@ -6,5 +6,7 @@ import './styles/edition.css';
 import './styles/inquiry.css';
 import './styles/field.css';
 import './styles/frontispieces.css';
+import './styles/journey.css';
+import './styles/methods.css';
 
 createRoot(document.getElementById('root')!).render(<App />);

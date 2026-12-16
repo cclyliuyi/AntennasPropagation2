@@ -4,12 +4,14 @@ import { readFileSync } from 'node:fs';
 import katex from 'katex';
 import { inquiries } from './inquiries.ts';
 import { BOOK_CHAPTERS, searchBookIndex } from './bookCatalog.ts';
+import { openingTitles } from './openingTitles.ts';
 import { direction, notebook, writeEntry, readEntry } from '../components/lesson/record.ts';
 
 test('One inquiry per topic in reading order, including the embedded array chapter', () => {
-  const review = ['1.9', '2.7', '3.8', '4.9', '5.14', '6.8', '7.8', '8.9', '9.8', '10.8', '11.8', '12.8'];
+  const review = BOOK_CHAPTERS.map((c) => c.sections.at(-1)!.num);
   const all = BOOK_CHAPTERS.flatMap((c) => c.sections.map((s) => s.num));
   assert.equal(all.length, 116);
+  for (const c of BOOK_CHAPTERS) assert.equal(c.sectionCount, c.sections.length);
   const topics = all.filter((id) => !id.endsWith('.0') && !review.includes(id));
   assert.equal(topics.length, 92);
   assert.deepEqual([...inquiries.keys()], topics);
@@ -26,6 +28,13 @@ test('One inquiry per topic in reading order, including the embedded array chapt
       placements,
       topics.filter((id) => id.startsWith(c.id + '.')),
     );
+    const chapter = c.id === 5 ? readFileSync('src/chapters/Chapter05.tsx', 'utf8') : src;
+    const custom = [...chapter.matchAll(/<InquiryLesson id="([\d.]+)"\s+opening=/g)].map(m => m[1]);
+    assert.deepEqual(custom, placements.filter(id => Object.hasOwn(openingTitles, id)));
+    const reviewSource = c.id === 12
+      ? readFileSync('src/components/ch12/Ch12FullBookReview.tsx', 'utf8') : src;
+    const reviews = [...reviewSource.matchAll(/(?:<ChapterExperiment id|data-review)="([\d.]+)"/g)];
+    assert.deepEqual(reviews.map(m => m[1]), [c.sections.at(-1)!.num]);
     assert.doesNotMatch(src, /legacyView=|data-sb="S0"/);
   }
 });

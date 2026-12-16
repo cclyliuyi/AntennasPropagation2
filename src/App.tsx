@@ -2,6 +2,9 @@ import { Suspense, lazy, startTransition, useCallback, useEffect, useMemo, useRe
 import { loadChapterModule, prefetchChapter } from './utils/chapterPrefetch.ts';
 
 const Chapter01 = lazy(() => loadChapterModule(1));
+const AntennaMuseum = lazy(() => import('../antenna-museum/App.tsx').then(({ App }) => ({ default: App })));
+const isStandaloneSection = (id?: string) => id === 'spectrum' || id === 'antenna-museum';
+const Spectrum = lazy(() => import('./components/spectrum/Spectrum.tsx'));
 const Chapter02 = lazy(() => loadChapterModule(2));
 const Chapter03 = lazy(() => loadChapterModule(3));
 const Chapter04 = lazy(() => loadChapterModule(4));
@@ -37,7 +40,6 @@ import { NavHistoryDock } from './publication/NavHistoryDock.tsx';
 import { PublicationContext } from './publication/PublicationContext.tsx';
 import { OfflineIndicator } from './components/OfflineIndicator.tsx';
 import { FormulaSymbolTooltip } from './components/FormulaSymbolTooltip.tsx';
-import { TutorPanel } from './components/TutorPanel.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import {
   buildHashUrl,
@@ -80,21 +82,26 @@ function instantScrollTo(top: number) {
   window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
 }
 
-// Resolve direct links only after the lazy chapter has committed. Counting
-// frames in App can run out of retries while Suspense still shows its fallback.
-function SectionJump({ chapter, section, onHandled }: {
+interface SectionTarget {
   chapter: ActiveChapter;
   section: string;
+  seq: number;
+}
+
+// Render inside the chapter's Suspense boundary. A cold chapter import can take
+// longer than the old 24-frame retry budget, especially in the offline reader.
+function SectionJump({ target, onHandled }: {
+  target: SectionTarget;
   onHandled: () => void;
 }) {
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      const element = findSectionElement(document, chapter, section);
-      if (element) scrollAndFlashSection(element);
+      const el = findSectionElement(document, target.chapter, target.section);
+      if (el) scrollAndFlashSection(el);
       onHandled();
     });
     return () => cancelAnimationFrame(frame);
-  }, [chapter, section, onHandled]);
+  }, [target, onHandled]);
   return null;
 }
 
@@ -103,9 +110,6 @@ export default function App() {
     try {
       const saved = localStorage.getItem(THEME_KEY);
       if (saved === 'dark' || saved === 'light') return saved;
-      if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
-        return 'dark';
-      }
     } catch {
       // ignore
     }
@@ -123,11 +127,7 @@ export default function App() {
   const [studyTrack, setStudyTrack] = useState<StudyTrackId>(() => loadStudyTrack());
   const [depthMode, setDepthMode] = useState<LearningDepthMode>(() => loadLearningDepth());
   const [presenterMode, setPresenterMode] = useState(false);
-  const [pendingAnchor, setPendingAnchor] = useState<{
-    chapter: ActiveChapter;
-    section: string;
-    seq: number;
-  } | null>(() =>
+  const [pendingAnchor, setPendingAnchor] = useState<SectionTarget | null>(() =>
     initialRoute && initialRoute.view !== 'book' && initialRoute.section
       ? { chapter: initialRoute.view, section: initialRoute.section, seq: Date.now() }
       : null,
@@ -147,6 +147,8 @@ export default function App() {
     ),
   );
   const navHistoryRef = useRef<NavHistoryState>(navHistory);
+  const bookSection = view === 'book' ? navHistory.entries[navHistory.index]?.section : undefined;
+  const standalone = isStandaloneSection(bookSection);
   navHistoryRef.current = navHistory;
 
   const viewRef = useRef<PublicationView>(view);
@@ -171,7 +173,8 @@ export default function App() {
 
   useEffect(() => {
     if (view === 'book') {
-      document.title = `《${BOOK_IMPRINT.title}》 · 交互式数字教材（全十二章）`;
+      document.title = bookSection === 'antenna-museum' ? `天线博物馆 · 《${BOOK_IMPRINT.title}》`
+        : bookSection === 'spectrum' ? `电磁空间大作战 · 《${BOOK_IMPRINT.title}》` : `《${BOOK_IMPRINT.title}》 · 交互式数字教材（全十二章）`;
       return;
     }
     const meta = getChapterMeta(view);
@@ -194,7 +197,7 @@ export default function App() {
     }
     const tid = window.setTimeout(warm, 700);
     return () => window.clearTimeout(tid);
-  }, [view]);
+  }, [view, bookSection]);
 
   // Seed initial browser history state & canonical hash so native Back/Forward aligns with entry 0
   useEffect(() => {
@@ -231,16 +234,15 @@ export default function App() {
     if (!activeEntry || activeEntry.view !== curView) {
       return undefined;
     }
+    if (curView === 5) {
+      const doc = document.querySelector<HTMLIFrameElement>('.ch05-embed-frame')?.contentDocument;
+      return { scrollY: 0, section: (doc && detectCurrentChapterSection(doc, 5)) || activeEntry.section };
+    }
     const scrollY = Math.max(0, Math.round(window.scrollY || window.pageYOffset || 0));
     const section =
       curView === 'book'
         ? detectCurrentBookAnchor(document)
-        : detectCurrentChapterSection(
-            curView === 5
-              ? document.querySelector<HTMLIFrameElement>('iframe.ch05-embed-frame')?.contentDocument ?? document
-              : document,
-            curView,
-          );
+        : detectCurrentChapterSection(document, curView);
     return { scrollY, section };
   }, []);
 
@@ -271,11 +273,9 @@ export default function App() {
             updatedAt: new Date().toISOString(),
           }));
         }
-        // The chapter 5 scroll container lives inside its iframe. Return to its
-        // section once the frame is ready, instead of restoring the outer window.
-        if (entry.view === 5 && entry.section) {
+        if (entry.view !== 'book' && entry.section && (entry.view === 5 || !entry.scrollY)) {
           setPendingScrollRestore(null);
-          setPendingAnchor({ chapter: 5, section: entry.section, seq: Date.now() });
+          setPendingAnchor({ chapter: entry.view, section: entry.section, seq: Date.now() });
           return;
         }
         setPendingScrollRestore({
@@ -384,6 +384,7 @@ export default function App() {
   // Global shortcuts: Ctrl/Cmd+K (search), Alt+P (presenter), Alt+ArrowLeft (Back), Alt+ArrowRight (Forward)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (standalone) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setSearchOpen((v) => !v);
@@ -403,24 +404,8 @@ export default function App() {
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    const onIframeMessage = (e: MessageEvent) => {
-      const data = e.data as { type?: string; action?: string } | null;
-      if (!data || typeof data !== 'object') return;
-      if (data.type === 'em-book-shortcut') {
-        const frame = document.querySelector<HTMLIFrameElement>('iframe.ch05-embed-frame');
-        if (!frame || e.source !== frame.contentWindow) return;
-        if (location.protocol !== 'file:' && e.origin !== location.origin) return;
-        if (data.action === 'presenter') setPresenterMode((v) => !v);
-        else if (data.action === 'back' && canNavGoBack(navHistoryRef.current)) handleGoBack();
-        else if (data.action === 'forward' && canNavGoForward(navHistoryRef.current)) handleGoForward();
-      }
-    };
-    window.addEventListener('message', onIframeMessage);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('message', onIframeMessage);
-    };
-  }, [handleGoBack, handleGoForward]);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleGoBack, handleGoForward, standalone]);
 
   const handleToggleTheme = useCallback(() => {
     startTransition(() => {
@@ -567,10 +552,14 @@ export default function App() {
         scrollY: 0,
       });
       startTransition(() => {
-        setPendingScrollRestore(null);
+        // Wait for the book to mount before locating the workshop, including iframe returns.
+        setPendingScrollRestore(cleanAnchor === 'methodology'
+          ? { view: 'book', section: cleanAnchor, scrollY: 0, seq: Date.now() }
+          : null);
         setPendingAnchor(null);
         setView('book');
       });
+      if (cleanAnchor === 'methodology') return;
       if (sectionAnchor) {
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
@@ -588,6 +577,11 @@ export default function App() {
 
   const handleNavigateBookSection = useCallback(
     (sectionAnchor: string) => {
+      if (isStandaloneSection(sectionAnchor)) {
+        recordNavigationJump({ view: 'book', section: sectionAnchor });
+        instantScrollTo(0);
+        return;
+      }
       const el = document.getElementById(sectionAnchor);
       if (!el) return;
       const targetTop = Math.max(
@@ -620,6 +614,12 @@ export default function App() {
       ) {
         return;
       }
+      if (isStandaloneSection(parsed.section) || isStandaloneSection(active?.section)) {
+        const next = pushNavHistory(cur, parsed, captureCurrentSnapshot());
+        navHistoryRef.current = next;
+        setNavHistory(next);
+        window.history.replaceState({ emBookNavIndex: next.index }, '', window.location.href);
+      }
       if (parsed.view === 'book') {
         setPendingAnchor(null);
         setView('book');
@@ -646,7 +646,7 @@ export default function App() {
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  }, [captureCurrentSnapshot]);
 
   const handleToggleBookmark = useCallback(
     (ch: ActiveChapter) => {
@@ -882,6 +882,22 @@ export default function App() {
     }
   };
 
+  if (bookSection === 'antenna-museum') return (
+    <ErrorBoundary scopeLabel="天线博物馆" resetKey="antenna-museum" onReturnHome={() => handleReturnToBook()}>
+      <Suspense fallback={<div role="status">正在载入天线博物馆…</div>}>
+        <AntennaMuseum onHome={() => handleReturnToBook()} />
+      </Suspense>
+    </ErrorBoundary>
+  );
+
+  if (bookSection === 'spectrum') return (
+    <ErrorBoundary scopeLabel="电磁空间大作战" resetKey="spectrum" onReturnHome={() => handleReturnToBook()}>
+      <Suspense fallback={<div role="status">正在载入海陆空天全景…</div>}>
+        <Spectrum onHome={() => handleReturnToBook()} onChapter={handleSelectChapter} />
+      </Suspense>
+    </ErrorBoundary>
+  );
+
   return (
     <PublicationContext.Provider value={pubContextValue}>
       {view === 'book' ? (
@@ -928,9 +944,8 @@ export default function App() {
             }
           >
             {renderChapter(view)}
-            {view !== 5 && pendingAnchor?.chapter === view && (
-              <SectionJump key={pendingAnchor.seq} chapter={view} section={pendingAnchor.section}
-                onHandled={handleAnchorHandled} />
+            {pendingAnchor?.chapter === view && view !== 5 && (
+              <SectionJump target={pendingAnchor} onHandled={handleAnchorHandled} />
             )}
             {view !== 5 && <ChapterFooter currentChapter={view} />}
           </Suspense>
@@ -944,8 +959,7 @@ export default function App() {
       />
 
       <NavHistoryDock />
-      <TutorPanel currentView={view} onSelectChapter={handleSelectChapter} />
-      <OfflineIndicator />
+      <OfflineIndicator compact={view !== 'book'} />
       <FormulaSymbolTooltip />
     </PublicationContext.Provider>
   );

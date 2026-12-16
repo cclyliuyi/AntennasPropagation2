@@ -5,13 +5,12 @@ import katex from 'katex';
 import { HERO_STAGE_SPECS } from '../../../utils/heroStagePhysics.ts';
 import { BOOK_CHAPTERS } from '../../../data/bookCatalog.ts';
 import { inquiries } from '../../../data/inquiries.ts';
-import { buildInquiryAiPrompt } from '../../../utils/aiContextPack.ts';
 import { formatDisplayFormulaTex } from '../../../utils/formulaFit.ts';
 import { expandAndAnnotateFormula } from '../../../utils/formulaSymbols.ts';
 import { normalizeGbTex } from '../../../utils/gbMathNormalize.ts';
 import { openingPositions } from '../radiation.ts';
 import { compareReadings } from '../readingTable.ts';
-import { parseReading, notebook, writeEntry, type Reading } from '../record.ts';
+import { parseReading, notebook, readingLines, writeEntry, type Reading } from '../record.ts';
 import { readStudy, studies } from './registry.ts';
 import { polarizationAt, positions, stepTo, tabulate, type Positions } from './study.ts';
 
@@ -164,17 +163,16 @@ test('Every exercise can restore all its axes. Only actual physical changes coun
   assert.equal(values('5.13', 0.5, 2, 0)[1], '1');
 });
 
-test('The AI question and Markdown include both sets of evidence without confusing the exercise with the demonstration', () => {
+test('The opening and exported notebook distinguish pinned readings from the fixed exercise', () => {
   const id = '5.12';
   const entry = { ...held(id, 12.5, 1), comparison: held(id, 12.5, 0), note: '只改变补偿方式' };
-  const prompt = buildInquiryAiPrompt({ inquiry: inquiries.get(id)!, entry, x: 12.5 });
-  assert.ok(prompt.includes(studies.get(id)!.test[0]));
-  assert.match(prompt, /改变的条件　补偿方式/);
-  assert.match(prompt, /公式练习读数（固定题设）/);
+  const readings = readingLines(id, 12.5, entry).join(' ');
+  assert.match(readings, /改变的条件　补偿方式/);
+  assert.match(readings, /23.58°/);
+  assert.match(readings, /30°/);
   writeEntry(id, entry);
   writeEntry('1.6', { ...held('1.6', 0.5), comparison: held('1.6', 0.2) });
   const md = notebook();
-  for (const s of [md, prompt])
-    for (const part of ['23.58°', '30°', '只改变补偿方式']) assert.ok(s.includes(part), part);
+  for (const part of ['23.58°', '30°', '只改变补偿方式', '公式练习读数（按本节固定条件）']) assert.ok(md.includes(part), part);
   assert.match(md, /\\\|Γ\\\|/);
 });

@@ -1,4 +1,3 @@
-import { ParameterInput } from '../ParameterInput.tsx';
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -496,21 +495,23 @@ ${next3DbPlan}
             <div style={{ display: 'flex', gap: 8, fontSize: 11.5 }}>
               <label style={{ flex: 1 }}>
                 发射空间上限 (cm)
-                <ParameterInput
+                <input
+                  type="number"
                   min={5}
                   max={500}
                   value={Math.round(maxTxDiamM * 100)}
-                  onValue={(cm) => setMaxTxDiamM(cm / 100)}
+                  onChange={(e) => setMaxTxDiamM(Math.max(0.05, Number(e.target.value) / 100))}
                   style={{ width: '100%', padding: '3px 6px', border: '1px solid var(--c-line)', borderRadius: 4, background: 'var(--c-sunk)', color: 'var(--c-ink)' }}
                 />
               </label>
               <label style={{ flex: 1 }}>
                 接收空间上限 (cm)
-                <ParameterInput
+                <input
+                  type="number"
                   min={5}
                   max={500}
                   value={Math.round(maxRxDiamM * 100)}
-                  onValue={(cm) => setMaxRxDiamM(cm / 100)}
+                  onChange={(e) => setMaxRxDiamM(Math.max(0.05, Number(e.target.value) / 100))}
                   style={{ width: '100%', padding: '3px 6px', border: '1px solid var(--c-line)', borderRadius: 4, background: 'var(--c-sunk)', color: 'var(--c-ink)' }}
                 />
               </label>
@@ -561,12 +562,13 @@ ${next3DbPlan}
                 onChange={(e) => setNewLossName(e.target.value)}
                 style={{ flex: 1, minWidth: 110, padding: '4px 8px', fontSize: 12, border: '1px solid var(--c-line)', borderRadius: 4, background: 'var(--c-sunk)', color: 'var(--c-ink)' }}
               />
-              <ParameterInput
+              <input
+                type="number"
                 step={0.1}
                 min={0}
                 max={40}
                 value={newLossDb}
-                onValue={setNewLossDb}
+                onChange={(e) => setNewLossDb(Number(e.target.value))}
                 style={{ width: 64, padding: '4px 6px', fontSize: 12, border: '1px solid var(--c-line)', borderRadius: 4, background: 'var(--c-sunk)', color: 'var(--c-ink)' }}
               />
               <button type="button" className="ibtn sm" onClick={addLossItem}>
@@ -583,15 +585,15 @@ ${next3DbPlan}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6, fontSize: 11 }}>
                 <label>
                   Ch9 地面/绕射
-                  <ParameterInput min={0} max={50} step={1} value={groundSlotDb} onValue={setGroundSlotDb} style={{ width: '100%', padding: '3px 5px', border: '1px solid var(--c-line)', borderRadius: 4, background: 'var(--c-sunk)', color: 'var(--c-ink)' }} />
+                  <input type="number" min={0} max={50} step={1} value={groundSlotDb} onChange={(e) => setGroundSlotDb(Math.max(0, Number(e.target.value)))} style={{ width: '100%', padding: '3px 5px', border: '1px solid var(--c-line)', borderRadius: 4, background: 'var(--c-sunk)', color: 'var(--c-ink)' }} />
                 </label>
                 <label>
                   Ch10 大气/雨衰
-                  <ParameterInput min={0} max={40} step={0.5} value={atmoSlotDb} onValue={setAtmoSlotDb} style={{ width: '100%', padding: '3px 5px', border: '1px solid var(--c-line)', borderRadius: 4, background: 'var(--c-sunk)', color: 'var(--c-ink)' }} />
+                  <input type="number" min={0} max={40} step={0.5} value={atmoSlotDb} onChange={(e) => setAtmoSlotDb(Math.max(0, Number(e.target.value)))} style={{ width: '100%', padding: '3px 5px', border: '1px solid var(--c-line)', borderRadius: 4, background: 'var(--c-sunk)', color: 'var(--c-ink)' }} />
                 </label>
                 <label>
                   Ch12 阴影/多径
-                  <ParameterInput min={0} max={40} step={1} value={fadingSlotDb} onValue={setFadingSlotDb} style={{ width: '100%', padding: '3px 5px', border: '1px solid var(--c-line)', borderRadius: 4, background: 'var(--c-sunk)', color: 'var(--c-ink)' }} />
+                  <input type="number" min={0} max={40} step={1} value={fadingSlotDb} onChange={(e) => setFadingSlotDb(Math.max(0, Number(e.target.value)))} style={{ width: '100%', padding: '3px 5px', border: '1px solid var(--c-line)', borderRadius: 4, background: 'var(--c-sunk)', color: 'var(--c-ink)' }} />
                 </label>
               </div>
             </div>

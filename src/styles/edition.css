@@ -51,7 +51,7 @@
 .edition-bar .edition-width { justify-content: space-between; gap: 18px; }
 .edition-bar a { color: inherit; text-decoration: none; }
 .edition-brand { font: bold 20px var(--f-edition); gap: 10px; letter-spacing: .03em; }
-.edition-bar nav { gap: clamp(18px, 2.25vw, 36px); }
+.edition-bar nav { gap: clamp(16px, calc(5vw - 40px), 34px); }
 .edition-tools { gap: 15px; }
 .edition-tools button { gap: 7px; min-height: 40px; justify-content: center; }
 .edition-tools kbd { font: 11px/1.65 var(--f-mono); border: 1px solid var(--c-binding); border-radius: 4px; padding: 0 5px; color: var(--c-caption); }
@@ -107,7 +107,8 @@
 .edition-en, .contents-heading em { font: italic clamp(19px, 1.8vw, 31px)/1.5 'Source Serif 4', Georgia, 'Times New Roman', serif; letter-spacing: .03em; }
 .edition-cover p { font: 500 clamp(17px, 1.48vw, 24px)/1.75 var(--f-edition); margin: clamp(24px, 2.4vw, 42px) 0 0; letter-spacing: .06em; }
 .edition-cta { flex-wrap: wrap; gap: 14px; margin-top: 30px; }
-.edition-cta button {
+.edition-cta a { display: flex; align-items: center; text-decoration: none; }
+.edition-cta :is(button, a) {
   border-radius: 6px;
   background: color-mix(in srgb, var(--c-edition) 66%, transparent);
   border: 1px solid color-mix(in srgb, var(--c-pine) 58%, transparent);
@@ -119,7 +120,7 @@
   transition: background .18s, color .18s;
 }
 .edition-cta button:first-child { background: var(--c-pine); color: var(--c-edition); }
-.edition-cta button:hover { background: var(--c-copper); color: var(--c-edition); border-color: var(--c-copper); }
+.edition-cta :is(button, a):hover { background: var(--c-copper); color: var(--c-edition); border-color: var(--c-copper); }
 .edition-facts { margin-top: 30px; font-size: 13px; line-height: 1.2; color: var(--c-pine); }
 .edition-facts span + span { padding-left: 17px; margin-left: 17px; border-left: 1px solid #98846e88; }
 .edition-facts b { font: 600 17px Georgia, serif; }
@@ -166,36 +167,6 @@ body:has(.edition-dialog[open]) { overflow: hidden; }
 .contents-filter button[aria-pressed=true] { font-weight: 600; }
 .contents-settings { gap: 7px; }
 .contents-settings::before { content: ""; width: 1px; height: 16px; background: var(--c-binding); margin-right: 15px; }
-.contents-inquiries {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  border-block: 1px solid var(--c-binding); padding: 5px 0; margin: -6px 0 21px;
-  font: 14px/1.6 var(--f-ui); color: var(--c-caption);
-}
-.contents-inquiries button {
-  display: inline-flex; align-items: center; gap: 7px; padding: 9px 0;
-  text-align: left; background: transparent; border: 0; color: var(--c-pine);
-  font: 550 15px/1.6 var(--f-edition); cursor: pointer;
-}
-.contents-inquiries b { font: 600 13px var(--f-mono,monospace); color: var(--c-copper); }
-.contents-inquiries svg { color: var(--c-copper); flex-shrink: 0; }
-.contents-inquiries button.contents-more {
-  padding: 5px 8px; white-space: nowrap; font: 500 13px/1.6 var(--f-ui);
-  color: var(--c-copper); border-bottom: 1px solid currentColor;
-}
-.contents-inquiries button:hover { color: var(--c-copper); }
-.contents-inquiries button:focus-visible { outline: 2px solid var(--c-copper); outline-offset: 3px; }
-@media (max-width: 1030px) {
-  .contents-inquiries { justify-content: start; flex-wrap: wrap; gap: 4px 20px; }
-  .contents-inquiries > span { display: none; }
-  .contents-inquiries button { font-size: 14px; gap: 4px; }
-}
-@media (max-width: 830px) {
-  .contents-inquiries { display: grid; gap: 0; margin: 0 0 16px; }
-  .contents-inquiries button { font-size: 15px; gap: 8px; }
-  .contents-inquiries svg { margin-left: auto; }
-  .contents-inquiries button.contents-more { justify-self: end; padding: 5px 0; }
-}
-@media print { .contents-inquiries { display: none; } }
 .contents-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px; align-items: start; }
 .contents-entry {
   background: var(--c-sheet);
@@ -261,7 +232,7 @@ body:has(.edition-dialog[open]) { overflow: hidden; }
   .contents-filter { gap: 16px; }
   .contents-settings span, .contents-settings::before { display: none; }
   .edition-cover h1 { font-size: 5.6vw; }
-  .edition-cta button { padding: 0 16px; gap: 7px; }
+  .edition-cta :is(button, a) { padding: 0 16px; gap: 7px; }
 }
 @media (max-width: 680px) {
   .edition-width, .pub-shell .pub-main { width: calc(100% - 36px); }
@@ -284,7 +255,7 @@ body:has(.edition-dialog[open]) { overflow: hidden; }
   .edition-en { font-size: 4.45vw; }
   .edition-cover p { font-size: 16px; margin-top: 16px; }
   .edition-cta { gap: 10px; margin-top: 20px; }
-  .edition-cta button { font-size: 14px; padding-inline: 14px; height: 44px; }
+  .edition-cta :is(button, a) { font-size: 14px; padding-inline: 14px; height: 44px; }
   .edition-facts { font-size: 12px; margin-top: 20px; }
   .edition-facts b { font-size: 15px; }
   .edition-facts span + span { padding-left: 10px; margin-left: 10px; }
@@ -303,7 +274,7 @@ body:has(.edition-dialog[open]) { overflow: hidden; }
   .edition-bar .edition-width { gap: 2px; }
   .edition-brand { font-size: 15px; }
   .edition-tools button { width: 34px; }
-  .edition-cta button { padding-inline: 10px; }
+  .edition-cta :is(button, a) { padding-inline: 10px; }
 }
 /* Keep chapter titles clear of their engravings even with wide CJK fallback fonts. */
 .contents-entry[data-long-title=true] .contents-open strong { font-size: min(6.1cqw, 23px); }
@@ -312,7 +283,7 @@ body:has(.edition-dialog[open]) { overflow: hidden; }
 }
 .edition-dialog .pub-cover-mode-seg button.is-on { background: var(--c-pine); color: var(--c-edition); }
 [data-theme="dark"] .edition-cta button:first-child { color: #102023; background: #b5e2d6; }
-[data-theme="dark"] .edition-cta button + button { color: #d5f3e9; background: #112226; }
+[data-theme="dark"] .edition-cta :is(button + button, a) { color: #d5f3e9; background: #112226; }
 [data-theme="dark"] .edition-cta button:hover { background: var(--c-copper); color: var(--c-edition); }
 
 /* Reading pages. Keep instrument controls, unit labels and mathematics in their original fonts. */
@@ -391,35 +362,11 @@ html:not([data-presenter="on"]) :is(.sec,.ch02-sec,.sec-block) > p:not(.ask,.lea
   .topbar .chapter-clock input { flex: 1; }
   .hero-ch01 .subtitle-serif { text-wrap: balance; }
 }
-.polar-prelude {
-  padding: clamp(16px, 2vw, 28px);
-  border: 1px solid var(--c-binding);
-  background: var(--c-sheet);
-  border-radius: 9px;
-  color: var(--c-pine);
-  font: 14px/1.8 var(--f-ui);
-}
-.polar-prelude figcaption { font: 700 22px var(--f-edition); }
-.polar-prelude p { margin: 12px 0; color: var(--c-caption); }
-.polar-figure { display: grid; grid-template-columns: 1fr 1fr; align-items: center; text-align: center; }
-.polar-figure svg { width: 100%; max-height: 175px; }
-.polar-figure output { display: block; color: var(--c-copper); font: 36px/1.4 Georgia, serif; }
-.polar-prelude label, .polar-stops { display: flex; justify-content: space-between; }
-.polar-prelude label { margin-top: 12px; }
-.polar-prelude #polar-angle { width: 100%; accent-color: var(--c-pine); display: block; }
-.polar-prelude button { cursor: pointer; min-height: 34px; }
-.polar-stops button { padding: 0 8px; font-variant-numeric: tabular-nums; border-radius: 5px; border: 1px solid transparent; }
-.polar-stops button[aria-pressed=true] { background: color-mix(in srgb, var(--c-copper) 10%, var(--c-sheet)); color: var(--c-copper); border-color: var(--c-copper); font-weight: 600; }
-.polar-prelude > button { display: flex; align-items: center; gap: 9px; font-weight: 600; }
-.polar-prelude button:hover { text-decoration: underline; }
 .pub-preface-grid .pub-imprint-box { background: transparent; margin-top: 14px; font-size: 14px; padding: 12px 16px; }
 .pub-imprint-box summary { cursor: pointer; color: var(--c-pine); }
 .pub-imprint-box[open] summary { margin-bottom: 16px; }
 .section-anchor, #ruze-loss, #rain-noise, #scintillation { scroll-margin-top: 78px; }
-.edition-bar nav a[aria-current="location"] {
-  color: var(--c-copper);
-  box-shadow: inset 0 -2px currentColor;
-}
+.edition-bar a[aria-current="location"] { color: var(--c-copper); }
 @media (max-width: 580px) {
   #sb-S2 .sb-main { grid-template-columns: minmax(0, 1fr) !important; }
 }
@@ -494,6 +441,94 @@ h1, h2, h3, h4,
 /* Uniform highway bars on home page */
 .pub-highway-bar {
   background: var(--c-pine) !important;
+}
+
+/* Chapter Knowledge Progression Map inside ChapterOpening */
+.chapter-flow-strip {
+  flex: 1 0 100%;
+  width: 100%;
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--c-binding);
+  font-family: var(--f-ui);
+}
+
+.chapter-flow-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 10px;
+}
+
+.chapter-flow-kicker {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+  color: var(--c-copper);
+}
+
+.chapter-flow-summary {
+  font-family: var(--f-ui);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--c-caption);
+  margin: 0;
+}
+
+.chapter-flow-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.chapter-flow-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+body .chapter-opening .chapter-flow-link {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--c-ink);
+  border-radius: 4px;
+  padding: 3px 7px;
+  min-height: 28px;
+  font: 500 12.5px/1.35 var(--f-ui, sans-serif);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+body .chapter-opening .chapter-flow-link:hover {
+  color: var(--c-pine);
+  background: color-mix(in srgb, var(--c-copper) 8%, transparent);
+  text-decoration: none;
+}
+
+.chapter-flow-num {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--c-copper);
+}
+
+.chapter-flow-arrow {
+  color: var(--c-binding);
+  font-size: 11.5px;
+  user-select: none;
 }
 
 /* On-demand Collapsible Reinforcement Drawers (DerivationTheater, Misconception, MicroCheck, Gate) */
@@ -582,16 +617,3 @@ h1, h2, h3, h4,
   background: var(--c-paper);
 }
 
-
-body:has(dialog.book-flight[open]) { overflow: hidden; }
-dialog.book-flight[open] {
-  display: grid; grid-template-rows: auto minmax(0,1fr);
-  width: 100vw; max-width: none; height: 100dvh; max-height: none;
-  margin: 0; padding: 0; border: 0; background: #04121f; color: #ecfaff;
-}
-body .edition-cta .book-flight button {
-  display: inline-flex; align-items: center; gap: 8px; justify-self: start;
-  height: 40px; padding: 0 4vw; color: #adefe7; background: none; border: 0; font: 14px var(--f-ui);
-}
-body .edition-cta .book-flight button:hover { color: white; text-decoration: underline; }
-.book-flight iframe { width: 100%; height: 100%; border: 0; display: block; }

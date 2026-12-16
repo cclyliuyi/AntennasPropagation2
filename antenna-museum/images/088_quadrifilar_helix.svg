@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 400 300" width="1000" height="750">
+  <title>底馈半圈四臂螺旋天线</title>
+  <desc>四条铜臂在圆柱上相隔九十度，各自沿相同旋向绕行半圈。顶部相对的两臂成对连接，两根横跨的导线由介质支柱隔开。</desc>
+  <defs>
+    <linearGradient id="brass">
+      <stop stop-color="#795022"/><stop offset=".06" stop-color="#ae7729"/>
+      <stop offset=".18" stop-color="#f0bd4e"/><stop offset=".3" stop-color="#ffe3a2"/>
+      <stop offset=".42" stop-color="#f6ca6b"/><stop offset=".59" stop-color="#c99438"/>
+      <stop offset=".75" stop-color="#9e631b"/><stop offset=".88" stop-color="#764619"/>
+      <stop offset=".96" stop-color="#eeb149"/><stop offset="1" stop-color="#704211"/>
+    </linearGradient>
+    <linearGradient id="alloy">
+      <stop stop-color="#8a8783"/><stop offset=".07" stop-color="#b3b0ac"/>
+      <stop offset=".17" stop-color="#dfddda"/><stop offset=".28" stop-color="#f2f1ee"/>
+      <stop offset=".42" stop-color="#d6d5d2"/><stop offset=".62" stop-color="#acaaa8"/>
+      <stop offset=".78" stop-color="#76716d"/><stop offset=".87" stop-color="#86837f"/>
+      <stop offset=".97" stop-color="#b8b4ae"/><stop offset="1" stop-color="#77746e"/>
+    </linearGradient>
+    <linearGradient id="plate" x1=".12" y1=".43" x2=".91" y2=".6">
+      <stop stop-color="#e6e5e2"/><stop offset=".21" stop-color="#f7f5f0"/>
+      <stop offset=".6" stop-color="#c3bfba"/><stop offset="1" stop-color="#a29f9d"/>
+    </linearGradient>
+    <linearGradient id="acrylic">
+      <stop stop-color="#958c81"/><stop offset=".08" stop-color="#bdb4aa"/>
+      <stop offset=".16" stop-color="#f0efec" stop-opacity=".88"/>
+      <stop offset=".29" stop-color="#fff" stop-opacity=".92"/>
+      <stop offset=".38" stop-color="#c6d1d8" stop-opacity=".27"/>
+      <stop offset=".67" stop-color="#c4d2dc" stop-opacity=".37"/>
+      <stop offset=".8" stop-color="#fff" stop-opacity=".9"/>
+      <stop offset=".88" stop-color="#b1a294" stop-opacity=".82"/>
+      <stop offset="1" stop-color="#6e625b"/>
+    </linearGradient>
+    <linearGradient id="backCu" gradientUnits="userSpaceOnUse" x1="147" x2="253">
+      <stop stop-color="#d89467"/><stop offset=".19" stop-color="#b56f46"/>
+      <stop offset=".46" stop-color="#a55e37"/><stop offset=".65" stop-color="#c58354"/>
+      <stop offset=".87" stop-color="#90532e"/><stop offset="1" stop-color="#bc7646"/>
+    </linearGradient>
+    <linearGradient id="frontCu" gradientUnits="userSpaceOnUse" x1="152" y1="39" x2="238" y2="224">
+      <stop stop-color="#dc9c6f"/><stop offset=".12" stop-color="#eaae80"/>
+      <stop offset=".29" stop-color="#c27d4d"/><stop offset=".43" stop-color="#df9761"/>
+      <stop offset=".52" stop-color="#ffc497"/><stop offset=".67" stop-color="#b86836"/>
+      <stop offset=".8" stop-color="#d9925d"/><stop offset=".91" stop-color="#efae76"/>
+      <stop offset="1" stop-color="#ac5f31"/>
+    </linearGradient>
+    <linearGradient id="highlight" gradientUnits="userSpaceOnUse" x1="149" y1="0" x2="251" y2="0">
+      <stop stop-color="#fff4e8"/><stop offset=".07" stop-color="#ffe1c4"/>
+      <stop offset=".18" stop-color="#efaf79"/><stop offset=".34" stop-color="#ffd8a9"/>
+      <stop offset=".54" stop-color="#ffe1bf"/><stop offset=".72" stop-color="#ffddb2"/>
+      <stop offset=".88" stop-color="#f7bb8d"/><stop offset="1" stop-color="#ffe7c8"/>
+    </linearGradient>
+    <pattern id="brushed" width="1.7" height="3.1" patternUnits="userSpaceOnUse">
+      <path d="M.2 0V3.1M1.4 0V3.1" stroke="#fff" stroke-width=".23" opacity=".18"/>
+      <path d="M.7 0V3.1" stroke="#3c3128" stroke-width=".21" opacity=".24"/>
+    </pattern>
+    <filter id="soft" x="-.6" y="-1.8" width="2.2" height="4.6"><feGaussianBlur stdDeviation="2.3"/></filter>
+    <g id="thread">
+      <path d="M189.8 0Q199.5 2.2 210.2 .5L210.35 2Q200 4.15 189.65 1.56Z" fill="url(#brass)" stroke="#976128" stroke-width=".24"/>
+      <path d="M190 .16Q200 2.49 210 .7" stroke="#f9dd87" fill="none" stroke-width=".43"/>
+      <path d="M190 1.55Q200 4.05 210 1.98" stroke="#59320e" fill="none" stroke-width=".28"/>
+    </g>
+    <clipPath id="rearLimit">
+      <path d="M120 10H280V217L214 218Q207.7 222.7 202 218H190Q182.6 225.7 176 218H120Z"/>
+    </clipPath>
+    <g id="socket">
+      <ellipse rx="4.66" ry="1.53" fill="#797470"/>
+      <ellipse rx="4.03" ry="1.27" fill="#e8ded3"/>
+      <ellipse rx="3.32" ry="1.05" fill="#372013"/>
+    </g>
+    <!-- x = 200 + 52 cos(a), y = 42 + 159 t + 52 sin(10°) sin(a).
+         a = 24° + 90° i + 180° t. Split at sin(a) = 0 for depth ordering. -->
+    <path id="back" d="M148 179.8
+      C148 185.61 149.54 191.41 152.5 197.33
+      C157 206.3 174.9 203.8 180 212.1Q182.64 215 182.64 221.66
+      M148 100.3
+      C148 106.11 149.54 111.91 152.5 117.83
+      C155.45 123.74 159.81 129.77 165.21 135.99
+      C170.6 142.21 177.03 148.64 183.93 155.31
+      C190.84 161.99 198.21 168.92 205.44 176.12
+      C210.85 181.52 216.18 187.07 221.15 192.75
+      C227 199.4 221.5 201.75 215.55 204.4Q207.73 207.6 207.73 219.99
+      M152.5 38.33
+      C155.45 44.24 159.81 50.27 165.21 56.49
+      C170.6 62.71 177.03 69.14 183.93 75.81
+      C190.84 82.49 198.21 89.42 205.44 96.62
+      C212.66 103.82 219.71 111.28 226 118.98
+      C232.29 126.68 237.8 134.61 242.07 142.69
+      C246.34 150.78 249.35 159.02 250.86 167.32
+      C251.62 171.47 252 175.64 252 179.8
+      M221.15 33.75
+      C227.78 41.33 233.79 49.15 238.64 57.16
+      C243.5 65.16 247.21 73.34 249.45 81.61
+      C251.14 87.81 252 94.05 252 100.3"/>
+    <path id="front" d="M247.5 45.67
+      C244.55 53.89 240.19 62 234.79 69.91
+      C229.4 77.82 222.97 85.53 216.07 92.99
+      C209.16 100.44 201.79 107.65 194.56 114.58
+      C187.34 121.52 180.29 128.18 174 134.62
+      C167.71 141.06 162.2 147.26 157.93 153.31
+      C153.66 159.35 150.65 165.24 149.14 171.08
+      C148.38 173.99 148 176.9 148 179.8
+      M178.85 50.25
+      C172.22 56.8 166.21 63.11 161.36 69.24
+      C156.5 75.37 152.79 81.32 150.55 87.19
+      C148.86 91.59 148 95.95 148 100.3
+      M252 179.8
+      C252 188.13 250.46 196.45 247.5 204.67
+      C244.5 213.06 224.1 210.3 219.62 216.13Q217.36 218.45 217.36 224.34
+      M252 100.3
+      C252 108.63 250.46 116.95 247.5 125.17
+      C244.55 133.39 240.19 141.5 234.79 149.41
+      C229.4 157.32 222.97 165.03 216.07 172.49
+      C209.16 179.94 201.79 187.15 194.56 194.08
+      C189.15 199.28 183.82 204.33 178.85 209.25
+      C174.02 214.01 177.61 215.15 183.42 216.5Q192.27 218.42 192.27 226.01"/>
+    <path id="upperBridge" d="M152.5 38.33C149.53 32.2 152.02 20.05 159.43 20.62
+      L240.57 26.9C251.48 27.74 250.04 38.63 247.5 45.67"/>
+    <path id="lowerBridge" d="M178.85 50.25Q181.27 47.86 185.6 46.17L215.69 34.44Q219.21 31.54 221.15 33.75"/>
+  </defs>
+  <rect width="400" height="300" fill="white"/>
+  <ellipse cx="201" cy="280.2" rx="21" ry="3" fill="#3f2a12" opacity=".12" filter="url(#soft)"/>
+  <ellipse cx="200" cy="279.8" rx="10.5" ry="1.9" fill="#342317" opacity=".15" filter="url(#soft)"/>
+  <g>
+    <path d="M190.62 247H209.38V278.3Q200 281.86 190.62 278.3Z" fill="url(#brass)"/>
+    <ellipse cx="200" cy="278.3" rx="9.38" ry="1.6" fill="#ad7423"/>
+    <ellipse cx="200" cy="278.5" rx="7.9" ry="1.15" fill="#654319"/>
+    <ellipse cx="200" cy="278.7" rx="6.25" ry=".9" fill="#e6dcca"/>
+    <use xlink:href="#thread" y="259.55"/>
+    <use xlink:href="#thread" y="261.7"/>
+    <use xlink:href="#thread" y="263.85"/>
+    <use xlink:href="#thread" y="266"/>
+    <use xlink:href="#thread" y="268.15"/>
+    <use xlink:href="#thread" y="270.3"/>
+    <use xlink:href="#thread" y="272.45"/>
+    <use xlink:href="#thread" y="274.6"/>
+    <path d="M186 248H214V255.8L207 258H193L186 255.8Z" fill="url(#brass)"/>
+    <path d="M186 248H193V258L186 255.8Z" fill="#ab762b"/>
+    <path d="M207 248H214V255.8L207 258Z" fill="#755123"/>
+    <ellipse cx="200" cy="249.8" rx="28.5" ry="5" fill="#726c64"/>
+    <path d="M171 223H229V249.4C229 256.18 171 256.18 171 249.4Z" fill="url(#alloy)"/>
+    <path d="M171 223H229V249.4C229 256.18 171 256.18 171 249.4Z" fill="url(#brushed)"/>
+    <path d="M171.3 248.95C171.3 255.54 228.7 255.54 228.7 248.95" fill="none" stroke="#fff" stroke-width=".56" opacity=".5"/>
+    <path d="M171 226.1C171 232.82 229 232.82 229 226.1" fill="none" stroke="#5f5143" stroke-width=".52" opacity=".67"/>
+    <path d="M171 226.7C171 233.42 229 233.42 229 226.7" fill="none" stroke="#faf4ea" stroke-width=".36" opacity=".76"/>
+    <ellipse cx="200" cy="223" rx="28.95" ry="5.04" fill="url(#plate)" stroke="#bcbab5" stroke-width=".35"/>
+    <ellipse cx="200" cy="223" rx="26.65" ry="4.58" fill="none" stroke="#fff" stroke-width=".35" opacity=".56"/>
+    <use xlink:href="#socket" x="182.64" y="221.66"/>
+    <use xlink:href="#socket" x="207.73" y="219.99"/>
+    <use xlink:href="#socket" x="217.36" y="224.34"/>
+    <use xlink:href="#socket" x="192.27" y="226.01"/>
+  </g>
+  <g fill="none" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#rearLimit)">
+    <use xlink:href="#back" stroke="#743a21" stroke-width="6.1"/>
+    <use xlink:href="#back" stroke="url(#backCu)" stroke-width="5.46" transform="translate(-.18 -.23)"/>
+    <use xlink:href="#back" stroke="#e6a574" stroke-width="3.28" transform="translate(-.67 .36)" opacity=".78"/>
+    <use xlink:href="#back" stroke="#fce2bf" stroke-width=".86" transform="translate(-1.22 .42)" opacity=".69"/>
+    <use xlink:href="#back" stroke="#522912" stroke-width=".66" transform="translate(1.98 -.18)" opacity=".5"/>
+  </g>
+  <path d="M194.82 24H205.18V222.4Q200 224.96 194.82 222.4Z" fill="url(#acrylic)" stroke="#967f68" stroke-width=".29"/>
+  <path d="M197 24V222.2M203.91 24V222.3" stroke="#fff" stroke-width=".69" opacity=".8"/>
+  <ellipse cx="200" cy="24" rx="5.17" ry="1.02" fill="#dad1c9" stroke="#938b81" stroke-width=".26"/>
+  <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <use xlink:href="#upperBridge" stroke="#84421f" stroke-width="6.04"/>
+    <use xlink:href="#upperBridge" stroke="url(#frontCu)" stroke-width="5.56" transform="translate(-.06 -.21)"/>
+    <use xlink:href="#upperBridge" stroke="url(#highlight)" stroke-width="1.95" transform="translate(-.84 -.97)"/>
+    <use xlink:href="#upperBridge" stroke="#fff7dd" stroke-width=".62" transform="translate(-.67 -1.49)"/>
+    <use xlink:href="#lowerBridge" stroke="#734020" stroke-width="6.04"/>
+    <use xlink:href="#lowerBridge" stroke="url(#frontCu)" stroke-width="5.42" transform="translate(-.01 -.24)"/>
+    <use xlink:href="#lowerBridge" stroke="url(#highlight)" stroke-width="2.04" transform="translate(-.25 -1.02)"/>
+    <use xlink:href="#lowerBridge" stroke="#fff7dd" stroke-width=".56" transform="translate(-.31 -1.45)"/>
+    <use xlink:href="#front" stroke-linecap="butt" stroke="#77371b" stroke-width="6.23"/>
+    <use xlink:href="#front" stroke-linecap="butt" stroke="url(#frontCu)" stroke-width="5.71" transform="translate(-.21 -.11)"/>
+    <use xlink:href="#front" stroke-linecap="butt" stroke="#803a16" stroke-width="1.19" transform="translate(1.69 .78)" opacity=".69"/>
+    <use xlink:href="#front" stroke-linecap="butt" stroke="#ffce9f" stroke-width="2.91" transform="translate(-.81 -.59)" opacity=".45"/>
+    <use xlink:href="#front" stroke-linecap="butt" stroke="url(#highlight)" stroke-width="1.52" transform="translate(-1.13 -.94)"/>
+    <use xlink:href="#front" stroke-linecap="butt" stroke="#fff4e0" stroke-width=".63" transform="translate(-1.47 -.98)" opacity=".82"/>
+  </g>
+</svg>

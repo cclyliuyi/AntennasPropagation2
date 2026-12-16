@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inquiries } from '../../data/inquiries.ts';
 import { hertzTerms } from '../../kernel/radiation/hertz.ts';
-import { buildInquiryAiPrompt } from '../../utils/aiContextPack.ts';
+import { openingSummary } from './radiation.ts';
 import { adjacentProjection, arrayChain, chainLayout, lookFromPhase, phaseFromLook, phaseFromRuler, uniformAmplitude } from './arrayExperiment.ts';
 import { fractionLabel, probeReading } from './distance.ts';
 import { readObservation } from './observation.ts';
@@ -51,7 +51,9 @@ test('5.3 the sum of the drawn arrows matches the closed form for every angle an
     }
   }
   near(lookFromPhase(45), 14.477512185929925);
-  assert.equal(eight.evaluate(45), 0);
+  // The textbook's direct sine ratio keeps the machine-precision residual at a null.
+  assert.ok(Math.abs(eight.evaluate(45)) < 1e-13);
+  assert.equal(arrayChain(45, 8).normalized, 0);
   for (const deg of [0, 360, 720]) assert.equal(eight.evaluate(deg), 1);
   assert.ok(eight.evaluate(44.99) > 0);
   near(arrayChain(45, 7).length, 1);
@@ -148,7 +150,7 @@ test('Restoring an old or malformed note cannot introduce invalid auxiliary cont
   assert.equal(readObservation('8.4', { ...firstScan, time: NaN }), undefined);
 });
 
-test('Notes and AI context distinguish the live experiment from the fixed exercise', () => {
+test('Saved notes and the opening summary retain the live experiment settings', () => {
   const entries = [
     ['2.2', { position: 1 / (2 * Math.PI), observation: { kind: 'sum', joined: true } }, /相量的模为 1\.000，相位为 -90\.0°/],
     ['5.6', { position: 30, observation: { kind: 'grating', spacing: .7 } }, /间距 0\.70 λ.*−68\.21°/],
@@ -160,9 +162,10 @@ test('Notes and AI context distinguish the live experiment from the fixed exerci
   for (const [id, entry, observed] of entries) {
     writeEntry(id, entry);
     const restored = readEntry(id);
+    const summary = openingSummary(id, entry.position, restored.observation);
     assert.deepEqual(restored, entry);
-    const prompt = buildInquiryAiPrompt({ inquiry: inquiries.get(id)!, entry: restored, x: entry.position });
-    assert.match(prompt, observed);
+    assert.match(summary, observed);
+    assert.ok(notebook().includes(summary));
     assert.match(notebook(), observed);
   }
 });

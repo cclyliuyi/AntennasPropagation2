@@ -29,8 +29,8 @@ export type AntennaSceneSvgId =
   | 'prop-multipath-scene';
 
 export interface AntennaVisualPlate {
-  /** Plate role label, e.g. '工程示意', '实物渲染' or '应用场景' */
-  role: '工程示意' | '实物渲染' | '结构剖视' | '应用场景' | '工程实测';
+  /** Plate role label, e.g. '实物渲染' or '应用场景' */
+  role: '实物渲染' | '结构剖视' | '应用场景' | '工程实测';
   /** Editorial figure index, e.g. '图 4.A' */
   figureCode: string;
   /** Short title of this plate */
@@ -64,36 +64,6 @@ export interface AntennaDistinctiveSpec {
   tradeoff: string;
 }
 
-export interface AntennaVideoChapter {
-  /** Timestamp in seconds */
-  timeSec: number;
-  /** Short chapter title (4–12 chars) */
-  label: string;
-  /** Concise physical takeaway (1 line) */
-  detail: string;
-  /** Optional chapter section anchor for cross-linking (e.g. '§5.5') */
-  sectionRef?: string;
-}
-
-export interface AntennaVideoExplainerSpec {
-  /** Editorial title of the micro-lecture */
-  title: string;
-  /** Short 1-line subtitle/hook */
-  subtitle: string;
-  /** Static path relative to public/, resolved via withBaseUrl */
-  videoSrc: string;
-  /** Poster image path relative to public/, resolved via withBaseUrl */
-  posterSrc: string;
-  /** Optional WebVTT subtitle path relative to public/ */
-  subtitlesSrc?: string;
-  /** Exact duration in seconds */
-  durationSec: number;
-  /** Speaker/narration tag, e.g. '教师原声讲解' */
-  speakerTag: string;
-  /** Structured timed beats for click-to-seek and live highlight */
-  chapters: AntennaVideoChapter[];
-}
-
 export interface AntennaShowcaseEntry {
   id: string;
   chapter: number;
@@ -112,8 +82,6 @@ export interface AntennaShowcaseEntry {
   plates: [AntennaVisualPlate, AntennaVisualPlate, ...AntennaVisualPlate[]];
   /** Structured distinctive engineering profile ("单独特色") */
   distinctive: AntennaDistinctiveSpec;
-  /** Optional companion micro-lecture video explainer */
-  videoExplainer?: AntennaVideoExplainerSpec;
 }
 
 export const ANTENNA_GALLERY_CATALOG: Record<string, AntennaShowcaseEntry> = {
@@ -535,35 +503,6 @@ export const ANTENNA_GALLERY_CATALOG: Record<string, AntennaShowcaseEntry> = {
       ],
       tradeoff: '单元间距受 d ≤ λ/(1 + sin θmax) 栅瓣约束导致高密度热流集中，且大扫描角下投影口径余弦衰减与有源驻波恶化。',
     },
-    videoExplainer: {
-      title: '阵面不转，波束怎么转？— 相控阵与 256 元瓦片拆解',
-      subtitle: '38 秒一口气看懂相位电扫、幅度压副瓣，以及 16 块瓦片背面的 T/R 组件与散热架构',
-      videoSrc: 'videos/phased-array-explainer.mp4',
-      posterSrc: 'videos/phased-array-explainer-poster.jpg',
-      subtitlesSrc: 'videos/phased-array-explainer.vtt',
-      durationSec: 38,
-      speakerTag: '教师原声讲解',
-      chapters: [
-        {
-          timeSec: 0,
-          label: '相位差电扫',
-          detail: '阵面纹丝不动，靠阵元相位梯度偏转主瓣',
-          sectionRef: '§5.5',
-        },
-        {
-          timeSec: 7.2,
-          label: '幅度压副瓣',
-          detail: '调低边缘阵元幅度：副瓣压低，主瓣略展宽',
-          sectionRef: '§5.8',
-        },
-        {
-          timeSec: 14.3,
-          label: '256 元瓦片剖视',
-          detail: '16 块瓦片 + 背面 T/R 收发、射频基带与供电散热',
-          sectionRef: '§5.9',
-        },
-      ],
-    },
   },
 
   'pyramidal-horn': {
@@ -848,20 +787,20 @@ export const ANTENNA_GALLERY_CATALOG: Record<string, AntennaShowcaseEntry> = {
     sectionAnchor: '7.6',
     sectionRef: '§7.5 · §7.6',
     family: '平面终端与现代系统',
-    nameZh: '旗舰手机灵犀多频金属边框与倒 F（IFA / PIFA）天线',
-    nameEn: 'Flagship Smartphone Lingxi Metal-Frame Bezel & IFA/PIFA Antenna',
-    readingGuide: '在下方 S7 终端前沿实验台调节净空区与短路脚位置，结合华为旗舰级星环透明剖视图中清晰可见的钛金属中框注塑断点、环绕星环与侧边的铜金 FPC 灵犀天线带及弹片馈点，理解现代旗舰手机如何把整圈边框变成多频辐射体。',
+    nameZh: '旗舰手机多频金属边框与倒 F（IFA / PIFA）天线',
+    nameEn: 'Flagship Smartphone Metal-Frame Bezel & Inverted-F (IFA/PIFA) Antenna',
+    readingGuide: '在下方 S7 终端前沿实验台调节净空区与短路脚位置，结合图中清晰可见的金属中框注塑断点与弹片馈点，理解现代旗舰手机如何把整圈金属边框变成多频辐射体。',
     plates: [
       {
-        role: '工程示意',
+        role: '实物渲染',
         figureCode: '图 7.E',
-        title: '旗舰手机星环后盖剖视：灵犀多频边框天线、铜金 FPC 馈线与主板屏蔽布局',
+        title: '旗舰手机（华为 Mate 60/70 级工艺）CNC 金属边框断缝与倒 F（IFA）双弹片馈电拆机特写',
         caption:
-          '参照当代华为旗舰机架构的整机透明剖视示意：钛金属中框经四周白色纳米注塑断缝切分为独立多频辐射臂，顶部与双侧内沿铺设高导电铜金 FPC/LDS 灵犀天线带并经多组金色馈电弹片排直连深绿射频主板；中上部居中星环多摄模组、银色 EMI 屏蔽罩、石墨电池与圆形无线充电铜线圈共同构成高集成 5G / 卫星通信终端腔体。',
+          '拆去玻璃后盖后的现代旗舰手机转角微距视图：拉丝钛/铝合金弧面金属中框由两条齐平的深灰纳米注塑介质断缝精准切出独立转角辐射臂，机身内部呈规整净空腔体（无冗余金属横梁）；黑色射频副板边缘伸出两枚间距数毫米的镀金弹片直接压接在金属边框内壁——一枚负责接地短路（Short），相邻一枚经 0201 匹配网络与超细 IPEX 同轴线实施 50 Ω 馈电（Feed），与外圈金属边框清晰构成教科书级倒 F（IFA）边框天线。',
         kind: 'image',
-        imageSrc: '/src/assets/images/huawei_flagship_antenna_1797164115614.jpg',
+        imageSrc: '/src/assets/images/mate70_frame_ifa_teardown_1796744800949.webp',
         svgId: 'pifa-hardware',
-        alt: '华为旗舰风格星环后盖透明剖视：钛金属中框断缝、铜金 FPC 灵犀多频天线、射频屏蔽罩与无线充电线圈工程示意图',
+        alt: '华为 Mate 60 与 Mate 70 风格旗舰手机拆机转角微距实物渲染图，展示拉丝金属边框纳米注塑断缝及主板边缘一接地一馈电两枚镀金弹片压接金属框形成的清晰倒 F 天线结构',
       },
       {
         role: '应用场景',
@@ -1278,8 +1217,4 @@ export function getAntennaById(id: string): AntennaShowcaseEntry | undefined {
 
 export function getPrimaryImagePlate(entry: AntennaShowcaseEntry): AntennaVisualPlate {
   return entry.plates.find((p) => p.kind === 'image' && p.imageSrc) ?? entry.plates[0];
-}
-
-export function hasAntennaVideo(id: string): boolean {
-  return Boolean(ANTENNA_GALLERY_CATALOG[id]?.videoExplainer);
 }

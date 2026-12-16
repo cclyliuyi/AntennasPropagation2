@@ -19,22 +19,22 @@ import {
 type StageAct = 'space' | 'time';
 
 const SPATIAL_ENV_OPTIONS: { id: SpatialEnvId; label: string; sub: string }[] = [
-  { id: 'free-space', label: '自由真空 G₀', sub: '孤立散逸基准' },
-  { id: 'pec-mirror', label: '导体镜像反射面', sub: '位置决定托举或抵消' },
-  { id: 'parabolic-platform', label: '抛物面聚焦平台', sub: '口径同相汇聚' },
-  { id: 'cutoff-shield', label: '截止屏蔽波导', sub: '频率失配衰减' },
+  { id: 'free-space', label: '自由空间 G₀', sub: '基准方向图' },
+  { id: 'pec-mirror', label: '理想导体平面', sub: '改变源到平面的高度' },
+  { id: 'parabolic-platform', label: '抛物面反射器', sub: '比较轴向场和波束宽度' },
+  { id: 'cutoff-shield', label: '截止波导', sub: '观察截止以下的衰减' },
 ];
 
 const TEMPORAL_INPUT_OPTIONS: { id: TemporalInputId; label: string }[] = [
-  { id: 'steady-growth', label: '持续耕耘' },
-  { id: 'burst-pulses', label: '脉冲突击' },
-  { id: 'resonant-rhythm', label: '踩准节拍' },
+  { id: 'steady-growth', label: '持续输入' },
+  { id: 'burst-pulses', label: '间歇脉冲' },
+  { id: 'resonant-rhythm', label: '周期输入' },
 ];
 
 const TEMPORAL_KERNEL_OPTIONS: { id: TemporalKernelId; label: string }[] = [
   { id: 'short-memory', label: '短记忆快衰' },
   { id: 'long-accumulation', label: '长记忆积淀' },
-  { id: 'resonant-platform', label: '共振平台' },
+  { id: 'resonant-platform', label: '衰减振荡' },
 ];
 
 export function T1ConvolutionStage() {
@@ -253,9 +253,9 @@ export function T1ConvolutionStage() {
   return (
     <div className="t1-stage-wrap" data-testid="t1-convolution-stage">
       {/* Unified 3-equation intellectual ribbon */}
-      <div className="t1-eq-ribbon" aria-label="空间格林函数、时间因果卷积与推迟势统一公式">
+      <div className="t1-eq-ribbon" aria-label="空间格林函数、时间因果卷积与自由空间推迟势">
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">空间卷积 · 源 × 环境平台</span>
+          <span className="t1-eq-label">空间叠加 · 格林函数积分</span>
           <div className="t1-eq-math">
             <Formula
               tex={String.raw`\boldsymbol{A}(\boldsymbol{r})=\mu\iiint \boldsymbol{J}(\boldsymbol{r}')\,G(\boldsymbol{r},\boldsymbol{r}')\,\mathrm{d}V'`}
@@ -263,7 +263,7 @@ export function T1ConvolutionStage() {
           </div>
         </div>
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">时间卷积 · 过往 × 记忆核</span>
+          <span className="t1-eq-label">时间卷积 · 线性时不变系统</span>
           <div className="t1-eq-math">
             <Formula
               tex={String.raw`y(t)=\int_{0}^{t} x(\tau)\,h(t-\tau)\,\mathrm{d}\tau`}
@@ -271,10 +271,10 @@ export function T1ConvolutionStage() {
           </div>
         </div>
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">时空推迟势 · 回响在路上</span>
+          <span className="t1-eq-label">自由空间 · 推迟磁矢位</span>
           <div className="t1-eq-math">
             <Formula
-              tex={String.raw`\boldsymbol{A}(\boldsymbol{r},t)=\frac{\mu}{4\pi}\iiint \frac{\boldsymbol{J}(\boldsymbol{r}',\,t-R/c)}{R}\,\mathrm{d}V'`}
+              tex={String.raw`\boldsymbol{A}(\boldsymbol{r},t)=\frac{\mu_0}{4\pi}\iiint \frac{\boldsymbol{J}(\boldsymbol{r}',\,t-R/c)}{R}\,\mathrm{d}V'`}
             />
           </div>
         </div>
@@ -282,7 +282,7 @@ export function T1ConvolutionStage() {
 
       {/* Dual-Act Stage Switcher */}
       <div className="t1-act-bar">
-        <div className="pub-seg" role="tablist" aria-label="切换时空卷积双幕交互舞台">
+        <div className="pub-seg" role="tablist" aria-label="切换空间叠加与时间卷积">
           <button
             type="button"
             role="tab"
@@ -292,7 +292,7 @@ export function T1ConvolutionStage() {
             onClick={() => setAct('space')}
           >
             <Compass size={13} />
-            第一幕 · 空间：同一个源 J，换四种环境 G
+            第一幕 · 固定源，改变环境
           </button>
           <button
             type="button"
@@ -303,19 +303,19 @@ export function T1ConvolutionStage() {
             onClick={() => setAct('time')}
           >
             <Clock size={13} />
-            第二幕 · 时间：从 t=0 到此刻的因果积淀
+            第二幕 · 比较记忆与传播延迟
           </button>
         </div>
         <span className="t1-act-hint">
           {act === 'space'
-            ? '切换右侧环境 G，观察完全相同的电流源 J 辐射格局如何剧变'
-            : '拖动“此刻 t”或点击上方时间轴，看过去如何经记忆核叠加为现在的 y(t)'}
+            ? '各图分别缩放。比较方向图形状和读数，留意观测方向。'
+            : '先换记忆核，再调延迟。哪一步改变波形，哪一步只平移波形？'}
         </span>
       </div>
 
       {/* ==================== ACT 1: SPATIAL CONVOLUTION ==================== */}
       {act === 'space' && (
-        <div className="t1-split-grid" role="tabpanel" aria-label="空间卷积交互舞台">
+        <div className="t1-split-grid" role="tabpanel" aria-label="格林函数与边界条件">
           <div className="t1-canvas-shell">
             <div className="t1-canvas-topbar">
               <span className="num">ACT I · 空间格林函数观测台</span>
@@ -450,7 +450,7 @@ export function T1ConvolutionStage() {
                         fill="#f0c09a"
                         fontFamily="var(--f-ui)"
                       >
-                        环境镜像源 −J（反向孪生）
+                        反向镜像电流 −J
                       </text>
                     </g>
                   )}
@@ -501,7 +501,7 @@ export function T1ConvolutionStage() {
                     fill="#ffbf78"
                     fontFamily="var(--f-ui)"
                   >
-                    抛物面等程反射平台 (D = 8λ)
+                    抛物面反射器 (D = 8λ)
                   </text>
                 </g>
               )}
@@ -596,7 +596,7 @@ export function T1ConvolutionStage() {
             </svg>
 
             <div className="t1-canvas-foot">
-              <span className="num">源激励 |J| = 1.00 A·m（四环境完全相同）</span>
+              <span className="num">固定源激励，比较四种环境的近似模型</span>
               <span className={`t1-tone-${spatialEval.statusTone}`}>
                 {spatialEval.statusTag}
               </span>
@@ -641,14 +641,14 @@ export function T1ConvolutionStage() {
                     className={`ibtn sm ${Math.abs(heightLambda - 0.25) < 0.02 ? 'pri' : 'ghost'}`}
                     onClick={() => setHeightLambda(0.25)}
                   >
-                    0.25λ 同相托举 (+6.0 dB)
+                    h = 0.25λ
                   </button>
                   <button
                     type="button"
                     className={`ibtn sm ${Math.abs(heightLambda - 0.5) < 0.02 ? 'pri' : 'ghost'}`}
                     onClick={() => setHeightLambda(0.5)}
                   >
-                    0.50λ 错位反相抵消
+                    h = 0.50λ
                   </button>
                 </div>
               </div>
@@ -656,20 +656,20 @@ export function T1ConvolutionStage() {
 
             <div className="t1-kpi-row">
               <div className="t1-kpi-box">
-                <span>峰值方向性增益</span>
+                <span>峰值增益示意</span>
                 <strong className="num">{spatialEval.peakGainDbi.toFixed(2)} dBi</strong>
               </div>
               <div className="t1-kpi-box">
-                <span>相对自由空间天顶功率</span>
+                <span>天顶功率密度相对值</span>
                 <strong className="num">
                   {spatialEval.relativePowerDb >= 0 ? '+' : ''}
-                  {spatialEval.relativePowerDb.toFixed(1)} dB
+                  {envId === 'pec-mirror' && spatialEval.zenithGainFactor === 0 ? '−∞' : spatialEval.relativePowerDb.toFixed(1)} dB
                 </strong>
               </div>
             </div>
 
             <div className="t1-formula-box">
-              <span className="t1-formula-kicker">当前环境格林函数 G(r, r&apos;)</span>
+              <span className="t1-formula-kicker">传播核或对应的近似场表达式</span>
               <Formula tex={spatialEval.greenFormulaTex} />
             </div>
 
@@ -688,7 +688,7 @@ export function T1ConvolutionStage() {
         <div className="t1-split-grid" role="tabpanel" aria-label="时间因果卷积交互舞台">
           <div className="t1-canvas-shell">
             <div className="t1-canvas-topbar">
-              <span className="num">ACT II · 时间因果卷积与推迟回响</span>
+              <span className="num">ACT II · 时间卷积与纯延迟</span>
               <div className="t1-topbar-actions">
                 <button
                   type="button"
@@ -720,7 +720,7 @@ export function T1ConvolutionStage() {
               className="t1-svg"
               data-testid="t1-time-svg"
               role="img"
-              aria-label="时间因果卷积与推迟回响演化图"
+              aria-label="时间卷积与传播延迟演化图"
             >
               {/* Subtle vertical grid lines */}
               {[0, 2, 4, 6, 8, 10].map((tick) => {
@@ -757,7 +757,7 @@ export function T1ConvolutionStage() {
                 fill="#a4c6c1"
                 fontFamily="var(--f-ui)"
               >
-                上栏：过往投入 x(τ) × 倒转记忆核 h(t−τ)（金影面积 = 此刻贡献）
+                上栏　输入 x(τ) 与 h(t−τ)　阴影表示两者的乘积
               </text>
               <line
                 x1={timeSvg.padL}
@@ -829,7 +829,7 @@ export function T1ConvolutionStage() {
                 fill="#a4c6c1"
                 fontFamily="var(--f-ui)"
               >
-                下栏：此刻累积状态 y(t)（青色实线）与远方推迟回响 y(t−R/c)（紫虚线）
+                下栏　系统输出 y(t) 与延迟后的波形 y(t−R/c)
               </text>
 
               {/* Lower plot baseline */}
@@ -932,7 +932,7 @@ export function T1ConvolutionStage() {
             </svg>
 
             <div className="t1-canvas-foot">
-              <span className="num">点击上栏时间轴可叠加经历脉冲（已叠加 {extraPulses.length} 次）</span>
+              <span className="num">点击上栏时间轴可叠加输入脉冲（已叠加 {extraPulses.length} 次）</span>
               <span className="t1-tone-boost">因果律：仅 τ ≤ t 参与积分</span>
             </div>
           </div>
@@ -975,7 +975,7 @@ export function T1ConvolutionStage() {
             </div>
 
             <div className="t1-ctrl-group">
-              <span className="t1-ctrl-label">系统 / 时代记忆核 h(t)</span>
+              <span className="t1-ctrl-label">系统冲激响应 h(t)</span>
               <div className="t1-choice-row">
                 {TEMPORAL_KERNEL_OPTIONS.map((opt) => (
                   <button
@@ -1009,15 +1009,15 @@ export function T1ConvolutionStage() {
 
             <div className="t1-kpi-row t1-kpi-3">
               <div className="t1-kpi-box">
-                <span>此刻状态 y(t)</span>
+                <span>当前输出 y(t)</span>
                 <strong className="num">{temporalEval.currentY.toFixed(2)}</strong>
               </div>
               <div className="t1-kpi-box">
-                <span>历史积淀贡献占比</span>
+                <span title="积分中取绝对值后，τ 早于 t − 0.5 的部分占全部面积的比例">早期输入绝对面积占比</span>
                 <strong className="num">{temporalEval.historySharePercent.toFixed(0)}%</strong>
               </div>
               <div className="t1-kpi-box">
-                <span>远方推迟回响</span>
+                <span>延迟后的输出</span>
                 <strong className="num">{temporalEval.retardedY.toFixed(2)}</strong>
               </div>
             </div>

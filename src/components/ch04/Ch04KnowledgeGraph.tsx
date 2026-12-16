@@ -34,7 +34,7 @@ export function Ch04KnowledgeGraph({ onJumpSection, onSelectChapter }: Ch04Knowl
 
   return (
     <MathProse>
-      <div style={{ display: 'grid', gap: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 20 }}>
         {/* 1. Exportable Wire Antenna Family Comparison Table */}
         <div className="card" id="ch04-family-table">
           <div className="card-h">

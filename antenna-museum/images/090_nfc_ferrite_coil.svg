@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 400 300" width="1000" height="750">
+  <title>铁氧体背衬的六匝柔性 NFC 线圈</title>
+  <desc>左端焊盘接连续铜螺旋，内端通过过孔转到柔性板背面，跨过线圈后经第二个过孔接到右端焊盘。</desc>
+  <defs>
+    <linearGradient id="edge" x2="1" y2=".25">
+      <stop stop-color="#27292b"/><stop offset=".25" stop-color="#444647"/>
+      <stop offset=".66" stop-color="#1b1c1e"/><stop offset=".95" stop-color="#111314"/>
+      <stop offset="1" stop-color="#393b3a"/>
+    </linearGradient>
+    <linearGradient id="ferrite" x1="0" y1="0" x2="1" y2=".84">
+      <stop stop-color="#494b4c"/><stop offset=".28" stop-color="#363635"/>
+      <stop offset=".58" stop-color="#50504e"/><stop offset=".84" stop-color="#2a2b2c"/>
+      <stop offset="1" stop-color="#393836"/>
+    </linearGradient>
+    <pattern id="grain" width="3.4" height="3.2" patternUnits="userSpaceOnUse">
+      <path d="M.1 .4h.6M2 2h.6M2.9 .6h.3M.7 1.8h.3" stroke="#fff" stroke-width=".34" opacity=".16"/>
+      <path d="M.2 2.9h.7M1.4 .6h.4M2 1.4h.5M3 2.6h.3" stroke="#000" stroke-width=".39" opacity=".22"/>
+    </pattern>
+    <linearGradient id="film" x1="0" y1=".15" x2=".95" y2=".75">
+      <stop stop-color="#965521"/><stop offset=".18" stop-color="#ad672a"/>
+      <stop offset=".45" stop-color="#713c1c"/><stop offset=".68" stop-color="#995923"/>
+      <stop offset=".93" stop-color="#713e1b"/><stop offset="1" stop-color="#874a25"/>
+    </linearGradient>
+    <linearGradient id="tail" x1="0" y1="0" x2=".9" y2=".3">
+      <stop stop-color="#d88e26"/><stop offset=".43" stop-color="#f2b349"/>
+      <stop offset=".65" stop-color="#ce7f1c"/><stop offset="1" stop-color="#edaa3d"/>
+    </linearGradient>
+    <linearGradient id="copper" gradientUnits="userSpaceOnUse" x1="-68" y1="-84" x2="70" y2="72">
+      <stop stop-color="#d48645"/><stop offset=".19" stop-color="#f5b46f"/>
+      <stop offset=".35" stop-color="#e89853"/><stop offset=".52" stop-color="#ffcb8a"/>
+      <stop offset=".73" stop-color="#e59b59"/><stop offset=".87" stop-color="#ffc581"/>
+      <stop offset="1" stop-color="#e59a4b"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1=".01" y1=".36" x2="1" y2=".68">
+      <stop stop-color="#ffde9e" stop-opacity=".08"/><stop offset=".19" stop-color="#fff" stop-opacity=".16"/>
+      <stop offset=".26" stop-color="#ffecd0" stop-opacity=".04"/><stop offset=".51" stop-color="#ffe4b8" stop-opacity=".03"/>
+      <stop offset=".69" stop-color="#fff0d2" stop-opacity=".16"/><stop offset=".74" stop-color="#fff" stop-opacity=".22"/>
+      <stop offset=".96" stop-color="#fff" stop-opacity=".01"/>
+    </linearGradient>
+    <linearGradient id="gold" x1=".12" y1="0" x2=".86" y2="1">
+      <stop stop-color="#fff3b9"/><stop offset=".22" stop-color="#ffdf82"/>
+      <stop offset=".54" stop-color="#fae7a3"/><stop offset="1" stop-color="#eec461"/>
+    </linearGradient>
+    <filter id="shade" x="-.4" y="-.4" width="1.8" height="1.8">
+      <feGaussianBlur stdDeviation="4.8"/>
+    </filter>
+    <filter id="contact" x="-.3" y="-.3" width="1.6" height="1.6">
+      <feGaussianBlur stdDeviation="1.4"/>
+    </filter>
+    <rect id="sheet" x="-79" y="-110" width="158" height="220" rx="1.3"/>
+    <path id="flex" d="M-71 -99Q-71 -102 -68 -102H68Q71 -102 71 -99V99Q71 102 68 102H26
+      Q21 102 21 107V155Q21 157 19 157H-19Q-21 157 -21 155V107Q-21 102 -26 102H-68
+      Q-71 102 -71 99Z"/>
+    <!-- One front trace. Each successive turn is inset 5.6 units, leaving a 1.9 unit gap. -->
+    <path id="spiral" d="M-9 145V103Q-9 96 -16 96H-57Q-65 96 -65 88V-88Q-65 -96 -57 -96
+      H57Q65 -96 65 -88V82.4Q65 90.4 57 90.4H-51.4Q-59.4 90.4 -59.4 82.4
+      V-82.4Q-59.4 -90.4 -51.4 -90.4H51.4Q59.4 -90.4 59.4 -82.4
+      V76.8Q59.4 84.8 51.4 84.8H-45.8Q-53.8 84.8 -53.8 76.8
+      V-76.8Q-53.8 -84.8 -45.8 -84.8H45.8Q53.8 -84.8 53.8 -76.8
+      V71.2Q53.8 79.2 45.8 79.2H-40.2Q-48.2 79.2 -48.2 71.2
+      V-71.2Q-48.2 -79.2 -40.2 -79.2H40.2Q48.2 -79.2 48.2 -71.2
+      V65.6Q48.2 73.6 40.2 73.6H-34.6Q-42.6 73.6 -42.6 65.6
+      V-65.6Q-42.6 -73.6 -34.6 -73.6H34.6Q42.6 -73.6 42.6 -65.6
+      V60Q42.6 68 34.6 68H-29Q-37 68 -37 60V-60Q-37 -68 -29 -68
+      H29Q37 -68 37 -60V54.4Q37 62.4 29 62.4H16Q9 62.4 9 55.4V51"/>
+    <g id="traces" stroke-linecap="round" fill="none">
+      <use xlink:href="#spiral"/>
+      <path d="M9 107V145"/>
+    </g>
+    <g id="via">
+      <circle r="3.45" fill="url(#copper)" stroke="#a05925" stroke-width=".45"/>
+      <circle r="1.23" fill="#67310f" stroke="#ffe0a0" stroke-width=".55"/>
+      <path d="M-.95 .35Q0 1.45 .95 .35" fill="none" stroke="#e8994e" stroke-width=".42"/>
+    </g>
+    <rect id="pad" x="-6.1" y="135" width="12.2" height="17.8" rx=".65"
+          stroke="#c18227" stroke-width=".55" fill="url(#gold)"/>
+  </defs>
+  <rect width="400" height="300" fill="white"/>
+  <!-- The projected normal points up and toward the viewer. -->
+  <g transform="matrix(.866025 .375 -.5 .649519 205 133)">
+    <g fill="#211b15">
+      <use xlink:href="#sheet" transform="translate(7 8)" filter="url(#shade)" opacity=".18"/>
+      <use xlink:href="#sheet" transform="translate(3.4 6.3)" filter="url(#contact)" opacity=".25"/>
+      <rect x="-19" y="106" width="42" height="50" transform="translate(6 9)" filter="url(#shade)" opacity=".17"/>
+    </g>
+    <use xlink:href="#sheet" transform="translate(2.5 4.33)" fill="url(#edge)"/>
+    <use xlink:href="#sheet" transform="translate(2 3.46)" fill="url(#edge)"/>
+    <use xlink:href="#sheet" transform="translate(1.4 2.42)" fill="url(#edge)"/>
+    <use xlink:href="#sheet" transform="translate(.85 1.47)" fill="url(#edge)"/>
+    <use xlink:href="#sheet" transform="translate(.39 .67)" fill="url(#edge)"/>
+    <use xlink:href="#sheet" fill="url(#ferrite)" stroke="#61615c" stroke-width=".4"/>
+    <use xlink:href="#sheet" fill="url(#grain)"/>
+    <use xlink:href="#flex" transform="translate(.7 1.2)" fill="#25180a" opacity=".56" filter="url(#contact)"/>
+    <use xlink:href="#flex" transform="translate(.32 .55)" fill="#744113"/>
+    <use xlink:href="#flex" fill="url(#tail)" stroke="#c9882e" stroke-width=".4"/>
+    <clipPath id="outline"><use xlink:href="#flex"/></clipPath>
+    <g clip-path="url(#outline)">
+      <rect x="-71" y="-102" width="142" height="212" fill="url(#film)"/>
+      <rect x="-71" y="-102" width="142" height="259" fill="url(#grain)" opacity=".38"/>
+      <!-- The insulated return is seen through the polyimide only between turns. -->
+      <path d="M9 51V107" fill="none" stroke="#623714" stroke-width="4.2" opacity=".48"/>
+      <path d="M9 51V107" fill="none" stroke="#d59040" stroke-width="3.5" opacity=".68"/>
+      <use xlink:href="#traces" transform="translate(.1 .44)" stroke="#723411" stroke-width="4.1"/>
+      <use xlink:href="#traces" transform="translate(-.11 -.2)" stroke="#ffdc9e" stroke-width="3.84"/>
+      <use xlink:href="#traces" stroke="url(#copper)" stroke-width="3.7"/>
+      <use xlink:href="#via" x="9" y="51"/>
+      <use xlink:href="#via" x="9" y="107"/>
+      <use xlink:href="#flex" fill="url(#gloss)" stroke="#ffe2ad" stroke-width=".76" stroke-opacity=".52"/>
+    </g>
+    <use xlink:href="#pad" x="-9"/>
+    <use xlink:href="#pad" x="9"/>
+  </g>
+</svg>

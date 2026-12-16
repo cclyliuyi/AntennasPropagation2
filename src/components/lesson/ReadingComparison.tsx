@@ -44,7 +44,7 @@ export function ReadingComparison({ id, position, entry, onKeep, onExchange, onR
       {canCompare && <button type="button" className="iq-util-btn" onClick={onKeep}>改用当前读数作参照</button>}
       {comparison && <button type="button" className="iq-util-btn" onClick={onClear}>取消对照</button>}
     </div>
-    <small>{comparison ? '两次读数会随笔记保存，导出或复制给 AI 时会一起带上。'
+    <small>{comparison ? '两次读数会随本节笔记一起保存和导出。'
       : '想比较前后变化，可以先保留这一组条件，再回到图上试一次。'}</small>
   </div>;
 }

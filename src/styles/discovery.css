@@ -199,13 +199,6 @@ body .inquiry .discovery .disc-transport button:focus-visible {
 body .inquiry .discovery .formula-copy-wrap {
   max-width: 47em;
 }
-body .inquiry .discovery .story-next {
-  white-space: normal;
-  text-align: left;
-}
-body .inquiry .discovery .story-next svg {
-  flex-shrink: 0;
-}
 @media (min-width: 880px) and (max-height: 820px) {
   body .inquiry .discovery svg.disc-figure {
     max-height: clamp(268px, calc(100svh - 362px), 440px);

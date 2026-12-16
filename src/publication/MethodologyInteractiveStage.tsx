@@ -1,5 +1,6 @@
 import { Suspense, lazy } from 'react';
 import type { MethodId } from '../utils/methodologyTransfer.ts';
+import type { Topic } from '../components/inquiry/methods.ts';
 
 const T1ConvolutionStage = lazy(() =>
   import('./T1ConvolutionStage.tsx').then((m) => ({ default: m.T1ConvolutionStage })),
@@ -28,10 +29,11 @@ const T8UncertaintyStage = lazy(() =>
 
 interface MethodologyInteractiveStageProps {
   methodId: MethodId;
+  topic: Topic;
 }
 
 export function MethodologyInteractiveStage({
-  methodId,
+  methodId, topic,
 }: MethodologyInteractiveStageProps) {
   const renderStage = () => {
     switch (methodId) {
@@ -40,7 +42,7 @@ export function MethodologyInteractiveStage({
       case 'T2':
         return <T2CoherenceStage />;
       case 'T3':
-        return <T3ScalePerspectiveStage />;
+        return <T3ScalePerspectiveStage start={topic==='delay'?'smith':'scale'} />;
       case 'T4':
         return <T4FourierDualityStage />;
       case 'T5':
@@ -50,7 +52,7 @@ export function MethodologyInteractiveStage({
       case 'T7':
         return <T7OrthogonalModesStage />;
       case 'T8':
-        return <T8UncertaintyStage />;
+        return <T8UncertaintyStage start={topic==='friis'?'ruze':'diversity'} />;
       default:
         return null;
     }
@@ -68,7 +70,7 @@ export function MethodologyInteractiveStage({
             color: 'var(--c-ink3)',
           }}
         >
-          正在载入方法论交互演示台…
+          正在载入原理实验…
         </div>
       }
     >

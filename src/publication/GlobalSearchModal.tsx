@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Loader2, Search, Sparkles, X } from 'lucide-react';
+import { ArrowRight, Search, X } from 'lucide-react';
 import {
   getChapterMeta,
   searchBookIndex,
@@ -21,8 +21,6 @@ const CAT_LABELS: Record<'all' | 'concept' | 'formula' | 'sandbox', string> = {
   sandbox: '仿真实验',
 };
 
-const CITE_REGEX = /§\s*(\d{1,2}\.\d{1,2}[a-z]?)/g;
-
 export function GlobalSearchModal({
   open,
   onClose,
@@ -31,9 +29,6 @@ export function GlobalSearchModal({
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'all' | 'concept' | 'formula' | 'sandbox'>('all');
   const [activeIndex, setActiveIndex] = useState(0);
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiAnswer, setAiAnswer] = useState<string | null>(null);
-  const [aiError, setAiError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const hitRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -44,11 +39,9 @@ export function GlobalSearchModal({
     [query, category],
   );
 
-  // Reset highlighted result and stale AI answer whenever query/category changes or modal opens
+  // Reset highlighted result whenever query/category changes or modal opens
   useEffect(() => {
     setActiveIndex(0);
-    setAiAnswer(null);
-    setAiError(null);
   }, [query, category, open]);
 
   // Keep active item visible during ArrowUp / ArrowDown navigation
@@ -124,87 +117,6 @@ export function GlobalSearchModal({
     };
   }, [open, onClose, onSelectChapter, results, activeIndex]);
 
-  const handleAskAi = async () => {
-    const clean = query.trim();
-    if (!clean || aiLoading) return;
-    setAiLoading(true);
-    setAiError(null);
-    setAiAnswer(null);
-    try {
-      const snippets = results.slice(0, 6).map((item) => ({
-        section: item.section,
-        title: item.title,
-        summary: item.summary,
-      }));
-      const res = await fetch('/api/search-qa', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: clean, snippets }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        answer?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.answer) {
-        setAiError(data.error || '教材 AI 问答服务暂不可用，请直接点选下方检索结果。');
-      } else {
-        setAiAnswer(data.answer);
-      }
-    } catch {
-      setAiError('网络连接失败，请稍后重试或直接点选下方检索结果。');
-    } finally {
-      setAiLoading(false);
-    }
-  };
-
-  const renderCitedAnswer = (text: string) => {
-    const parts: Array<{ type: 'text'; val: string } | { type: 'cite'; sec: string; ch: ActiveChapter }> = [];
-    let last = 0;
-    let m: RegExpExecArray | null;
-    const re = new RegExp(CITE_REGEX.source, 'g');
-    while ((m = re.exec(text)) !== null) {
-      if (m.index > last) parts.push({ type: 'text', val: text.slice(last, m.index) });
-      const sec = m[1];
-      const chNum = Number(sec.split('.')[0]);
-      if (Number.isInteger(chNum) && chNum >= 1 && chNum <= 12) {
-        parts.push({ type: 'cite', sec, ch: chNum as ActiveChapter });
-      } else {
-        parts.push({ type: 'text', val: m[0] });
-      }
-      last = m.index + m[0].length;
-    }
-    if (last < text.length) parts.push({ type: 'text', val: text.slice(last) });
-    return parts.map((p, i) =>
-      p.type === 'cite' ? (
-        <button
-          key={`${p.sec}-${i}`}
-          type="button"
-          onClick={() => {
-            onClose();
-            onSelectChapter(p.ch, p.sec);
-          }}
-          style={{
-            display: 'inline-flex',
-            padding: '0 5px',
-            margin: '0 2px',
-            borderRadius: 4,
-            border: '1px solid color-mix(in srgb, var(--c-copper, #c4571c) 45%, var(--c-binding, #d9d1c2))',
-            background: 'color-mix(in srgb, var(--c-copper, #c4571c) 10%, transparent)',
-            color: 'var(--c-copper, #c4571c)',
-            fontFamily: 'var(--f-mono, monospace)',
-            fontSize: '0.88em',
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
-        >
-          §{p.sec}
-        </button>
-      ) : (
-        <span key={i}>{p.val}</span>
-      ),
-    );
-  };
-
   if (!open) return null;
 
   return (
@@ -225,7 +137,7 @@ export function GlobalSearchModal({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="全文检索或自然语言提问（如：为什么半波振子是 73 Ω、栅瓣、雨衰、MUF）…"
+            placeholder="检索全书 12 章概念、公式或仿真实验（↑↓ 切换，Enter 直达，Esc 关闭）…"
             className="pub-search-input"
             aria-activedescendant={
               results[activeIndex] ? `pub-search-hit-${results[activeIndex].id}` : undefined
@@ -271,59 +183,11 @@ export function GlobalSearchModal({
           </span>
         </div>
 
-        {query.trim().length >= 2 && (
-          <div
-            style={{
-              padding: '10px 14px',
-              borderBottom: '1px solid var(--c-rule, #d9d1c2)',
-              background: 'color-mix(in srgb, var(--c-pine, #144d4f) 4%, var(--c-sheet, var(--c-paper)))',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 12.5, color: 'var(--c-caption, var(--c-ink2))' }}>
-                需要结合教材小节出处直接解答“{query.trim().slice(0, 28)}”？
-              </span>
-              <button
-                type="button"
-                className="ibtn sm pri"
-                disabled={aiLoading}
-                onClick={handleAskAi}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-              >
-                {aiLoading ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
-                <span>{aiLoading ? '正在检索教材并作答…' : '向教材 AI 提问（附带小节出处）'}</span>
-              </button>
-            </div>
-            {aiAnswer && (
-              <div
-                style={{
-                  marginTop: 10,
-                  padding: '10px 12px',
-                  borderRadius: 6,
-                  border: '1px solid var(--c-binding, var(--c-rule))',
-                  background: 'var(--c-sheet, var(--c-paper))',
-                  fontSize: 13.3,
-                  lineHeight: 1.65,
-                  whiteSpace: 'pre-wrap',
-                  color: 'var(--c-ink)',
-                }}
-              >
-                {renderCitedAnswer(aiAnswer)}
-              </div>
-            )}
-            {aiError && (
-              <div style={{ marginTop: 8, fontSize: 12.5, color: 'var(--c-copper, #c4571c)' }}>
-                {aiError}
-              </div>
-            )}
-          </div>
-        )}
-
         <MathProse>
         <div className="pub-search-results" role="listbox" aria-label="搜索结果列表">
           {results.length === 0 ? (
             <div className="pub-search-empty">
-              未找到与“{query}”直接匹配的条目。可点击上方「向教材 AI 提问」获取解析，或试试“半波振子 73”、“弗里斯”、“栅瓣”、“Ruze”、“电离层”。
+              未找到与“{query}”匹配的全书条目。试试“弗里斯”、“栅瓣”、“Ruze”、“电离层”或“MIMO”。
             </div>
           ) : (
             results.map((item, idx) => {
@@ -378,4 +242,3 @@ export function GlobalSearchModal({
     </div>
   );
 }
-

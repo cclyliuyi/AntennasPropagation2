@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import './museum.css';
+import { ArrowLeft, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
 import {
   ANTENNA_CATEGORIES,
   CROSS_TAG_GROUPS,
@@ -12,13 +13,13 @@ import { RoadmapDrawer } from './components/RoadmapDrawer';
 import { SpecimenCard } from './components/SpecimenCard';
 import { SpecimenModal } from './components/SpecimenModal';
 
-export const App: React.FC = () => {
+export const App: React.FC<{ onHome?: () => void }> = ({ onHome }) => {
   const [selectedCategory, setSelectedCategory] = useState<CategoryId | 'all'>('all');
   const [activeTags, setActiveTags] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [selectedSpecimenId, setSelectedSpecimenId] = useState<string | null>(null);
   const [showRoadmap, setShowRoadmap] = useState(false);
-  const [showTagDrawer, setShowTagDrawer] = useState(true);
+  const [showTagDrawer, setShowTagDrawer] = useState(false);
 
   const categoryNameMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -95,95 +96,42 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
-      {/* Strict 3-zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 max-w-[1380px] items-center justify-between gap-8 px-6">
-          {/* Zone 1: Single-element brand mark */}
-          <a
-            href="#top"
-            className="text-[17px] font-semibold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
-          >
-            天线鉴赏库
+    <div id="antenna-museum" className="antenna-museum-root min-h-screen bg-white text-slate-900">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-16 max-w-[1380px] items-center justify-between gap-2 px-4 sm:px-6">
+          <a href={onHome ? '#book' : '../#book'}
+            onClick={event => {
+              if (!onHome || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              onHome();
+            }}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-900 hover:text-amber-800">
+            <ArrowLeft size={16}/>返回教材
           </a>
-
-          {/* Zone 2: Concise single-line navigation links */}
-          <nav className="hidden md:flex items-center gap-7 text-sm text-slate-600">
-            <a
-              href="#collection"
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
-            >
-              馆藏标本
-            </a>
-            <a
-              href="#filters"
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
-            >
-              多维筛选
-            </a>
-            <button
-              type="button"
-              onClick={() => setShowRoadmap(true)}
-              className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
+          <nav className="flex items-center gap-5 text-sm text-slate-600">
+            <button type="button" className="hidden cursor-pointer hover:text-teal-800 sm:block"
+              onClick={() => document.getElementById('collection')?.scrollIntoView()}>馆藏标本</button>
+            <button type="button" className="hidden cursor-pointer hover:text-teal-800 sm:block"
+              onClick={() => { setShowTagDrawer(true); document.getElementById('filters')?.scrollIntoView(); }}>多维筛选</button>
+            <button type="button" onClick={() => setShowRoadmap(true)}
+              className="cursor-pointer rounded bg-teal-950 px-4 py-2 text-xs font-medium text-white hover:bg-teal-800">
               百款名录
             </button>
           </nav>
-
-          {/* Zone 3: 1 primary action */}
-          <div className="flex items-center shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowRoadmap(true)}
-              className="border border-slate-900 bg-slate-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-teal-900 hover:border-teal-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              100 款总谱
-            </button>
-          </div>
         </div>
       </header>
 
-      <main id="top" className="mx-auto max-w-[1380px] px-6 pb-20">
-        {/* Serene Monograph Opening */}
-        <section className="border-b border-slate-200/80 pt-7 pb-6">
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-end">
-            <div className="lg:col-span-8">
-              <p className="font-mono text-[11px] tracking-widest text-teal-800 uppercase">
-                ANTENNA CONNOISSEURSHIP ARCHIVE · VOL. 01
-              </p>
-              <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-950 md:text-[34px] md:leading-[1.18]">
-                天线工程实物与辐射机理鉴赏库
-              </h1>
-              <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-slate-600">
-                纯白摄影棚独立呈现每一副经典与前沿天线的真实物理结构。鼠标悬停即在天线真实相位中心叠加立体半透明辐射方向图，点击卡片展开完整电磁参数、极化特性与搭载平台档案。
-              </p>
-            </div>
-
-            <div className="lg:col-span-4 flex flex-wrap gap-x-8 gap-y-2 border-t border-slate-100 pt-3 lg:border-t-0 lg:pt-0 lg:justify-end">
-              <div>
-                <div className="font-mono text-xl font-semibold text-slate-950 tabular-nums">
-                  {SPECIMENS.length} <span className="text-xs font-normal text-slate-400">/ 100</span>
-                </div>
-                <div className="text-[11.5px] text-slate-500">已上线高精度实物渲染</div>
-              </div>
-              <div>
-                <div className="font-mono text-xl font-semibold text-slate-950 tabular-nums">
-                  10 / 10
-                </div>
-                <div className="text-[11.5px] text-slate-500">全部大门类已覆盖</div>
-              </div>
-              <div>
-                <div className="font-mono text-xl font-semibold text-slate-950 tabular-nums">
-                  VLF–THz
-                </div>
-                <div className="text-[11.5px] text-slate-500">14 kHz 至 1 THz 跨度</div>
-              </div>
-            </div>
-          </div>
+      <main className="mx-auto max-w-[1380px] px-4 pb-20 sm:px-6">
+        <section className="border-b border-slate-200 pt-7 pb-6">
+          <p className="font-mono text-[11px] tracking-widest text-teal-800">ANTENNA MUSEUM · 10 类 / {SPECIMENS.length} 款</p>
+          <h1 className="mt-1.5 text-3xl font-semibold tracking-tight text-slate-950 md:text-[34px]">天线博物馆</h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate-600">
+            点击标本，对照结构与方向图。红点标出绘图原点，波束形状为教学示意，增益和波束宽度请参阅各款说明。
+          </p>
         </section>
 
         {/* Cross-Cutting Filter Console */}
-        <section id="filters" className="border-b border-slate-200/80 py-4 space-y-3.5">
+        <section id="filters" className="scroll-mt-16 border-b border-slate-200/80 py-4 space-y-3.5">
           {/* Top row: Search + Category Tabs + Tag Toggle */}
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="relative w-full lg:max-w-sm">
@@ -198,14 +146,14 @@ export const App: React.FC = () => {
               />
             </div>
 
-            <div className="flex items-center gap-3 self-start lg:self-auto">
+            <div className="flex flex-wrap items-center gap-3 self-start lg:self-auto">
               <button
                 type="button"
                 onClick={() => setShowTagDrawer((v) => !v)}
                 className="inline-flex items-center gap-1.5 border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-400 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
-                {showTagDrawer ? '收起跨类标签筛选' : '展开跨类标签筛选'}
+                {showTagDrawer ? '收起标签' : '按标签筛选'}
               </button>
 
               {hasFilters && (
@@ -225,8 +173,16 @@ export const App: React.FC = () => {
             </div>
           </div>
 
+          <select className="block w-full rounded border border-slate-200 bg-white px-2 py-2 text-sm sm:hidden"
+            aria-label="按类别查看馆藏" value={selectedCategory}
+            onChange={event => setSelectedCategory(event.target.value as CategoryId | 'all')}>
+            <option value="all">全部馆藏 ({SPECIMENS.length})</option>
+            {ANTENNA_CATEGORIES.map(cat => (
+              <option key={cat.id} value={cat.id}>{cat.code} {cat.nameZh} ({categoryCounts[cat.id]})</option>
+            ))}
+          </select>
           {/* 10 Major Category Selector */}
-          <div className="flex flex-wrap items-center gap-x-1 gap-y-1 border-t border-slate-100 pt-3">
+          <div className="hidden flex-wrap items-center gap-x-1 gap-y-1 border-t border-slate-100 pt-3 sm:flex">
             <button
               type="button"
               onClick={() => setSelectedCategory('all')}
@@ -310,7 +266,7 @@ export const App: React.FC = () => {
         </section>
 
         {/* Specimen Gallery Grid */}
-        <section id="collection" className="pt-6">
+        <section id="collection" className="scroll-mt-16 pt-6">
           {filteredSpecimens.length === 0 ? (
             <div className="border border-slate-200 bg-slate-50/40 px-6 py-16 text-center">
               <p className="text-sm text-slate-600">
@@ -338,18 +294,6 @@ export const App: React.FC = () => {
           )}
         </section>
       </main>
-
-      {/* Quiet Editorial Footer */}
-      <footer className="border-t border-slate-200/80 bg-white py-8">
-        <div className="mx-auto flex max-w-[1380px] flex-col gap-2 px-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            天线鉴赏库 · 独立静态藏品工程目录（<span className="font-mono">antenna-museum/</span>）
-          </div>
-          <div>
-            按 10 大门类 × 10 款架构规划，支持跨类多标签检索与纯白棚拍图/方向图瞬时切换
-          </div>
-        </div>
-      </footer>
 
       {activeSpecimen && (
         <SpecimenModal

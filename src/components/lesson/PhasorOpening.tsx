@@ -62,13 +62,13 @@ function SumDiagram({ r, joined }: { r: number; joined: boolean }) {
   </svg>;
 }
 
-export function PhasorOpening({ position: r, observation, setPosition, go, onTransfer }: LessonOpeningProps) {
+export function PhasorOpening({ position: r, observation, setPosition, onTransfer }: LessonOpeningProps) {
   const joined = observation?.kind === 'sum' && observation.joined;
   const { kr, ind, qs, amplitude, phase, versusCrossing } = sidePhasors(r);
   const equal = Math.abs(kr - 1) < 1e-10;
   const twice = Math.abs(kr - 2) < 1e-10;
   const place = (radius: number, join = joined) => setPosition(radius, { kind: 'sum', joined: join });
-  return <OpeningPage id="2.2" go={go}
+  return <OpeningPage id="2.2"
     lead="把探针移到“等长处”。三支箭头都长 1，首尾接起来，起点到终点有多远？">
     <div className="story-pair phase-sum">
       <div className="story-stage">

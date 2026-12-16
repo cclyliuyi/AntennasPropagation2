@@ -1,4 +1,3 @@
-import { formatFreq } from '../utils/formatFreq.ts';
 import { useMemo, useState } from 'react';
 import {
   Compass,
@@ -24,15 +23,15 @@ import {
  * ============================================================================ */
 
 const T2_MODE_OPTIONS: { id: T2CoherenceMode; label: string; sub: string }[] = [
-  { id: 'aligned', label: '同相叠加', sub: '场幅 N 倍，该方向强度 N² 倍' },
-  { id: 'random', label: '随机相位', sub: '重新取样，比较多次读数' },
-  { id: 'destruct', label: '交替反相', sub: '相邻贡献两两抵消' },
+  { id: 'aligned', label: '同相叠加', sub: '相量同向' },
+  { id: 'random', label: '随机相位', sub: '改变相位分布' },
+  { id: 'destruct', label: '两两反相', sub: '等幅反相时相消' },
 ];
 
 export function T2CoherenceStage() {
-  const [mode, setMode] = useState<T2CoherenceMode>('random');
-  const [countN, setCountN] = useState<number>(12);
-  const [phaseSpreadDeg, setPhaseSpreadDeg] = useState<number>(75);
+  const [mode, setMode] = useState<T2CoherenceMode>('aligned');
+  const [countN, setCountN] = useState<number>(2);
+  const [phaseSpreadDeg, setPhaseSpreadDeg] = useState<number>(0);
   const [seed, setSeed] = useState<number>(42);
 
   const res = useMemo(
@@ -47,7 +46,7 @@ export function T2CoherenceStage() {
     const cy = 186;
     const maxR = 148;
     // Scale so full coherent radius N fits neatly inside maxR
-    const scale = maxR / Math.max(4, res.countN);
+    const scale = maxR / res.countN;
     const mapX = (x: number) => cx + x * scale;
     const mapY = (y: number) => cy - y * scale;
     const incoherentR = Math.sqrt(res.countN) * scale;
@@ -68,22 +67,21 @@ export function T2CoherenceStage() {
 
   return (
     <div className="t1-stage-wrap" data-testid="t2-coherence-stage">
-      <p className="t1-physics-copy">固定一个远场方向，把各阵元单独贡献的同极化场幅记作 1。读数 U/U₁ 表示这个方向的辐射强度相对于单个阵元的倍数。换一个方向，各相量的相位差就可能改变。</p>
       <div className="t1-eq-ribbon" aria-label="相干叠加、非相干叠加与相消干涉三态公式">
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">同相 · 该方向的强度</span>
+          <span className="t1-eq-label">同相 · 观测点的场模平方</span>
           <div className="t1-eq-math">
             <Formula tex={String.raw`\left|\sum_{k=1}^{N}\mathrm{e}^{\mathrm{j}\cdot 0}\right|^{2}=N^{2}`} />
           </div>
         </div>
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">独立且整周均匀 · 平均强度</span>
+          <span className="t1-eq-label">相位独立且在整周均匀分布</span>
           <div className="t1-eq-math">
             <Formula tex={String.raw`\mathbb{E}\left[\left|\sum_{k=1}^{N}\mathrm{e}^{\mathrm{j}\phi_{k}}\right|^{2}\right]=N`} />
           </div>
         </div>
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">两两反相 · 该方向的零点</span>
+          <span className="t1-eq-label">两两反相 · 该点场为零</span>
           <div className="t1-eq-math">
             <Formula tex={String.raw`\left|\sum_{k=1}^{N}(-1)^{k}\right|^{2}=0\;(N\text{ 偶})`} />
           </div>
@@ -160,7 +158,7 @@ export function T2CoherenceStage() {
               fill="#96efe0"
               fontFamily="var(--f-mono)"
             >
-              同相时 |E| = N ({res.countN}) → U/U₁ = N² ({res.maxCoherentPower})
+              同相 |E| = N ({res.countN})，|E|² = N² ({res.maxCoherentPower})
             </text>
 
             {/* Incoherent sqrt(N) reference circle */}
@@ -180,7 +178,7 @@ export function T2CoherenceStage() {
               fill="#a4c6c1"
               fontFamily="var(--f-mono)"
             >
-              整周随机相位 · 场幅均方根 √N = {Math.sqrt(res.countN).toFixed(1)}
+              独立均匀相位下的场幅均方根 √N = {Math.sqrt(res.countN).toFixed(1)}
             </text>
 
             {/* Tip-to-tail phasor chain */}
@@ -244,14 +242,14 @@ export function T2CoherenceStage() {
                 fill="#f5b7a1"
                 fontFamily="var(--f-ui)"
               >
-                矢量完全折返原点 · |E_tot| ≈ 0
+                相量相消 · |E| ≈ 0
               </text>
             )}
 
             {/* Bottom horizontal power comparison gauge */}
             <g transform="translate(36, 358)">
               <text x="0" y="-6" fontSize="10.5" fill="#a4c6c1" fontFamily="var(--f-ui)">
-                该方向的相对强度（同相时 N² = {res.maxCoherentPower}）
+                观测点场模平方（上限 N² = {res.maxCoherentPower}）
               </text>
               <text
                 x="468"
@@ -261,7 +259,7 @@ export function T2CoherenceStage() {
                 fill="#ffe4bc"
                 fontFamily="var(--f-mono)"
               >
-                U/U₁ = {res.powerTotal.toFixed(1)} / {res.maxCoherentPower} ({res.coherenceEfficiencyPct.toFixed(1)}%)
+                |E|² = {res.powerTotal.toFixed(1)} / {res.maxCoherentPower} ({res.coherenceEfficiencyPct.toFixed(1)}%)
               </text>
               <rect x="0" y="2" width="468" height="14" rx="3" fill="rgba(165, 219, 219,0.14)" />
               <rect
@@ -290,13 +288,13 @@ export function T2CoherenceStage() {
                 fill="#d8eee8"
                 fontFamily="var(--f-mono)"
               >
-                非相干均值 N ({res.incoherentPower})
+                非相干均值 N = {res.incoherentPower}
               </text>
             </g>
           </svg>
 
           <div className="t1-canvas-foot">
-            <span className="num">单源幅值恒定 = 1.0 · 仅改变各源相对相位</span>
+            <span className="num">固定观测点，各路到达场幅归一为 1</span>
             <span className={toneClass}>{res.statusLabel}</span>
           </div>
         </div>
@@ -310,15 +308,14 @@ export function T2CoherenceStage() {
                   key={opt.id}
                   type="button"
                   data-testid={`t2-mode-${opt.id}`}
+                  aria-pressed={mode===opt.id}
                   className={`t1-choice-btn${mode === opt.id ? ' is-active' : ''}`}
                   onClick={() => {
                     setMode(opt.id);
-                    if (opt.id === 'aligned') setPhaseSpreadDeg(0);
-                    if (opt.id === 'destruct') setPhaseSpreadDeg(0);
-                    if (opt.id === 'random' && phaseSpreadDeg < 20) setPhaseSpreadDeg(95);
+                    setPhaseSpreadDeg(opt.id==='random'?180:0);
                   }}
                 >
-                  {opt.label.split('（')[0]}
+                  {opt.label}
                 </button>
               ))}
             </div>
@@ -331,7 +328,7 @@ export function T2CoherenceStage() {
             </div>
             <input
               type="range"
-              min={4}
+              min={2}
               max={24}
               step={2}
               value={countN}
@@ -355,50 +352,18 @@ export function T2CoherenceStage() {
               onChange={(e) => {
                 const v = parseInt(e.target.value, 10);
                 setPhaseSpreadDeg(v);
-                if (mode !== 'random' && v > 0) setMode('random');
+                setMode(v>0?'random':'aligned');
               }}
             />
-            <div className="t1-preset-row">
-              <button
-                type="button"
-                className={`ibtn sm ${mode === 'aligned' && phaseSpreadDeg === 0 ? 'pri' : 'ghost'}`}
-                onClick={() => {
-                  setMode('aligned');
-                  setPhaseSpreadDeg(0);
-                }}
-              >
-                0° 完美同相
-              </button>
-              <button
-                type="button"
-                className={`ibtn sm ${mode === 'random' && phaseSpreadDeg >= 160 ? 'pri' : 'ghost'}`}
-                onClick={() => {
-                  setMode('random');
-                  setPhaseSpreadDeg(180);
-                }}
-              >
-                ±180° 完全散乱
-              </button>
-              <button
-                type="button"
-                className={`ibtn sm ${mode === 'destruct' ? 'pri' : 'ghost'}`}
-                onClick={() => {
-                  setMode('destruct');
-                  setPhaseSpreadDeg(0);
-                }}
-              >
-                反相归零
-              </button>
-            </div>
           </div>
 
           <div className="t1-kpi-row t1-kpi-3">
             <div className="t1-kpi-box">
-              <span>相对强度 |Σ|²</span>
+              <span>观测点 |E|²</span>
               <strong className="num">{res.powerTotal.toFixed(1)}</strong>
             </div>
             <div className="t1-kpi-box">
-              <span>占同相峰值</span>
+              <span>相干效率</span>
               <strong className="num">{res.coherenceEfficiencyPct.toFixed(1)}%</strong>
             </div>
             <div className="t1-kpi-box">
@@ -412,7 +377,7 @@ export function T2CoherenceStage() {
           </div>
 
           <div className="t1-formula-box">
-            <span className="t1-formula-kicker">各相位独立均匀分布于 ±Δφ 内（Δφ 用弧度，sinc x = sin x / x）</span>
+            <span className="t1-formula-kicker">相位在 ±Δφ 内独立均匀分布时</span>
             <Formula tex={String.raw`\frac{\mathbb{E}[|E|^{2}]}{N^{2}}=\operatorname{sinc}^{2}(\Delta\phi)\left(1-\frac{1}{N}\right)+\frac{1}{N}`} />
           </div>
 
@@ -432,6 +397,13 @@ export function T2CoherenceStage() {
  * T3 · 无量纲尺度与视角拉直：波长标尺 + 史密斯圆图保角变换
  * ============================================================================ */
 
+function formatFreq(fHz: number): string {
+  if (fHz >= 1e9) return `${(fHz / 1e9).toFixed(2)} GHz`;
+  if (fHz >= 1e6) return `${(fHz / 1e6).toFixed(1)} MHz`;
+  if (fHz >= 1e3) return `${(fHz / 1e3).toFixed(1)} kHz`;
+  return `${fHz.toFixed(0)} Hz`;
+}
+
 function formatLen(m: number): string {
   if (m >= 1000) return `${(m / 1000).toFixed(m >= 100000 ? 0 : 1)} km`;
   if (m >= 1) return `${m.toFixed(2)} m`;
@@ -439,8 +411,8 @@ function formatLen(m: number): string {
   return `${(m * 1000).toFixed(1)} mm`;
 }
 
-export function T3ScalePerspectiveStage() {
-  const [act, setAct] = useState<'scale' | 'smith'>('scale');
+export function T3ScalePerspectiveStage({start='scale'}:{start?:'scale'|'smith'}={}) {
+  const [act, setAct] = useState(start);
 
   // Act 1: Scale Ruler state
   const [activePresetId, setActivePresetId] = useState<string>('uhv-grid');
@@ -594,19 +566,19 @@ export function T3ScalePerspectiveStage() {
     <div className="t1-stage-wrap" data-testid="t3-scale-stage">
       <div className="t1-eq-ribbon" aria-label="无量纲电尺寸与史密斯莫比乌斯映射公式">
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">唯一标尺 · 电尺寸</span>
+          <span className="t1-eq-label">用波长衡量长度</span>
           <div className="t1-eq-math">
             <Formula tex={String.raw`\frac{\ell}{\lambda_{\mathrm{d}}}=\frac{\ell\,f\sqrt{\varepsilon_{\mathrm{r}}}}{c_{0}}`} />
           </div>
         </div>
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">模型边界 · 路场分水岭</span>
+          <span className="t1-eq-label">按相位误差选择近似</span>
           <div className="t1-eq-math">
-            <Formula tex={String.raw`\ell \ll 0.05\lambda\;\text{(集总)}\quad\text{vs}\quad\ell \gtrsim 0.1\lambda\;\text{(波动)}`} />
+            <Formula tex={String.raw`\Delta\phi=2\pi\,\ell/\lambda`} />
           </div>
         </div>
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">视角拉直 · 莫比乌斯圆盘</span>
+          <span className="t1-eq-label">阻抗与反射系数</span>
           <div className="t1-eq-math">
             <Formula tex={String.raw`\Gamma=\frac{z-1}{z+1},\quad \Gamma(\ell)=\Gamma_{\mathrm{L}}\,\mathrm{e}^{-\mathrm{j}2\beta\ell}`} />
           </div>
@@ -635,7 +607,7 @@ export function T3ScalePerspectiveStage() {
             onClick={() => setAct('smith')}
           >
             <Compass size={13} />
-            第二幕 · 史密斯圆图保角拉直
+            第二幕 · 史密斯圆图与无耗线
           </button>
         </div>
         <span className="t1-act-hint">
@@ -664,7 +636,7 @@ export function T3ScalePerspectiveStage() {
             >
               {/* Regime bands on logarithmic scale */}
               <text x={rulerSvg.padL} y={32} fontSize="10.5" fill="#a4c6c1" fontFamily="var(--f-ui)">
-                上栏：对数电尺寸标尺 log₁₀(ℓ / λd)（自然界唯一认可的尺度）
+                上栏　电尺寸对数标尺 log₁₀(ℓ / λd)
               </text>
 
               {/* Lumped band */}
@@ -685,7 +657,7 @@ export function T3ScalePerspectiveStage() {
                 fill="#8ee9d9"
                 fontFamily="var(--f-ui)"
               >
-                集总电路域（KCL/KVL 成立）
+                集总近似参考区
               </text>
 
               {/* Transition band */}
@@ -716,7 +688,7 @@ export function T3ScalePerspectiveStage() {
                 fill="#96efe0"
                 fontFamily="var(--f-ui)"
               >
-                强波动与辐射域
+                传播效应显著区
               </text>
 
               {/* Decade ticks */}
@@ -807,7 +779,7 @@ export function T3ScalePerspectiveStage() {
 
               {/* Bottom panel: Spatial wave distribution along wire */}
               <text x={rulerSvg.padL} y={226} fontSize="10.5" fill="#a4c6c1" fontFamily="var(--f-ui)">
-                下栏：沿导体全长 0 → L 的瞬时电压/电流波形（集总域处处相等，波动域出现驻波节腹）
+                下栏　沿导体的示意波形，观察全长上的相位变化
               </text>
               <line
                 x1={rulerSvg.padL}
@@ -1054,7 +1026,7 @@ export function T3ScalePerspectiveStage() {
 
               {/* Right panel: Unit-Disk Smith Chart */}
               <text x={smithSvg.sCx} y={48} textAnchor="middle" fontSize="11" fill="#ffe4bc" fontFamily="var(--f-ui)">
-                换坐标后：史密斯单位圆盘（沿线移动 = 匀速画圆）
+                换坐标后　沿均匀无耗线移动时，Γ 在等半径圆上旋转
               </text>
               <circle
                 cx={smithSvg.sCx}
@@ -1147,13 +1119,13 @@ export function T3ScalePerspectiveStage() {
               {/* Center matched point (z=1) */}
               <circle cx={smithSvg.sCx} cy={smithSvg.sCy} r="2.8" fill="#58d3be" />
               <text x={smithSvg.sCx} y={smithSvg.sCy + smithSvg.sR + 22} textAnchor="middle" fontSize="10" fill="#a4c6c1" fontFamily="var(--f-mono)">
-                圆心 = 完美匹配 (Γ=0) · 顺时针转 0.5λ 回原点
+                圆心为匹配点，沿线每移动 0.5λ 反射系数重复一次
               </text>
             </svg>
 
             <div className="t1-canvas-foot">
               <span className="num">蓝点：负载 z_L · 金点：走过 {lineLenLambda.toFixed(2)}λ 后的输入阻抗 z_in</span>
-              <span className="t1-tone-focus">线性正切 → 圆周旋转</span>
+              <span className="t1-tone-focus">无耗线上的等模旋转</span>
             </div>
           </div>
 
@@ -1259,12 +1231,12 @@ export function T3ScalePerspectiveStage() {
             </div>
 
             <p className="t1-physics-copy">
-              在直角阻抗平面里，沿无耗线移动需要计算复杂的复数双曲正切；一经莫比乌斯映射折入史密斯单位圆盘，整段传输线瞬间“拉直”为绕圆心等半径旋转——每走 0.25λ 恰好转 180°（阻抗倒置），每走 0.5λ 完美复原！
+              用反射系数描述均匀无耗线，向信源移动四分之一波长，反射系数转过 180°，归一化输入阻抗变为原来的倒数。再移动四分之一波长，输入阻抗回到原值。
             </p>
 
             <blockquote className="t1-coda">
               <Sparkles size={13} className="t1-coda-ico" />
-              <span>真正的高手遇到棘手非线性问题时，不硬算，而是先换一个把难题拉直的坐标系。</span>
+              <span>改成有耗线后，反射系数的模还保持不变吗？</span>
             </blockquote>
           </div>
         </div>
@@ -1280,7 +1252,7 @@ export function T3ScalePerspectiveStage() {
 const T4_DOMAIN_TABS: { id: T4DomainId; label: string }[] = [
   { id: 'aperture-beam', label: '天线：口径 ↔ 波束' },
   { id: 'pulse-spectrum', label: '信号：脉冲 ↔ 频谱' },
-  { id: 'delay-bandwidth', label: '信道：时延 ↔ 相干带宽' },
+  { id: 'delay-bandwidth', label: '信道：功率时延谱 ↔ 频率相关' },
 ];
 
 const T4_WINDOW_OPTIONS: { id: T4WindowId; label: string }[] = [
@@ -1372,17 +1344,17 @@ export function T4FourierDualityStage() {
         <div className="t1-eq-cell">
           <span className="t1-eq-label">天线口径 ↔ 远场波束</span>
           <div className="t1-eq-math">
-            <Formula tex={String.raw`E_{\mathrm{a}}(x')\;\xrightleftharpoons{\;\mathcal{F}\;}\;f(\sin\theta)`} />
+            <Formula tex={String.raw`E_{\mathrm a}(x')\;\xleftrightarrow{\mathcal F}\;f(u),\ u=\sin\theta/\lambda`} />
           </div>
         </div>
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">发射脉冲 ↔ 频率谱线</span>
+          <span className="t1-eq-label">发射脉冲 ↔ 频谱</span>
           <div className="t1-eq-math">
             <Formula tex={String.raw`g(t)\;\xrightleftharpoons{\;\mathcal{F}\;}\;G(f)`} />
           </div>
         </div>
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">多径时延 ↔ 相干带宽</span>
+          <span className="t1-eq-label">不相关散射 · 功率时延谱与频率相关</span>
           <div className="t1-eq-math">
             <Formula tex={String.raw`\mathrm{PDP}(\tau)\;\xrightleftharpoons{\;\mathcal{F}\;}\;R_{H}(\Delta f)`} />
           </div>
@@ -1407,7 +1379,7 @@ export function T4FourierDualityStage() {
           ))}
         </div>
         <span className="t1-act-hint">
-          切换上方三个不同学科，底层傅里叶波形与测不准乘积一字不差！
+          比较三组变量的对应关系，保持窗形不变后再调整宽度。
         </span>
       </div>
 
@@ -1567,7 +1539,7 @@ export function T4FourierDualityStage() {
           </svg>
 
           <div className="t1-canvas-foot">
-            <span className="num">压窄一侧必展宽另一侧 · 柔化边界必压低副瓣</span>
+            <span className="num">比较等比例伸缩与改变窗形的效果</span>
             <span className="t1-tone-boost">Δ₁ · Δ₂ = {res.uncertaintyProduct.toFixed(2)}</span>
           </div>
         </div>
@@ -1606,7 +1578,7 @@ export function T4FourierDualityStage() {
           </div>
 
           <div className="t1-ctrl-group">
-            <span className="t1-ctrl-label">边界加权窗形（控制对偶域副瓣涟漪）</span>
+            <span className="t1-ctrl-label">选择原域窗形</span>
             <div className="t1-choice-row">
               {T4_WINDOW_OPTIONS.map((opt) => (
                 <button
@@ -1628,7 +1600,7 @@ export function T4FourierDualityStage() {
               <strong className="num">{res.rightHalfPowerWidth.toFixed(2)}</strong>
             </div>
             <div className="t1-kpi-box">
-              <span>测不准乘积</span>
+              <span>两域宽度乘积</span>
               <strong className="num">{res.uncertaintyProduct.toFixed(2)}</strong>
             </div>
             <div className="t1-kpi-box">

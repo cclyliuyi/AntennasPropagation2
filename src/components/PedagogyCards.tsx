@@ -1,24 +1,9 @@
-import { memo, useMemo, useState, type ReactNode } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import { CheckCircle2, ChevronDown, ArrowRight, RotateCcw, Eye } from 'lucide-react';
 import { MisconceptionItem, MicroCheckSpec, WhatIfItem } from '../data/ch01Data.ts';
 import { dipolePattern, solveYagi } from '../kernel/wire/index.ts';
 import { MathProse } from './RichText.tsx';
 import { usePublication } from '../publication/PublicationContext.tsx';
-import { createRng } from '../kernel/core/prng.ts';
-
-function shuffledOrder(items: string[], id: string) {
-  const result = [...items];
-  const seed = Array.from(id).reduce((n, ch) => Math.imul(31, n) + ch.charCodeAt(0), 0);
-  const rng = createRng(seed);
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(rng.next() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-  if (result.length > 1 && result.every((item, i) => item === items[i])) {
-    result.push(result.shift()!);
-  }
-  return result;
-}
 
 function PresenterAnswerShield({
   label = '揭晓物理真相与解析',
@@ -368,8 +353,6 @@ function SingleMicroCheck({
   onResult: (ok: boolean) => void;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
-  const [mcqAttempts, setMcqAttempts] = useState(0);
-  const [wrongPicks, setWrongPicks] = useState<string[]>([]);
   const [numVal, setNumVal] = useState('');
   const [numRes, setNumRes] = useState<boolean | null>(null);
   const [sortMap, setSortMap] = useState<Record<string, 'lumped' | 'distributed'>>({});
@@ -389,7 +372,6 @@ function SingleMicroCheck({
   const [multiChecked, setMultiChecked] = useState(false);
   const [clockDeg, setClockDeg] = useState(0);
   const [clockChecked, setClockChecked] = useState(false);
-  const shuffled = useMemo(() => spec.orderItems ? shuffledOrder(spec.orderItems, spec.id) : [], [spec.orderItems, spec.id]);
   const [orderPicked, setOrderPicked] = useState<string[]>([]);
   const [orderChecked, setOrderChecked] = useState(false);
   const [meridTheta, setMeridTheta] = useState<number | null>(null);
@@ -407,7 +389,6 @@ function SingleMicroCheck({
   const renderCheck = () => {
   if (spec.kind === 'mcq') {
     const isCorrect = picked === spec.answer;
-    const revealed = isCorrect || mcqAttempts >= 2;
     return (
       <div className="ck">
         <p className="q">
@@ -420,35 +401,21 @@ function SingleMicroCheck({
             const letter = opt.trim().charAt(0);
             const isMine = picked === letter;
             const isRight = letter === spec.answer;
-            const wasWrong = wrongPicks.includes(letter);
-            const cls = revealed
+            const cls = picked
               ? isRight
                 ? 'right' + (isMine ? ' mine' : '')
-                : isMine || wasWrong
+                : isMine
                   ? 'wrong mine'
                   : ''
-              : wasWrong
-                ? 'wrong mine'
-                : '';
+              : '';
             return (
               <button
                 key={opt}
                 type="button"
                 className={cls}
-                disabled={revealed}
                 onClick={() => {
-                  if (revealed) return;
-                  const nextAttempts = mcqAttempts + 1;
                   setPicked(letter);
-                  setMcqAttempts(nextAttempts);
-                  if (letter === spec.answer) {
-                    onResult(true);
-                  } else {
-                    setWrongPicks((prev) => (prev.includes(letter) ? prev : [...prev, letter]));
-                    if (nextAttempts >= 2) {
-                      onResult(false);
-                    }
-                  }
+                  onResult(letter === spec.answer);
                 }}
               >
                 {opt}
@@ -456,12 +423,7 @@ function SingleMicroCheck({
             );
           })}
         </div>
-        {picked && !revealed && (
-          <p className="fb no">
-            再试一次（第 1 次尝试未命中）：{spec.feedback?.[picked] ?? '请回到物理图像再核对一次关键量级或方向关系，你有一次重新选择的机会。'}
-          </p>
-        )}
-        {picked && revealed && (
+        {picked && (
           <PresenterAnswerShield label="揭晓随堂自测解析">
             <p className={`fb ${isCorrect ? 'ok' : 'no'}`}>
               {spec.feedback?.[picked] ?? spec.explanation}
@@ -722,7 +684,7 @@ function SingleMicroCheck({
         </div>
         {allPicked && (
           <p className={`fb ${allRight ? 'ok' : 'no'}`}>
-            {allRight ? `三连全中！${spec.explanation}` : `有几项需要调整：正确答案依次为 ${spec.tripleItems.map(it => it.answer).join('、')}。${spec.explanation}`}
+            {allRight ? `三连全中！${spec.explanation}` : `有几项需要调整：正确答案依次为 ×1000、×0.5、1 mW。${spec.explanation}`}
           </p>
         )}
       </div>
@@ -1196,7 +1158,12 @@ function SingleMicroCheck({
 
   if (spec.kind === 'clock-drag') {
     const target = spec.targetDeg ?? 90; // e.g., -270° ≡ +90°
-    const err = Math.abs(((clockDeg - target) % 360 + 540) % 360 - 180);
+    const wrapDiff = (a: number, b: number) => {
+      let d = ((a - b + 540) % 360) - 180;
+      if (d < -180) d += 360;
+      return Math.abs(d);
+    };
+    const err = wrapDiff(clockDeg, target);
     const isOk = err <= (spec.tolerance ?? 8);
     const rad = (clockDeg * Math.PI) / 180;
     const setAngleFromEvent = (e: React.MouseEvent<SVGSVGElement>) => {
@@ -1276,6 +1243,7 @@ function SingleMicroCheck({
   }
 
   if (spec.kind === 'order' && spec.orderItems) {
+    const shuffled = [...spec.orderItems].sort(); // deterministic non-answer order
     const allDone = orderPicked.length === spec.orderItems.length;
     const isOk = allDone && spec.orderItems.every((it, idx) => orderPicked[idx] === it);
     return (
@@ -1455,7 +1423,7 @@ function SingleMicroCheck({
   if (spec.kind === 'hpbw-click') {
     // Polar dB pattern of cos^4(theta) (HPBW = 65.53°, so -3 dB points are at ±32.77° from +y top peak)
     const q = 4;
-    const targetHalf = Math.acos(0.5 ** (1 / q)) * 180 / Math.PI;
+    const targetHalf = 32.77;
     const pts: string[] = [];
     for (let deg = -90; deg <= 90; deg += 2) {
       const rad = (deg * Math.PI) / 180;
@@ -1464,7 +1432,7 @@ function SingleMicroCheck({
       const r = ((db + 30) / 30) * 68;
       pts.push(`${(r * Math.sin(rad)).toFixed(1)},${(-r * Math.cos(rad)).toFixed(1)}`);
     }
-    const r3db = ((30 + 10 * Math.log10(0.5)) / 30) * 68;
+    const r3db = ((27) / 30) * 68; // -3 dB ring radius
     const hasLeft = hpbwClicks.some((d) => Math.abs(d - -targetHalf) <= 6);
     const hasRight = hpbwClicks.some((d) => Math.abs(d - targetHalf) <= 6);
     const isOk = hasLeft && hasRight;
@@ -1483,10 +1451,9 @@ function SingleMicroCheck({
             viewBox="-93 -84 186 112"
             style={{ cursor: 'crosshair', border: '1px solid var(--c-rule)', borderRadius: 8, background: 'var(--c-panel)', flex: 'none' }}
             onClick={(e) => {
-              const screen = e.currentTarget.getScreenCTM();
-              if (!screen) return;
-              const { x: svgX, y: svgY } = new DOMPoint(e.clientX, e.clientY).matrixTransform(screen.inverse());
-              if (svgY < -84 || svgY > 0 || Math.abs(svgX) > 93) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const svgX = ((e.clientX - rect.left) / rect.width) * 186 - 93;
+              const svgY = ((e.clientY - rect.top) / rect.height) * 112 - 84;
               const deg = (Math.atan2(svgX, -svgY) * 180) / Math.PI;
               const clamped = Math.max(-90, Math.min(90, deg));
               const next = [...hpbwClicks.slice(-1), clamped];

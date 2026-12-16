@@ -9,12 +9,12 @@ import '../styles/dipolePlate.css';
 const pct = (x:number) => (100*x).toFixed(1)+'%';
 
 export function CurrentSketch({gamma}:{gamma:number}) {
-  const gradient = useId();
+  const metal = useId();
   const angle = gamma*Math.PI/360;
   const dx = 66*Math.cos(angle), dy = 66*Math.sin(angle);
   return <svg className="dip-sketch" viewBox="0 0 400 316" role="img" aria-label={`两臂在 xz 平面张开 ${gamma}°，下臂电流流向馈点，上臂电流从馈点流出`}>
     <defs>
-      <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+      <linearGradient id={metal} x1="0" y1="0" x2="0" y2="1">
         <stop stopColor="#fdd7a9"/><stop offset=".5" stopColor="#f2a063"/><stop offset="1" stopColor="#ad562c"/>
       </linearGradient>
     </defs>
@@ -30,7 +30,7 @@ export function CurrentSketch({gamma}:{gamma:number}) {
       <path d="M-122 0q4 -10 8 0t8 0" stroke="#d6e9e7" fill="none"/>
       {gamma>0 && <path d={`M0 0L${dx} ${-dy}A66 66 0 0 1 ${dx} ${dy}Z`} fill="#76ceb325" stroke="#97edd6" strokeWidth="1.1"/>}
       {[-1,1].map(sign=><g key={sign} transform={`translate(0 ${sign*3}) rotate(${sign*gamma/2})`}>
-        <rect x="3" y="-3" rx="3" width="127" height="6" fill={`url(#${gradient})`}/>
+        <rect x="3" y="-3" rx="3" width="127" height="6" fill={`url(#${metal})`}/>
         <circle cx="130" r="3.2" fill="#ffe3b9"/>
         {[22,51,80,108].map(t=><g key={t} transform={`translate(${t} ${sign*13}) scale(${-sign*Math.cos(t*Math.PI/260)} 1)`}>
           <path d="M-11 0H10 M4 -4L11 0L4 4" stroke="#ffd298" strokeWidth="2.6" fill="none" strokeLinecap="round"/>
@@ -116,6 +116,12 @@ export const DipolePlate = memo(function DipolePlate({initialAngle,onAngle,onTra
   const plate = useRef<HTMLDivElement>(null);
   const visible = useElementVisible(plate);
   const metrics = useMemo(()=>dipoleReading(gamma),[gamma]);
+  useEffect(() => {
+    // Presets in the lesson can also change the angle while the plate is open.
+    elapsed.current = 0;
+    setPlaying(false);
+    setGamma(initialAngle);
+  }, [initialAngle]);
   useEffect(()=>{
     if(!visible || !playing || reduced) return;
     let frame = 0;

@@ -1,14 +1,13 @@
-import {FieldAtlas} from '../components/field/FieldPlate.tsx';
+import { FieldAtlas } from '../components/field/FieldPlate.tsx';
+import { MethodHub } from '../components/inquiry/Workshop.tsx';
 import { Suspense, lazy, useMemo, useState } from 'react';
 import { prefetchChapter } from '../utils/chapterPrefetch.ts';
 import {
   ArrowRight,
-  ArrowUpRight,
   Bookmark,
   Check,
   ChevronDown,
   ChevronUp,
-  Download,
   Presentation,
   Printer,
   RotateCcw,
@@ -22,13 +21,13 @@ import {
   PHYSICAL_CONSTANTS,
   SEMANTIC_COLOR_LEGEND,
   THREE_BOOK_HIGHWAYS,
+  getChapterMeta,
   readChapterActivity,
+  searchBookIndex,
   type ActiveChapter,
   type BookReaderState,
   type BookVolumeId,
 } from '../data/bookCatalog.ts';
-import { notebook } from '../components/lesson/record.ts';
-import { downloadTextFile } from '../utils/dataExport.ts';
 import { Formula } from '../components/Formula.tsx';
 import { MathProse } from '../components/RichText.tsx';
 import { PolarizationPrelude } from './PolarizationPrelude.tsx';
@@ -57,9 +56,6 @@ import {
 } from '../utils/learningDepth.ts';
 import { usePublication } from './PublicationContext.tsx';
 
-const BookMethodologyAtlas = lazy(() =>
-  import('./BookMethodologyAtlas.tsx').then((m) => ({ default: m.BookMethodologyAtlas })),
-);
 const BookAntennaAtlas = lazy(() =>
   import('./BookAntennaAtlas.tsx').then((m) => ({ default: m.BookAntennaAtlas })),
 );
@@ -112,16 +108,6 @@ function SectionChunkFallback({ id, label }: { id?: string; label: string }) {
   );
 }
 
-// Short, independent entry points. The chapter lists still carry the
-// formal section titles so a student can also look up a known topic.
-const entryQuestions: [ActiveChapter,string,string][][] = [
-  [[1,'1.5','距离加倍，场幅就减半吗？'],[5,'5.3','关掉一副天线，信号反而更强？'],[8,'8.4','多一支探头，放在哪里？']],
-  [[9,'9.3','看得见对方，路就通了吗？'],[10,'10.5','卫星有多高，信号就走多远？'],[11,'11.5','量两次距离，怎样抵消偏差？']],
-  [[2,'2.5','场还在变，平均能流却为零？'],[3,'3.4','匹配好了，就辐射出去了吗？'],[4,'4.9','天线升高，哪个零点会动？']],
-  [[12,'12.4','车速加倍，衰落时间怎样变化？'],[10,'10.4','可用度多一个 9，差多久？'],[12,'12.8','读数接近零，先改哪一项？']],
-  [[6,'6.5','挡住 16%，就少收 16% 吗？'],[7,'7.4','只移馈点，能调到 50 Ω 吗？'],[8,'8.8','增益多了 0.2 dB，可信吗？']],
-];
-
 interface BookFrontMatterProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
@@ -142,6 +128,13 @@ interface BookFrontMatterProps {
   }) => void;
   onOpenSearch: () => void;
 }
+
+const INDEX_CAT_LABELS: Record<'all' | 'concept' | 'formula' | 'sandbox', string> = {
+  all: '全部条目',
+  concept: '核心概念',
+  formula: '关键公式',
+  sandbox: '仿真实验',
+};
 
 const readingQuestions: Record<string, [string, string]> = {
   'hw-fourier': [
@@ -175,11 +168,11 @@ export function BookFrontMatter({
   onOpenSearch,
 }: BookFrontMatterProps) {
   const [volumeFilter, setVolumeFilter] = useState<'all' | BookVolumeId>('all');
-  const [routeIndex,setRouteIndex] = useState(0);
-  const routes=entryQuestions.filter(group=>volumeFilter==='all' || BOOK_CHAPTERS[group[0][0]-1].volume===volumeFilter);
   const [expandedChapter, setExpandedChapter] = useState<ActiveChapter | null>(null);
   const [tocConfigOpen, setTocConfigOpen] = useState(false);
   const [studioTab, setStudioTab] = useState<'paths' | 'benchmarks' | 'practice' | 'graduate' | 'inversion'>('paths');
+  const [indexQuery, setIndexQuery] = useState('');
+  const [indexCategory, setIndexCategory] = useState<'all' | 'concept' | 'formula' | 'sandbox'>('all');
   const [confirmReset, setConfirmReset] = useState(false);
 
   const activeTrackMeta = STUDY_TRACK_METAS[studyTrack];
@@ -197,6 +190,16 @@ export function BookFrontMatter({
 
   const hasReadBefore = readerState.visitedChapters.length > 0;
 
+
+  const indexResults = useMemo(
+    () => searchBookIndex(indexQuery, indexCategory),
+    [indexQuery, indexCategory],
+  );
+
+  const visibleIndexResults = indexQuery.trim()
+    ? indexResults
+    : indexResults.slice(0, 12);
+
   const antennaChapters = BOOK_CHAPTERS.filter((c) => c.volume === 'antenna');
   const propChapters = BOOK_CHAPTERS.filter((c) => c.volume === 'propagation');
 
@@ -208,14 +211,6 @@ export function BookFrontMatter({
   );
   const totalGatesDone = Array.from(chapterStats.values()).reduce(
     (acc, s) => acc + s.gatesDoneCount,
-    0,
-  );
-  const totalInquiriesDone = Array.from(chapterStats.values()).reduce(
-    (acc, s) => acc + s.inquiriesDoneCount,
-    0,
-  );
-  const totalInquiriesAll = Array.from(chapterStats.values()).reduce(
-    (acc, s) => acc + s.inquiriesTotalCount,
     0,
   );
 
@@ -232,11 +227,6 @@ export function BookFrontMatter({
     onNavigateBookSection(id);
   };
 
-  const handleExportInquiryNotes = () => {
-    const md = notebook();
-    downloadTextFile('AntennasPropagation-Notes.md', md, 'text/markdown;charset=utf-8');
-  };
-
   return (
     <div className="pub-shell">
       <BookOpening
@@ -246,14 +236,15 @@ export function BookFrontMatter({
       />
       <MathProse>
       <main className="pub-main">
-        {/* Contents (Primary entry immediately beneath cover — Audit #9) */}
+        <FieldAtlas />
+        {/* Contents */}
         <section id="toc" className="pub-section pub-ruled-section">
           <div className="contents-heading">
             <h2>全书目录 <em lang="en">Contents</em></h2>
             <div className="contents-filter" role="group" aria-label="按篇筛选目录">
               {(['all', 'antenna', 'propagation'] as const).map((v, i) => (
                 <button key={v} type="button" aria-pressed={volumeFilter === v}
-                  onClick={() => { setVolumeFilter(v); setRouteIndex(0); setExpandedChapter(null); }}>
+                  onClick={() => { setVolumeFilter(v); setExpandedChapter(null); }}>
                   {['全部', '上篇 · 天线', '下篇 · 电波传播'][i]}
                 </button>
               ))}
@@ -329,18 +320,6 @@ export function BookFrontMatter({
             </div>
           )}
 
-          <nav className="contents-inquiries" aria-label="从一个问题开始试读">
-            <span>从问题出发</span>
-            {routes[routeIndex].map(([chapter,section,question]) => (
-              <button type="button" key={section} onClick={() => onSelectChapter(chapter, section)}
-                onPointerEnter={() => prefetchChapter(chapter)} onFocus={() => prefetchChapter(chapter)}>
-                <b>{section}</b>{question}<ArrowUpRight size={15} aria-hidden="true"/>
-              </button>
-            ))}
-            <button type="button" className="contents-more"
-              aria-label={'换一组问题，当前第'+(routeIndex+1)+'组，共'+routes.length+'组'}
-              onClick={()=>setRouteIndex(index=>(index+1)%routes.length)}>换一组</button>
-          </nav>
           <ol className="contents-grid">
             {BOOK_CHAPTERS.filter(ch => volumeFilter === 'all' || ch.volume === volumeFilter).map(ch => {
               const st = chapterStats.get(ch.id);
@@ -375,7 +354,7 @@ export function BookFrontMatter({
                       <p>{ch.polarisQuestion}</p>
                       <div className="pub-toc-outline-head">
                         <span>{hours > 0 ? `建议 ${hours} 学时` : '工程专题速查'} · {ch.derivationCount} 组推导 · 约 {ch.readMinutes} 分钟</span>
-                        <span>自测 {st?.mcDoneCount ?? 0} 题 · 探究 {st?.inquiriesDoneCount ?? 0}/{st?.inquiriesTotalCount ?? 0} · 达标 {st?.gatesDoneCount ?? 0} 项</span>
+                        <span>自测 {st?.mcDoneCount} 题 · 达标 {st?.gatesDoneCount} 项</span>
                       </div>
                       <ul className="pub-toc-sec-grid">
                         {ch.sections.map((sec) => {
@@ -415,8 +394,6 @@ export function BookFrontMatter({
             })}
           </ol>
         </section>
-
-        <FieldAtlas />
 
         {/* Preface and reading conventions */}
         <section id="preface" className="pub-section pub-ruled-section" aria-labelledby="reader-title">
@@ -469,8 +446,8 @@ export function BookFrontMatter({
                 图里的一条线，究竟代表什么？<ArrowRight size={16} />
               </button>
               <button type="button" onClick={() => scrollToSection('methodology')}>
-                <span>跨课程方法论</span>
-                哪些方法能带到下一门课？<ArrowRight size={16} />
+                <span>从公式到思想</span>
+                什么样的对照能区分两种解释？<ArrowRight size={16} />
               </button>
               <details className="pub-imprint-box">
                 <summary>阅读约定与参考学时</summary>
@@ -539,20 +516,17 @@ export function BookFrontMatter({
           </details>
         </section>
 
-        {/* 2.5 Whole-Book Cross-Course Methodology Atlas (T1-T8) */}
-        <Suspense fallback={<SectionChunkFallback id="methodology" label="跨课程方法论总谱" />}>
-          <BookMethodologyAtlas onSelectChapter={onSelectChapter} />
-        </Suspense>
+        <MethodHub />
 
         {/* 3.5 Whole-Book Hardware Specimen & Scenario Atlas (12 Families · 24 Plates) */}
         <Suspense fallback={<SectionChunkFallback id="antenna-atlas" label="全书天线与传播图谱" />}>
           <BookAntennaAtlas onSelectChapter={onSelectChapter} />
         </Suspense>
 
-        {/* 4. Focused Tabbed Study & Practice Studio */}
+        {/* 4. Focused Tabbed Study & Practice Studio (Eliminates 10-screen stacked panel overwhelm) */}
         <section id="studio" className="pub-section pub-ruled-section">
           <div className="pub-section-head">
-            <span className="pub-sec-kicker">跨章导学与综合演练工坊</span>
+            <span className="pub-sec-kicker">STUDY & PRACTICE STUDIO · 跨章导学与综合演练工坊</span>
             <h2>导学与演练</h2>
           </div>
 
@@ -563,7 +537,7 @@ export function BookFrontMatter({
                 { id: 'benchmarks', label: '数值基准与误区' },
                 { id: 'practice', label: '认知迁移演练' },
                 { id: 'graduate', label: '研究生创新工坊' },
-                { id: 'inversion', label: '工程反演与过程评估' },
+                { id: 'inversion', label: '约束反演考核' },
               ] as const
             ).map((tab) => (
               <button
@@ -605,80 +579,97 @@ export function BookFrontMatter({
               </Suspense>
             )}
             {studioTab === 'inversion' && (
-              <Suspense fallback={<SectionChunkFallback label="工程反演与过程评估实验台" />}>
+              <Suspense fallback={<SectionChunkFallback label="防 AI 代写反演考核系统" />}>
                 <InversionAssessmentPanel onSelectChapter={onSelectChapter} />
               </Suspense>
             )}
           </div>
         </section>
 
-        {/* 4.5 Unified Global Search Launcher (Replaces redundant inline index wall — Audit #9, #32) */}
+        {/* 4.5 Full-Book Concept, Formula & Sandbox Index */}
         <section id="index" className="pub-section pub-ruled-section">
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '14px 20px',
-              padding: '18px 22px',
-              borderRadius: 8,
-              border: '1px solid var(--c-binding, var(--c-rule))',
-              background: 'color-mix(in srgb, var(--c-pine, #144d4f) 3.5%, var(--c-sheet, var(--c-paper)))',
-            }}
-          >
-            <div>
-              <div className="pub-sec-kicker" style={{ marginBottom: 4 }}>全书全文检索与 AI 出处问答</div>
-              <h2 style={{ margin: '0 0 4px', fontSize: 20 }}>快速定位全书 12 章概念、公式、小节与实验</h2>
-              <p style={{ margin: 0, fontSize: 13.5, color: 'var(--c-caption, var(--c-ink2))' }}>
-                支持自然语言提问（如“为什么半波振子是 73 Ω”“栅瓣怎么消除”“雨衰怎么算”），并支持向教材 AI 提问附带小节出处。
-              </p>
-            </div>
-            <button
-              type="button"
-              className="ibtn pri"
-              onClick={onOpenSearch}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0 }}
-            >
-              <Search size={15} />
-              <span>打开全书检索与问答</span>
-              <kbd className="num" style={{ opacity: 0.85, fontSize: 11 }}>Ctrl+K</kbd>
-            </button>
+          <div className="pub-section-head">
+            <span className="pub-sec-kicker">INDEX · 全书核心概念、公式与仿真总索引</span>
+            <h2>概念、公式与实验索引</h2>
           </div>
+
+          <div className="pub-index-controls">
+            <div className="pub-index-search-wrap">
+              <Search size={15} className="pub-search-icon" />
+              <input
+                type="text"
+                value={indexQuery}
+                onChange={(e) => setIndexQuery(e.target.value)}
+                placeholder="输入关键词即时检索（如：半波振子、栅瓣、史密斯圆图、Ruze、雨衰、MUF、瑞利衰落）…"
+                className="pub-index-input"
+                aria-label="检索全书术语和公式"
+              />
+            </div>
+
+            <div className="pub-seg" role="tablist" aria-label="按类型筛选索引">
+              {(['all', 'concept', 'formula', 'sandbox'] as const).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  role="tab"
+                  aria-selected={indexCategory === cat}
+                  className={indexCategory === cat ? 'on' : ''}
+                  onClick={() => setIndexCategory(cat)}
+                >
+                  {INDEX_CAT_LABELS[cat]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="pub-index-grid">
+            {visibleIndexResults.map((item) => {
+              const ch = getChapterMeta(item.chapter);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="pub-index-card"
+                  onClick={() => onSelectChapter(item.chapter, item.section)}
+                >
+                  <div className="pub-index-card-meta">
+                    <span>
+                      第 {ch.id} 章 {ch.title} · §{item.section} ·{' '}
+                      {INDEX_CAT_LABELS[item.category]}
+                    </span>
+                    <ArrowRight size={13} />
+                  </div>
+                  <div className="pub-index-card-title">{item.title}</div>
+                  {item.formulaTex && (
+                    <div className="pub-index-card-formula">
+                      <Formula tex={item.formulaTex} />
+                    </div>
+                  )}
+                  <p className="pub-index-card-desc">{item.summary}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          {!indexQuery.trim() && indexResults.length > visibleIndexResults.length && (
+            <div className="pub-index-more">
+              <span>
+                当前展示前 {visibleIndexResults.length} 条精选条目（全书索引共{' '}
+                {indexResults.length} 条）
+              </span>
+              <button type="button" className="ibtn sm" onClick={onOpenSearch}>
+                打开全书检索面板查看全部
+              </button>
+            </div>
+          )}
         </section>
 
-        {/* 5. Collapsible Appendix & Teacher Guide (Clean student reading flow — Audit #9) */}
+        {/* 5. Appendix: CODATA Constants, Semantic Colors, GB Standards & Academic Appendices D-F */}
         <section id="appendix" className="pub-section pub-ruled-section">
           <div className="pub-section-head">
-            <span className="pub-sec-kicker">参考附录与授课支持</span>
+            <span className="pub-sec-kicker">APPENDIX A–F · 书后附录、参考文献、术语表与教师授课指南</span>
             <h2>附录与教师指南</h2>
           </div>
-
-          <details
-            style={{
-              border: '1px solid var(--c-binding, var(--c-rule))',
-              borderRadius: 8,
-              padding: '12px 16px',
-              background: 'var(--c-sheet, var(--c-paper))',
-            }}
-          >
-            <summary
-              style={{
-                cursor: 'pointer',
-                fontWeight: 600,
-                color: 'var(--c-pine, var(--c-ink))',
-                fontSize: 14.5,
-                listStyle: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-              }}
-            >
-              <span>展开附录 A–F（CODATA 常数 · 色彩约定 · GB 排版规范 · 参考文献与术语表 · 教师授课指南）</span>
-              <span style={{ fontSize: 12, color: 'var(--c-copper)', fontWeight: 500 }}>点击展开 / 收起</span>
-            </summary>
-            <div style={{ marginTop: 18 }}>
 
           <div className="pub-appendix-grid">
             <div className="pub-appendix-block">
@@ -806,27 +797,16 @@ export function BookFrontMatter({
               onTogglePresenterMode={onTogglePresenterMode}
             />
           </Suspense>
-            </div>
-          </details>
         </section>
 
         {/* 6. Study Archive & Reading Progress */}
         <section id="archive" className="pub-section pub-ruled-section">
           <div className="pub-toc-header">
             <div>
-              <span className="pub-sec-kicker">全书个人学习档案</span>
+              <span className="pub-sec-kicker">STUDY ARCHIVE · 全书个人学习档案</span>
               <h2>阅读进度与章节收藏</h2>
             </div>
             <div className="pub-archive-tools">
-              <button
-                type="button"
-                className="ibtn sm pri"
-                onClick={handleExportInquiryNotes}
-                title="将全书所有已完成的探究预测、公式链、对照值与个人笔记导出为 Markdown 文档"
-              >
-                <Download size={13} />
-                导出探究笔记 (.md)
-              </button>
               <PWAInstallButton />
               <button
                 type="button"
@@ -890,10 +870,10 @@ export function BookFrontMatter({
               </span>
             </div>
             <div className="pub-archive-stat">
-              <span className="pub-stat-label">随堂自测与探究</span>
+              <span className="pub-stat-label">累计随堂自测</span>
               <strong className="num">{totalMcDone}</strong>
               <span className="pub-stat-sub">
-                探究 {totalInquiriesDone}/{totalInquiriesAll} · 门控 {totalGatesDone} 项
+                已完成预测 / 练习 {totalGatesDone} 项
               </span>
             </div>
             <div className="pub-archive-stat">
@@ -955,7 +935,7 @@ export function BookFrontMatter({
             <strong>《{BOOK_IMPRINT.title}》 · 交互式数字教材完整出版物</strong>
             <p>
               上篇 天线篇（第 1—8 章）· 下篇 电波传播篇（第 9—12 章）·
-              全书共 12 章。封面、章节题图与硬件工程示意图均为 AI 生成的辅助教学视觉，不代表特定厂商实测器件；定量读数请以各节物理模型与适用边界为准。
+              全书共 12 章。封面与章节题图为艺术插画，实验读数请参照各节模型与适用条件。
             </p>
           </div>
           <div className="pub-colophon-meta">

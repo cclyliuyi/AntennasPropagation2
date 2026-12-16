@@ -25,6 +25,8 @@ export interface S5State {
 interface S5CircularPolTunerProps {
   state: S5State;
   onChange: (next: S5State) => void;
+  onGateG3Pass?: () => void;
+  g3Passed?: boolean;
 }
 
 /**
@@ -36,6 +38,8 @@ interface S5CircularPolTunerProps {
 export function S5CircularPolTuner({
   state,
   onChange,
+  onGateG3Pass,
+  g3Passed = false,
 }: S5CircularPolTunerProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const isVisible = useElementVisible(rootRef);
@@ -79,10 +83,9 @@ export function S5CircularPolTuner({
         Q: state.Q,
         splitFrac,
         imbalanceDb: state.imbalanceDb,
-        sense: state.sense,
         feedScheme: state.feedScheme,
       }),
-    [state.Q, splitFrac, state.imbalanceDb, state.sense, state.feedScheme],
+    [state.Q, splitFrac, state.imbalanceDb, state.feedScheme],
   );
 
   const sweep = useMemo(
@@ -99,6 +102,19 @@ export function S5CircularPolTuner({
   );
 
   const impFbwPct = (1 / (Math.SQRT2 * state.Q)) * 100;
+
+  // Check G3 gate: Q = 40, single feed, AR at f0 <= 1 dB (split in [2.2%, 2.8%])
+  const g3Hit =
+    state.feedScheme === 'single' &&
+    Math.abs(state.Q - 40) < 1 &&
+    bwInfo.arAtF0Db <= 1.0 &&
+    state.splitPct >= 2.2 &&
+    state.splitPct <= 2.8;
+  useEffect(() => {
+    if (g3Hit && !g3Passed && onGateG3Pass) {
+      onGateG3Pass();
+    }
+  }, [g3Hit, g3Passed, onGateG3Pass]);
 
   // Polarization ellipse trace at current frequency cursor
   const ellipsePts = useMemo(() => {
@@ -253,7 +269,7 @@ export function S5CircularPolTuner({
               <>
                 <circle cx={110} cy={112} r={4.5} fill="var(--c-current)" />
                 <circle cx={144} cy={78} r={4.5} fill="var(--c-current)" />
-                <text x={152} y={81} fontSize={9.5} fill="var(--c-current)" fontFamily="var(--f-mono)">{state.sense === 'RHCP' ? '−90°' : '+90°'}</text>
+                <text x={152} y={81} fontSize={9.5} fill="var(--c-current)" fontFamily="var(--f-mono)">+90°</text>
               </>
             )}
 
@@ -379,7 +395,7 @@ export function S5CircularPolTuner({
             <div className="ro">
               <span className="k">当前频点相位差 ∠B − ∠A</span>
               <span className="v">{curPt.phaseDiffDeg.toFixed(1)}°</span>
-              <span className="s">等幅时，−90° 为右旋，+90° 为左旋</span>
+              <span className="s">圆极化理想条件：±90.0° 且等幅</span>
             </div>
             <div className="ro">
               <span className="k">当前频点轴比 AR</span>
@@ -392,7 +408,7 @@ export function S5CircularPolTuner({
         {/* Col 3: Live PolarizationViewer + AR vs f curve */}
         <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 12, fontWeight: 500 }}>③ 极化椭圆（迎着波看）与 3 dB 轴比带宽</span>
+            <span style={{ fontSize: 12, fontWeight: 500 }}>③ 实时极化椭圆与 3 dB 轴比带宽</span>
             <button type="button" className="ibtn sm ghost" onClick={() => setPlaying((v) => !v)}>
               {playing ? <Pause size={12} /> : <Play size={12} />}
             </button>

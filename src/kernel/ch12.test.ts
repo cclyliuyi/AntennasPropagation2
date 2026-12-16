@@ -99,13 +99,13 @@ describe('Chapter 12 Golden Benchmarks (G-01 .. G-14)', () => {
     assertNear(cost231PathLoss(1800e6, 30, 1.5, 2000, 3).lossDb, 149.80, 0.02, 'COST-231 C=3');
 
     const umaLos200 = tr38901PathLoss({ scenario: 'UMa', los: true, fcGhz: 3.5, d2DM: 200 });
-    assertNear(umaLos200.plDb, 89.57, 0.02, 'UMa LOS 200 m');
+    assertNear(umaLos200.plDb, 89.50, 0.02, 'UMa LOS 200 m');
     assertNear(umaLos200.breakpointM, 560, 1, 'UMa 3.5 GHz breakpoint');
 
     const umaNlosTargets: Array<[number, number]> = [
-      [200, 114.46],
-      [500, 129.92],
-      [1000, 141.67],
+      [200, 114.35],
+      [500, 129.90],
+      [1000, 141.66],
       [2000, 153.43],
     ];
     for (const [d, exp] of umaNlosTargets) {
@@ -118,10 +118,10 @@ describe('Chapter 12 Golden Benchmarks (G-01 .. G-14)', () => {
     }
 
     const umiLosTargets: Array<[number, number]> = [
-      [50, 97.15],
-      [100, 103.38],
-      [200, 109.67],
-      [300, 113.37],
+      [50, 97.02],
+      [100, 103.34],
+      [200, 109.66],
+      [300, 113.36],
     ];
     for (const [d, exp] of umiLosTargets) {
       assertNear(
@@ -133,9 +133,9 @@ describe('Chapter 12 Golden Benchmarks (G-01 .. G-14)', () => {
     }
 
     const umiNlosTargets: Array<[number, number]> = [
-      [50, 113.42],
-      [100, 123.88],
-      [200, 134.46],
+      [50, 113.20],
+      [100, 123.82],
+      [200, 134.45],
       [300, 140.67],
     ];
     for (const [d, exp] of umiNlosTargets) {
@@ -167,11 +167,11 @@ describe('Chapter 12 Golden Benchmarks (G-01 .. G-14)', () => {
     assertNear(areaCoverageProb(8, 3.5, 0.90) * 100, 96.57, 0.05, 'Area cov edge 90%');
 
     const base = { model: 'tr38901_uma_nlos' as const, freqHz: 3.5e9, hbM: 25, hmM: 1.5 };
-    assertNear(cellRadiusM(base, 120, 0), 278, 1, 'Cell radius MAPL 120');
-    assertNear(cellRadiusM(base, 130, 0), 502, 1, 'Cell radius MAPL 130');
-    assertNear(cellRadiusM(base, 140, 0), 906, 1, 'Cell radius MAPL 140');
-    assertNear(cellRadiusM(base, 130, 7.69), 319, 1, 'Cell radius MAPL 130 M=7.69');
-    assertNear(cellRadiusM(base, 130, 9.87), 280, 1, 'Cell radius MAPL 130 M=9.87');
+    assertNear(cellRadiusM(base, 120, 0), 279, 1, 'Cell radius MAPL 120');
+    assertNear(cellRadiusM(base, 130, 0), 503, 1, 'Cell radius MAPL 130');
+    assertNear(cellRadiusM(base, 140, 0), 907, 1, 'Cell radius MAPL 140');
+    assertNear(cellRadiusM(base, 130, 7.69), 320, 1, 'Cell radius MAPL 130 M=7.69');
+    assertNear(cellRadiusM(base, 130, 9.87), 281, 1, 'Cell radius MAPL 130 M=9.87');
 
     assertNear(shadowAutocorr(10, 50), 0.819, 0.002, 'Shadow corr 10m/50m');
     assertNear(shadowAutocorr(50, 50), 0.368, 0.002, 'Shadow corr 50m/50m');
@@ -348,24 +348,24 @@ describe('Chapter 12 Golden Benchmarks (G-01 .. G-14)', () => {
     assertNear(w1Los.eirpDbm, 51.06, 0.03, 'W1 EIRP');
     assertNear(w1Los.rxAntGainDbi, 11.02, 0.03, 'W1 UE gain');
     assertNear(w1Los.noiseDbm, -80.96, 0.03, 'W1 Noise');
-    assertNear(w1Los.prMedianDbm, -47.59, 0.03, 'W1 LOS Pr');
-    assertNear(w1Los.snrMedianDb, 33.36, 0.03, 'W1 LOS SNR median');
-    assertNear(w1Los.snrEdgeDb, 28.24, 0.03, 'W1 LOS SNR edge');
+    assertNear(w1Los.prMedianDbm, -47.58, 0.03, 'W1 LOS Pr');
+    assertNear(w1Los.snrMedianDb, 33.38, 0.03, 'W1 LOS SNR median');
+    assertNear(w1Los.snrEdgeDb, 28.25, 0.03, 'W1 LOS SNR edge');
     assertRel(w1Los.rateEdgeBps / 1e9, 3.75, 0.01, 'W1 LOS rate');
 
     const w1Nlos = runE2ELink(E2E_PRESETS.w1_mmwave_nlos);
-    assertNear(w1Nlos.prMedianDbm, -72.38, 0.03, 'W1 NLOS Pr');
-    assertNear(w1Nlos.snrMedianDb, 8.57, 0.03, 'W1 NLOS SNR median');
-    assertNear(w1Nlos.snrEdgeDb, -1.45, 0.03, 'W1 NLOS SNR edge');
+    assertNear(w1Nlos.prMedianDbm, -72.37, 0.03, 'W1 NLOS Pr');
+    assertNear(w1Nlos.snrMedianDb, 8.59, 0.03, 'W1 NLOS SNR median');
+    assertNear(w1Nlos.snrEdgeDb, -1.43, 0.03, 'W1 NLOS SNR edge');
     assertRel(w1Nlos.rateEdgeBps / 1e9, 0.31, 0.03, 'W1 NLOS rate');
 
     // W1 fixes: 100 m & 16x16 + 8-el
     const w1Fix100 = runE2ELink({ ...E2E_PRESETS.w1_mmwave_nlos, distM: 100 });
-    assertNear(w1Fix100.snrEdgeDb, 9.14, 0.03, 'W1 NLOS 100m edge SNR');
-    assertRel(w1Fix100.rateEdgeBps / 1e9, 1.28, 0.02, 'W1 NLOS 100m rate');
+    assertNear(w1Fix100.snrEdgeDb, 9.20, 0.03, 'W1 NLOS 100m edge SNR');
+    assertRel(w1Fix100.rateEdgeBps / 1e9, 1.29, 0.02, 'W1 NLOS 100m rate');
 
     const w1FixArr = runE2ELink({ ...E2E_PRESETS.w1_mmwave_nlos, txElements: 256, rxElements: 8 });
-    assertNear(w1FixArr.snrEdgeDb, 7.58, 0.03, 'W1 NLOS 16x16+8 edge SNR');
+    assertNear(w1FixArr.snrEdgeDb, 7.60, 0.03, 'W1 NLOS 16x16+8 edge SNR');
 
     // W1 rain check via Ch10 kernel
     assertNear(specificRain(28, 25, 'H', 0) * 0.2, 0.92, 0.03, 'W1 25 mm/h 200m rain');
@@ -374,9 +374,9 @@ describe('Chapter 12 Golden Benchmarks (G-01 .. G-14)', () => {
     // 3.5 GHz fallback
     const uma35 = runE2ELink(E2E_PRESETS.uma_3p5);
     assertNear(uma35.noiseDbm, -86.98, 0.03, '3.5 GHz Noise');
-    assertNear(uma35.snrMedianDb, 23.58, 0.03, '3.5 GHz SNR median');
-    assertNear(uma35.snrEdgeDb, 15.89, 0.03, '3.5 GHz SNR edge');
-    assertRel(uma35.rateEdgeBps / 1e9, 0.531, 0.02, '3.5 GHz rate');
+    assertNear(uma35.snrMedianDb, 23.70, 0.03, '3.5 GHz SNR median');
+    assertNear(uma35.snrEdgeDb, 16.01, 0.03, '3.5 GHz SNR edge');
+    assertRel(uma35.rateEdgeBps / 1e9, 0.535, 0.02, '3.5 GHz rate');
 
     // W3 LEO D2C
     const w3 = runE2ELink(E2E_PRESETS.w3_leo_d2c);
