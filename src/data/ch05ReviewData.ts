@@ -371,7 +371,7 @@ export const CH05_KG_NODES: UnifiedKgNode[] = [
     lane: 'method',
     role: 'method',
     section: '5.13',
-    note: '阵元相位对齐带来 N² 相干增益，错位或反相则形成零陷或退化为 N 随机叠加。',
+    note: '固定每个阵元的贡献，在同一方向同相叠加时，强度为单元的 N² 倍。相位独立且在整周均匀分布时，该方向的平均强度为 N 倍。',
   },
   {
     id: 't.T3',

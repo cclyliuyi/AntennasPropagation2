@@ -122,29 +122,6 @@ export function createStudioPalette(): StudioPalette {
   };
 }
 
-/**
- * Generates a smooth radial-gradient circular glow texture so THREE.Points
- * render as soft optical photon orbs rather than harsh square pixels.
- */
-export function createSoftParticleTexture(doc: Document = document): THREE.CanvasTexture {
-  const cv = doc.createElement('canvas');
-  cv.width = 64;
-  cv.height = 64;
-  const ctx = cv.getContext('2d');
-  if (ctx) {
-    const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 1.0)');
-    grad.addColorStop(0.32, 'rgba(255, 255, 255, 0.82)');
-    grad.addColorStop(0.68, 'rgba(255, 255, 255, 0.22)');
-    grad.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 64, 64);
-  }
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 export interface BlownGlassOptions {
   coreColor?: number;
   rimColor?: number;
@@ -266,131 +243,37 @@ export function createObservatoryFloor(y = -2.0, radius = 5.4): THREE.Group {
   group.name = 'h3d-floor-group';
   group.position.y = y;
 
-  // Translucent museum plinth disc (subtle grounding shadow receiver without harsh dark cutout)
-  const discGeo = new THREE.CircleGeometry(radius, 72);
+  // Low-contrast ground plane to anchor the apparatus.
+  const discGeo = new THREE.CircleGeometry(radius * .78, 96);
   const discMat = new THREE.MeshStandardMaterial({
     color: 0x0a2327,
     roughness: 0.84,
     metalness: 0.1,
     transparent: true,
     opacity: 0.44,
+    depthWrite: false,
   });
+  // Fade the ground into the page and keep a soft contact shadow on
+  // devices where full shadow maps are too costly.
+  const size = 128;
+  const rgba = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size*size; i++) {
+    const x = 2 * ((i % size)+.5) / size - 1;
+    const z = 2 * (Math.floor(i/size)+.5) / size - 1;
+    const falloff = Math.max(0, 1 - x*x - 2*z*z);
+    rgba.set([255,255,255, Math.round(255 * falloff**2)], 4*i);
+  }
+  const gradient = new THREE.DataTexture(rgba, size, size);
+  gradient.magFilter = THREE.LinearFilter;
+  gradient.needsUpdate = true;
+  discMat.map = gradient;
   const disc = new THREE.Mesh(discGeo, discMat);
   disc.name = 'h3d-floor-disc';
   disc.rotation.x = -Math.PI / 2;
   disc.receiveShadow = true;
   group.add(disc);
 
-  // Concentric precision azimuth rings
-  const ringRadii = [radius * 0.28, radius * 0.56, radius * 0.84, radius * 0.98];
-  ringRadii.forEach((r, idx) => {
-    const pts: THREE.Vector3[] = [];
-    const segs = 96;
-    for (let i = 0; i <= segs; i++) {
-      const a = (i / segs) * Math.PI * 2;
-      pts.push(new THREE.Vector3(Math.cos(a) * r, 0.008, Math.sin(a) * r));
-    }
-    const geo = new THREE.BufferGeometry().setFromPoints(pts);
-    const isOuter = idx >= 2;
-    const mat = new THREE.LineBasicMaterial({
-      color: idx === 3 ? 0xc46834 : 0x326567,
-      transparent: true,
-      opacity: idx === 3 ? 0.44 : isOuter ? 0.3 : 0.2,
-    });
-    const line = new THREE.Line(geo, mat);
-    line.name = idx === 3 ? 'h3d-floor-brass-ring' : 'h3d-floor-grid-line';
-    group.add(line);
-  });
-
-  // 36 Precision 10-degree protractor tick marks around the outer ring
-  const tickPts: THREE.Vector3[] = [];
-  const rOuter = radius * 0.98;
-  for (let deg = 0; deg < 360; deg += 10) {
-    const a = (deg * Math.PI) / 180;
-    const isMajor = deg % 30 === 0;
-    const rInner = rOuter - (isMajor ? 0.24 : 0.11);
-    tickPts.push(
-      new THREE.Vector3(Math.cos(a) * rInner, 0.009, Math.sin(a) * rInner),
-      new THREE.Vector3(Math.cos(a) * rOuter, 0.009, Math.sin(a) * rOuter),
-    );
-  }
-  const tickGeo = new THREE.BufferGeometry().setFromPoints(tickPts);
-  const tickMat = new THREE.LineBasicMaterial({
-    color: 0xc46834,
-    transparent: true,
-    opacity: 0.38,
-  });
-  const ticks = new THREE.LineSegments(tickGeo, tickMat);
-  ticks.name = 'h3d-floor-brass-ring';
-  group.add(ticks);
-
-  // Cardinal & 45° crosshair hairlines
-  const axesPts: THREE.Vector3[] = [];
-  for (let i = 0; i < 4; i++) {
-    const a = (i * Math.PI) / 4;
-    const span = radius * 0.84;
-    axesPts.push(
-      new THREE.Vector3(-Math.cos(a) * span, 0.006, -Math.sin(a) * span),
-      new THREE.Vector3(Math.cos(a) * span, 0.006, Math.sin(a) * span),
-    );
-  }
-  const axesGeo = new THREE.BufferGeometry().setFromPoints(axesPts);
-  const axesMat = new THREE.LineBasicMaterial({
-    color: 0x326567,
-    transparent: true,
-    opacity: 0.22,
-  });
-  const cross = new THREE.LineSegments(axesGeo, axesMat);
-  cross.name = 'h3d-floor-grid-line';
-  group.add(cross);
-
   return group;
-}
-
-/** Build a soft optical dust backdrop using circular gradient sprites (single Points draw call). */
-export function createAmbientFieldStars(count = 110, spread = 18, doc?: Document): THREE.Points {
-  const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
-  const c1 = new THREE.Color(0x80ead9);
-  const c2 = new THREE.Color(0xffbd8a);
-  const tmp = new THREE.Color();
-
-  let seed = 1337;
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 0xffffffff;
-  };
-
-  for (let i = 0; i < count; i++) {
-    const r = spread * (0.48 + rand() * 0.52);
-    const theta = rand() * Math.PI * 2;
-    const phi = Math.acos(2 * rand() - 1);
-    positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-    positions[i * 3 + 1] = r * Math.cos(phi) * 0.62 + 1.2;
-    positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-
-    tmp.copy(c1).lerp(c2, rand() * 0.55);
-    colors[i * 3] = tmp.r;
-    colors[i * 3 + 1] = tmp.g;
-    colors[i * 3 + 2] = tmp.b;
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const spriteTex =
-    typeof document !== 'undefined' ? createSoftParticleTexture(doc ?? document) : null;
-  const mat = new THREE.PointsMaterial({
-    size: 0.14,
-    map: spriteTex ?? undefined,
-    vertexColors: true,
-    transparent: true,
-    opacity: 0.42,
-    depthWrite: false,
-  });
-  const pts = new THREE.Points(geo, mat);
-  pts.name = 'h3d-ambient-stars';
-  return pts;
 }
 
 /**
@@ -405,16 +288,16 @@ function createAxisSpriteLabel(doc: Document, text: string, hexColor: string): T
     ctx.clearRect(0, 0, cv.width, cv.height);
     ctx.fillStyle = 'rgba(8, 37, 44, 0.84)';
     ctx.beginPath();
-    ctx.roundRect(14, 14, 212, 52, 26);
+    ctx.roundRect(85, 5, 70, 70, 35);
     ctx.fill();
     ctx.strokeStyle = hexColor;
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = '#f4f7f5';
-    ctx.font = '600 26px "JetBrains Mono", Consolas, monospace';
+    ctx.font = 'italic 47px Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, 120, 41);
+    ctx.fillText(text, 120, 39);
   }
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -428,7 +311,7 @@ function createAxisSpriteLabel(doc: Document, text: string, hexColor: string): T
  * Create a textbook-convention spherical-coordinate triad mapped onto Three.js Y-up:
  *   Three +Y -> Textbook +z (polar axis, θ = 0°)
  *   Three +X -> Textbook +x (φ = 0°)
- *   Three +Z -> Textbook +y (φ = 90°)
+ *   Three −Z -> Textbook +y (φ = 90°)
  */
 export function createCoordinateTriad(doc: Document, originY = -1.94, length = 1.05): THREE.Group {
   const group = new THREE.Group();
@@ -436,9 +319,9 @@ export function createCoordinateTriad(doc: Document, originY = -1.94, length = 1
   group.position.set(-3.15, originY, -2.65);
 
   const axes: Array<{ dir: THREE.Vector3; color: number; hex: string; label: string }> = [
-    { dir: new THREE.Vector3(0, 1, 0), color: 0xc86428, hex: '#ffac72', label: '+z (θ=0°)' },
-    { dir: new THREE.Vector3(1, 0, 0), color: 0x14877a, hex: '#80ead9', label: '+x (φ=0°)' },
-    { dir: new THREE.Vector3(0, 0, 1), color: 0x526b6b, hex: '#b8ccc9', label: '+y (φ=90°)' },
+    { dir: new THREE.Vector3(0, 1, 0), color: 0xc86428, hex: '#ffac72', label: 'z' },
+    { dir: new THREE.Vector3(1, 0, 0), color: 0x14877a, hex: '#80ead9', label: 'x' },
+    { dir: new THREE.Vector3(0, 0, -1), color: 0x526b6b, hex: '#b8ccc9', label: 'y' },
   ];
 
   for (const ax of axes) {
@@ -818,6 +701,7 @@ export function createParametricPatternSurface(
 /** Recursively dispose geometries, materials, and textures in a Three.js object subtree. */
 export function disposeSceneSubtree(root: THREE.Object3D): void {
   root.traverse((obj) => {
+    if (obj instanceof THREE.InstancedMesh) obj.dispose();
     const mesh = obj as THREE.Mesh;
     if (mesh.geometry && typeof mesh.geometry.dispose === 'function') {
       mesh.geometry.dispose();
@@ -840,6 +724,8 @@ export function disposeSceneSubtree(root: THREE.Object3D): void {
 }
 
 export interface HeroSceneController {
+  /** World position for a moving callout, sampled after each scene update. */
+  anchor?: (id: string) => THREE.Vector3 | undefined;
   update: (elapsedSec: number, dtSec: number, param: number, mode: number, isLight?: boolean) => void;
   dispose?: () => void;
 }
@@ -868,7 +754,7 @@ export interface ProjectedPoint {
   visible: boolean;
 }
 
-export type Project3DTo2DFn = (x: number, y: number, z: number, out: ProjectedPoint) => void;
+export type Project3DTo2DFn = (x: number, y: number, z: number, out: ProjectedPoint, anchorId?: string) => void;
 
 export interface HeroRuntimeOptions {
   container: HTMLElement;
@@ -919,7 +805,7 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
 
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: !isSoftwareGl,
+    antialias: true,
     alpha: true,
     powerPreference: 'high-performance',
     preserveDrawingBuffer: false,
@@ -932,7 +818,7 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
   renderer.setClearColor(0x000000, 0); // Let CSS radial studio cyclorama gradient shine cleanly behind 3D objects!
   renderer.shadowMap.enabled = !isSoftwareGl;
   if (!isSoftwareGl) {
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
   }
 
   const scene = new THREE.Scene();
@@ -978,10 +864,7 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
   bounceLight.position.set(0, -5, 3);
   scene.add(bounceLight);
 
-  // Subtle ambient photon dust & spherical-coordinate triad (+z = θ=0°, +x, +y)
-  const ambientStars = createAmbientFieldStars(110, 17, doc);
-  scene.add(ambientStars);
-
+  // Optional textbook coordinates.
   const triad = createCoordinateTriad(doc);
   scene.add(triad);
 
@@ -990,6 +873,8 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
   const baseDist = Math.max(2.0, baseCameraVec.distanceTo(baseTargetVec));
 
   const camera = new THREE.PerspectiveCamera(39, viewportW / viewportH, 0.1, 85);
+  camera.zoom = Math.min(1, camera.aspect / 1.65);
+  camera.updateProjectionMatrix();
   camera.position.set(cameraPos[0], cameraPos[1], cameraPos[2]);
 
   const controls = new OrbitControls(camera, canvas);
@@ -1052,8 +937,8 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
   const applyThemeToScene = (bgTheme: HeroBackdropTheme) => {
     currentTheme = bgTheme;
     const isLight = bgTheme === 'light';
-    renderer.toneMappingExposure = isLight ? 1.18 : 1.1;
-    scene.environmentIntensity = isLight ? 1.02 : 0.84;
+    renderer.toneMappingExposure = isLight ? 1.02 : 1.04;
+    scene.environmentIntensity = isLight ? .87 : .84;
     hemi.color.setHex(isLight ? 0xfffcf7 : 0xd2ece7);
     hemi.groundColor.setHex(isLight ? 0xdcd3c2 : 0x10292c);
     hemi.intensity = isLight ? 1.15 : 0.9;
@@ -1062,7 +947,6 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
     rimLight.intensity = isLight ? 0.92 : 1.25;
 
     palette.obsidian.color.setHex(isLight ? 0x1c2b2c : 0x112528);
-    ambientStars.visible = !isLight;
 
     refreshGlassMaterialRegistry();
     for (const gm of glassMaterials) {
@@ -1075,20 +959,8 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
       if (obj.name === 'h3d-floor-disc') {
         const m = (obj as THREE.Mesh).material as THREE.MeshStandardMaterial;
         if (m && m.color) {
-          m.color.setHex(isLight ? 0xe9e2d4 : 0x0a2327);
-          m.opacity = isLight ? 0.5 : 0.46;
-        }
-      } else if (obj.name === 'h3d-floor-grid-line') {
-        const m = (obj as THREE.Line).material as THREE.LineBasicMaterial;
-        if (m && m.color) {
-          m.color.setHex(isLight ? 0x5c7574 : 0x326567);
-          m.opacity = isLight ? 0.26 : 0.24;
-        }
-      } else if (obj.name === 'h3d-floor-brass-ring') {
-        const m = (obj as THREE.Line).material as THREE.LineBasicMaterial;
-        if (m && m.color) {
-          m.color.setHex(isLight ? 0xb35223 : 0xd97d45);
-          m.opacity = isLight ? 0.44 : 0.4;
+          m.color.setHex(isLight ? 0x435655 : 0x010708);
+          m.opacity = isLight ? 0.24 : 0.6;
         }
       } else if (obj.name === 'h3d-principal-e-cut') {
         const m = (obj as THREE.Line).material as THREE.LineBasicMaterial;
@@ -1238,7 +1110,7 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
       const rawDt = Math.min(0.08, Math.max(0.001, (now - lastNow) / 1000));
       lastNow = now;
       const st = getState();
-      const isActiveLoop = st.playing && !prefersReducedMotion;
+      const isActiveLoop = st.playing;
       const dt = isActiveLoop ? rawDt : 0;
       elapsed += dt;
 
@@ -1294,7 +1166,7 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
       if (disposed || !visible) return;
       const stNow = getState();
       const shouldContinue =
-        (stNow.playing && !prefersReducedMotion) ||
+        stNow.playing ||
         renderDirty ||
         paramSettling ||
         userDragging ||
@@ -1366,8 +1238,11 @@ export function mountHeroObservatory(opts: HeroRuntimeOptions): HeroRuntimeHandl
   canvas.addEventListener('webglcontextlost', handleContextLost);
 
   const projVec = new THREE.Vector3();
-  const projectWorldToViewport: Project3DTo2DFn = (x, y, z, out) => {
-    projVec.set(x, y, z).project(camera);
+  const projectWorldToViewport: Project3DTo2DFn = (x, y, z, out, anchorId) => {
+    const target = anchorId && controller.anchor?.(anchorId);
+    if (target) projVec.copy(target);
+    else projVec.set(x, y, z);
+    projVec.project(camera);
     out.visible = projVec.z >= -1 && projVec.z <= 1;
     out.x = (projVec.x * 0.5 + 0.5) * viewportW;
     out.y = (-projVec.y * 0.5 + 0.5) * viewportH;

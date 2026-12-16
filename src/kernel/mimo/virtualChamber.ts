@@ -408,6 +408,9 @@ export function evaluateSweepSampleAt(
   };
 }
 
+// Illustrative cross-polar leakage, not recovered from the scalar aperture model.
+export const crossProbeFactor = 0.045;
+
 export interface NearFieldGantryState {
   progress01: number;
   scannedCells: number;
@@ -454,8 +457,7 @@ export function computeProgressiveNearFieldScan(
 
   const idx = lastY * n + lastX;
   const rawAmp = sim.nfAmp[idx] ?? 0;
-  // Cross-pol channel sits roughly 26–32 dB below co-pol with quadrant phase signature
-  const crossFactor = crossPol ? 0.045 : 1.0;
+  const crossFactor = crossPol ? crossProbeFactor : 1.0;
   const probeAmp = Math.min(1, rawAmp * crossFactor);
   const probeAmpDb = Math.max(-55, 20 * Math.log10(Math.max(probeAmp, 1e-3)));
   const rawPhaseDeg = ((sim.nfPhaseRad[idx] ?? 0) * 180) / Math.PI;

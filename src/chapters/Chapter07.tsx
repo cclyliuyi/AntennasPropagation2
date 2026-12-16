@@ -1,3 +1,4 @@
+import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
@@ -1592,14 +1593,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
 
         {/* ================= 7.8 本章回顾、一页纸与知识图谱 ================= */}
         <section className="sec" id="sec-7.R">
-          <div className="eyebrow">
-            <span className="n">7.8</span>
-            <span className="ln" data-l="radiate">
-              回望开篇 · 一页纸 · 知识图谱
-            </span>
-            <span>约 3 分钟</span>
-          </div>
-          <h2>本章回顾：再次拆开那部手机</h2>
+          <ChapterExperiment id="7.8" />
           <p className="prose">
             回顾开篇展示的手机天线剖视结构：主板角落的印刷 IFA、陶瓷 GNSS 切角贴片、边框里的 28 GHz 毫米波 AiP、整块金属中框与底部净空区——每一毫米布局背后，均对应本章推导过的传输线尺寸、<Formula tex="\cos^2" /> 阻抗匹配、Q 值损耗条和 Chu 体积极限。
           </p>

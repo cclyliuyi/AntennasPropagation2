@@ -1,3 +1,6 @@
+import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
+import { ApertureOpening } from '../components/lesson/ApertureOpening.tsx';
+import { apertureWidth, firstPair, pairReading } from '../components/lesson/aperture.ts';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
@@ -136,6 +139,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
     logZ: false,
   });
 
+  const [openingCut, setOpeningCut] = useState<{ u: number; expected: number } | null>(null);
   const [s2, setS2] = useState<ApertureConfig>({
     shape: 'rect',
     aLambda: 10,
@@ -300,6 +304,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
       return;
     }
     if (sandboxId === 'S2') {
+      setOpeningCut(null);
       setS2((prev) => ({
         ...prev,
         ...(preset as Partial<ApertureConfig>),
@@ -421,7 +426,10 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
   );
 
   const handleS1Change = useCallback((p: Partial<S1HuygensState>) => setS1((prev) => ({ ...prev, ...p })), []);
-  const handleS2Change = useCallback((patch: Partial<ApertureConfig>) => setS2((prev) => ({ ...prev, ...patch })), []);
+  const handleS2Change = useCallback((patch: Partial<ApertureConfig>) => {
+    setOpeningCut(null);
+    setS2(prev => ({ ...prev, ...patch }));
+  }, []);
   const handleS3Change = useCallback((p: Partial<S3HornState>) => setS3((prev) => ({ ...prev, ...p })), []);
   const handleS4Change = useCallback((p: Partial<S4ReflectorState>) => setS4((prev) => ({ ...prev, ...p })), []);
   const handleS5Change = useCallback((p: Partial<S5ToleranceState>) => setS5((prev) => ({ ...prev, ...p })), []);
@@ -698,14 +706,25 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
 
         {/* ================= 6.2 口径场与远场方向图的傅里叶对偶 ================= */}
         <section className="sec" id="sec-6.2">
-          <InquiryLesson id="6.2" />
+          <InquiryLesson id="6.2" opening={ApertureOpening} onTransfer={(delta, observation) => {
+            const pair = observation?.kind === 'aperture' ? observation : firstPair;
+            handleSyncSandbox('S2', {
+              shape: 'rect', aLambda: apertureWidth, bLambda: 2,
+              taper: pair.cosine ? 'te10' : 'uniform', tiltU0: 0, tiltV0: 0,
+              defocusSx: 0, defocusSy: 0, randomEpsLambda: 0, blockageRatio: 0,
+              strutWidthLambda: 0, obliquityOn: false,
+            });
+            setOpeningCut({ u: delta / apertureWidth, expected: pairReading(delta, pair).all });
+          }} />
 
-          <p className="hasnote">
-            当观察点退到远场（<Formula tex="r \ge 2D_a^2/\lambda" />），口面各点到远场的路径差简化为线性相位 <Formula tex="k(x'u + y'v)" />，其中 <Formula tex="u=\sin\theta\cos\varphi,\ v=\sin\theta\sin\varphi" />。于是远场方向图严格等于口径场分布的<strong>二维空间傅里叶变换</strong>：
-            <span className="mnote">
-              <b>铁律一：FFT vs 解析双表核验</b>
-              下方旗舰实验室 S2 实时执行 2D Radix-2 FFT，并在所有解析预设下并列展示 <code>FFT | 解析 | 偏差</code> 三列表，保证 HPBW 误差 ≤ 0.5%、SLL 误差 ≤ 0.1 dB。
-            </span>
+          <p>
+            刚才选的是一个主平面，沿高度方向没有额外路差。如果探针朝斜上方移动，同一列中不同高度的小条也要分别计算。
+            在口面上标出位置 <Formula tex="(x',y')" />，用方向余弦 <Formula tex="u=\sin\theta\cos\varphi,\ v=\sin\theta\sin\varphi" /> 表示观察方向。
+            沿刚才的主平面有 <Formula tex="v=0" />，两端路差折合的波长数为 <Formula tex="p=au/\lambda" />。
+          </p>
+          <p>
+            在远场近似下，口面各点到探针的路差只保留位置的一次项。位置决定相位，口径场决定每一小块的复权重。
+            把所有小块的贡献加起来，就得到口径场的二维傅里叶变换。下式写的是标量方向因子，暂不计极化与倾斜因子。
           </p>
 
           <Formula
@@ -714,13 +733,15 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
           />
 
           <p>
-            下面这座旗舰级双栏实验室 <strong>S2</strong> 就是整章的“傅里叶显微镜”：左侧可以直接改形状、切锥削、甚至拿起<strong>高斯软画笔</strong>在口面上涂暗边缘或叠加相位斜坡；右侧实时刷新 <Formula tex="u\text{-}v" /> 二维方向图热力图（含单位可见圆 <Formula tex="u^2+v^2=1" />）、双主平面剖面以及三列核验表。
+            在 S2 里，先沿 <Formula tex="v=0" /> 看横向剖面。保持照明方式不变，把宽度加倍，原来的第一零点会向法线靠近还是远离？
+            再把边缘调暗，观察零点和副瓣怎样移动。表中同时列出数值计算、解析结果和两者的偏差，便于检查离散网格是否足够细。
           </p>
 
           {/* S2 Flagship 2D Fourier Dual Lab */}
           <div className="wide">
             <S2FourierLab
               config={s2}
+              openingCut={openingCut}
               onChange={handleS2Change}
               onMetricsUpdate={handleS2MetricsUpdate}
             />
@@ -1184,14 +1205,7 @@ export function Chapter06({ theme, onToggleTheme, onSelectChapter }: Chapter06Pr
 
         {/* ================= 6.8 本章回顾、知识图谱与全书地图 ================= */}
         <section className="sec" id="sec-6.R">
-          <div className="eyebrow">
-            <span className="n">6.8</span>
-            <span className="ln" data-l="fourier">
-              本章回顾与全书联动
-            </span>
-            <span>知识图谱 · SRS-01~12 主动回忆 · 12 章路线图</span>
-          </div>
-          <h2>第 6 章小结：知识脉络与全书衔接</h2>
+          <ChapterExperiment id="6.8" />
 
           <div className="wide" style={{ marginBottom: 24 }}>
             <MemoCh06KnowledgeGraph

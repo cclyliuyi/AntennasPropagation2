@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState, useMemo, type PointerEvent } from 'react';
-import { ArrowUpRight, Download, Pause, Play, RotateCcw, StepForward } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Download, EyeOff, Maximize2, Pause, Play, RotateCcw, StepForward, X } from 'lucide-react';
 import { inquiries } from '../../data/inquiries.ts';
 import { usePublication } from '../../publication/PublicationContext.tsx';
 import type { ActiveChapter } from '../../data/bookCatalog.ts';
 import { renderer, W, H } from './paint.ts';
-import { plates, insight, type Plate } from './stories.ts';
+import { insight as lessonInsight, type Plate as LessonPlate } from './stories.ts';
+import { plates, insight, type AtlasPlate, type PlateSetting } from './atlasStories.ts';
+import { AtlasCover } from './AtlasCover.tsx';
+import { AtlasClosing } from './AtlasClosing.tsx';
+
+type Plate = LessonPlate | AtlasPlate;
 
 const stopValue = (v: number, min: number, max: number, step: number) =>
   Math.min(max, Math.max(min, Number((Math.round((v - min) / step) * step + min).toFixed(6))));
@@ -13,7 +18,7 @@ function isAverage(id: string, mode: number) {
   return (id === '1.3' || id === '9.5') && mode === 1;
 }
 
-function downloadFigure(canvas: HTMLCanvasElement, p: Plate, x: number, mode: number, phase: number) {
+function downloadFigure(canvas: HTMLCanvasElement, p: Plate, x: number, mode: number, phase: number, overlay: boolean) {
   const file = document.createElement('canvas');
   file.width = W * 2;
   file.height = (H + 202) * 2;
@@ -39,9 +44,11 @@ function downloadFigure(canvas: HTMLCanvasElement, p: Plate, x: number, mode: nu
       p.modeLabel +
       ' ' +
       p.modes[mode] +
-      (isAverage(p.id, mode) ? '　·　周期平均' : '　·　演示进度 ' + (phase * 100).toFixed(1) + '%'),
+      (isAverage(p.id, mode) ? '　·　周期平均' : '　·　演示进度 ' + (phase * 100).toFixed(1) + '%') +
+      (overlay && 'reference' in p ? '　·　紫色虚线 ' + p.reference : ''),
     26,
     H + 90,
+    W - 52,
   );
   g.font = '16px sans-serif';
   g.fillText(
@@ -51,18 +58,22 @@ function downloadFigure(canvas: HTMLCanvasElement, p: Plate, x: number, mode: nu
       .join('　 /　'),
     26,
     H + 120,
+    W - 52,
   );
   g.font = '14px sans-serif';
   g.fillStyle = '#506666';
   let s = '',
     line = H + 152;
-  for (const char of p.caption) {
-    if (g.measureText(s + char).width > W - 52) {
+  const width = g.measureText(p.caption).width;
+  const wrap = width <= W - 52 ? W - 52 : Math.min(W - 52, width / 2 + 28);
+  // Keep units with their numbers, and punctuation with the preceding glyph.
+  for (const word of p.caption.match(/(?:[\d.]+(?: (?:MHz|km|dB))?|.)[，、。]?/gu) ?? []) {
+    if (g.measureText(s + word).width > wrap) {
       g.fillText(s, 26, line);
       line += 21;
       s = '';
     }
-    s += char;
+    s += word;
   }
   g.fillText(s, 26, line);
   file.toBlob((b) => {
@@ -75,32 +86,69 @@ function downloadFigure(canvas: HTMLCanvasElement, p: Plate, x: number, mode: nu
   });
 }
 
+function Readings({ plate, values, compare }: {
+  plate: AtlasPlate;
+  values: [string, string][];
+  compare: boolean;
+}) {
+  const base = plate.steps[0];
+  return (
+    <table className="atlas-values" aria-label="当前条件与原图条件的模型读数">
+      <thead>
+        <tr>
+          <th scope="col">读数</th>
+          {values.map(([name]) => <th scope="col" key={name}>{name}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">当前</th>
+          {values.map(([name, value]) => <td key={name}>{value}</td>)}
+        </tr>
+        {compare && (
+          <tr>
+            <th scope="row" title={plate.reference}>原图</th>
+            {plate.read(base.x, base.mode).map(([name, value]) => <td key={name}>{value}</td>)}
+          </tr>
+        )}
+      </tbody>
+    </table>
+  );
+}
+
 export function FieldPlate({
   plate: p,
   x,
   mode,
   onChange,
-  book = false,
 }: {
   plate: Plate;
   x: number;
   mode: number;
   onChange: (v: number, mode: number) => void;
-  book?: boolean;
 }) {
-  const { onSelectChapter } = usePublication();
+  const book = 'guide' in p;
   const q = inquiries.get(p.id)!;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const loupe = useRef<HTMLDialogElement>(null);
+  const enlarged = useRef<HTMLCanvasElement>(null);
   const scrub = useRef<HTMLInputElement>(null);
   const phase = useRef(0.16);
-  const paint = useMemo(() => renderer(p.id), [p.id]);
+  const paint = useMemo(() => renderer(p.id, book), [p.id, book]);
   const [playing, play] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [visible, show] = useState(false);
+  const [overlay, setOverlay] = useState(true);
+  const [magnifying, setMagnifying] = useState(false);
 
-  const picked = p.steps.findIndex((s) => s.x === x && s.mode === mode);
+  // In the first, second and fourth plates the mode only changes the quantity displayed.
+  const physicalMode = p.id === '5.6' || p.id === '11.3';
+  const picked = p.steps.findIndex((s) => s.x === x && ((book && !physicalMode) || s.mode === mode));
   const shot = p.steps[picked];
+  const comparing = book && picked !== 0;
+  const initial = p.steps[0];
+  const reference = comparing && overlay ? p.steps[0] : undefined;
   const frozen = isAverage(p.id, mode);
-  const running = playing && visible && !frozen;
+  const running = playing && visible && !frozen && !magnifying;
   const metrics = p.read(x, mode);
   const describe = metrics.map(([k, v]) => k + ' ' + v).join('，');
   function draw(t: number) {
@@ -108,7 +156,7 @@ export function FieldPlate({
       ctx = el?.getContext('2d');
     if (!ctx) return;
     phase.current = t;
-    paint(ctx, x, mode, t);
+    paint(ctx, x, mode, t, reference);
     if (scrub.current) scrub.current.value = String(t);
   }
   useEffect(() => {
@@ -143,10 +191,19 @@ export function FieldPlate({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [running, x, mode, paint]);
+  }, [running, x, mode, paint, reference]);
   function go(i: number) {
     const s = p.steps[i];
-    onChange(s.x, s.mode);
+    onChange(s.x, book && !physicalMode ? mode : s.mode);
+  }
+  function magnify() {
+    const copy = enlarged.current;
+    if (!copy || !canvas.current || !loupe.current) return;
+    copy.getContext('2d')?.drawImage(canvas.current, 0, 0);
+    setMagnifying(true);
+    loupe.current.showModal();
+    const viewport = copy.parentElement!;
+    viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2;
   }
   function drag(e: PointerEvent<HTMLCanvasElement>) {
     const r = e.currentTarget.getBoundingClientRect();
@@ -178,14 +235,26 @@ export function FieldPlate({
         <div className="field-stage">
           <div className="field-top">
             <span>
-              图 {p.num}　 /　{p.topic}
+              <span className="field-number">图 {p.num}　 /　</span>{p.topic}
             </span>
-            <span>{hint}</span>
+            <span className="field-hint">{hint}</span>
+            {book && comparing && (
+              <button type="button" className="atlas-overlay" aria-pressed={overlay}
+                aria-label={'叠加原图 ' + p.reference}
+                title={overlay ? '隐藏原图的紫色虚线' : '叠加原图的紫色虚线'}
+                onClick={() => setOverlay(!overlay)}>
+                {overlay ? <i aria-hidden="true" /> : <EyeOff size={15} />}原图 {p.reference}
+              </button>
+            )}
+            {book && (
+              <button type="button" aria-label="定格放大" title="定格放大" aria-haspopup="dialog"
+                onClick={magnify}><Maximize2 size={16} /></button>
+            )}
             <button
               type="button"
               onClick={() => {
                 play(false);
-                downloadFigure(canvas.current!, p, x, mode, phase.current);
+                downloadFigure(canvas.current!, p, x, mode, phase.current, !!reference);
               }}
               aria-label="定格并下载带读数的 PNG 图"
               title="定格并下载带读数的 PNG 图"
@@ -199,8 +268,9 @@ export function FieldPlate({
             height={H * 2}
             ref={canvas}
             role="img"
-            aria-label={p.title + '。' + p.symbol + ' ' + x + p.unit + '。' + describe}
+            aria-label={p.title + '。' + p.modes[mode] + '。' + p.symbol + ' ' + x + p.unit + '。' + describe}
             onPointerDown={(e) => {
+              if (!e.isPrimary || e.button !== 0) return;
               e.currentTarget.setPointerCapture(e.pointerId);
               drag(e);
             }}
@@ -254,7 +324,8 @@ export function FieldPlate({
               onClick={() => {
                 phase.current = 0.16;
                 draw(0.16);
-                go(0);
+                setOverlay(true);
+                onChange(initial.x, initial.mode);
               }}
             >
               <RotateCcw size={16} />
@@ -264,22 +335,25 @@ export function FieldPlate({
         <div className="field-story">
           <div className="field-kicker">
             § {p.id} <i />
-            {p.topic}观测
+            {book ? p.picture : p.topic + '观测'}
           </div>
           <h3>{p.title}</h3>
+          {book && <p className="atlas-guide">{p.guide(mode)}</p>}
           <div className="field-stops" role="group" aria-label="分步观测">
             {p.steps.map((s, i) => (
               <button type="button" key={s.label} aria-pressed={picked === i} onClick={() => go(i)}>
-                <span>0{i + 1}</span>
+                {!book && <span>0{i + 1}</span>}
                 {s.label}
               </button>
             ))}
           </div>
-          <p>{shot?.text ?? insight(p.id, x, mode)}</p>
-          <div className="field-question">
-            <span>追问</span>
-            {p.prompt}
-          </div>
+          <p className="field-observation" aria-live="polite">
+            {book && <b>{['先猜一猜', '对照', '再试一步'][picked] ?? '自由观察'}</b>}
+            {shot?.text ?? (book ? insight : lessonInsight)(p.id, x, mode)}
+          </p>
+          {!book && <div className="field-question">
+            <span>追问</span>{p.prompt}
+          </div>}
           <div className="field-adjust">
             <div className="field-label">
               <span>{p.symbol}</span>
@@ -305,59 +379,99 @@ export function FieldPlate({
               ))}
             </div>
           </div>
-          <dl>
+          {book ? <Readings plate={p} values={metrics} compare={comparing} /> : <dl>
             {metrics.map(([k, v]) => (
               <div key={k}>
                 <dt>{k}</dt>
                 <dd>{v}</dd>
               </div>
             ))}
-          </dl>
+          </dl>}
         </div>
       </div>
-      <div className="field-footer">
-        <p>{p.caption}</p>
-        {book && (
-          <button
-            type="button"
-            onClick={() => onSelectChapter(Number(p.id.split('.')[0]) as ActiveChapter, p.id)}
-          >
-            进入教材 § {p.id} <ArrowUpRight size={16} />
-          </button>
-        )}
-      </div>
+      {!book && <div className="field-footer"><p>{p.caption}</p></div>}
+      {book && (
+        <dialog className="atlas-loupe" ref={loupe} aria-label={'定格放大 · ' + p.picture}
+          onClose={() => setMagnifying(false)}>
+          <header>
+            <strong>图 {p.num}　{p.picture}</strong>
+            <button type="button" aria-label="关闭放大图" onClick={() => loupe.current?.close()}>
+              <X size={20} />
+            </button>
+          </header>
+          <div tabIndex={0} role="region" aria-label="放大图，小屏可横向滚动">
+            <canvas ref={enlarged} width={W * 2} height={H * 2} role="img" aria-label={p.guide(mode)} />
+          </div>
+          <footer>
+            <span>{p.symbol} {x}{p.unit}　·　{p.modes[mode]}{reference && '　·　紫色虚线 ' + p.reference}</span>
+            <strong>{describe}</strong>
+          </footer>
+        </dialog>
+      )}
     </section>
   );
 }
 
+// Return to the inspected diagram after a chapter visit. Deliberately separate
+// from lesson records, and discarded on page reload.
+let atlasIndex = 0;
+let atlasSettings: PlateSetting[] = plates.map(p => ({ x: p.steps[0].x, mode: p.steps[0].mode }));
+
 export function FieldAtlas() {
-  const [index, setIndex] = useState(0);
+  const { onSelectChapter, onNavigateBookSection } = usePublication();
+  const [index, setIndex] = useState(atlasIndex);
+  const [settings, change] = useState(atlasSettings);
   const p = plates[index];
-  const [settings, change] = useState(() =>
-    plates.map((p) => ({ x: p.steps[0].x, mode: p.steps[0].mode })),
-  );
+  const next = plates[index + 1];
+  const section = useRef<HTMLElement>(null);
+  function select(i: number, advanceFocus = false) {
+    atlasIndex = i;
+    setIndex(i);
+    requestAnimationFrame(() => {
+      const btn = section.current?.querySelector<HTMLButtonElement>('.field-index [aria-pressed="true"]');
+      if (advanceFocus) btn?.focus({ preventScroll: true });
+      if (advanceFocus || window.innerWidth <= 800)
+        btn?.parentElement?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+  }
+  function advance() {
+    if (!next) {
+      const closing = section.current?.querySelector<HTMLElement>('.atlas-closing');
+      closing?.focus({ preventScroll: true });
+      closing?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      return;
+    }
+    select(index + 1, true);
+  }
   return (
-    <section id="field-atlas" data-no-math="true" aria-label="电磁图志">
-      <div className="field-title">
-        <h2>
-          电磁图志 <em lang="en">Field Studies</em>
-        </h2>
-        <div className="field-index" role="group" aria-label="选择图版">
-          {plates.map((p, i) => (
-            <button type="button" key={p.id} onClick={() => setIndex(i)} aria-pressed={index === i}>
-              <span>{p.num}</span>
-              {p.topic}
-            </button>
-          ))}
-        </div>
-      </div>
+    <section id="field-atlas" ref={section} data-no-math="true" aria-labelledby="atlas-title">
+      <AtlasCover index={index} onSelect={select} />
       <FieldPlate
         key={p.id}
         plate={p}
         {...settings[index]}
-        onChange={(x, mode) => change((list) => list.map((s, i) => (i === index ? { x, mode } : s)))}
-        book
+        onChange={(x, mode) => {
+          atlasSettings = settings.map((s, i) => i === index ? { x, mode } : s);
+          change(atlasSettings);
+        }}
       />
+      <footer className="atlas-notes">
+        <details key={p.id}>
+          <summary><span>再想一想</span>{p.prompt}</summary>
+          <p>{p.answer}</p>
+        </details>
+        <p className="atlas-assumptions"><span>图注</span>{p.caption}</p>
+        <div className="atlas-links">
+          <button type="button"
+            onClick={() => onSelectChapter(Number(p.id.split('.')[0]) as ActiveChapter, p.id)}>
+            进入教材 § {p.id} <ArrowUpRight size={16} />
+          </button>
+          <button type="button" onClick={advance}>
+            {next ? '下一图 · ' + next.topic : '换一张图试试'} <ArrowRight size={16} />
+          </button>
+        </div>
+      </footer>
+      {!next && <AtlasClosing onRead={() => onNavigateBookSection('preface')} />}
     </section>
   );
 }

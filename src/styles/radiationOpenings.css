@@ -13,6 +13,9 @@ body .inquiry .opening-story h2 {
   color: inherit;
   text-wrap: balance;
 }
+@container (max-width: 306px) {
+  body .inquiry .opening-story h2 { font-size: clamp(18px,7.35cqi,22px); }
+}
 body .inquiry .opening-story h2 span { color: var(--c-copper); font: 600 .66em var(--f-mono,monospace); margin-right: .8em; }
 body .inquiry .story-choices .plate-toggle { color: var(--c-copper); border-color: currentColor; }
 body .inquiry .story-choices .plate-toggle:hover { background: var(--c-copper); color: var(--c-sheet); }
@@ -43,6 +46,21 @@ body .inquiry .opening-story .story-lead {
     radial-gradient(ellipse at 64% 34%,#1c5156,transparent 72%),#09272d;
   color: #e3f4ee;
   min-width: 0;
+}
+/* Keep the complete first action in view on short laptop screens. The
+   SVG viewBox and pointer transform share the same aspect-preserving scale.
+   Chapter 5 is already one toolbar shorter inside its reading frame. */
+@media (min-width: 880px) and (max-height: 810px) {
+  body .inquiry .opening-story { padding-top: 0; }
+  body .inquiry .opening-story h2 { margin: 3px 0 6px; font-size: clamp(24px,3cqi,32px); }
+  body .inquiry .opening-story .story-lead { margin-bottom: 12px; }
+  body .inquiry .opening-story .story-copy { padding: 17px 24px; gap: 12px; }
+  body .inquiry .opening-story .story-control { padding-block: 9px; }
+  .story-stage :is(.probe-plot,.sum-diagram,.aperture-diagram,.sampling-diagram) {
+    max-height: clamp(290px,calc(100svh - 338px),445px);
+  }
+  .story-stage :is(.array-plot,.grating-plot) { max-height: clamp(290px,calc(100svh - 212px),465px); }
+  .story-stage .grating-plot { max-height: clamp(280px,calc(100svh - 307px),435px); }
 }
 .story-stage .story-diagram { width: 100%; height: clamp(205px,25cqi,275px); margin: auto; }
 .story-wires { display: grid; grid-template-columns: 44% 56%; align-items: center; margin: auto 0; padding-top: 18px; }
@@ -82,6 +100,7 @@ body .inquiry .opening-story details { padding: 0 0 10px; }
 body .inquiry .opening-story details p { max-width: 47em; margin: 10px 0; }
 .opening-story details .katex-display { overflow-x: auto; overflow-y: hidden; }
 body .inquiry .opening-story summary { padding: 8px 0; cursor: pointer; color: var(--c-copper); font: 600 16px/1.6 var(--f-edition); }
+body .inquiry .opening-story .transfer-link { margin-bottom: 12px; padding-block: 7px; font-size: 15px; }
 .story-path { align-items: center; gap: 6px 20px; border-block: 1px solid var(--c-binding); padding-block: 9px; }
 body .inquiry .story-path .story-next { margin-left: 0; background: var(--c-pine); color: var(--c-sheet); border-radius: 5px; padding: 10px 14px; }
 body .inquiry .story-path .story-next:hover { background: var(--c-copper); text-decoration: none; }
@@ -100,13 +119,17 @@ body .inquiry :is(.story-repeat,.reading-back) { color: var(--c-copper); font-si
 }
 @media (max-width: 680px) {
   body:has(.opening-story) .pub-nav-dock { right: 54px; bottom: max(8px, env(safe-area-inset-bottom)); }
-  body:has(.opening-story) [data-testid="ai-tutor-trigger"] { padding: 10px !important; right: 6px !important; bottom: 8px !important; }
-  body:has(.opening-story) [data-testid="ai-tutor-trigger"] span { display: none; }
+  body:has(.opening-story,.ch05-embed-frame) [data-testid="ai-tutor-trigger"] { padding: 10px !important; right: 6px !important; bottom: 8px !important; }
+  body:has(.opening-story,.ch05-embed-frame) [data-testid="ai-tutor-trigger"] span { display: none; }
 }
 
 .field-motion { margin-block:auto; }
 .story-stage .moving-field { display:block; width:100%; font:500 16px var(--f-ui); overflow:visible; user-select:none; }
 .moving-field text { font-family:var(--f-ui); font-variant-numeric:tabular-nums; }
+/* Touch panning is decided on the outer SVG, not its individual paths.
+   Horizontal probe tracks still allow scrolling the page vertically. */
+.story-stage :is(.probe-plot, .sampling-diagram, .aperture-diagram, .grating-plot, .echo-motion),
+.phasor-inset .story-diagram { touch-action: pan-y pinch-zoom; }
 .story-stage .motion-tools { display:flex; flex-wrap:wrap; gap:5px 12px; align-items:center; padding:3px 5% 8px; }
 body .inquiry .motion-tools button { padding:5px 0; font:500 14px/1.5 var(--f-ui); color:#bde9e1; gap:4px; min-height:32px; }
 body .inquiry .motion-tools button:first-child { color:#ffd197; }

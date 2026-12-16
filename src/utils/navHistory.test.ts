@@ -5,6 +5,7 @@ import {
   canGoBack,
   canGoForward,
   createInitialNavHistory,
+  detectCurrentBookAnchor,
   formatNavLabels,
   getCurrentNavEntry,
   getNextNavEntry,
@@ -29,6 +30,20 @@ test('formatNavLabels formats book anchors and chapter sections cleanly', () => 
   const ch11Root = formatNavLabels(11);
   assert.match(ch11Root.label, /^第 11 章 · /);
   assert.match(ch11Root.shortLabel, /^第 11 章 /);
+});
+
+test('book navigation distinguishes the two frontispieces from the contents and the antenna atlas', () => {
+  const ids = ['toc', 'field-atlas', 'preface', 'methodology', 'antenna-atlas'];
+  let current = 0;
+  const doc = {
+    getElementById(id: string) {
+      const index = ids.indexOf(id);
+      return index === -1 ? null : { getBoundingClientRect: () => ({ top: (index - current) * 850 + 68 }) };
+    },
+  } as Document;
+  for (; current < ids.length; current++) assert.equal(detectCurrentBookAnchor(doc), ids[current]);
+  assert.equal(formatNavLabels('book', 'field-atlas').shortLabel, '首页 · 电磁图志');
+  assert.equal(formatNavLabels('book', 'preface').shortLabel, '首页 · 写给读者');
 });
 
 test('multi-hop trail captures departure scroll & section, steps back, forward, and jumps to origin', () => {

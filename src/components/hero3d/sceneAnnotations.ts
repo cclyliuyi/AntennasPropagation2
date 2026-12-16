@@ -1,4 +1,4 @@
-import type { HeroStageId } from '../../utils/heroStagePhysics.ts';
+import { ch03PolarizationMetrics, ch04Geometry, ch05ArrayMetrics, ch07MicrostripMetrics, ch11IonoMetrics, probeX, type HeroStageId } from '../../utils/heroStagePhysics.ts';
 
 export type AnnotationAccent = 'pine' | 'copper' | 'ink';
 
@@ -8,6 +8,8 @@ export interface Hero3DAnnotation {
   sub?: string;
   pos: [number, number, number];
   accent?: AnnotationAccent;
+  /** Fractional viewport coordinates for labels attached to animated objects. */
+  dock?: [number, number];
 }
 
 /**
@@ -23,188 +25,132 @@ export function getHeroStageAnnotations(
 ): Hero3DAnnotation[] {
   switch (stageId) {
     case 'ch01': {
-      const freqBand =
-        param < 120 ? 'FM 广播塔 (λ ≈ 3 m)' : param < 3200 ? '车载鞭状天线' : '毫米波贴片阵列';
-      const refLabel =
-        param < 120 ? '等高参考建筑' : param < 3200 ? '标准参考人物' : '参照硬币 (Ø25 mm)';
-      return [
-        { id: 'ant', label: freqBand, sub: '实物辐射体', pos: [-1.58, 2.38, 0.08], accent: 'copper' },
-        { id: 'caliper', label: 'λ₀/4 谐振尺标', sub: '电尺寸基准', pos: [0.0, 0.42, 0.35], accent: 'pine' },
-        { id: 'ref', label: refLabel, sub: '等比例参照', pos: [1.55, 1.85, 0.1], accent: 'ink' },
-        { id: 'wave', label: '向外传播电磁波前', pos: [-0.85, 1.48, 0.95], accent: 'pine' },
-      ];
-    }
-
-    case 'ch02': {
-      const rZone = 1.42 + (param - 0.15) * 0.25;
-      return [
-        { id: 'dipole', label: '赫兹电基本振子', sub: 'I₀Δl 馈电间隙', pos: [0.0, 0.28, 0.16], accent: 'copper' },
-        { id: 'kr1', label: '临界辐射球面 kr = 1', sub: '近/远场分界', pos: [rZone * 0.72, 0.65, rZone * 0.52], accent: 'copper' },
-        { id: 'near', label: '感应近场储能环', sub: '1/r³ 准静态场', pos: [-1.12, 0.85, 0.12], accent: 'ink' },
-        { id: 'far', label: '脱体远场 Eθ / Hφ 波', sub: '1/r 辐射传播', pos: [2.25, 1.38, 0.25], accent: 'pine' },
-      ];
-    }
-
-    case 'ch03': {
-      const polTag =
-        Math.abs(param) < 10
-          ? '线极化 (Δφ ≈ 0°)'
-          : Math.abs(param - 90) < 10
-            ? '右旋圆极化 (RHCP)'
-            : Math.abs(param + 90) < 10
-              ? '左旋圆极化 (LHCP)'
-              : '椭圆极化';
-      return [
-        { id: 'horn', label: '波导角锥喇叭馈源', sub: '发射参考口面', pos: [-2.18, 0.44, 0.12], accent: 'copper' },
-        { id: 'pattern', label: '3D 辐射方向图主瓣', sub: '含 E/H 主平面切线', pos: [-1.18, 1.48, 0.32], accent: 'pine' },
-        { id: 'ortho', label: '正交分量 Ey / Ez', sub: '行波相位差 Δφ', pos: [0.35, 0.96, 0.36], accent: 'ink' },
-        { id: 'screen', label: '极化椭圆观测面', sub: polTag, pos: [3.72, 0.88, 0.08], accent: 'copper' },
-      ];
-    }
-
-    case 'ch04': {
-      if (mode === 1) {
-        return [
-          { id: 'ref', label: '无源反射器', sub: '略长于 λ/2', pos: [-1.22, 1.12, 0.08], accent: 'ink' },
-          { id: 'driven', label: '折合振子有源馈元', sub: '平衡-不平衡巴伦', pos: [-0.46, 0.92, 0.12], accent: 'copper' },
-          { id: 'dir', label: '引向器阵列', sub: '略短于 λ/2', pos: [0.82, 0.85, 0.08], accent: 'pine' },
-          { id: 'lobe', label: '端射高增益主瓣', sub: '前后比 F/B 增强', pos: [1.72, 1.35, 0.28], accent: 'pine' },
-        ];
-      }
-      if (mode === 2) {
-        return [
-          { id: 'gnd', label: '圆形金属反射杯', sub: '同轴 N 型馈电', pos: [-1.62, 0.68, 0.16], accent: 'ink' },
-          { id: 'coil', label: '轴向模铜管螺旋', sub: 'C ≈ λ 产生圆极化', pos: [-0.12, 0.55, 0.10], accent: 'copper' },
-          { id: 'beam', label: '圆极化轴向主瓣', sub: '随匝数 N 变窄', pos: [1.85, 0.64, 0.18], accent: 'pine' },
-        ];
-      }
-      const lLambda = Math.max(0.25, Math.min(2.0, param));
-      const armH = 0.55 + lLambda * 0.65;
-      return [
-        { id: 'balun', label: '同轴套筒巴伦与馈点', sub: '50 Ω 馈电间隙', pos: [0.0, 0.02, 0.16], accent: 'copper' },
-        { id: 'arm', label: '对称金属振子臂', sub: `驻波电流 L = ${lLambda.toFixed(2)}λ`, pos: [0.0, Math.min(1.65, armH * 0.88), 0.12], accent: 'ink' },
-        { id: 'lobe', label: '3D 旋转对称方向图', sub: lLambda > 1.25 ? '出现分裂副瓣' : '含 E/H 主面切线', pos: [1.55, 0.92, 0.42], accent: 'pine' },
-      ];
-    }
-
-    case 'ch05': {
-      const scanRad = (param * Math.PI) / 180;
-      const dLambda = mode === 0 ? 0.5 : mode === 1 ? 0.85 : 1.0;
-      const hasGrating = dLambda * (1 + Math.abs(Math.sin(scanRad))) >= 1.0 - 1e-4;
-      const baseY = -0.37;
-      const beamX = 2.65 * Math.sin(scanRad);
-      const beamY = baseY + 2.65 * Math.cos(scanRad);
       const list: Hero3DAnnotation[] = [
-        { id: 'array', label: '8×8 有源相控阵面', sub: '微带单元 + T/R 散热背板', pos: [-1.75, -0.45, 1.35], accent: 'copper' },
-        { id: 'main', label: `电子扫描主瓣 (${param.toFixed(0)}°)`, sub: '含 E/H 主平面切线', pos: [beamX, beamY, 0.15], accent: 'pine' },
-        { id: 'wave', label: '等相平面波前', sub: '递进移相 Δφ', pos: [1.35 * Math.sin(scanRad) + 0.45, baseY + 1.45 * Math.cos(scanRad), 0.55], accent: 'ink' },
+        { id: 'source', dock: [.17,.14], label: mode ? '导线中的电子' : '振荡的电子', pos: [-2.8,.45,.08] },
+        { id: 'field', dock: [.51,.1], label: '传播中的电场', pos: [.36,.1,0] },
+        { id: 'probe', dock: [.86,.13], label: '观测点', sub: '距源 $6\\,\\mathrm{m}$', pos: [3.5,1.47,0], accent: 'copper' },
       ];
-      if (hasGrating) {
-        const gSin = Math.sin(scanRad) - (scanRad >= 0 ? 1 / dLambda : -1 / dLambda);
-        const clampedG = Math.max(-0.96, Math.min(0.96, gSin));
-        const gAng = Math.asin(clampedG);
-        list.push({
-          id: 'grating',
-          label: '寄生栅瓣告警',
-          sub: 'd/λ 超限引起空间混叠',
-          pos: [2.35 * Math.sin(gAng), baseY + 2.35 * Math.cos(gAng), 0.15],
-          accent: 'copper',
-        });
+      if (mode) list.push({ id: 'current', dock: [.13,.87], label: '电流方向', pos: [-3.6,-.25,0], accent: 'copper' });
+      return list;
+    }
+    case 'ch02':
+      return [
+        { id: 'source', dock: [0.13,0.31], label: '电流元', sub: '长度放大', pos: [-3.29, .76, 0], accent: 'copper' },
+        { id: 'probe', dock: [.25+.51*(param/16),.1], label: '移动探针', sub: '$kr=' + param.toFixed(2) + '$', pos: [probeX(param), 1.56, 0], accent: 'ink' },
+        { id: 'e', dock: [0.83,0.19], label: '电场 $E_\\theta$', pos: [1.55, .87, 0] },
+        { id: 'h', dock: [0.47,0.9], label: '磁场 $H_\\varphi$', pos: [.86, 0, 1.04], accent: 'copper' },
+      ];
+    case 'ch03':
+      return [
+        { id: 'horn', label: '喇叭天线', pos: [-2.25,.42,.2], accent: 'copper' },
+        { id: 'pattern', label: '主瓣', pos: [-1.38,.58,.2] },
+        { id: 'ortho', dock: [.54,.14], label: '正交电场分量', pos: [.68,.88,.03], accent: 'ink' },
+        { id: 'screen', label: '电场端点轨迹', sub: ch03PolarizationMetrics(param,mode).polLabel, pos: [3.1,1.05,0], accent: 'copper' },
+      ];
+    case 'ch04': {
+      const { dLam, turns } = ch04Geometry(param);
+      if (mode === 1) return [
+        { id: 'ref', label: '反射器', pos: [-1.95,0,1.05], accent: 'ink' },
+        { id: 'driven', label: '有源振子', pos: [-1.15,0,.78], accent: 'copper' },
+        { id: 'dir', label: '引向器', pos: [-1.15 + 8*dLam,0,.78] },
+        { id: 'lobe', label: '端射主瓣', pos: [1.72,.8,.28] },
+      ];
+      if (mode === 2) return [
+        { id: 'gnd', label: '金属反射板', pos: [-2.05,.68,0], accent: 'ink' },
+        { id: 'coil', label: '铜管螺旋', sub: '$N=' + turns + '$', pos: [-1.94+.47*turns/2,.3,0], accent: 'copper' },
+        { id: 'beam', label: '轴向主瓣', pos: [2.15,.35,0] },
+      ];
+      return [
+        { id: 'feed', label: '中心馈点', pos: [0,0,.16], accent: 'copper' },
+        { id: 'arm', label: '振子臂', pos: [0,.49+1.18*param,.12], accent: 'ink' },
+        { id: 'lobe', label: '辐射方向图', pos: [1.55,.62,.42] },
+      ];
+    }
+    case 'ch05': {
+      const scan = param * Math.PI/180;
+      const { dLambda } = ch05ArrayMetrics(param, mode);
+      const lobe = (u: number): Hero3DAnnotation['pos'] => [3.18*u,-.38+3.18*Math.sqrt(Math.max(0,1-u*u)),0];
+      const list: Hero3DAnnotation[] = [
+        { id: 'array', label: '$8\\times8$ 阵面', pos: [-1.35,-.46,1.28], accent: 'copper' },
+        { id: 'main', label: '扫描主瓣', sub: '$\\theta_0=' + param + '^\\circ$', pos: lobe(Math.sin(scan)) },
+        { id: 'wave', label: '阵元激励', sub: '颜色随相位变化', pos: [.8,-.42,.83], accent: 'ink' },
+      ];
+      for (const order of [-1,1,-2,2]) {
+        const u = Math.sin(scan) + order / dLambda;
+        if (Math.abs(u) > 1+1e-10) continue;
+        list.push({ id: list.length === 3 ? 'grating' : 'grating2', label: '栅瓣', sub: '$m=' + order + '$', pos: lobe(u), accent: 'copper' });
       }
       return list;
     }
-
-    case 'ch06': {
+    case 'ch06':
       return [
-        { id: 'dish', label: '旋转抛物面主反射器', sub: '口面等相反射面', pos: [-1.18, 1.48, 0.35], accent: 'ink' },
-        { id: 'feed', label: '波纹馈源喇叭', sub: '位于抛物面焦点 F', pos: [0.03, 0.34, 0.16], accent: 'copper' },
-        { id: 'rays', label: '等程几何光学波束', sub: '球面波 → 平面波', pos: [-0.58, -0.45, 0.32], accent: 'copper' },
-        { id: 'airy', label: 'Airy 主瓣与第一副瓣', sub: '2J₁(u)/u 远场衍射', pos: [1.92, 0.16, 0.12], accent: 'pine' },
+        { id: 'dish', label: '抛物面反射器', pos: [-1.62,1.44,.3], accent: 'ink' },
+        { id: 'feed', label: '焦点处的馈源', pos: [-.5,.15,0], accent: 'copper' },
+        { id: 'rays', label: '反射后的平行射线', pos: [.34,-.478,.429] },
+        { id: 'far', label: '远场方向图', sub: '极角放大 $2.5$ 倍', pos: [2.12,.25,0] },
       ];
-    }
-
     case 'ch07': {
-      const exp = Math.max(0, Math.min(1, param));
-      const yGround = -0.32 - exp * 0.86;
-      const yPatch = 0.28 + exp * 0.92;
-      const erLabel = mode === 0 ? 'FR-4 (εr = 4.4)' : mode === 1 ? 'Rogers (εr = 2.2)' : '陶瓷 (εr = 9.8)';
+      const { explode, epsR, patchLengthMm } = ch07MicrostripMetrics(param, mode);
+      const y = .08+explode;
       return [
-        { id: 'patch', label: '嵌入式馈电铜贴片', sub: '谐振长度 L ≈ λg/2', pos: [-0.15, yPatch + 0.14, 0.15], accent: 'copper' },
-        { id: 'sma', label: 'SMA 50 Ω 边馈端口', sub: 'PTFE 绝缘 + 同轴内芯', pos: [1.98, yPatch - 0.02, 0.05], accent: 'copper' },
-        { id: 'sub', label: '微波介质基板', sub: erLabel, pos: [-1.45, 0.04, 0.95], accent: 'ink' },
-        { id: 'slot', label: '辐射双缝与边缘电场', sub: '同相叠加宽边辐射', pos: [1.02, yPatch + 0.55, 0.42], accent: 'pine' },
-        { id: 'gnd', label: '金属接地板', sub: '镜像边界与屏蔽', pos: [0.42, yGround + 0.02, 1.48], accent: 'ink' },
+        { id: 'patch', label: '铜贴片', pos: [-.15,y+.04,.15], accent: 'copper' },
+        { id: 'sma', label: 'SMA 端口', pos: [2.28,y,.05], accent: 'copper' },
+        { id: 'sub', label: '介质基板', sub: '$\\varepsilon_{\\mathrm{r}}=' + epsR + '$', pos: [-1.45,.04,.95], accent: 'ink' },
+        { id: 'slot', label: '边缘电场', pos: [patchLengthMm*.032,y+.2,.42] },
+        { id: 'gnd', label: '接地板', pos: [.42,-y,1.48], accent: 'ink' },
       ];
     }
-
     case 'ch08': {
-      if (mode === 1) {
-        return [
-          { id: 'elaa', label: '8×8 XL-MIMO 阵面', sub: '多波束数字预编码', pos: [-2.45, 1.48, 0.35], accent: 'copper' },
-          { id: 'beams', label: '空间正交多用户波束', sub: '空分复用 SDMA', pos: [0.25, 1.02, -0.35], accent: 'pine' },
-          { id: 'ue', label: '多用户移动终端 (UE)', sub: '独立波束并行接收', pos: [2.85, 1.32, -1.15], accent: 'ink' },
-        ];
-      }
-      const focusX = -1.1 + ((param - 0.18) / (1.8 - 0.18)) * 4.2;
-      const rayleighX = -1.1 + ((1.0 - 0.18) / (1.8 - 0.18)) * 4.2;
-      return [
-        { id: 'elaa', label: '超大孔径阵列 (ELAA)', sub: '8×8 单元 + 散热背板', pos: [-2.45, 1.48, 0.35], accent: 'copper' },
-        { id: 'rayleigh', label: '瑞利边界 (r = 2D²/λ)', sub: '近/远场球面波分界', pos: [rayleighX, 1.62, 0.15], accent: 'copper' },
-        { id: 'focus', label: param < 1 ? '近场球面波束聚焦点' : '远场平面波接收区', sub: `r = ${param.toFixed(2)} R_R`, pos: [focusX, 0.42, 0.15], accent: 'pine' },
+      const x = -1.1 + (param-.18)/1.62 * 4.2;
+      const array: Hero3DAnnotation = { id: 'array', label: '大型阵面', sub: '$8\\times 8$ 个子阵', pos: [-2.45,1.48,.35], accent: 'copper' };
+      return mode === 1 ? [array,
+        { id: 'beams', label: '多用户波束', pos: [(x-2.45)/2,.75,-.55] },
+        { id: 'ue', label: '接收终端', pos: [x,1.35,-1.05], accent: 'ink' },
+      ] : [array,
+        { id: 'rayleigh', label: '瑞利距离', pos: [1.026,-1.96,.28], accent: 'ink' },
+        { id: 'focus', label: '接收探头', pos: [x,.2,0] },
       ];
     }
-
-    case 'ch09': {
-      const losY = 0.54;
-      const tipY = losY - param * 1.08;
+    case 'ch09':
       return [
-        { id: 'tx', label: '发射微波中继塔', sub: '抛物面鼓形天线', pos: [-3.45, 0.72, 0.1], accent: 'copper' },
-        { id: 'f1', label: '第一菲涅耳椭球 (r₁)', sub: '主能量传播通道', pos: [-1.45, 1.48, 0.35], accent: 'pine' },
-        { id: 'clear', label: '0.6 r₁ 净空基准环', sub: '自由空间传播门槛', pos: [0.0, 1.18, 0.42], accent: 'copper' },
-        { id: 'knife', label: '山脊刃形绕射点', sub: '遮挡引起绕射损耗', pos: [0.0, Math.max(-1.45, tipY), 0.12], accent: 'ink' },
-        { id: 'rx', label: '接收微波中继塔', pos: [3.45, 0.72, 0.1], accent: 'pine' },
+        { id: 'tx', label: '发射塔', pos: [-3.45,.72,.1], accent: 'copper' },
+        { id: 'f1', label: '第一菲涅耳区', pos: [-1.45,1.48,.35] },
+        { id: 'clear', label: '净空参考', sub: '$0.6r_1$', pos: [0,1.18,.42], accent: 'copper' },
+        { id: 'knife', label: '山脊', pos: [0,.54-param*1.08,.12], accent: 'ink' },
+        { id: 'rx', label: '接收塔', pos: [3.45,.72,.1] },
       ];
-    }
-
-    case 'ch10': {
+    case 'ch10':
       return [
-        { id: 'sat', label: '通信卫星转发器', sub: 'Ka/Ku 波段多波束喇叭', pos: [2.48, 2.28, -0.1], accent: 'copper' },
-        { id: 'rain', label: '对流层强降雨云团', sub: `雨强 R = ${param.toFixed(0)} mm/h`, pos: [-0.52, 0.88, 0.25], accent: 'pine' },
-        { id: 'path', label: '星地斜路径雨衰区', sub: '雨滴散射与吸收', pos: [-1.18, -0.52, 0.12], accent: 'copper' },
-        { id: 'gw', label: '地面抛物面信关站', sub: '方位-俯仰伺服底座', pos: [-2.45, -1.22, 0.18], accent: 'ink' },
+        { id: 'sat', label: '通信卫星', pos: [2.48,2.28,-.1], accent: 'copper' },
+        { id: 'rain', label: param > 0 ? '降雨区' : '无雨', pos: [-.52,.88,.25] },
+        { id: 'path', label: '星地斜路径', pos: [-1.18,-.52,.12], accent: 'copper' },
+        { id: 'gw', label: '地面站', pos: [-2.45,-1.22,.18], accent: 'ink' },
       ];
-    }
-
     case 'ch11': {
-      return [
-        { id: 'tx', label: 'HF 短波发射阵', sub: `工作频率 f = ${param.toFixed(1)} MHz`, pos: [-2.48, -1.48, 0.1], accent: 'copper' },
-        { id: 'f2', label: 'F2 层电离层等离子体', sub: '折射率 n(f) 弯曲射线', pos: [0.15, 0.56, 0.18], accent: 'pine' },
-        { id: 'escape', label: '高仰角穿透逃逸波', sub: 'f > MUF 射入外太空', pos: [-0.85, 1.48, 0.1], accent: 'copper' },
-        { id: 'skip', label: '跃距静默盲区边界', sub: '首条折射波落地点', pos: [1.35, -1.42, 0.14], accent: 'ink' },
+      const m = ch11IonoMetrics(param,mode);
+      const list: Hero3DAnnotation[] = [
+        { id: 'tx', label: '短波发射台', pos: [-2.86,-1.44,0], accent: 'copper' },
+        { id: 'f2', label: '等效反射层', pos: [.15,-1.44+.0072*m.hmKm,.18] },
       ];
+      if (m.ratio > 1) {
+        list.push({ id: 'escape', label: '高仰角穿透', pos: [-2.4,1.8,0], accent: 'copper' });
+        list.push({ id: 'skip', label: '最近落点', pos: [-2.86+.00272*m.skipKm,-1.44,0], accent: 'ink' });
+      } else {
+        list.push({ id: 'vertical', label: '垂直返回', pos: [-2.86,-.3,0] });
+      }
+      return list;
     }
-
-    case 'ch12': {
-      const risOn = mode === 1;
+    case 'ch12':
       return [
-        { id: 'bs', label: '5G 宏基站三扇区 AAU', sub: '多扇区铁塔阵列', pos: [-2.62, 0.42, 0.35], accent: 'copper' },
-        { id: 'city', label: '楼宇遮挡阴影区', sub: '视距直达径受阻', pos: [-0.22, 0.68, 0.22], accent: 'ink' },
-        {
-          id: 'ris',
-          label: risOn ? 'RIS 智能超表面 (开启)' : '建筑立面 / RIS 阵面',
-          sub: risOn ? '相位重构定向补盲' : '切换至 RIS 开启补盲',
-          pos: [1.52, -0.18, -1.0],
-          accent: risOn ? 'pine' : 'ink',
-        },
-        { id: 'rx', label: '盲区 5G 移动终端', sub: risOn ? '获得重构反射增益' : '仅接收微弱多径', pos: [2.35, -0.95, 0.96], accent: 'pine' },
+        { id: 'bs', label: '屋顶基站', pos: [-3.328, 1.34, .783], accent: 'copper' },
+        { id: 'city', label: '楼宇遮挡', pos: [.043, .602, 2.329], accent: 'ink' },
+        { id: 'ris', label: mode ? '智能反射面已开启' : '智能反射面已关闭', pos: [1.968, 1.142, -1.238], accent: mode ? 'pine' : 'ink' },
+        { id: 'rx', dock: [.87, .79], label: '车载接收端', pos: [3.03, -1.375, 1.47] },
       ];
-    }
-
     case 'cover':
-    default:
       return [
-        { id: 'ant', label: '对称阵元与相控辐射体', pos: [0.0, 1.65, 0.15], accent: 'copper' },
-        { id: 'pattern', label: '三维电磁辐射方向图', pos: [1.45, 1.15, 0.35], accent: 'pine' },
+        { id: 'ant', label: '阵元', pos: [0,1.65,.15], accent: 'copper' },
+        { id: 'pattern', label: '辐射方向图', pos: [1.45,1.15,.35] },
       ];
   }
 }

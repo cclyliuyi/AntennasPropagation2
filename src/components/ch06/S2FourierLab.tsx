@@ -99,6 +99,7 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
 }
 
 interface S2FourierLabProps {
+  openingCut?: { u: number; expected: number } | null;
   config: ApertureConfig;
   onChange: (patch: Partial<ApertureConfig>) => void;
   onMetricsUpdate?: (metrics: {
@@ -113,7 +114,7 @@ interface S2FourierLabProps {
 /**
  * S2 Flagship 2D Aperture <-> Far-Field FFT Dual Lab (Spec §6.2, §8 S2, Iron Rule #1).
  */
-export const S2FourierLab = memo(function S2FourierLab({ config, onChange, onMetricsUpdate }: S2FourierLabProps) {
+export const S2FourierLab = memo(function S2FourierLab({ config, openingCut, onChange, onMetricsUpdate }: S2FourierLabProps) {
   const [layer, setLayer] = useState<S2LayerMode>('split');
   const [brushTool, setBrushTool] = useState<S2BrushTool>('none');
   const [dbFloor, setDbFloor] = useState<-30 | -40 | -60>(-40);
@@ -533,14 +534,17 @@ export const S2FourierLab = memo(function S2FourierLab({ config, onChange, onMet
             </button>
           ))}
         </div>
-        <div style={{ fontSize: 12, color: 'var(--c-ink2)' }}>{activeNote}</div>
+        <div style={{ fontSize: 12, color: 'var(--c-ink2)' }}>{openingCut
+          ? <>开场选定的方向为 u = {Number(openingCut.u.toFixed(4))}，v = 0。对照下图中的竖线，连续口径解析场幅为 {openingCut.expected.toFixed(3)}。
+              {hasBrushEdits ? '当前还保留着画笔修改，结果会随之改变。' : '数值剖面使用有限网格，图中低于显示下限的值贴在底线上。'}</>
+          : activeNote}</div>
       </div>
 
       {/* 3-Column Instrument Workspace */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(290px, 100%), 1fr))',
           borderBottom: '1px solid var(--c-rule)',
         }}
       >
@@ -827,6 +831,8 @@ export const S2FourierLab = memo(function S2FourierLab({ config, onChange, onMet
                 <path d={cutPaths.vPath} fill="none" stroke="var(--c-hfield)" strokeWidth={1.35} strokeDasharray="4 3" opacity={0.85} />
               )}
               <path d={cutPaths.uPath} fill="none" stroke="var(--c-beam)" strokeWidth={1.75} />
+              {openingCut && <line aria-label="开场的观察方向" x1={cutPaths.toX(openingCut.u)} x2={cutPaths.toX(openingCut.u)}
+                y1={cutPaths.padT} y2={cutPaths.H - cutPaths.padB} stroke="var(--c-copper)" strokeWidth={2} strokeDasharray="4 2" />}
             </svg>
           </div>
         </div>

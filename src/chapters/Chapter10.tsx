@@ -1,3 +1,4 @@
+import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
@@ -1331,12 +1332,8 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
        * §10.R 本章回顾与知识图谱
        * ======================================================================== */}
       <section className="sec" id="s10-r">
+        <ChapterExperiment id="10.8" />
         <div className="col">
-          <div className="eyebrow">
-            <span className="num">10.8</span>
-            <span className="ln" data-l="satlink">本章回顾</span>
-          </div>
-          <h2>本章回顾：穿越云雨之后，看懂每一张频谱与可用度曲线</h2>
           <p>
             比较 12、20 和 30 GHz 的衰减，将气体吸收、雨衰和天空噪声分别记入预算。
           </p>

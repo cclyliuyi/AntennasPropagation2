@@ -1,4 +1,6 @@
+import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
+import { SamplingOpening } from '../components/lesson/SamplingOpening.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
 import { AntennaShowcasePlate } from '../components/AntennaShowcasePlate.tsx';
@@ -566,21 +568,25 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
 
         {/* ================= §8.4 Anechoic Chamber, CATR & Near-Field ================= */}
         <section className="sec" id="s8-4">
-          <InquiryLesson id="8.4" />
+          <InquiryLesson id="8.4" opening={SamplingOpening}
+            onTransfer={spacingLambda => handleSyncSandbox('S6', {
+              spacingLambda, autPreset: 'uniform_sq', daLambda: 6, scanLambda: 26,
+              probeDistLambda: 4, edgeWindow: false,
+            })} />
 
           <p>
-            仿真再漂亮，没有进过暗室的天线都不算交货。一间微波暗室的核心使命只有两件：
-            第一，利用壁面铺设的吸波材料吸收反射波，造出一块接近自由空间的<strong>静区</strong>；
-            第二，把发射源推得足够远，让球面波到达待测天线口径时弯得足够平——这就是第 2 章与第 5 章埋下的{' '}
-            <Formula tex="R \ge 2D_a^2/\lambda" />（边缘相位差不超过 <Formula tex="22.5^\circ" />）。
+            如果把这两份相同的记录交给一段程序，让它反推来向，会怎样？无论程序多精密，只看这五个位置，它都缺少区分 ±30° 的证据。
+            真实的天线测量也要先问<strong>这套装置能不能分开我要比较的两种场</strong>。探头间距只是其中一个条件。
           </p>
-
           <p>
-            可是当口径大、频率高时（比如 12 GHz 的 1.2 米碟形天线），远场距离瞬间飙到 <strong>115.3 米</strong>——
-            谁也建不起 120 米长的全吸波室内暗室。工程师于是发明了两条极具想象力的出路：
-            <strong>紧缩场（CATR）</strong>借用第 6 章的抛物反射面，在几米内把球面波直接拍成平面波；
-            <strong>平面近场扫描</strong>则在离口径仅 3–5 个波长的地方，按 <Formula tex="\Delta \le \lambda/2" /> 测出一张复电场矩阵，
-            再借用第 6 章的二维傅里叶对偶直接算出远场方向图！
+            先考虑直接测远场。暗室用吸波材料减弱墙壁反射，还要让照到待测天线上的波面足够平。
+            以口径边缘相位误差约不超过 22.5° 为准，大口径天线常用的距离估计为 <Formula tex="R\ge 2D_a^2/\lambda" />。
+            直径 1.2 米的天线工作在 12 GHz 时，这个距离约为 <strong>115 米</strong>。暗室放不下这么长的测量路径，怎么办？
+          </p>
+          <p>
+            <strong>紧缩场</strong>用反射面把馈源的球面波变成近似平面波，在静区内直接照射天线。
+            <strong>平面近场扫描</strong>走另一条路。探头在较近的平面上逐点记录电场的幅度和相位，再用二维傅里叶变换估计各个方向的辐射。
+            刚才的五个点只是其中一行。进入下方的近场实验，先固定扫描面大小，把间距从 λ 改到 λ/2，再只缩小扫描面。两次操作各改变了哪一种误差？
           </p>
 
           <AntennaShowcasePlate antennaId="anechoic-chamber" />
@@ -774,16 +780,7 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
 
         {/* ================= 8.R Review & Antenna Volume Finale ================= */}
         <section className="sec" id="s8-r">
-          <div className="sec-h">
-            <span className="sec-num num" data-l="multi">8.9</span>
-            <div>
-              <h2>本章小结与上篇知识总图（第 1–8 章）</h2>
-              <div className="sec-meta">
-                <span>上篇总结</span>
-                <span>跨章总图 + 10 张间隔重复卡 + 下篇预告</span>
-              </div>
-            </div>
-          </div>
+          <ChapterExperiment id="8.9" />
 
           <p>
             走到这里，全书的<strong>上篇·天线篇（第 1–8 章）</strong>画上了完整的句号。

@@ -5,6 +5,7 @@ import {
   planNearFieldScan,
   simulatePlanarNfFf,
 } from '../../kernel/mimo/index.ts';
+import { ScanMap } from './ScanMap.tsx';
 import { ReconcileCard } from './ReconcileCard.tsx';
 import { MathProse } from '../RichText.tsx';
 
@@ -198,7 +199,7 @@ export function S6NearFieldTransform({ preset }: S6NearFieldTransformProps) {
               fontWeight: 500,
             }}
           >
-            空间欠采样混叠警告：Δ = {spacingLambda}λ &gt; λ/2，平面波谱在可见空间内发生周期折返，远场出现虚假栅瓣！
+            当前间距 {spacingLambda}λ 超过半波长。不同的传播方向可能在网格上留下相同记录。只改变步长，观察远场实线与虚线的差别。
           </div>
         )}
 
@@ -213,62 +214,14 @@ export function S6NearFieldTransform({ preset }: S6NearFieldTransformProps) {
           <div style={{ background: 'var(--c-bg2)', border: '1px solid var(--c-rule)', borderRadius: 10, padding: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink)' }}>
-                z = {probeDistLambda}λ 近场幅度平面（蓝框 = L×L 扫描截断）
+                z = {probeDistLambda}λ 近场幅度图（橙框为扫描面）
               </span>
               <span className="num" style={{ fontSize: 11, color: 'var(--c-ink3)' }}>
                 {sim.samplePointsPerAxis}×{sim.samplePointsPerAxis} 点
               </span>
             </div>
 
-            <svg viewBox="0 0 224 224" style={{ width: '100%', maxWidth: 235, height: 'auto', display: 'block', margin: '0 auto' }}>
-              {/* 32x32 near-field amplitude tiles */}
-              {Array.from({ length: sim.nfMapSize * sim.nfMapSize }, (_, idx) => {
-                const mx = idx % sim.nfMapSize;
-                const my = Math.floor(idx / sim.nfMapSize);
-                const amp = sim.nfAmp[idx];
-                const cell = 224 / sim.nfMapSize;
-                const alpha = Math.pow(amp, 0.7);
-                return (
-                  <rect
-                    key={idx}
-                    x={mx * cell}
-                    y={my * cell}
-                    width={cell + 0.3}
-                    height={cell + 0.3}
-                    fill="var(--c-beam)"
-                    opacity={Math.max(0.03, alpha * 0.92)}
-                  />
-                );
-              })}
-              {/* Aperture outline (Da / 32 lambda) */}
-              {(() => {
-                const apPx = (daLambda / 32) * 224;
-                const scPx = Math.min(222, (scanLambda / 32) * 224);
-                return (
-                  <>
-                    <rect
-                      x={112 - apPx / 2}
-                      y={112 - apPx / 2}
-                      width={apPx}
-                      height={apPx}
-                      fill="none"
-                      stroke="var(--c-panel)"
-                      strokeWidth="1.4"
-                      strokeDasharray="3 2"
-                    />
-                    <rect
-                      x={112 - scPx / 2}
-                      y={112 - scPx / 2}
-                      width={scPx}
-                      height={scPx}
-                      fill="none"
-                      stroke="var(--c-geom)"
-                      strokeWidth="2"
-                    />
-                  </>
-                );
-              })()}
-            </svg>
+            <ScanMap sim={sim} aperture={daLambda} />
 
             {/* G-12 Physical Planner Bar */}
             <div
@@ -392,14 +345,14 @@ export function S6NearFieldTransform({ preset }: S6NearFieldTransformProps) {
               rightValue={`${sim.maxDevInValidAngleDb.toFixed(2)} dB`}
               rightSub="统计范围：−30 dB 以上主副瓣"
               matches={nfffMatches}
-              deltaText={nfffMatches ? '有效角内吻合' : sim.aliased ? '欠采样混叠失真' : '扫描框截断误差大'}
+              deltaText={nfffMatches ? '有效角内吻合' : sim.aliased ? '有混叠风险' : '需检查截断和偏差'}
               mismatchTitle="为什么变换远场与真实远场对不上？"
               mismatchReason={
                 sim.aliased
-                  ? `采样步长 Δ = ${spacingLambda}λ 超过了奈奎斯特上限 λ/2，高频平面波谱混叠进主波束与副瓣区域，导致方向图严重畸变。`
-                  : `扫描面边长 L = ${scanLambda}λ 相对口径 D_a = ${daLambda}λ 过窄，边缘场强尚未衰减完毕即被硬截断，产生额外旁瓣误差。尝试拉大 L 或开启边缘余弦窗。`
+                  ? `步长 ${spacingLambda}λ 使传播谱的副本可能在可见区内重叠。保持扫描面边长不变，试试半波长步长，观察哪些波瓣随之改变。`
+                  : `扫描面边长为 ${scanLambda}λ，口径为 ${daLambda}λ。保持步长不变，增大扫描面，比较有效角和截断误差。加窗也会改变波束宽度与副瓣。`
               }
-              matchNote="满足 Δ ≤ λ/2 且扫描框留出足够裕量时，仅需在 3λ 近处扫描即可用 2D FFT 精确重构远场方向图。"
+              matchNote="在当前模型的有效角内，直接远场不低于 −30 dB 的方向上，两条曲线的最大偏差小于 1.2 dB。近掠入射的两端不在这次比较范围内。"
             />
           </div>
         </div>

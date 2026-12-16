@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
+import { useProbeTrack } from './useProbeTrack.ts';
 import { ArrowRight, RotateCcw } from 'lucide-react';
 import { usePublication } from '../../publication/PublicationContext.tsx';
 import { dipoleReading } from '../../kernel/dipolePlate.ts';
@@ -10,39 +11,9 @@ import { CurrentSketch } from '../DipolePlate.tsx';
 import { DipoleSurface } from '../DipoleSurface.tsx';
 import { Formula } from '../Formula.tsx';
 import type { LessonOpeningProps } from './InquiryLesson.tsx';
-import '../../styles/radiationOpenings.css';
+import { OpeningPage as Page } from './OpeningPage.tsx';
 
 const pct = (n: number) => (100 * n).toFixed(1) + '%';
-
-const route = {
-  '1.2': ['只有一颗电子，也有辐射盲区吗？', '1.3', '旋转远场图，比较曲线'],
-  '1.3': ['不移动探针，也能让它读零吗？', '1.4', '看电场线怎样弯折'],
-  '1.4': ['场很强，能量就传得远吗？', '1.5', '画出整条磁场曲线'],
-};
-
-function Page({ id, title, lead, children, go }: {
-  id: keyof typeof route;
-  title: string;
-  lead: string;
-  children: ReactNode;
-  go: LessonOpeningProps['go'];
-}) {
-  const { onSelectChapter } = usePublication();
-  const [next, target, explore] = route[id];
-  return <div className="opening-story">
-    <h2><span>{id}</span>{title}</h2>
-    <p className="story-lead">{lead}</p>
-    {children}
-    <div className="story-path">
-      <button type="button" onClick={() => go(0)}>预测练习</button>
-      <button type="button" onClick={() => go(2)}>{explore}</button>
-      <button type="button" onClick={() => go(3)}>逐步看公式</button>
-      <button type="button" className="story-next" onClick={() => onSelectChapter(1, target)}>
-        {target}　{next} <ArrowRight size={16} />
-      </button>
-    </div>
-  </div>;
-}
 
 function Controls({ name, x, max, unit, presets, set }: {
   name: string; x: number; max: number; unit: string;
@@ -76,7 +47,7 @@ export function WireOpening({ position, setPosition, go }: LessonOpeningProps) {
     setGuess(choice);
     setPosition(90);
   }
-  return <Page id="1.2" go={go} title="电流与三维远场"
+  return <Page id="1.2" go={go}
     lead="把拉直的振子折成直角。只盯住一个方向，能猜出整副天线还向外辐射多少功率吗？">
     <div className="story-pair">
       <div className="story-stage">
@@ -125,7 +96,7 @@ export function WireOpening({ position, setPosition, go }: LessonOpeningProps) {
 export function ChargeOpening({ position, setPosition, go }: LessonOpeningProps) {
   const angle = position;
   const { amplitude, power } = transverse(angle);
-  return <Page id="1.3" go={go} title="加速度的投影与辐射方向"
+  return <Page id="1.3" go={go}
     lead="电子一直在振荡。沿半圆拖动金色探针，能找到一个完全测不到辐射场的方向吗？">
     <div className="story-pair">
       <div className="story-stage">
@@ -161,6 +132,7 @@ function PhaseArrows({ x, magnetic, boundary, move }: { x: number; magnetic: boo
     const frame = e.currentTarget.getScreenCTM();
     if (frame) move(probeDistance(new DOMPoint(e.clientX, e.clientY).matrixTransform(frame.inverse()).x));
   }
+  const track = useProbeTrack(place);
   const waves = [
     ['入射波', ...incident, '#99ffe1'],
     [plate ? '反射波' : '无反射波', ...reflected, '#ffca86'],
@@ -183,9 +155,7 @@ function PhaseArrows({ x, magnetic, boundary, move }: { x: number; magnetic: boo
     })}
     <g fontSize="23" fill="#bedcd6" textAnchor="middle"><text x="144" y="133">+</text><text x="284" y="133">=</text></g>
     <text x="20" y="31" fontSize="15" fill="#eefaf6">{magnetic ? '磁场' : '电场'} · {plate?'两列波在探针处的相位':'只剩入射波'}</text>
-    <g fontSize="14" fill="#c0dfd9" style={{cursor:'ew-resize',touchAction:'pan-y'}}
-       onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);place(e);}}
-       onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))place(e);}}>
+    <g fontSize="14" fill="#c0dfd9" style={{cursor:'ew-resize'}} {...track}>
       <path d={`M${plateX-railSpan} 265H${plateX}`} stroke="#a5c7c5"/>
       {[1,.75,.5,.25,0].map(d=><g key={d} transform={`translate(${probeX(d)} 265)`}>
         <path d="M0 -4V5" stroke="#a5c7c5"/>
@@ -198,10 +168,12 @@ function PhaseArrows({ x, magnetic, boundary, move }: { x: number; magnetic: boo
   </svg>;
 }
 
-export function MirrorOpening({ position:x, setPosition, go }: LessonOpeningProps) {
-  const [magnetic,selectH]=useState(false);
-  const [boundary,change]=useState<Boundary>('metal');
-  const [lastPlate,remember]=useState<Boundary>('metal');
+export function MirrorOpening({ position:x, observation, setPosition, go }: LessonOpeningProps) {
+  const state = observation?.kind === 'reflection' ? observation :
+    { kind: 'reflection', magnetic: false, plate: 'metal', removed: false } as const;
+  const { magnetic, plate: lastPlate } = state;
+  const boundary: Boundary = state.removed ? 'open' : lastPlate;
+  const selectH = (magnetic: boolean) => setPosition(x, { ...state, magnetic });
   const plate=boundary!=='open';
   const sign=reflectionSign(boundary,magnetic);
   const amplitude=Math.hypot(...mirrorPhasors(x,magnetic,boundary)[2]);
@@ -210,11 +182,10 @@ export function MirrorOpening({ position:x, setPosition, go }: LessonOpeningProp
   const node=amplitude<1e-8, peak=amplitude>2-1e-8;
   const { onSelectChapter }=usePublication();
   function choose(type:Boundary){
-    if(type!=='open')remember(type);
-    change(type);
+    setPosition(x, { ...state, plate: type === 'open' ? lastPlate : type, removed: type === 'open' });
   }
   const result=!plate?'只剩一列行波。':node?field+'波节，振幅为零。':peak?field+'波腹，振幅加倍。':'探针在波节和波腹之间。';
-  return <Page id="1.4" go={go} title="入射波与反射波的叠加"
+  return <Page id="1.4" go={go}
     lead="跟着白圈看，电场波峰碰到金属板后怎样返回？探针不动，换一块板试试。">
     <div className="story-pair">
       <div className="story-stage">

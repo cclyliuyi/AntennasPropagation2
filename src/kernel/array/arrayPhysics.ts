@@ -52,7 +52,9 @@ export function uniformUlaAf(nElements: number, psiRad: number): number {
   const half = 0.5 * psiRad;
   const s = Math.sin(half);
   if (Math.abs(s) < 1e-12) return 1;
-  return Math.abs(Math.sin(nElements * half) / (nElements * s));
+  const magnitude = Math.abs(Math.sin(nElements * half) / (nElements * s));
+  // The numerator at an exact null can be nonzero at floating-point precision.
+  return magnitude < 1e-13 ? 0 : magnitude;
 }
 
 /**

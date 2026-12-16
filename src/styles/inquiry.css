@@ -104,8 +104,9 @@ body .chapter-opening {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding-block: 12px 25px;
+  gap: 4px 18px;
+  padding-block: 4px 2px;
+  scroll-margin-top: 58px;
   margin-inline: auto;
 }
 body .chapter-opening .opening-title {
@@ -123,12 +124,6 @@ body .chapter-opening p {
   font: 400 17px/1.8 var(--f-edition);
   color: var(--c-caption);
   margin: 0;
-}
-.opening-action {
-  display: grid;
-  justify-items: center;
-  flex: none;
-  gap: 8px;
 }
 body :is(.chapter-opening, .inquiry, .h3d-fallback) .chapter-etching {
   position: static;
@@ -157,10 +152,6 @@ body :is(.chapter-opening, .inquiry) button:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-body .opening-action button {
-  color: var(--c-copper);
-  border-bottom: 1px solid;
-}
 body .chapter-opening .chapter-flow-strip {
   flex: 1 0 100%;
   width: 100%;
@@ -172,31 +163,27 @@ body .chapter-opening .chapter-flow-strip {
 }
 body .chapter-opening .chapter-flow-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 6px 16px;
-  margin-bottom: 10px;
+  gap: 6px 18px;
+  margin-bottom: 13px;
 }
 body .chapter-opening .chapter-flow-kicker {
-  font-family: var(--f-mono, monospace);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  font-weight: 600;
+  flex: none;
+  font: 600 13px/1.6 var(--f-ui, sans-serif);
+  letter-spacing: .05em;
   color: var(--c-copper);
 }
 body .chapter-opening .chapter-flow-summary {
-  font-family: var(--f-ui, sans-serif);
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--c-caption);
+  font: 400 clamp(15px, 1.16vw, 17px)/1.8 var(--f-edition);
+  text-wrap: pretty;
+  color: var(--c-pine);
   margin: 0;
 }
 body .chapter-opening .chapter-flow-list {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 2px;
+  gap: 2px 10px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -215,9 +202,10 @@ body .chapter-opening .chapter-flow-link {
   background: transparent;
   color: var(--c-ink, var(--c-pine));
   border-radius: 4px;
-  padding: 3px 7px;
+  padding: 4px 3px;
   min-height: 28px;
-  font: 500 12.5px/1.35 var(--f-ui, sans-serif);
+  font: 500 13px/1.5 var(--f-ui, sans-serif);
+  text-align: left;
   display: inline-flex;
   align-items: baseline;
   gap: 5px;
@@ -235,11 +223,6 @@ body .chapter-opening .chapter-flow-num {
   font-size: 11px;
   font-weight: 600;
   color: var(--c-copper);
-}
-body .chapter-opening .chapter-flow-arrow {
-  color: var(--c-binding);
-  font-size: 11.5px;
-  user-select: none;
 }
 body :is(.inquiry, .chapter-opening) :is(button, input, textarea, select):focus-visible {
   outline: 2px solid var(--c-copper);
@@ -600,6 +583,9 @@ body .iq-turn button:last-child {
     align-items: start;
     gap: 7px;
   }
+  body .chapter-opening .opening-title, body .chapter-opening .chapter-flow-strip { flex: none; width: 100%; }
+  body .chapter-opening .chapter-flow-head { display: block; }
+  body .chapter-opening .chapter-flow-item { width: 100%; }
   body .chapter-opening .chapter-etching {
     display: none;
   }
@@ -619,16 +605,6 @@ body .iq-turn button:last-child {
   .iq-export {
     display: none !important;
   }
-}
-.opening-action select {
-  font: 500 14px var(--f-ui, sans-serif);
-  border: 0;
-  border-bottom: 1px solid var(--c-copper);
-  width: 108px;
-  color: var(--c-copper);
-  background: var(--c-edition);
-  padding: 8px 2px;
-  cursor: pointer;
 }
 .iq-front {
   display: flex;
@@ -1681,7 +1657,8 @@ body .inquiry .iq-fill-ref {
   border: 1px solid var(--c-binding, #d9d1c2);
   background: color-mix(in srgb, var(--c-pine, #144d4f) 5%, var(--c-sheet, #fffcf7));
   color: var(--c-pine, #144d4f);
-  font: 500 12.5px/1.35 var(--f-ui, sans-serif);
+  font: 500 13px/1.5 var(--f-ui, sans-serif);
+  text-align: left;
   cursor: pointer;
 }
 body .inquiry .iq-fill-ref:hover {
@@ -1707,7 +1684,8 @@ body .inquiry .iq-util-btn {
   border: 1px solid var(--c-binding, #d9d1c2);
   background: var(--c-sheet, #fffcf7);
   color: var(--c-pine, #144d4f);
-  font: 500 12.5px/1.35 var(--f-ui, sans-serif);
+  font: 500 13px/1.5 var(--f-ui, sans-serif);
+  text-align: left;
   cursor: pointer;
 }
 body .inquiry .iq-util-btn:hover,
@@ -1727,6 +1705,36 @@ body .inquiry .iq-util-ai {
   flex-direction: column;
   gap: 8px;
 }
+.iq-evidence {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid var(--c-binding);
+  color: var(--c-pine);
+  font: 14px/1.7 var(--f-ui, sans-serif);
+}
+body .inquiry .iq-evidence table {
+  font: 14px/1.5 var(--f-ui); font-variant-numeric: tabular-nums;
+  color: var(--c-pine); width: min(100%,630px); table-layout: fixed;
+  border-collapse: collapse; border: 0; margin: 2px 0; background: transparent;
+}
+body .inquiry .iq-evidence :is(th,td) {
+  font: inherit; padding: 5px 8px; text-align: right; color: inherit; border: 0;
+  border-bottom: 1px solid color-mix(in srgb,var(--c-binding) 62%,transparent);
+  white-space: normal; overflow-wrap: anywhere; background: transparent;
+}
+body .inquiry .iq-evidence tr > th:first-child { text-align: left; }
+body .inquiry .iq-evidence th[scope=col] { font-weight: 600; background: var(--c-paper); }
+body .inquiry .iq-evidence tbody + tbody { border-top: 1px solid var(--c-caption); }
+body .inquiry .iq-evidence tr[data-changed="true"] td:last-child { font-weight: 650; color: var(--c-copper); }
+@container (max-width: 440px) {
+  body .inquiry .iq-evidence table { font-size: 13px; }
+  body .inquiry .iq-evidence :is(th,td) { padding-inline: 3px; }
+}
+.iq-evidence small { font-size: 12.5px; color: var(--c-caption); }
+.iq-evidence-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+body .inquiry .iq-evidence-actions .iq-util-btn { min-height: 34px; }
 .iq-note-prompt {
   font: 400 13.5px/1.6 var(--f-body, serif);
   color: var(--c-pine, #144d4f);

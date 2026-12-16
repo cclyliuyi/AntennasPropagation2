@@ -4,7 +4,7 @@ import {
   HERO_STAGE_SPECS,
   computeArrayFactor,
   computeHeroStageReadouts,
-  ch01ScaleFromLogFreq,
+  oscillationMetrics,
   ch02HertzMetrics,
   ch05ArrayMetrics,
   ch09FresnelMetrics,
@@ -58,10 +58,10 @@ describe('heroStagePhysics — 13 interactive 3D chapter stages', () => {
   });
 
   it('matches physical benchmarks across core EM laws', () => {
-    // Ch01: 100 MHz => lambda0 ≈ 2.9979 m, quarter ≈ 0.7495 m
-    const fm = ch01ScaleFromLogFreq(Math.log10(100e6));
-    assert.ok(Math.abs(fm.lambda0 - 2.99792458) < 1e-4);
-    assert.ok(Math.abs(fm.quarterLambda - 0.74948) < 1e-3);
+    const source = oscillationMetrics(100);
+    assert.equal(source.periodNs, 10);
+    assert.ok(Math.abs(source.delayNs - 20.014) < .001);
+    assert.equal(oscillationMetrics(200).delayNs, source.delayNs);
 
     // Ch02: kr = 1 => |Q|/P = 1.0 exactly
     const hertz = ch02HertzMetrics(1.0);

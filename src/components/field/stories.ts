@@ -1,3 +1,4 @@
+import { gratingPresets } from '../lesson/grating.ts';
 import { beam, projection, transverse, ray } from './models.ts';
 import { diffractionF } from '../../kernel/propGround/knifeedge.ts';
 
@@ -102,7 +103,7 @@ export const plates: Plate[] = [
     caption:
       '12 元等幅理想线阵，角度从法线量起。半圆半径表示归一化场幅，阵元短针表示激励相位。行进的线条只标识等高主峰的方向。',
     modeLabel: '阵元间距',
-    modes: ['0.50 λ', '0.70 λ', '0.90 λ'],
+    modes: gratingPresets.map(d => d.toFixed(2) + ' λ'),
     steps: [
       {
         x: 30,
@@ -125,7 +126,7 @@ export const plates: Plate[] = [
     ],
     prompt: '方向图中一束波较弱，是否足以证明两方向的阵元相位可以区分？',
     read: (x, m) => {
-      const b = beam(x, [0.5, 0.7, 0.9][m]);
+      const b = beam(x, gratingPresets[m]);
       return [
         ['临界间距', b.limit.toFixed(4) + ' λ'],
         ['复制峰中心', b.alias === null ? '可见区外' : b.alias.toFixed(1) + '°'],
@@ -235,7 +236,7 @@ export function insight(id: string, x: number, m: number) {
         ? '虚线给出一周期内电压平方的平均值。两支探针的虚线始终等高，旋向信息在取平均时丢失了。'
         : '暂停演示，沿时间轴拖动。金点代表线探针读到的分量。比较两条曲线的峰值，再比较它们过零的时刻。';
     case '5.6': {
-      const b = beam(x, [0.5, 0.7, 0.9][m]);
+      const b = beam(x, gratingPresets[m]);
       return b.alias === null
         ? '临界间距大于当前间距。复制峰中心仍在可见区外。把波束向右转，观察另一侧的变化。'
         : '一个相位序列同时指向两个方向。把间距缩小或减小扫描角度，观察复制峰中心何时移出可见区。';

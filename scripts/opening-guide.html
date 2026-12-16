@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>天线与电波传播 · 全书开场规划</title>
+<title>天线与电波传播 · 全书开场索引</title>
 <style>
 *{box-sizing:border-box}
 :root{--ink:#163d40;--dim:#526967;--warm:#974c29;--line:#d4dfda;--teal:#086960;--paper:#fcfaf4;--serif:"Songti SC","STSong","SimSun",serif}
@@ -18,9 +18,12 @@ h2{font-size:26px}h3{font-size:21px}
 .hero{padding:46px 0 38px;display:grid;grid-template-columns:1.5fr 1fr;gap:6%;align-items:center}
 .kicker,.chapter header div{font-size:14px;letter-spacing:.14em;color:var(--warm);font-weight:600}
 .hero p,.intro p,.chapter header p,.base p{color:var(--dim);margin-top:10px}
-.trials{padding:12px 22px;background:#e8f2eb;border-radius:5px}
-.trials a{padding:12px 0;display:block;font-size:15px;font-weight:600}
-.trials a+a{border-top:1px solid #c5d9d4}
+.trials{padding:5px clamp(12px,2vw,22px);background:#e8f2eb;border-radius:5px}
+.trials>div{padding:10px 0}
+.trials>div+div{border-top:1px solid #c5d9d4}
+.trials h3{font:500 13px/1.7 "Microsoft YaHei",sans-serif;letter-spacing:.13em;color:var(--dim);margin-bottom:2px}
+.trials a{padding:3px 0;display:block;font-size:15px;font-weight:600}
+#transfer .cols p a{font-weight:600;text-decoration:underline;text-underline-offset:.28em}
 .trials span{font:600 15px monospace;margin-right:14px;color:var(--warm)}
 .trials a:after{content:"↗";float:right}
 .intro{border-top:1px solid var(--line);padding:16px 0}
@@ -64,7 +67,7 @@ input[type=range]{flex:1;accent-color:#ffc484;margin:0;min-width:50px;padding:0}
 .row{gap:7px;margin:14px 0}#reading{color:var(--teal);font-weight:600}#reason{margin-top:15px}
 [hidden]{display:none!important}
 @media(max-width:860px){
-.hero,.cols,.chapter,.demo{display:block}.trials,.demo .row{margin-top:20px}.hero{padding:26px 0}
+.hero,.cols,.chapter,.demo{display:block}.trials,.demo .row{margin-top:20px}.trials a{padding:6px 0}.hero{padding:26px 0}
 .chapter header,.filters{position:static}.chapter header{margin-bottom:12px}article{scroll-margin-top:16px}
 article{padding:18px 14px}dl div{grid-template-columns:4.7em 1fr}
 nav b{width:100%}nav{gap:8px 14px}select{max-width:100%;flex:auto}
@@ -72,23 +75,39 @@ h2{font-size:23px}h3{font-size:19px}.cols div+div{margin-top:14px}
 }
 @media print{nav,.filters,.end,.base,footer,.trials{display:none}.chapter,.hero{display:block}.chapter header{position:static}article{break-inside:avoid}body{font-size:12px}}
 </style>
-<nav id="top"><b>天线与电波传播</b><a href="#rules">开场原则</a><a href="#method">方法课演示</a><a href="#plan">逐节规划 ↓</a></nav>
+<nav id="top"><b>天线与电波传播</b><a href="#rules">开场原则</a><a href="#transfer">试读追问</a><a href="#method">方法课演示</a><a href="#plan">逐节试读 ↓</a></nav>
 <main>
 <div class="hero">
-<div><div class="kicker">全书开场规划　／　教师工作稿</div>
+<div><div class="kicker">全书开场索引　／　教师用</div>
 <h1>每节开场，都让学生亲手发现<wbr>一个值得解释的物理现象。</h1>
-<p>让学生先改一个条件，看清前后差别。等他想问“为什么偏偏是这样”，再用公式解释刚才那幅图。</p></div>
-<div class="trials" aria-label="第一章试读">
-<a href="第一章试读.html" target="_blank" rel="noopener"><span>1.2</span>折起振子，比较两种读数</a>
-<a href="电子振荡与辐射.html" target="_blank" rel="noopener"><span>1.3</span>移动探针，寻找辐射零点</a>
-<a href="反射板实验.html" target="_blank" rel="noopener"><span>1.4</span>探针不动，只换反射面</a></div></div>
+<p>进入一章，先读主线和小节标题，再转动三维场景，认清要观察的对象。进入正文后，让学生改一个条件、说出前后差别，再用公式解释。</p>
+<p>12 章的 {{count}} 个开场都可以从这里进入。四组问题各串起三章。可以先试一个动作，再去另一节检验刚才的解释。下方还能按节号、现象或课堂动作选课。</p></div>
+<div class="trials" aria-label="跨章试读">
+<!-- trials -->
+</div></div>
 <details id="rules" class="intro" open><summary>一节课只选一个最值得追问的变化</summary>
 <div class="cols">
 <div><h3>让眼睛先有参照</h3><p>一行标题，一个动作。保留原来的波形、位置或读数，操作时锁定无关条件。学生能指出哪儿变了、哪儿没变，就有了共同的讨论对象。</p></div>
 <div><h3>用公式解释差别</h3><p>先描述看到的差别，再画出产生差别的那一步。比如沿轴看不到辐射，先定格加速度，投影后才写 sin θ。想深读的人再展开推导、近似条件和反例。</p></div>
 <div><h3>让下一次操作检验解释</h3><p>在 1.3 和 1.4 都能测到零。撤掉反射板，只有一种零会消失。能预言干预的结果，才说明解释能用。允许直接跳读、回看和绕过预测题。</p></div></div>
 </details>
-<details class="intro" id="method"><summary>试做一节方法课　·　8.4　两列不同的波，为什么读数相同？</summary>
+<details class="intro" id="transfer"><summary>换一个条件，还能预测吗？　·　试读时的三个追问</summary>
+<p>在正文图解中点“留作参照”，或展开“探究笔记”点“保留当前读数”。只改一个条件，再看两列读数。请学生先用自己的话解释变化，再决定是否借助 AI 追问。“复制给 AI”只把文字放到剪贴板。回顾中可点“临时对照”，在书内跳转后仍可回来比较，刷新或关闭页面后清除。</p>
+<div class="cols">
+<div><h3><a href="{{trial:1.5}}" target="_blank" rel="noopener">1.5　距离再次加倍 ↗</a></h3>
+<p>从 0.20λ 到 0.40λ，哪一项只剩最初的 1/16？先让学生指出“最初”在图上是哪一处，再按“四倍”。</p>
+<p>留意他能否分别说清每项相对自己的变化，以及三项在同一处谁最大。</p>
+<p><a href="{{trial:2.2}}" target="_blank" rel="noopener">接着试 2.2 ↗</a>　三项等长时，总场也和其中一项等长。哪两项抵消了？把探针再移远一倍，怎样选参照才能看清总场的变化？</p></div>
+<div><h3><a href="{{trial:5.3}}" target="_blank" rel="noopener">5.3　只留六副 ↗</a></h3>
+<p>看过八边形闭合后，先别看公式。请学生在纸上画六支等长箭头，估计第一次回到起点需要的相邻转角，再按“只留六副”核对。</p>
+<p>相量转过 60° 与探针偏离法线 60° 是同一个条件吗？让他在图中分别指出两个角。</p>
+<p><a href="{{trial:6.2}}" target="_blank" rel="noopener">接着试 6.2 ↗</a>　让两端路差为 1 λ，再压低边缘照明。如果找得到一对恰好抵消的位置，整个口径的场也会为零吗？</p></div>
+<div><h3><a href="{{trial:8.4}}" target="_blank" rel="noopener">8.4　再换一对来向 ↗</a></h3>
+<p>保留中点探头，来向改为 ±90°。请学生先说出该移动哪支探头，怎样判断新结果可以排除其中一个来向。</p>
+<p>回到扫描实验，固定边长改步长，再固定步长改边长。请他分别指出哪些变化关系到混叠，哪些关系到可信角域。</p>
+<p><a href="{{trial:5.6}}" target="_blank" rel="noopener">接着试 5.6 ↗</a>　把间距调到 0.70 λ，瞄准 +30°。为什么在 ±30° 扇区内可以区分来向，却仍然会有第二个等高峰？</p></div>
+</div></details>
+<details class="intro" id="method"><summary>课堂简演　·　8.4　两列不同的波，为什么读数相同？</summary>
 <div class="demo">
 <div class="plot">
 <svg viewBox="0 0 520 258" role="img" aria-label="两次测量的瞬时电场，探头相距一个波长">
@@ -109,24 +128,24 @@ h2{font-size:23px}h3{font-size:19px}.cols div+div{margin-top:14px}
 <p>在 λ/2 处两者相差 π。它们过零时仍然重合，换一个时刻就能看出差别。这是一个反例。要确定整个角域都不会混叠，还要检查允许方向中最大的空间频率差。</p>
 </details>
 </div></div>
-<p>仅在规划页演示。图中实线是模型给出的连续场，圆点才是采样值。先隐藏实线，给学生一次发现信息不足的机会。</p>
+<p>实线是模型给出的连续场，圆点才是采样值。先隐藏实线，给学生一次发现信息不足的机会。<a href="{{trial:8.4}}" target="_blank" rel="noopener">进入 8.4 正文，移动探头并比较完整周期 ↗</a></p>
 </details>
 <details class="intro"><summary>画面、讲解和试读怎样把关？</summary>
 <div class="cols">
 <div><h3>按现象选画面</h3><p>方向、空间遮挡用可旋转三维图。相位、传播和叠加用等比例剖面、波形与相量。误差与统计用同一批数据和同一把尺。正文沿用纸色、深绿和铜色，动态画面用深底。颜色之外再标方向、实虚线或量名。</p><p>《电波之旅》保留在封面。第一次从搜索进入任一节，也应看得懂此刻在测什么。</p></div>
-<div><h3>区分三层阅读</h3><p>首屏给一个可逆动作，允许暂停、复位和键盘操作。图旁只解释当前读数，明确单位、基准、相位或幅值。展开后给最短推导，正文保留完整模型及失效条件。</p><p>章首给一个问题，回顾换一个条件检验。AI 导师可追问“哪项证据支持你的判断”，先让学生说出自己的解释。</p></div>
-<div><h3>先试读，再扩展</h3><p>请未学过本节的人从中间进入。不提示，观察他先碰哪里。请他指出前后证据，预测换一个条件会怎样，再做一次验证。记下停顿和误判，别把点击次数当成理解程度。</p><p>第一轮核对 1.2–1.4。下一轮先试 1.5 的尺度、5.3 的相消和 8.4 的采样。若学生只会复述数字，就先重做对照，再推广。</p></div></div>
+<div><h3>区分三层阅读</h3><p>章首先用文字梳理主线，再列出各节标题。三维实验帮助学生把结构、过程和读数对应起来。索引中的“换个条件”留给教师在观察后追问。</p><p>正文从一个可逆动作开始，配合读数和推导说明模型的适用条件。回顾时再换一个条件，让学生指出支持自己判断的证据。</p></div>
+<div><h3>记录学生怎样判断</h3><p>请未学过本节的人从中间进入。不提示，观察他先碰哪里。请他指出前后证据，预测换一个条件会怎样，再做一次验证。记下停顿和误判，别把点击次数当成理解程度。</p><p>可以从任意一节的图解开始。若学生只会复述某个读数，就换一个条件，让他指出支持判断的证据。试读反馈与技术验证分开记录。</p></div></div>
 </details>
-<div id="plan"><h2>逐节开场设计</h2>
-<p>12 章 · {{lessons}} 个正文小节 · 12 个章首 · 12 个回顾。只有标记“已试作”的条目已按本轮方案改进正文。其余为设计建议，原教材可能已有部分实验。每节的证据和解释供教师备课，学生操作前不提前显示结论。</p></div>
+<div id="plan"><h2>按章节和动作选一节课</h2>
+<p>12 个章首三维实验 · {{lessons}} 个正文小节 · 12 个回顾。<a href="{{reader}}" target="_blank" rel="noopener">打开完整教材 ↗</a></p><p>先请学生自己找出一个变化，再对照这里的证据与追问。各入口共用同一份教材。拷贝时请把本页和“全书试读.html”放在同一文件夹。</p></div>
 <div class="filters"><div class="tools">
 <select id="chapter" aria-label="按章筛选"><option value="">全部章节</option><!-- chapterOptions --></select>
 <select id="type" aria-label="按动作筛选"><option value="">全部动作</option><!-- typeOptions --></select>
-<select id="stage" aria-label="按范围筛选"><option value="">全部范围</option><option>正文</option><option>章首</option><option>回顾</option><option>已试作</option></select>
-<input id="search" type="search" placeholder="搜节号、现象或方法" aria-label="搜索设计">
+<select id="stage" aria-label="按范围筛选"><option value="">全部范围</option><option>正文</option><option>章首</option><option>回顾</option></select>
+<input id="search" type="search" placeholder="搜节号、现象或方法" aria-label="搜索开场">
 <button id="reset">清除筛选</button><output id="total">{{count}} 项</output><a href="#top">↑ 顶部</a>
 </div></div>
-<div id="empty" hidden>没有符合条件的设计。请减少筛选条件。</div>
+<div id="empty" hidden>没有符合条件的开场。请减少筛选条件。</div>
 <!-- chapters -->
 <div class="end"><a href="#top">回到开场原则 ↑</a></div></main>
 <script>
@@ -167,7 +186,7 @@ function filter(){
     let visible=0;
     for(const a of section.querySelectorAll('article')){
       a.hidden=!!((chapter&&chapter!==section.id)||(type&&type!==a.dataset.type)||
-      (stage==='已试作'?a.dataset.ready!=='true':stage&&stage!==a.dataset.stage)||
+      (stage&&stage!==a.dataset.stage)||
       (word&&(/^\d+\.\d+$/.test(word)?a.id!=='s'+word:!a.textContent.toLowerCase().includes(word.toLowerCase()))));
       if(!a.hidden)visible++;
     }

@@ -131,7 +131,9 @@
         const a = Math.max(-1, um - halfW), b = Math.min(1, um + halfW); if (b <= a) continue;
         let kb = Math.round((a + 1) / du), ke = Math.round((b + 1) / du), km = kb; for (let k = kb; k <= ke; k++) if (g[k] > g[km]) km = k;
         excl.push([a, b]);
-        gl.push({ m, u: U(km), theta: deg(Math.asin(clamp(U(km), -1, 1))), levelDb: dB20(g[km] / peak), peakInside: Math.abs(um) <= 1 });
+        const peakInside = Math.abs(um) <= 1 + 1e-10;
+        const u = peakInside ? clamp(um, -1, 1) : U(km);
+        gl.push({ m, u, theta: deg(Math.asin(u)), levelDb: dB20(f(u) / peak), peakInside });
       }
     }
     let sl = 0, usl = NaN;
@@ -399,9 +401,13 @@
     const id = 'c' + (++uid), inp = h('input', { type: 'range', id, min: o.min, max: o.max, step: o.step, value: o.value }), out = h('output', { for: id });
     const el = h('div', { class: 'sl', 'data-tok': o.tok || '' }, h('label', { for: id, html: o.label }), inp, out);
     const fmt = o.fmt || ((v) => String(v));
-    const paint = () => { const v = +inp.value; out.textContent = fmt(v); inp.style.setProperty('--p', ((v - o.min) / (o.max - o.min) * 100) + '%'); };
+    const paint = (v = +inp.value) => {
+      out.textContent = fmt(v);
+      if (o.exact) inp.setAttribute('aria-valuetext', out.textContent);
+      inp.style.setProperty('--p', ((v - o.min) / (o.max - o.min) * 100) + '%');
+    };
     inp.addEventListener('input', () => { paint(); o.on && o.on(+inp.value); }); paint();
-    return { el, input: inp, get: () => +inp.value, set(v) { inp.value = v; paint(); }, enable(b) { inp.disabled = !b; }, range(min, max) { o.min = min; o.max = max; inp.min = min; inp.max = max; paint(); } };
+    return { el, input: inp, get: () => +inp.value, set(v) { inp.value = v; paint(o.exact ? v : +inp.value); }, enable(b) { inp.disabled = !b; }, range(min, max) { o.min = min; o.max = max; inp.min = min; inp.max = max; paint(); } };
   };
   UI.seg = function (opts, value, on, label) {
     const el = h('div', { class: 'seg', role: 'group', 'aria-label': label || '' }), bs = [];
@@ -673,7 +679,7 @@
       ctx.strokeStyle = c.rule; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(8, oy + 0.5); ctx.lineTo(cw - 6, oy + 0.5); ctx.moveTo(ox + 0.5, 14); ctx.lineTo(ox + 0.5, ch - 14); ctx.stroke();
       if (!stack) { ctx.strokeStyle = c.rule; ctx.beginPath(); ctx.moveTo(cw + 0.5, 0); ctx.lineTo(cw + 0.5, hh); ctx.stroke(); }
       const pts = [[ox, oy]]; let x = ox, y = oy; for (let n = 0; n < N; n++) { const ang = n * psi + rot, sc = st.weight === 'uniform' ? 1 : a[n] * N / sum; x += L * sc * Math.cos(ang); y -= L * sc * Math.sin(ang); pts.push([x, y]); }
-      const closed = val < 0.012 && N > 2;
+      const closed = val < 1e-10;
       if (closed || hl === 'closed_polygon') { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fillStyle = c.visible; ctx.fill(); }
       if (st.reference === 'center' || hl === 'symmetry_axis') { ctx.save(); ctx.strokeStyle = c.phase; ctx.setLineDash([5, 4]); ctx.lineWidth = hl === 'symmetry_axis' ? 2 : 1; ctx.beginPath(); ctx.moveTo(8, oy); ctx.lineTo(cw - 6, oy); ctx.stroke(); ctx.restore(); if (st.reference === 'center') UI.label(ctx, '对称轴：合成矢量落在实轴上', cw - 10, oy - 12, { align: 'right', color: c.phase, mono: false, bg: false }); }
       for (let n = 0; n < N; n++) UI.arrow(ctx, pts[n][0], pts[n][1], pts[n + 1][0], pts[n + 1][1], c.amp, N > 20 ? 1.2 : 1.6, Math.min(7, L * 0.45));
@@ -721,7 +727,7 @@
       set(p) { if (p.weight && ['uniform', 'cheb', 'taylor', 'binomial', 'cosine', 'hann'].indexOf(p.weight) < 0) delete p.weight; upd(p); }, get: () => Object.assign({}, st), canvas: cv.el,
       focus(k) { hl = k; cv.dirty(); UI.flash(root); setTimeout(() => { if (hl === k) { hl = null; cv.dirty(); } }, 2200); },
       lock(keys) { lock = keys; sl.N.enable(!keys || keys.indexOf('N') >= 0); },
-      metrics() { const a = amps(), sum = a.reduce((p, q) => p + q, 0), v = afn(st.psi_cursor, a, sum); return { psiCursorDeg: K.deg(st.psi_cursor), afNorm: v, afDb: K.dB20(v), firstNullPsiDeg: 360 / st.N, chainClosed: v < 0.01 }; }
+      metrics() { const a = amps(), sum = a.reduce((p, q) => p + q, 0), v = afn(st.psi_cursor, a, sum); return { psiCursorDeg: K.deg(st.psi_cursor), afNorm: v, afDb: K.dB20(v), firstNullPsiDeg: 360 / st.N, chainClosed: v < 1e-10 }; }
     };
     return api;
   };
@@ -735,8 +741,8 @@
     let hl = null, lock = null, marks = [];
     const sl = {
       N: UI.slider({ label: '<i>N</i>', tok: 'index', min: 2, max: 32, step: 1, value: st.N, on: (v) => upd({ N: v }) }),
-      d: UI.slider({ label: '<i>d</i>/λ 窗口半宽', tok: 'geom', min: 0.1, max: 1.5, step: 0.005, value: st.d, fmt: (v) => v.toFixed(3), on: (v) => upd({ d: v }) }),
-      beta: UI.slider({ label: '<i>β</i> 窗口中心', tok: 'phase', min: -360, max: 360, step: 0.5, value: st.beta, fmt: (v) => v.toFixed(1) + '°', on: (v) => upd({ beta: v, beta_mode: 'manual' }) }),
+      d: UI.slider({ label: '<i>d</i>/λ 窗口半宽', tok: 'geom', min: 0.1, max: 1.5, step: 0.001, exact: true, value: st.d, fmt: (v) => Math.abs(v - 2 / 3) < 1e-10 ? '2/3' : v.toFixed(3), on: (v) => upd({ d: v }) }),
+      beta: UI.slider({ label: '<i>β</i> 窗口中心', tok: 'phase', min: -360, max: 360, exact: true, step: 0.5, value: st.beta, fmt: (v) => v.toFixed(1) + '°', on: (v) => upd({ beta: v, beta_mode: 'manual' }) }),
       theta0: UI.slider({ label: '<i>θ</i>₀ 扫描角', tok: 'geom', min: -90, max: 90, step: 0.5, value: st.theta0, fmt: (v) => v.toFixed(1) + '°', on: (v) => upd({ theta0: v, beta_mode: 'scan' }) })
     };
     const ctl = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 24px;padding:12px 16px;border-top:1px solid var(--c-rule)' }, sl.d.el, sl.beta.el, sl.theta0.el, sl.N.el); main.appendChild(ctl);
@@ -798,7 +804,7 @@
       ro.set('win', '<span class="c-phase">' + f2(st.beta - kd, 0) + '° … ' + f2(st.beta + kd, 0) + '°</span>'); ro.set('per', f2(2 * st.d, 2), '宽度 2kd ÷ 2π = 2d/λ');
       ro.set('pk', R.mainOutside ? '—' : f2(R.mt.thetaPeak, 1) + '°', R.mainOutside ? '主峰不在可见区内；看到的是它的裙边' : null); ro.set('hp', R.mt.clipped ? f2(R.mt.hpbw, 1) + '° <small>单侧</small>' : f2(R.mt.hpbw, 2) + '°'); ro.set('D', f2(R.D, 2), f2(K.dB10(R.D), 2) + ' dBi');
       ro.set('gl', R.gl.length ? '<span class="pill gl">GL ' + R.gl.map((g) => f2(g.theta, 1) + '°').join('、') + '</span>' : (R.skirt.length ? '<span class="pill gl">裙边 ' + f2(R.skirt[0].levelDb, 1) + ' dB</span>' : '<span class="pill ok">无</span>'), null, R.gl.length ? 'bad' : '');
-      ro.set('dm', f2(dm.center, 3) + ' <small>λ</small>', '连裙边也不进：' + f2(dm.strict, 3) + ' λ');
+      ro.set('dm', f2(dm.center, 3) + ' <small>λ</small>' + (Math.abs(dm.center - st.d) < 1e-10 ? '（触边）' : ''), '连裙边也不进：' + f2(dm.strict, 3) + ' λ');
     }
     function upd(p) {
       if ('theta0' in p && !('beta_mode' in p) && !('beta' in p)) p.beta_mode = 'scan'; if ('beta' in p && !('beta_mode' in p)) p.beta_mode = 'manual';
@@ -1510,7 +1516,10 @@
 
   /* ---------- 预测卡 ---------- */
   function predict(root) {
-    const id = root.dataset.predict, p = (D.predict || {})[id]; if (!p) { root.textContent = '缺少预测 ' + id; return; }
+    const id = root.dataset.predict;
+    // A local variant uses its own progress key, so old answers remain intact.
+    const p = root.dataset.opts ? JSON.parse(root.dataset.opts) : (D.predict || {})[id];
+    if (!p) { root.textContent = '缺少预测 ' + id; return; }
     root.className = 'card predict'; root.id = 'p-' + id; root.innerHTML = ''; root.appendChild(h('div', { class: 'card-h' }, h('span', { class: 'tag', text: id }), '迁移练习 · 换一组条件'));
     const b = h('div', { class: 'card-b' }); root.appendChild(b); b.appendChild(h('p', { class: 'q', html: p.prompt }));
     const rev = h('div'); let btns = [];

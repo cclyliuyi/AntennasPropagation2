@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+.antenna-museum-root {
+  background-color: #ffffff;
+  color: #0f172a;
+  font-family:
+    "Plus Jakarta Sans",
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Microsoft YaHei",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

@@ -1,0 +1,44 @@
+.sampling-experiment .sampling-diagram { margin-block: auto; }
+.sampling-experiment .extra-probe { cursor: ew-resize; }
+.sampling-experiment .story-control output { min-width: 4.7em; }
+.sampling-experiment .story-copy { gap: 14px; justify-content: flex-start; }
+.sampling-experiment .scan-switch { margin-top: auto; }
+.sampling-experiment .story-control > div { gap: 6px; }
+body .inquiry .sampling-experiment .story-choices button { padding-inline: 11px; }
+.scan-shift {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  color: var(--c-pine);
+  font: 500 14px/1.4 var(--f-ui);
+}
+.scan-shift input { flex: 1; min-width: 50px; height: 28px; margin: 0; accent-color: var(--sc-teal); cursor: pointer; }
+.scan-shift output { font: 600 16px/1.4 var(--f-mono, monospace); min-width: 4.4em; text-align: right; color: var(--c-copper); }
+.scan-reading { font-size: 14px; }
+.scan-counts,.scan-pair { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.scan-counts { border-block: 1px solid var(--c-binding); padding: 13px 0; }
+.scan-counts span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.scan-counts b,.scan-pair b { font: 600 clamp(17px,2cqi,21px)/1.35 var(--f-mono, monospace); color: var(--sc-teal); }
+.scan-counts span:last-child b,.scan-pair b:last-child { color: var(--c-copper); }
+.scan-pair { margin-top: 10px; }
+.scan-switch { padding-top: 12px; border-top: 1px solid var(--c-binding); }
+.scan-switch .story-choices { margin-top: 8px; }
+.scan-limit { max-width: 500px; }
+body #s8-4:has(.opening-story) { scroll-margin-top: 64px; }
+body #s8-4 .inquiry { scroll-margin-top: 108px; }
+@container (max-width: 750px) {
+  .sampling-diagram text { font-size: 17px; }
+  .sampling-diagram text[x="102"] { font-size: 14px; }
+  .sampling-experiment .story-copy { gap: 9px; padding: 14px; }
+  .sampling-experiment .story-control { padding: 6px 3% 12px; }
+  .sampling-experiment .story-control > div { margin-top: 5px; }
+  body .inquiry .sampling-experiment .story-control button,body .inquiry .sampling-experiment .story-choices button { padding-inline: 8px; gap: 3px; }
+  .scan-counts { padding: 9px 0; }
+  .scan-counts span { gap: 5px; }
+}
+@container (max-width: 354px) {
+  .scan-counts,.scan-pair { font-size: 12px; }
+  body .inquiry .sampling-experiment .story-control button,body .inquiry .sampling-experiment .story-choices button { padding-inline: 5px; gap: 2px; font-size: 12px; }
+  .scan-counts b,.scan-pair b { font-size: 15px; }
+}

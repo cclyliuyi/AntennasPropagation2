@@ -88,9 +88,9 @@ export const COUNTERFACTUAL_BANK: CounterfactualItem[] = [
     id: 'CF-02',
     chapter: 2,
     section: '2.4',
-    title: '观察距离缩至近场一半时的无功/有功功率剧变',
+    title: '观察距离减半，无功和有功功率的比值怎样变？',
     scenarioQuestion:
-      '对赫兹偶极子而言，如果把观测球面半径从辐射/近场交界处 kr = 1（r = λ/2π）向内缩减一半至 kr = 0.5，无功储能功率与有功辐射功率之比 |Q|/P 会变为多少倍？',
+      '对赫兹偶极子而言，如果把观测球面半径从三项等幅处 kr = 1（r = λ/2π）向内缩减一半至 kr = 0.5，无功储能功率与有功辐射功率之比 |Q|/P 会变为多少倍？',
     formulaTex: '\\frac{|Q|}{P} = \\frac{1}{(kr)^3}',
     choices: [
       { id: 'A', label: '增大为原来的 2 倍' },

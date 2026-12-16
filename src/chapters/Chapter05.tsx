@@ -1,6 +1,13 @@
 import fieldStyles from '../styles/field.css?raw';
+import discoveryStyles from '../styles/discovery.css?raw';
+import openingStyles from '../styles/radiationOpenings.css?raw';
+import arrayStyles from '../styles/arrayOpening.css?raw';
+import gratingStyles from '../styles/gratingOpening.css?raw';
+import { GratingOpening } from '../components/lesson/GratingOpening.tsx';
+import { ArrayOpening } from '../components/lesson/ArrayOpening.tsx';
 import { findSectionElement } from '../utils/sectionAnchorResolver.ts';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
+import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import readingStyles from '../styles/inquiry.css?raw';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -100,7 +107,9 @@ function parseLiveCh05ArrayParams(capsuleText: string): {
 }
 
 function getSafePostMessageOrigin(): string {
-  if (typeof window === 'undefined') return '*';
+  // file: srcdoc reports an opaque origin. Only the mounted frame may
+  // send messages to the host (see the source check below).
+  if (typeof window === 'undefined' || window.location.protocol === 'file:') return '*';
   return window.location.origin && window.location.origin !== 'null'
     ? window.location.origin
     : '*';
@@ -142,9 +151,9 @@ function Ch05MisconceptionsStrip({
         <button
           type="button"
           className="ch05-miscon-jump"
-          onClick={() => onJumpSection('5.4')}
+          onClick={() => onJumpSection('5.6')}
         >
-          回到栅瓣实验室 §5.4 →
+          回到栅瓣实验室 §5.6 →
         </button>
       </div>
 
@@ -896,7 +905,7 @@ export function Chapter05({
     const dMax = gratingLobeMaxSpacing(Math.abs(p.scanDeg));
     const weights = arrayWeights(p.nElements, 'uniform');
     const pat = analyzeUlaPattern(weights, p.dLambda, p.scanDeg);
-    const hasGratingRisk = p.dLambda > dMax + 1e-4;
+    const hasGratingRisk = p.dLambda >= dMax - 1e-10;
     return {
       ...p,
       dMax,
@@ -958,6 +967,7 @@ export function Chapter05({
   // Listen for navigation, search shortcut, and live reading metadata from Chapter 5
   useEffect(() => {
     const onMessage = (ev: MessageEvent) => {
+      if (!iframeRef.current || ev.source !== iframeRef.current.contentWindow) return;
       const expectedOrigin = getSafePostMessageOrigin();
       if (expectedOrigin !== '*' && ev.origin !== expectedOrigin) return;
       if (!ev.data || typeof ev.data !== 'object') return;
@@ -1006,6 +1016,28 @@ export function Chapter05({
     return () => cancelAnimationFrame(frame);
   }, [pendingSection, iframeDoc, handleNavigateCh05Section, onAnchorHandled]);
 
+  // The lab lives in the legacy iframe (also srcdoc in the single-file book).
+  // Use its own public instrument API. Leave “我的阵列” untouched.
+  const showLab = (section: string, id: string, settings: Record<string, unknown>) => {
+    type Lab = { root: HTMLElement; set: (p: Record<string, unknown>) => void };
+    const win = iframeDoc?.defaultView as (Window & { UI?: { findSB(id: string, near: HTMLElement): Lab | null } }) | null;
+    // S4 is mounted in both 5.4 and 5.6. Update only the requested instance.
+    const near = iframeDoc?.getElementById(section);
+    const lab = near && win?.UI?.findSB(id, near);
+    if (!lab || !near.contains(lab.root)) return;
+    lab.set(settings);
+    lab.root.scrollIntoView({ block: 'start' });
+  };
+
+  const transferArray = (psi: number, count = 8) => showLab('s5-3', 'S3', {
+    N: count, psi_cursor: psi * Math.PI / 180, reference: 'first',
+    weight: 'uniform', show_nulls: true, psi_range: [-Math.PI, Math.PI], scale: 'lin',
+  });
+
+  const transferGrating = (angle: number, spacing = .5) => showLab('s5-6', 'S4', {
+    N: 12, d: spacing, theta0: angle, beta_mode: 'scan', psi_range: [-4.5 * Math.PI, 3 * Math.PI],
+  });
+
   const handleFrameLoad = () => {
     stopFrameUpgrade();
     const win = iframeRef.current?.contentWindow;
@@ -1030,7 +1062,7 @@ export function Chapter05({
     ensureWorkshopVisualStyles(doc);
     ensureHero3DStyles(doc);
     const css = doc.createElement('style');
-    css.textContent = readingStyles + fieldStyles;
+    css.textContent = readingStyles + fieldStyles + openingStyles + arrayStyles + gratingStyles + discoveryStyles;
     doc.head.append(css);
     setIframeDoc(doc);
     setHero3dHost(doc.getElementById('ch05-hero3d-root'));
@@ -1171,7 +1203,7 @@ export function Chapter05({
                   ? `当前阵列工况：${capsuleText}`
                   : `${liveCh05Report.nElements} 元（${liveCh05Report.freqGhz.toFixed(1)} GHz）相控阵 ${liveCh05Report.scanDeg.toFixed(0)}° 扫描`,
                 objective: '应用空间采样定理校核无栅瓣阵元间距上限，量化扫描角与加权窗函数对主瓣宽度和副瓣电平的联合影响。',
-                formulaTex: '\\frac{d}{\\lambda} \\le \\frac{1}{1 + |\\sin\\theta_0|},\\qquad \\mathrm{AF}(u) = \\sum_{n=0}^{N-1} w_n \\mathrm{e}^{\\mathrm{j}2\\pi n (d/\\lambda)(u - u_0)}',
+                formulaTex: '\\frac{d}{\\lambda} < \\frac{1}{1 + |\\sin\\theta_0|},\\qquad \\mathrm{AF}(u) = \\sum_{n=0}^{N-1} w_n \\mathrm{e}^{\\mathrm{j}2\\pi n (d/\\lambda)(u - u_0)}',
                 parameters: [
                   { name: '阵元规模', symbolTex: 'N', value: String(liveCh05Report.nElements), unit: '元' },
                   { name: '归一化间距', symbolTex: 'd/\\lambda', value: liveCh05Report.dLambda.toFixed(2), unit: 'λ' },
@@ -1186,7 +1218,7 @@ export function Chapter05({
                     unit: 'λ',
                     status: liveCh05Report.hasGratingRisk ? 'warn' : 'pass',
                     note: liveCh05Report.hasGratingRisk
-                      ? `当前 ${liveCh05Report.dLambda.toFixed(2)} λ 已超界，可见空间出现栅瓣`
+                      ? `当前 ${liveCh05Report.dLambda.toFixed(2)} λ 已达或超过临界值，计入端射方向时会出现栅瓣`
                       : `当前 ${liveCh05Report.dLambda.toFixed(2)} λ 留有安全无栅瓣余量`,
                   },
                   {
@@ -1213,7 +1245,7 @@ export function Chapter05({
                   freqGhz: liveCh05Report.freqGhz,
                 },
                 conclusionNotes: [
-                  `在 ±${Math.abs(liveCh05Report.scanDeg).toFixed(1)}° 扫描范围内为避免可见空间出现寄生栅瓣，阵元间距须严格满足 d/λ ≤ 1/(1 + |sin θ₀|) = ${liveCh05Report.dMax.toFixed(3)}。`,
+                  `在 ±${Math.abs(liveCh05Report.scanDeg).toFixed(1)}° 扫描范围内为避免可见空间出现寄生栅瓣，计入端射方向时须满足 d/λ < 1/(1 + |sin θ₀|) ≈ ${liveCh05Report.dMax.toFixed(3)}。`,
                   '幅度加权（泰勒/切比雪夫）压低副瓣必然伴随主瓣展宽与口径效率轻微下降，符合空域傅里叶不确定性权衡。',
                 ],
               }}
@@ -1261,8 +1293,15 @@ export function Chapter05({
           srsHost
         )}
 
-      {iframeDoc && Array.from(iframeDoc.querySelectorAll<HTMLElement>('[data-inquiry]')).map(host =>
-        createPortal(<InquiryLesson id={host.dataset.inquiry!} />, host, host.dataset.inquiry)
+      {iframeDoc && Array.from(iframeDoc.querySelectorAll<HTMLElement>('[data-inquiry],[data-review]')).map(host =>
+        createPortal(host.dataset.review ? <ChapterExperiment id={host.dataset.review} />
+          : host.dataset.inquiry === '5.3'
+          ? <InquiryLesson id="5.3" opening={ArrayOpening}
+              onTransfer={(psi, obs) => transferArray(psi, obs?.kind === 'array' ? obs.count : 8)} />
+          : host.dataset.inquiry === '5.6'
+          ? <InquiryLesson id="5.6" opening={GratingOpening}
+              onTransfer={(angle, obs) => transferGrating(angle, obs?.kind === 'grating' ? obs.spacing : .5)} />
+          : <InquiryLesson id={host.dataset.inquiry!} />, host, host.dataset.inquiry ?? host.dataset.review)
       )}
       {hero3dHost &&
         createPortal(

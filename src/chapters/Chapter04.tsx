@@ -1,3 +1,4 @@
+import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
@@ -1240,8 +1241,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
           {/* 4.R Chapter Recap, Static Lineage, 35-Node KG & Book Map   */}
           {/* ========================================================== */}
           <section id="s4-r" className="ch02-sec">
-            <div className="sec-k">§4.9 · 本章回顾与全书衔接</div>
-            <h2>4.9 本章回顾：一根导线的完整谱系、35 节点知识图谱与记忆卡片</h2>
+            <ChapterExperiment id="4.9" />
             <p>
               回到开篇的那根金属导线：你现在已经算过它的驻波裂变、镜像抬升、对折升阻、寄生互耦、螺旋端射、自相似扫频，并明确了电小天线的带宽物理极限。
               点击下方知识图谱任意节点，随时返回对应仿真实验复盘；也可跳转至<b>第 8 章</b>，了解同一套互阻抗计算模型在 MIMO 阵列互耦分析中的应用。

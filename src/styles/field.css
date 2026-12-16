@@ -1,10 +1,3 @@
-#field-atlas {
-  padding: 42px 0 34px;
-  border-bottom: 1px solid var(--c-binding);
-  scroll-margin-top: 64px;
-}
-.field-title,
-.field-index,
 .field-top,
 .field-transport,
 .field-kicker,
@@ -17,24 +10,6 @@
   align-items: center;
   gap: 14px;
   justify-content: space-between;
-}
-.field-title {
-  margin-bottom: 22px;
-  flex-wrap: wrap;
-}
-#field-atlas .field-title h2 {
-  font: 650 clamp(26px, 2.4vw, 34px)/1.35 var(--f-edition);
-  margin: 0;
-  color: var(--c-pine);
-  letter-spacing: 0.03em;
-}
-.field-title em {
-  font:
-    italic 21px Georgia,
-    serif;
-  letter-spacing: 0.015em;
-  color: var(--c-copper);
-  margin-left: 8px;
 }
 .field-plate {
   container-type: inline-size;
@@ -49,7 +24,7 @@
   box-sizing: border-box;
   min-width: 0;
 }
-body :is(.field-plate, .field-index) button {
+body .field-plate button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -65,28 +40,14 @@ body :is(.field-plate, .field-index) button {
   min-height: 36px;
   white-space: nowrap;
 }
-body :is(.field-plate, .field-index) button:hover {
+body .field-plate button:hover {
   color: var(--c-copper);
   text-decoration: none;
 }
-body :is(.field-plate, .field-index) :is(input, button):focus-visible {
+body .field-plate :is(input, button):focus-visible {
   outline: 2px solid var(--c-copper);
   outline-offset: 2px;
 }
-.field-index {
-  gap: 8px;
-}
-body .field-index button {
-  padding: 10px 12px 8px;
-  color: var(--c-caption);
-  font-size: 16px;
-  border-bottom: 2px solid transparent;
-}
-body .field-index button[aria-pressed='true'] {
-  border-color: var(--c-copper);
-  color: var(--c-copper);
-}
-.field-index button span,
 .field-stops button span,
 .field-kicker {
   font: 500 12px/1.5 var(--f-mono, monospace);
@@ -339,32 +300,6 @@ body .iq-steps .field-dot {
     flex-wrap: wrap;
   }
   .field-top span:first-child {
-    font-size: 11px;
-  }
-}
-@media (max-width: 800px) {
-  #field-atlas {
-    padding-block: 24px;
-  }
-  .field-title {
-    gap: 7px;
-    margin-bottom: 12px;
-  }
-  .field-title em {
-    font-size: 18px;
-  }
-  .field-index {
-    width: 100%;
-    gap: 0;
-  }
-  body .field-index button {
-    flex: 1;
-    font-size: 14px;
-    gap: 3px;
-    padding: 7px 1px;
-    flex-direction: column;
-  }
-  .field-index button span {
     font-size: 11px;
   }
 }

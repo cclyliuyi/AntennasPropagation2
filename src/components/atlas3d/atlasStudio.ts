@@ -3,8 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const textureLoader = new THREE.TextureLoader();
 
-function loadStudioTile(relativePath: string) {
-  const url = new URL(relativePath, import.meta.url).href;
+function loadStudioTile(url: string) {
   const map = textureLoader.load(url);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping;
@@ -155,7 +154,7 @@ function mountOutdoorRangeMeadow(
   skyMap: THREE.Texture,
   disposables: { dispose(): void }[],
 ) {
-  const groundMap = loadStudioTile('./los/ground.webp');
+  const groundMap = loadStudioTile(new URL('./los/ground.webp', import.meta.url).href);
   groundMap.repeat.set(14, 14);
   groundMap.anisotropy = 4;
 
@@ -204,7 +203,7 @@ export function addDaylightRig(
   const studio = kind === 'bench';
 
   if (studio) {
-    const labMap = loadStudioTile('./studio/lab-horizon.jpg');
+    const labMap = loadStudioTile(new URL('./studio/lab-horizon.jpg', import.meta.url).href);
     mountPanoramaDome(scene, labMap, labSkyFn, disposables);
     scene.background = new THREE.Color('#dbd8d0');
     scene.fog = new THREE.Fog('#dcdad2', 12, 34);
@@ -228,7 +227,7 @@ export function addDaylightRig(
   }
 
   // Outdoor sunlit antenna test range panorama + seamless meadow horizon
-  const rangeMap = loadStudioTile('./studio/range-horizon.jpg');
+  const rangeMap = loadStudioTile(new URL('./studio/range-horizon.jpg', import.meta.url).href);
   mountPanoramaDome(scene, rangeMap, rangeSkyFn, disposables);
   scene.background = new THREE.Color('#c8dce6');
   scene.fog = new THREE.Fog('#d8e1d9', 10, 32);

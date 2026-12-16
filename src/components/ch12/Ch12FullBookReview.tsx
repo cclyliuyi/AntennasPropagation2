@@ -1,3 +1,4 @@
+import { ChapterExperiment } from '../lesson/discovery/Discovery.tsx';
 import { useState } from 'react';
 import { Compass } from 'lucide-react';
 import {
@@ -40,14 +41,7 @@ export function Ch12FullBookReview({
   return (
     <MathProse>
       <section id="s12-r" className="sec-block" style={{ marginTop: 44 }}>
-        <div className="sec-eyebrow">
-          <span className="sec-num">12.8</span>
-          <span className="lane-pill" style={{ background: 'var(--c-ok)' }}>全书终章总回顾</span>
-          <span style={{ color: 'var(--c-ink-3)', fontSize: '0.8rem' }}>
-            满格瀑布图 · 十二章十二问 · 统一知识图谱与复习卡片
-          </span>
-        </div>
-        <h2 className="sec-title">全书总结：从基本振子辐射到现代移动无线通信系统</h2>
+        <ChapterExperiment id="12.8" />
 
         {/* 1. Centered Full-Lit 3-Slot Waterfall Recap */}
         <div className="card" style={{ padding: '16px 18px', marginBottom: 18 }}>

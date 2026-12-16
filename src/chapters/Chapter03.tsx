@@ -1,3 +1,4 @@
+import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { PolarScanLab } from "../components/ch03/PolarScanLab.tsx";
@@ -971,12 +972,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
 
           {/* ==================== 3.R Recap & Knowledge Graph ==================== */}
           <section id="s3-r" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">3.8</span>
-              <span>全章收口</span>
-              <span>约 3 分钟</span>
-            </div>
-            <h2>本章回顾：规格书全亮、一页纸换算表与知识图谱</h2>
+            <ChapterExperiment id="3.8" />
             <div className="row" style={{ gap: 8, margin: '0 0 14px' }}>
               <button type="button" className="ibtn sm ghost" onClick={() => onSelectChapter(2)}>
                 <Sparkles size={12} /> ↩ 回到第 2 章：电磁辐射基础

@@ -1,3 +1,4 @@
+import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
@@ -803,13 +804,7 @@ export function Chapter09({ theme, onToggleTheme, onSelectChapter }: Chapter09Pr
 
           {/* §9.R Review & Knowledge Graph */}
           <section className="sec" id="s9-r">
-            <div className="sec-h">
-              <span className="sec-num" data-l="bend">9.8</span>
-              <div>
-                <h2>全章收束：同一把尺子 r₁、知识图谱与复习卡</h2>
-                <div className="sec-meta">三主线汇总 · 近似条件汇总 A1–A8 · SRS-01~10 · 第 10 章衔接</div>
-              </div>
-            </div>
+            <ChapterExperiment id="9.8" />
 
             <Ch09KnowledgeGraph
               budgetSlot={budgetSlot}

@@ -1,4 +1,4 @@
-// Complete structured content data for Chapter 1 (strictly verbatim to Chapter 1 Spec v1.0)
+import { openingTitles } from './openingTitles.ts';
 
 export type MainlineKey = 'scale' | 'escape' | 'ledger';
 
@@ -12,12 +12,12 @@ export interface SectionMeta {
 }
 
 export const CH01_SECTIONS: SectionMeta[] = [
-  { id: 's1-0', num: '1.0', shortTitle: '开篇：从充电线到手机天线', title: '开篇：从充电线到手机天线', duration: '约 2 分钟' },
+  { id: 's1-0', num: '1.0', shortTitle: '开篇：从电子振荡到电磁辐射', title: '开篇：从电子振荡到电磁辐射', duration: '约 2 分钟' },
   { id: 's1-1', num: '1.1', shortTitle: '频谱、波长与电尺寸', title: '频谱、波长与电尺寸', mainline: 'scale', duration: '约 5 分钟' },
-  { id: 's1-2', num: '1.2', shortTitle: '平行双线张开为对称振子', title: '平行双线张开为对称振子', mainline: 'escape', duration: '约 5 分钟' },
-  { id: 's1-3', num: '1.3', shortTitle: '加速电荷与电场线扭结', title: '加速电荷与电场线扭结', mainline: 'escape', duration: '约 6 分钟' },
-  { id: 's1-4', num: '1.4', shortTitle: '麦克斯韦方程与电磁场耦合', title: '麦克斯韦方程与电磁场耦合', mainline: 'escape', duration: '约 4 分钟' },
-  { id: 's1-5', num: '1.5', shortTitle: '从近场到远场的三项衰减', title: '从近场到远场的三项衰减', mainline: 'ledger', duration: '约 5 分钟' },
+  { id: 's1-2', num: '1.2', shortTitle: openingTitles['1.2'], title: openingTitles['1.2'], mainline: 'escape', duration: '约 5 分钟' },
+  { id: 's1-3', num: '1.3', shortTitle: openingTitles['1.3'], title: openingTitles['1.3'], mainline: 'escape', duration: '约 6 分钟' },
+  { id: 's1-4', num: '1.4', shortTitle: openingTitles['1.4'], title: openingTitles['1.4'], mainline: 'escape', duration: '约 4 分钟' },
+  { id: 's1-5', num: '1.5', shortTitle: openingTitles['1.5'], title: openingTitles['1.5'], mainline: 'ledger', duration: '约 5 分钟' },
   { id: 's1-6', num: '1.6', shortTitle: '从发射端到接收端的能量传递', title: '从发射端到接收端的能量传递', mainline: 'ledger', duration: '约 4 分钟' },
   { id: 's1-7', num: '1.7', shortTitle: '工程选频与尺度综合设计实验', title: '工程选频与尺度综合设计实验', mainline: 'scale', duration: '15–25 分钟' },
   { id: 's1-8', num: '1.8', shortTitle: '从太赫兹到太空太阳能输电', title: '从太赫兹到太空太阳能输电', duration: '约 3 分钟' },
@@ -365,8 +365,8 @@ export const DERIVATIONS: Record<DerivationSpec['id'], DerivationSpec> = {
 
   D5: {
     id: 'D5',
-    title: '1/r 的奇迹',
-    gist: '球面面积按 r² 涨大，能量守恒直接逼出辐射场必须按 1/r 衰减。',
+    title: '辐射场为什么按 1/r 衰减？',
+    gist: '把同一束能量分摊到越来越大的球面上，先算平均功率密度，再反推远区的场幅。',
     section: '1.5',
     sandbox: 'S5',
     lo: 'LO5',
@@ -374,8 +374,8 @@ export const DERIVATIONS: Record<DerivationSpec['id'], DerivationSpec> = {
       {
         id: 's1',
         depth: 'core',
-        tex: '\\oint_{\\text{半径 }r\\text{ 的球面}} \\T{beam}{S}\\,dA=\\T{beam}{P_{\\mathrm{rad}}}\\qquad(\\text{对任意 }r)',
-        narration: '空间不吃能量。源每秒辐射多少焦耳，就有多少焦耳穿过任何一个包住它的球面。',
+        tex: '\\oint_{S_r}\\langle\\T{beam}{\\mathbf{S}}\\rangle\\cdot\\hat{\\mathbf r}\\,dA=\\T{beam}{P_{\\mathrm{rad}}}',
+        narration: '在无耗自由空间里，取包住源的两个同心球面。能量在两面之间来回流动，稳态下每个周期结束时储能回到原值。两面向外的净功率取周期平均后相等。',
         approx: { id: 'A5', drop: '介质损耗', condition: '无耗自由空间（大气吸收见第 10 章）', meter: 'S5' },
         sandboxActionLabel: '同步到 S5：观察球面 r = 2λ',
         sandboxPreset: { rLambda: 2.0 },
@@ -383,14 +383,14 @@ export const DERIVATIONS: Record<DerivationSpec['id'], DerivationSpec> = {
       {
         id: 's2',
         depth: 'core',
-        tex: 'dA\\propto r^{2}\\ \\Longrightarrow\\ \\T{beam}{S}\\propto\\frac{1}{r^{2}}',
-        narration: '球面面积随 r² 长大，功率密度必须按 1/r² 变稀。',
+        tex: 'dA=r^2\\,d\\Omega,\\qquad\\langle\\T{beam}{S_r}\\rangle=\\frac{U(\\theta,\\varphi)}{r^2}',
+        narration: '在远区固定一个很小的立体角。穿过这束方向的平均功率为 U dΩ，U 是该方向的辐射强度。距离加倍，这块球面面积就增至四倍，平均功率密度只剩四分之一。',
       },
       {
         id: 's3',
         depth: 'core',
-        tex: '\\T{beam}{S}=\\frac{|\\T{efield}{E}|^{2}}{2\\eta_0}\\ \\Longrightarrow\\ \\boxed{|\\T{efield}{E}|\\propto\\frac{1}{r}},\\qquad |\\T{hfield}{H}|=\\frac{|E|}{\\eta_0}\\propto\\frac{1}{r}',
-        narration: '功率密度是场的平方。所以能把能量送到无穷远的场，只能按 1/r 衰减——不多也不少。',
+        tex: '\\langle\\T{beam}{S_r}\\rangle=\\frac{|\\T{efield}{E}|^{2}}{2\\eta_0}\\ \\Longrightarrow\\ \\boxed{|\\T{efield}{E}|\\propto\\frac{1}{r}},\\qquad |\\T{hfield}{H}|=\\frac{|E|}{\\eta_0}\\propto\\frac{1}{r}',
+        narration: '远区电场和磁场同相，场幅之比约等于自由空间波阻抗。用电场峰值表示平均功率密度，再开平方，就得到幅度随距离的变化。',
         checkpoint: {
           type: 'mcq',
           prompt: '离天线的距离加倍，辐射场的电场幅度和功率密度分别变为？',
@@ -398,8 +398,8 @@ export const DERIVATIONS: Record<DerivationSpec['id'], DerivationSpec> = {
           answer: 'A',
           feedback: {
             A: '正确！辐射电场 ∝ 1/r（减半），功率密度 S ∝ |E|² ∝ 1/r²（降为 1/4，即 −6.02 dB）。',
-            B: '那是库仑场（1/r²）的行为，它送不走能量。',
-            C: '功率密度是场强的平方，不是线性关系。',
+            B: '1/r² 描述这里的平均功率密度。要得到辐射场幅度，还得开平方。',
+            C: '远区平均功率密度正比于场幅的平方，场幅减半就要把功率密度除以四。',
             D: '电场按 1/r 衰减，而非 1/r²。',
           },
         },
@@ -407,8 +407,8 @@ export const DERIVATIONS: Record<DerivationSpec['id'], DerivationSpec> = {
       {
         id: 's4',
         depth: 'core',
-        tex: '\\text{若}\\ |E|\\propto\\frac{1}{r^{2}}:\\quad S\\propto\\frac{1}{r^{4}},\\quad \\oint S\\,dA\\propto\\frac{1}{r^{2}}\\to0',
-        narration: '库仑场和感应场衰减得更快。它们穿过大球面的净功率趋于零：能量出去了又回来。',
+        tex: '|E_2|\\propto r^{-2},\\quad |H_1|\\propto r^{-1}\\quad\\Rightarrow\\quad r^2|E_2H_1^*|\\propto r^{-1}\\to0',
+        narration: '近处必须用电场和磁场一起求能流。即使让感应电场与衰减最慢的辐射磁场相乘，再乘球面面积，这项贡献的上限也随距离趋于零。其他含高次衰减项的乘积同样如此。',
         sandboxActionLabel: '同步到 S5：拉入近场 r = 0.05λ',
         sandboxPreset: { rLambda: 0.05, chartMode: 'power' },
       },
@@ -416,20 +416,20 @@ export const DERIVATIONS: Record<DerivationSpec['id'], DerivationSpec> = {
         id: 's5',
         depth: 'core',
         tex: '\\T{efield}{E_\\theta}=\\frac{j\\eta_0 k I\\ell\\,\\sin\\theta}{4\\pi r}\\Big[\\,\\T{t1}{1}+\\T{t2}{\\frac{1}{jkr}}-\\T{t3}{\\frac{1}{(kr)^{2}}}\\Big]e^{-jkr}',
-        narration: '预告：一小段电流的精确场正好有三项——辐射场、感应场、准静态场。第 2 章会把它推出来，这里先看它们怎么分家。',
-        why: '此式即第 2 章 ch02.D2 的结论，本章只引用不推导；方括号外的 1/r 与括号内三项相乘，分别对应总体的 1/r、1/r²、1/r³。',
+        narration: '回到开场的探针。电流元的横向电场里，括号外有共同的 1/r。把它乘进去，从左到右依次得到辐射项、感应项和准静态项。第 2 章会从场方程推出这个式子。',
+        why: '这里取简谐稳态，时间因子为 exp(jωt)。在电流元侧面，θ = 90°，横向电场就是该点的全部电场。',
       },
       {
         id: 's6',
         depth: 'core',
         tex: '\\T{t1}{1}=\\Big|\\T{t2}{\\tfrac{1}{kr}}\\Big|=\\T{t3}{\\tfrac{1}{(kr)^{2}}}\\iff kr=1\\iff \\boxed{r=\\frac{\\lambda}{2\\pi}\\approx0.159\\,\\lambda}',
-        narration: '在 kr = 1 处，三个相量一样长，方向却各不相同。再走远一些，辐射项所占的比重逐渐增大。',
+        narration: '在 kr = 1 处，三个相量一样长。取辐射项为 1，就得到 1、−j、−1。合成后只剩 −j。再往外走，感应项和准静态项相对于辐射项连续减小。',
         sandboxActionLabel: '同步到 S5：跳到等幅点 r = 0.159λ',
-        sandboxPreset: { rLambda: 0.15915, chartMode: 'terms' },
+        sandboxPreset: { rLambda: 1 / (2 * Math.PI), chartMode: 'terms' },
       },
     ],
     recap: [
-      '只有 1/r 场能保持球面总功率守恒，将能量送往远方。',
+      '远区同一方向的平均功率密度按 1/r² 衰减，辐射场幅度按 1/r 衰减。',
       '在 r = λ/(2π) ≈ 0.159λ 处，电流元的三项横向电场幅度相等。',
     ],
   },
@@ -491,8 +491,8 @@ export const MISCONCEPTIONS: Record<'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6' | 'M
     id: 'M5',
     section: '1.5',
     myth: '“近场就是离天线近的地方，场也按 1/r 衰减，只是更强一点。”',
-    truth: '近场以 1/r² 感应项和 1/r³ 准静态项为主，电场和磁场相位相差 90°，能量主要在天线周围反复借出又收回（r = 0.05λ 时无功功率是有功功率的 32.25 倍）。',
-    question: '把 S5 的观察球面拉到 0.05λ 并切到复功率图：实线（有功）和虚线（无功）哪一条随距离基本保持不变？',
+    truth: '在电流元侧面，离源足够近时，电场的 1/r³ 项与磁场的 1/r² 项分别占主导，两场的相位差接近 90°。r = 0.05λ 时，无功功率的大小约为有功功率的 32.25 倍，仍有净能量向外传递。',
+    question: '把 S5 的观察球面拉到 0.05λ，切到复功率图，再拉远。代表有功的实线和代表无功幅值的虚线，哪一条保持不变？',
     actionLabel: '在 S5 里拉到 0.05λ 看复功率',
     targetSandbox: 'S5',
     preset: { rLambda: 0.05, chartMode: 'power' },
@@ -522,9 +522,9 @@ export const MISCONCEPTIONS: Record<'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6' | 'M
     section: '1.1',
     myth: '“手机天线那么小，是因为手机发射功率小。”',
     truth: '天线尺寸由波长决定，与功率毫无关系：5 W 的 150 MHz 对讲机天线约 50 cm，而 0.2 W 的 2.4 GHz 模块天线仅约 3 cm。',
-    question: '回到 S0，把频率拖到 150 MHz 再拖回 2.4 GHz：滑块改变的是发射功率吗？',
-    actionLabel: '回 S0 对比 150 MHz 与 2.4 GHz',
-    targetSandbox: 'S0',
+    question: '回到 1.1 节，把频率拖到 150 MHz 再拖回 2.4 GHz：滑块改变的是发射功率吗？',
+    actionLabel: '回 1.1 节对比 150 MHz 与 2.4 GHz',
+    targetSandbox: 'S1',
     preset: { freqHz: 150e6 },
   },
 };

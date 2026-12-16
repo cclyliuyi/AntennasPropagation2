@@ -166,6 +166,36 @@ body:has(.edition-dialog[open]) { overflow: hidden; }
 .contents-filter button[aria-pressed=true] { font-weight: 600; }
 .contents-settings { gap: 7px; }
 .contents-settings::before { content: ""; width: 1px; height: 16px; background: var(--c-binding); margin-right: 15px; }
+.contents-inquiries {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  border-block: 1px solid var(--c-binding); padding: 5px 0; margin: -6px 0 21px;
+  font: 14px/1.6 var(--f-ui); color: var(--c-caption);
+}
+.contents-inquiries button {
+  display: inline-flex; align-items: center; gap: 7px; padding: 9px 0;
+  text-align: left; background: transparent; border: 0; color: var(--c-pine);
+  font: 550 15px/1.6 var(--f-edition); cursor: pointer;
+}
+.contents-inquiries b { font: 600 13px var(--f-mono,monospace); color: var(--c-copper); }
+.contents-inquiries svg { color: var(--c-copper); flex-shrink: 0; }
+.contents-inquiries button.contents-more {
+  padding: 5px 8px; white-space: nowrap; font: 500 13px/1.6 var(--f-ui);
+  color: var(--c-copper); border-bottom: 1px solid currentColor;
+}
+.contents-inquiries button:hover { color: var(--c-copper); }
+.contents-inquiries button:focus-visible { outline: 2px solid var(--c-copper); outline-offset: 3px; }
+@media (max-width: 1030px) {
+  .contents-inquiries { justify-content: start; flex-wrap: wrap; gap: 4px 20px; }
+  .contents-inquiries > span { display: none; }
+  .contents-inquiries button { font-size: 14px; gap: 4px; }
+}
+@media (max-width: 830px) {
+  .contents-inquiries { display: grid; gap: 0; margin: 0 0 16px; }
+  .contents-inquiries button { font-size: 15px; gap: 8px; }
+  .contents-inquiries svg { margin-left: auto; }
+  .contents-inquiries button.contents-more { justify-self: end; padding: 5px 0; }
+}
+@media print { .contents-inquiries { display: none; } }
 .contents-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px; align-items: start; }
 .contents-entry {
   background: var(--c-sheet);
@@ -386,7 +416,10 @@ html:not([data-presenter="on"]) :is(.sec,.ch02-sec,.sec-block) > p:not(.ask,.lea
 .pub-imprint-box summary { cursor: pointer; color: var(--c-pine); }
 .pub-imprint-box[open] summary { margin-bottom: 16px; }
 .section-anchor, #ruze-loss, #rain-noise, #scintillation { scroll-margin-top: 78px; }
-.edition-bar .plate-jump { color: var(--c-copper); }
+.edition-bar nav a[aria-current="location"] {
+  color: var(--c-copper);
+  box-shadow: inset 0 -2px currentColor;
+}
 @media (max-width: 580px) {
   #sb-S2 .sb-main { grid-template-columns: minmax(0, 1fr) !important; }
 }
@@ -461,94 +494,6 @@ h1, h2, h3, h4,
 /* Uniform highway bars on home page */
 .pub-highway-bar {
   background: var(--c-pine) !important;
-}
-
-/* Chapter Knowledge Progression Map inside ChapterOpening */
-.chapter-flow-strip {
-  flex: 1 0 100%;
-  width: 100%;
-  grid-column: 1 / -1;
-  margin-top: 8px;
-  padding-top: 16px;
-  border-top: 1px solid var(--c-binding);
-  font-family: var(--f-ui);
-}
-
-.chapter-flow-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px 16px;
-  margin-bottom: 10px;
-}
-
-.chapter-flow-kicker {
-  font-family: var(--f-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  font-weight: 600;
-  color: var(--c-copper);
-}
-
-.chapter-flow-summary {
-  font-family: var(--f-ui);
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--c-caption);
-  margin: 0;
-}
-
-.chapter-flow-list {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 2px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.chapter-flow-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-
-body .chapter-opening .chapter-flow-link {
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: var(--c-ink);
-  border-radius: 4px;
-  padding: 3px 7px;
-  min-height: 28px;
-  font: 500 12.5px/1.35 var(--f-ui, sans-serif);
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  cursor: pointer;
-  text-decoration: none;
-  transition: color 0.15s ease, background-color 0.15s ease;
-}
-
-body .chapter-opening .chapter-flow-link:hover {
-  color: var(--c-pine);
-  background: color-mix(in srgb, var(--c-copper) 8%, transparent);
-  text-decoration: none;
-}
-
-.chapter-flow-num {
-  font-family: var(--f-mono);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--c-copper);
-}
-
-.chapter-flow-arrow {
-  color: var(--c-binding);
-  font-size: 11.5px;
-  user-select: none;
 }
 
 /* On-demand Collapsible Reinforcement Drawers (DerivationTheater, Misconception, MicroCheck, Gate) */

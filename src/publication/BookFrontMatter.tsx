@@ -2,6 +2,8 @@ import {FieldAtlas} from '../components/field/FieldPlate.tsx';
 import { Suspense, lazy, useMemo, useState } from 'react';
 import { prefetchChapter } from '../utils/chapterPrefetch.ts';
 import {
+  ArrowRight,
+  ArrowUpRight,
   Bookmark,
   Check,
   ChevronDown,
@@ -110,6 +112,16 @@ function SectionChunkFallback({ id, label }: { id?: string; label: string }) {
   );
 }
 
+// Short, independent entry points. The chapter lists still carry the
+// formal section titles so a student can also look up a known topic.
+const entryQuestions: [ActiveChapter,string,string][][] = [
+  [[1,'1.5','距离加倍，场幅就减半吗？'],[5,'5.3','关掉一副天线，信号反而更强？'],[8,'8.4','多一支探头，放在哪里？']],
+  [[9,'9.3','看得见对方，路就通了吗？'],[10,'10.5','卫星有多高，信号就走多远？'],[11,'11.5','量两次距离，怎样抵消偏差？']],
+  [[2,'2.5','场还在变，平均能流却为零？'],[3,'3.4','匹配好了，就辐射出去了吗？'],[4,'4.9','天线升高，哪个零点会动？']],
+  [[12,'12.4','车速加倍，衰落时间怎样变化？'],[10,'10.4','可用度多一个 9，差多久？'],[12,'12.8','读数接近零，先改哪一项？']],
+  [[6,'6.5','挡住 16%，就少收 16% 吗？'],[7,'7.4','只移馈点，能调到 50 Ω 吗？'],[8,'8.8','增益多了 0.2 dB，可信吗？']],
+];
+
 interface BookFrontMatterProps {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
@@ -131,6 +143,21 @@ interface BookFrontMatterProps {
   onOpenSearch: () => void;
 }
 
+const readingQuestions: Record<string, [string, string]> = {
+  'hw-fourier': [
+    '怎样让远方的一小片地方听得更清楚？',
+    '先画一根导线的电流，再把它换成一排天线、一个连续的辐射面。每次都试着让波束窄一点，看看哪些方向会跟着变暗。',
+  ],
+  'hw-phasor': [
+    '多来一路波，信号就会更强吗？',
+    '让两路波在同一点相遇，只改变一路走过的距离。再把这幅图带到山脊背后、楼群之间，找一找哪里可能出现新的零点。',
+  ],
+  'hw-budget': [
+    '到了远方，还听得清最初的消息吗？',
+    '从发射功率算起。给一条地面链路添一场雨，或给一条短波链路换个时刻。把接收功率与所需的最低功率相比较，看看还剩多少余量。',
+  ],
+};
+
 export function BookFrontMatter({
   theme,
   onToggleTheme,
@@ -148,6 +175,8 @@ export function BookFrontMatter({
   onOpenSearch,
 }: BookFrontMatterProps) {
   const [volumeFilter, setVolumeFilter] = useState<'all' | BookVolumeId>('all');
+  const [routeIndex,setRouteIndex] = useState(0);
+  const routes=entryQuestions.filter(group=>volumeFilter==='all' || BOOK_CHAPTERS[group[0][0]-1].volume===volumeFilter);
   const [expandedChapter, setExpandedChapter] = useState<ActiveChapter | null>(null);
   const [tocConfigOpen, setTocConfigOpen] = useState(false);
   const [studioTab, setStudioTab] = useState<'paths' | 'benchmarks' | 'practice' | 'graduate' | 'inversion'>('paths');
@@ -224,7 +253,7 @@ export function BookFrontMatter({
             <div className="contents-filter" role="group" aria-label="按篇筛选目录">
               {(['all', 'antenna', 'propagation'] as const).map((v, i) => (
                 <button key={v} type="button" aria-pressed={volumeFilter === v}
-                  onClick={() => { setVolumeFilter(v); setExpandedChapter(null); }}>
+                  onClick={() => { setVolumeFilter(v); setRouteIndex(0); setExpandedChapter(null); }}>
                   {['全部', '上篇 · 天线', '下篇 · 电波传播'][i]}
                 </button>
               ))}
@@ -300,6 +329,18 @@ export function BookFrontMatter({
             </div>
           )}
 
+          <nav className="contents-inquiries" aria-label="从一个问题开始试读">
+            <span>从问题出发</span>
+            {routes[routeIndex].map(([chapter,section,question]) => (
+              <button type="button" key={section} onClick={() => onSelectChapter(chapter, section)}
+                onPointerEnter={() => prefetchChapter(chapter)} onFocus={() => prefetchChapter(chapter)}>
+                <b>{section}</b>{question}<ArrowUpRight size={15} aria-hidden="true"/>
+              </button>
+            ))}
+            <button type="button" className="contents-more"
+              aria-label={'换一组问题，当前第'+(routeIndex+1)+'组，共'+routes.length+'组'}
+              onClick={()=>setRouteIndex(index=>(index+1)%routes.length)}>换一组</button>
+          </nav>
           <ol className="contents-grid">
             {BOOK_CHAPTERS.filter(ch => volumeFilter === 'all' || ch.volume === volumeFilter).map(ch => {
               const st = chapterStats.get(ch.id);
@@ -378,110 +419,116 @@ export function BookFrontMatter({
         <FieldAtlas />
 
         {/* Preface and reading conventions */}
-        <section id="preface" className="pub-section pub-ruled-section">
-          <div className="pub-section-head">
-            <span className="pub-sec-kicker">写给读者</span>
-            <h2>我们凭什么说，看不见的场存在？</h2>
+        <section id="preface" className="pub-section pub-ruled-section" aria-labelledby="reader-title">
+          <div className="reader-cover">
+            <header className="reader-letter">
+              <em className="folio-english" lang="en">To the Reader</em>
+              <h2 className="folio-heading" id="reader-title">写给读者</h2>
+              <h3>收音机静了，<span>电波还在吗？</span></h3>
+              <p>亲爱的读者，想请你帮我查一查这两个零。</p>
+              <p>
+                用这台收音机听同一个电台。一次在空地上，一次在金属墙边。拉杆天线竖直时，两次的功率读数都是零。有人猜，电台停播了。你会怎样检验这个猜想？
+              </p>
+            </header>
+            <PolarizationPrelude />
           </div>
           <div className="pub-preface-grid">
             <div className="pub-preface-prose">
+              <h3>请把猜错的那一步也留下来</h3>
               <p>
-                把收音机的拉杆天线慢慢转过一个角度。刚才还清晰的人声，忽然淹没在沙沙声里。房间没有变，电台也没有停播。变的只是你手里那根金属杆的方向。
+                “把天线放平，两处就<em className="reader-circle">都</em>能收到信号了。”如果你刚才也这样想过，请和我一起圈出这个“都”字。空地上的读数支持了你的猜想。可同样一转，墙边为什么依然安静？
               </p>
               <p>
-                你听到的是声音，仪器读到的是电压，课本上画的却是一片铺满空间的矢量。我们怎样从一个端口的读数，推断出整个空间里发生了什么？又有哪些不同的场，会给出同一个读数？
+                你看得见天线，却看不见电场。假如从墙上反射回来的波，恰好抵消了这里的电场，那么走开几步，还会不会遇到另一个零？它离第一个零有多远？问到这里，写下方程就有了用处。它能让我们在挪动收音机之前，先在地上画一个记号。
               </p>
               <p>
-                读到极化时，先猜一猜，把接收天线转过九十度，信号会不会消失？再分别考虑一束线极化平面波和有墙面反射的房间。每当一幅图让你觉得“看懂了”，请再问一句，换掉哪个条件，眼前的结论就会改变？
+                做这本数字教材时，我们想把“下一次量什么”留给你。你可以让时间停在一帧，把两个方向的读数并排放着，也可以选一个例题里从没出现过的角度。动手之前，先写下你预计会看到什么。结果不一样时，回到推导里，找找哪一步用到了你忽略的条件。
               </p>
-
-              <div className="pub-guide-list">
-                <div>
-                  <strong>先做预测</strong>
-                  <span>动手之前，先在纸上画出你预想的曲线，标出它的峰值和零点。</span>
-                </div>
-                <div>
-                  <strong>再做实验</strong>
-                  <span>一次只改变一个参数。对照实验读数，找出与你的预测相差最大的一处。</span>
-                </div>
-                <div>
-                  <strong>回到推导</strong>
-                  <span>逐步检查推导中的假设，试着解释偏差。换一个边界条件，重新预测。</span>
-                </div>
-              </div>
+              <p>
+                也请记住，屏幕上的曲线和书里的方程来自同一个模型。真去墙边量一量，最低的读数也许离零还很远。请把那个数留下来，连同天线的方向、离墙的距离和周围的环境一起记下。那是现实给这本书出的题。
+              </p>
+              <p>
+                上篇，我们从导线中的电流出发，看它怎样在远方激起电场。下篇，我们跟着电波翻过山脊，穿过雨幕，走进楼群。最后回到这台收音机旁，听听远方发来的那句话，还能辨出几个字。
+              </p>
+              <p className="reader-signoff">
+                愿你合上书时，已经知道下一次该把探针放在哪里，也说得出为什么。
+              </p>
             </div>
-
-            <div>
-              <PolarizationPrelude onExplore={() => onSelectChapter(3, '3.3')} />
+            <div className="reader-margin">
+              <h3>下一次，你想试什么？</h3>
+              <button type="button" onClick={() => onSelectChapter(1)}>
+                <span>从第一章开始</span>
+                一根导线，如何让远方听见这里？<ArrowRight size={16} />
+              </button>
+              <button type="button" onClick={() => onSelectChapter(1, '1.4')}>
+                <span>回到墙边</span>
+                电场为零的地方，磁场也为零吗？<ArrowRight size={16} />
+              </button>
+              <button type="button" onClick={() => scrollToSection('field-atlas')}>
+                <span>翻开电磁图志</span>
+                图里的一条线，究竟代表什么？<ArrowRight size={16} />
+              </button>
+              <button type="button" onClick={() => scrollToSection('methodology')}>
+                <span>跨课程方法论</span>
+                哪些方法能带到下一门课？<ArrowRight size={16} />
+              </button>
               <details className="pub-imprint-box">
-              <summary>阅读约定与参考学时</summary>
-              <dl className="pub-dl">
-                <div>
-                  <dt>书名</dt>
-                  <dd>《天线与电波传播》（交互式数字教材）</dd>
-                </div>
-                <div>
-                  <dt>卷册结构</dt>
-                  <dd>全两篇 · 共 {BOOK_IMPRINT.totalChapters} 章 · {BOOK_IMPRINT.totalSections} 小节</dd>
-                </div>
-                <div>
-                  <dt>时谐约定</dt>
-                  <dd>
-                    <Formula tex="\mathrm{e}^{+\mathrm{j}\omega t},\ \mathrm{e}^{-\mathrm{j}kr}/r" />（全书 12 章统一）
-                  </dd>
-                </div>
-                <div>
-                  <dt>排版规范</dt>
-                  <dd>GB/T 3101 &amp; GB/T 3102.11 量符号正斜体</dd>
-                </div>
-                <div>
-                  <dt>常数基准</dt>
-                  <dd>自由空间波阻抗（<Formula tex="\eta_0 \approx 376.73\ \Omega" />）</dd>
-                </div>
-                <div>
-                  <dt>参考学时</dt>
-                  <dd>
-                    {trackSummary.totalHours > 0 ? (
-                      <>
-                        当前选定 <span className="num">{trackSummary.totalHours}</span> 学时（{activeTrackMeta.label}）· 适配 48 / 64 学时
-                      </>
-                    ) : (
-                      <>当前选定：{activeTrackMeta.label}（{activeTrackMeta.targetHours} · 适配 48 / 64 学时）</>
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt>快捷键</dt>
-                  <dd>任意章节按 <kbd className="num">Ctrl+K</kbd> 唤起全书检索</dd>
-                </div>
-              </dl>
-            </details>
+                <summary>阅读约定与参考学时</summary>
+                <dl className="pub-dl">
+                  <div>
+                    <dt>书名</dt>
+                    <dd>《天线与电波传播》（交互式数字教材）</dd>
+                  </div>
+                  <div>
+                    <dt>卷册结构</dt>
+                    <dd>全两篇 · 共 {BOOK_IMPRINT.totalChapters} 章 · {BOOK_IMPRINT.totalSections} 小节</dd>
+                  </div>
+                  <div>
+                    <dt>时谐约定</dt>
+                    <dd>
+                      <Formula tex="\mathrm{e}^{+\mathrm{j}\omega t},\ \mathrm{e}^{-\mathrm{j}kr}/r" />（全书 12 章统一）
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>排版规范</dt>
+                    <dd>GB/T 3101 &amp; GB/T 3102.11 量符号正斜体</dd>
+                  </div>
+                  <div>
+                    <dt>常数基准</dt>
+                    <dd>自由空间波阻抗（<Formula tex="\eta_0 \approx 376.73\ \Omega" />）</dd>
+                  </div>
+                  <div>
+                    <dt>参考学时</dt>
+                    <dd>
+                      {trackSummary.totalHours > 0 ? (
+                        <>
+                          当前选定 <span className="num">{trackSummary.totalHours}</span> 学时（{activeTrackMeta.label}）· 适配 48 / 64 学时
+                        </>
+                      ) : (
+                        <>当前选定：{activeTrackMeta.label}（{activeTrackMeta.targetHours} · 适配 48 / 64 学时）</>
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>快捷键</dt>
+                    <dd>任意章节按 <kbd className="num">Ctrl+K</kbd> 唤起全书检索</dd>
+                  </div>
+                </dl>
+              </details>
             </div>
           </div>
 
-          {/* Three Cross-Chapter Book Highways */}
-          <div className="pub-highways">
-            <div className="pub-subhead">
-              <h3>贯穿全书十二章的三条核心知识主线</h3>
-              <span>同一套数学与物理方法在不同章节反复衔接呼应，点击章号可直接进入对应章节</span>
-            </div>
+          <details className="reader-paths">
+            <summary>带着三个问题，串读全书十二章</summary>
             <div className="pub-highway-grid">
-              {THREE_BOOK_HIGHWAYS.map((hw) => (
+              {THREE_BOOK_HIGHWAYS.map(hw => (
                 <article key={hw.id} className="pub-highway-item">
-                  <div
-                    className="pub-highway-bar"
-                    style={{ background: `var(${hw.accentVar})` }}
-                  />
-                  <h4>{hw.title}</h4>
-                  <p>{hw.summary}</p>
+                  <h4>{readingQuestions[hw.id][0]}</h4>
+                  <p>{readingQuestions[hw.id][1]}</p>
                   <div className="pub-highway-chs">
                     {hw.chapters.map((chId) => (
-                      <button
-                        key={chId}
-                        type="button"
-                        className="pub-highway-ch-link"
-                        onClick={() => onSelectChapter(chId)}
-                      >
+                      <button key={chId} type="button" className="pub-highway-ch-link"
+                        onClick={() => onSelectChapter(chId)}>
                         第 {chId} 章
                       </button>
                     ))}
@@ -489,7 +536,7 @@ export function BookFrontMatter({
                 </article>
               ))}
             </div>
-          </div>
+          </details>
         </section>
 
         {/* 2.5 Whole-Book Cross-Course Methodology Atlas (T1-T8) */}

@@ -1,0 +1,25 @@
+.aperture-diagram { margin-block: auto; }
+.aperture-diagram .aperture-pick { cursor: ew-resize; }
+.aperture-pair { display: flex; gap: 14px; align-items: center; font-size: 14px; color: var(--c-pine); }
+.aperture-pair input { min-width: 60px; flex: 1; height: 28px; accent-color: var(--sc-teal); }
+.aperture-readout { border-block: 1px solid var(--c-binding); padding: 14px 0; }
+.aperture-readout small { display: block; color: var(--c-caption); font-size: 13px; margin-top: 6px; }
+.aperture-experiment .story-copy { gap: 10px; }
+.aperture-sum { display: grid; grid-template-columns: 240px minmax(0,1fr); gap: 18px; align-items: center; max-width: 780px; }
+.aperture-sum svg { background: #10353a; width: 100%; border-radius: 6px; }
+.aperture-sum .story-choices + .story-choices { margin-top: 8px; }
+@container (max-width:750px) {
+  .aperture-experiment .story-control { padding: 6px 3% 12px; }
+  .aperture-diagram text { font-size: 17px; }
+  .aperture-experiment .story-control > div { margin-top: 6px; gap: 4px; }
+  body .inquiry .aperture-experiment .story-control button { padding-inline: 6px; }
+  .aperture-sum { grid-template-columns: 1fr; gap: 10px; }
+  .aperture-sum svg { max-width: 220px; margin:auto; }
+  body .inquiry .aperture-sum .story-choices { gap: 5px; }
+  body .inquiry .aperture-sum .story-choices button { padding-inline: 8px; }
+  .aperture-readout { padding: 10px 0; }
+}
+@container (max-width:336px) {
+  body .inquiry .aperture-sum .story-choices button,
+  body .inquiry .aperture-experiment :is(.story-choices,.story-control) button { font-size: 12px; padding-inline: 4px; }
+}

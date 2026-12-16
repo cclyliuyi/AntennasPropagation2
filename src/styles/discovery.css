@@ -1,0 +1,259 @@
+/* The diagram and the numerical record share the paper edition's two-column page. */
+body .inquiry .discovery .story-stage {
+  justify-content: space-between;
+}
+body .inquiry .discovery svg.disc-figure {
+  display: block;
+  margin-block: auto;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  user-select: none;
+  touch-action: pan-y pinch-zoom;
+  font: 500 17px var(--f-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+body .inquiry .discovery svg.disc-figure text {
+  font-family: var(--f-ui, sans-serif);
+  letter-spacing: 0;
+}
+body .inquiry .discovery .story-copy {
+  gap: 14px;
+  padding: clamp(16px, 2.2cqi, 28px);
+}
+body .inquiry .discovery .disc-scale {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font: 500 15px/1.5 var(--f-ui);
+  color: inherit;
+  margin: 0;
+  white-space: normal;
+}
+body .inquiry .discovery .disc-scale input,
+body .inquiry .discovery .disc-transport input {
+  flex: 1;
+  margin: 0;
+  cursor: pointer;
+  height: 28px;
+  min-width: 64px;
+  width: 70px;
+  accent-color: #ffbe79;
+}
+body .inquiry .discovery .disc-scale output {
+  white-space: nowrap;
+  min-width: auto;
+  color: #ffcb88;
+  font: 600 16px/1.5 var(--f-mono, monospace);
+}
+body .inquiry .discovery .disc-switch .disc-scale output {
+  color: var(--c-copper);
+}
+body .inquiry .discovery .disc-switch .disc-scale input {
+  accent-color: var(--sc-teal);
+}
+body .inquiry .discovery .disc-scale + .story-choices {
+  margin-top: 9px;
+}
+body .inquiry .discovery .story-choices:only-child {
+  margin: 0;
+}
+body .inquiry .discovery .story-control .story-choices button[aria-pressed='true'] {
+  background: #c1efe2;
+  color: #12363a;
+  border-color: #c1efe2;
+}
+body .inquiry .discovery .story-control .story-choices button:not([aria-pressed='true']):hover {
+  background: #204f53;
+  color: #e6fcf5;
+  border-color: #afe0d2;
+}
+body .inquiry .discovery .disc-switch .story-choices button:hover:not([aria-pressed='true']) {
+  background: var(--c-sheet);
+  color: var(--c-pine);
+  border-color: var(--sc-teal);
+}
+body .inquiry .discovery .story-choices button {
+  flex-shrink: 0;
+  line-height: 1.4;
+  max-width: 100%;
+}
+body .inquiry .discovery .disc-values {
+  display: grid;
+  margin: 0;
+  gap: 0;
+}
+body .inquiry .discovery .disc-values div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-binding);
+}
+body .inquiry .discovery .disc-values div:first-child {
+  padding-top: 0;
+}
+body .inquiry .discovery .disc-values dt {
+  margin: 0;
+  color: var(--c-caption);
+  font: 500 14px/1.5 var(--f-ui);
+}
+body .inquiry .discovery .disc-values dd {
+  margin: 0 0 0 auto;
+  color: var(--sc-teal);
+  font: 600 clamp(16px, 1.75cqi, 20px)/1.45 var(--f-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+body .inquiry .discovery .disc-values div:last-child dd {
+  color: var(--c-copper);
+}
+body .inquiry .discovery .disc-finding .story-result {
+  margin: 0 0 5px;
+}
+body .inquiry .discovery .disc-tools {
+  display: flex;
+  gap: 0 18px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+body .inquiry .discovery .disc-tools small {
+  color: var(--c-caption);
+  font-size: 13px;
+}
+body .inquiry .discovery .disc-tools button {
+  color: var(--sc-teal);
+  border: 0;
+  background: none;
+}
+body .inquiry .discovery .disc-tools button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+}
+body .inquiry .discovery table.disc-table {
+  display: table;
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 0;
+  font: 500 14px/1.5 var(--f-ui, sans-serif);
+  color: var(--c-pine);
+  background: transparent;
+  margin: 0;
+}
+body .inquiry .discovery .disc-table :is(th, td) {
+  padding: 5px 3px;
+  font: inherit;
+  line-height: 1.5;
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border: 0;
+  border-bottom: 1px solid var(--c-binding);
+  background: none;
+  color: inherit;
+}
+body .inquiry .discovery .disc-table th:first-child {
+  text-align: left;
+  width: 37%;
+}
+body .inquiry .discovery .disc-table td {
+  font-family: var(--f-mono, monospace);
+}
+body .inquiry .discovery .disc-table td[data-changed='true'] {
+  color: var(--c-copper);
+  font-weight: 700;
+}
+body .inquiry .discovery .disc-table thead th {
+  color: var(--sc-teal);
+  font-weight: 650;
+}
+body .inquiry .discovery .disc-tools button,
+body .inquiry .discovery .disc-transport button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 500 14px/1.4 var(--f-ui);
+  gap: 5px;
+  min-height: 32px;
+  padding: 3px 0;
+}
+body .inquiry .discovery .disc-reset {
+  align-self: flex-start;
+  color: var(--c-copper);
+}
+body .inquiry .discovery .disc-transport {
+  display: flex;
+  align-items: center;
+  padding: 0 5% 8px;
+  gap: 15px;
+}
+body .inquiry .discovery .disc-transport button {
+  color: #c6eee7;
+}
+body .inquiry .discovery .disc-transport button:focus-visible {
+  outline-color: #ffcb88;
+}
+body .inquiry .discovery .formula-copy-wrap {
+  max-width: 47em;
+}
+body .inquiry .discovery .story-next {
+  white-space: normal;
+  text-align: left;
+}
+body .inquiry .discovery .story-next svg {
+  flex-shrink: 0;
+}
+@media (min-width: 880px) and (max-height: 820px) {
+  body .inquiry .discovery svg.disc-figure {
+    max-height: clamp(268px, calc(100svh - 362px), 440px);
+  }
+  body .inquiry .discovery .story-copy {
+    padding: 14px 21px;
+    gap: 10px;
+  }
+  body .inquiry .discovery .disc-values div {
+    padding-block: 5px;
+  }
+}
+@container (max-width:750px) {
+  body .inquiry .discovery .disc-values div {
+    padding: 6px 0;
+  }
+  body .inquiry .discovery .story-copy {
+    gap: 11px;
+    padding: 15px;
+  }
+  body .inquiry .discovery .story-choices {
+    gap: 6px;
+  }
+  body .inquiry .discovery .story-choices button {
+    padding: 6px 10px;
+    min-height: 38px;
+  }
+  body .inquiry .discovery :is(.disc-transport, .disc-tools) button {
+    min-height: 40px;
+  }
+  body .inquiry .discovery .disc-scale {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  body .inquiry .discovery .disc-scale output {
+    font-size: 15px;
+  }
+  body .inquiry .discovery .disc-figure text {
+    font-weight: 550;
+  }
+}
+@container (max-width:375px) {
+  body .inquiry .discovery .story-choices button {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+  body .inquiry .discovery .disc-scale,
+  body .inquiry .discovery .disc-values dt {
+    font-size: 13px;
+  }
+}

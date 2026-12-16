@@ -73,15 +73,15 @@ export const CORE_METHODOLOGIES: CoreMethodology[] = [
   },
   {
     id: 'T2',
-    name: 'T2 相干叠加与相消干涉：对齐是 N² 激光，散乱是 N 噪声',
+    name: 'T2 相干叠加与相消干涉',
     shortName: '相干叠加与干涉',
-    metaQuestion: '同样数量的能量与个体，为什么齐心同相能爆发出平方级合力，相位一乱却瞬间内耗归零？',
+    metaQuestion: '八副天线一起发射，为什么关掉一副，接收机的读数反而大了？',
     essence:
-      '复相量求和 $\\left|\\sum_{n=1}^{N} a_n\\mathrm{e}^{\\mathrm{j}\\phi_n}\\right|^2$ 揭示了一条横跨波动与系统的惊人法则：$N$ 个等幅源同相锁定，总功率按 $N^2$ 跃升（相控阵主瓣、激光与超表面聚焦）；一旦相位无序游走，合力立刻退化为 $N$ 倍非相干叠加（城市多径瑞利衰落）；若彼此反相，更是彻底抵消归零（近地双径深坑与平行双线抵消）。',
+      '在同一远场方向，把每个源单独贡献的同极化场幅取为 1。$N$ 支箭头同向时，合成场幅为 $N$，该方向的辐射强度为单个源的 $N^2$ 倍。若相位独立且在整周均匀分布，相对强度的平均值为 $N$。若箭头闭合，这一方向的场为零。求总辐射功率还得把各方向的强度对立体角积分。',
     sourceCourses: ['signals-dsp', 'optics-thermo', 'comm-info', 'em-microwave'],
-    mathSkeletonTex: 'P_{\\mathrm{total}} = \\left|\\sum_{n=1}^{N} a_n\\,\\mathrm{e}^{\\mathrm{j}\\phi_n}\\right|^2 \\in \\bigl[0,\\; N^2\\bigr],\\quad \\mathbb{E}[P_{\\text{随机}}] = N',
+    mathSkeletonTex: '\\frac{U}{U_1}=\\left|\\sum_{n=1}^{N}\\mathrm{e}^{\\mathrm{j}\\phi_n}\\right|^2\\le N^2,\\quad P_{\\rm rad}=\\int_{4\\pi} U\\,\\mathrm{d}\\Omega',
     aiEraValue:
-      '一眼看穿任何系统到底是“相干放大”还是“散乱内耗”——从相控阵、智能超表面 RIS 到团队协同与多智能体对齐，决定上限的往往不是资源总量，而是相位一致度。',
+      '看到模型给出平方倍增的结论，先问它固定了单元激励还是总输入功率，再问它比较的是一个方向还是整个球面。',
     frontierDomains: ['相控阵与激光相干合成', '智能超表面 RIS 相位重构', '量子干涉与多智能体协同对齐'],
   },
   {

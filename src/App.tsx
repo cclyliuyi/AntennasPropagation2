@@ -80,6 +80,24 @@ function instantScrollTo(top: number) {
   window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
 }
 
+// Resolve direct links only after the lazy chapter has committed. Counting
+// frames in App can run out of retries while Suspense still shows its fallback.
+function SectionJump({ chapter, section, onHandled }: {
+  chapter: ActiveChapter;
+  section: string;
+  onHandled: () => void;
+}) {
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const element = findSectionElement(document, chapter, section);
+      if (element) scrollAndFlashSection(element);
+      onHandled();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [chapter, section, onHandled]);
+  return null;
+}
+
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try {
@@ -217,7 +235,12 @@ export default function App() {
     const section =
       curView === 'book'
         ? detectCurrentBookAnchor(document)
-        : detectCurrentChapterSection(document, curView);
+        : detectCurrentChapterSection(
+            curView === 5
+              ? document.querySelector<HTMLIFrameElement>('iframe.ch05-embed-frame')?.contentDocument ?? document
+              : document,
+            curView,
+          );
     return { scrollY, section };
   }, []);
 
@@ -247,6 +270,13 @@ export default function App() {
               : [...prev.visitedChapters, ch],
             updatedAt: new Date().toISOString(),
           }));
+        }
+        // The chapter 5 scroll container lives inside its iframe. Return to its
+        // section once the frame is ready, instead of restoring the outer window.
+        if (entry.view === 5 && entry.section) {
+          setPendingScrollRestore(null);
+          setPendingAnchor({ chapter: 5, section: entry.section, seq: Date.now() });
+          return;
         }
         setPendingScrollRestore({
           view: entry.view,
@@ -374,12 +404,12 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     const onIframeMessage = (e: MessageEvent) => {
-      if (e.origin && e.origin !== window.location.origin) return;
       const data = e.data as { type?: string; action?: string } | null;
       if (!data || typeof data !== 'object') return;
-      if (data.type === 'em-open-search') {
-        setSearchOpen((v) => !v);
-      } else if (data.type === 'em-book-shortcut') {
+      if (data.type === 'em-book-shortcut') {
+        const frame = document.querySelector<HTMLIFrameElement>('iframe.ch05-embed-frame');
+        if (!frame || e.source !== frame.contentWindow) return;
+        if (location.protocol !== 'file:' && e.origin !== location.origin) return;
         if (data.action === 'presenter') setPresenterMode((v) => !v);
         else if (data.action === 'back' && canNavGoBack(navHistoryRef.current)) handleGoBack();
         else if (data.action === 'forward' && canNavGoForward(navHistoryRef.current)) handleGoForward();
@@ -458,38 +488,6 @@ export default function App() {
   const handleAnchorHandled = useCallback(() => {
     setPendingAnchor(null);
   }, []);
-
-  // Scroll & briefly highlight the resolved target section for native React chapters (1–4, 6–12)
-  useEffect(() => {
-    if (!pendingAnchor || view !== pendingAnchor.chapter || pendingAnchor.chapter === 5) {
-      return;
-    }
-    let cancelled = false;
-    let attempts = 0;
-    let rafId = 0;
-
-    const tryJump = () => {
-      if (cancelled) return;
-      const el = findSectionElement(document, pendingAnchor.chapter, pendingAnchor.section);
-      if (el) {
-        scrollAndFlashSection(el);
-        setPendingAnchor(null);
-        return;
-      }
-      attempts += 1;
-      if (attempts < 24) {
-        rafId = requestAnimationFrame(tryJump);
-      } else {
-        setPendingAnchor(null);
-      }
-    };
-
-    rafId = requestAnimationFrame(tryJump);
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(rafId);
-    };
-  }, [pendingAnchor, view]);
 
   // Restore exact scroll position (or section anchor) when stepping Back / Forward / Trail jump
   useEffect(() => {
@@ -930,6 +928,10 @@ export default function App() {
             }
           >
             {renderChapter(view)}
+            {view !== 5 && pendingAnchor?.chapter === view && (
+              <SectionJump key={pendingAnchor.seq} chapter={view} section={pendingAnchor.section}
+                onHandled={handleAnchorHandled} />
+            )}
             {view !== 5 && <ChapterFooter currentChapter={view} />}
           </Suspense>
         </ErrorBoundary>

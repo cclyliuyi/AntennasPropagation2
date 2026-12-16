@@ -1,3 +1,4 @@
+import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
@@ -62,6 +63,7 @@ import { Ch02CurlCheatSheet } from '../components/ch02/Ch02CurlCheatSheet.tsx';
 import { Ch02Workshop } from '../components/ch02/Ch02Workshop.tsx';
 import { Ch02KnowledgeGraph } from '../components/ch02/Ch02KnowledgeGraph.tsx';
 import { MathProse } from '../components/RichText.tsx';
+import { PhasorOpening } from '../components/lesson/PhasorOpening.tsx';
 import { useChapterProgress } from '../utils/chapterProgress.ts';
 
 export type ActiveChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
@@ -69,7 +71,7 @@ export type ActiveChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 interface Chapter02Props {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
-  onSelectChapter: (ch: ActiveChapterId) => void;
+  onSelectChapter: (ch: ActiveChapterId, section?: string) => void;
 }
 
 
@@ -82,7 +84,6 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
   const setG1Passed = useCallback((v: boolean) => { if (v) markGatePassed('G1'); }, [markGatePassed]);
   const setG2Passed = useCallback((v: boolean) => { if (v) markGatePassed('G2'); }, [markGatePassed]);
   const setG3Passed = useCallback((v: boolean) => { if (v) markGatePassed('G3'); }, [markGatePassed]);
-  const [prediction, setPrediction] = useState<string | null>(null);
 
   // Spherical curl cheat sheet & floating recipe card & live kernel benchmark drawer
   const [curlOpen, setCurlOpen] = useState(false);
@@ -515,52 +516,27 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
 
           {/* 2.2 Electric Infinitesimal Dipole */}
           <section id="s2-2" className="ch02-sec">
-            <InquiryLesson id="2.2" />
+            <InquiryLesson id="2.2" opening={PhasorOpening}
+              onTransfer={probeR => dispatchPreset('S2', {
+                probeR, probeThetaDeg: 90, showKr1: true, termShown: 'all', showE: true, playing: false,
+              })} />
             <p>
-              取一段长度远小于波长的短导线电流元（<Formula tex={String.raw`\ell \ll \lambda`} />）——它是分析一切复杂天线的最基本单元。1887 年，赫兹在实验室验证电磁波存在时使用的正是带端部电容球的短振子。
+              三项都出自同一段短导线。把长度 <Formula tex="\ell \ll \lambda" />、电流近似均匀的理想电流元称为赫兹偶极子。
+              在非轴向观察，它的横向电场可以用刚才的三支箭头表示。为什么一段电流会给出三种不同的距离规律？
             </p>
             <p>
-              由球面波格林函数求得滞后矢量磁位 <Formula tex={String.raw`A_z \propto e^{-jkr}/r`} /> 后，对其取旋度求磁场与电场时，对空间坐标 <Formula tex="r" /> 的求导会同时作用于相位因子 <Formula tex="e^{-jkr}" /> 与幅度因子 <Formula tex="1/r" />。前者保留 <Formula tex="1/r" /> 规律并成为向外传播的<strong>辐射项</strong>，后者则依次衍生出 <Formula tex="1/r^2" />（感应项）与 <Formula tex="1/r^3" />（准静态项）。同一套麦克斯韦精确解中，近场储能与远场辐射天然共存。
+              先看源的矢量磁位 <Formula tex="A_z\propto e^{-jkr}/r" />。
+              从它求场，需要对空间坐标求导。导数落在传播因子 <Formula tex="e^{-jkr}" /> 上，会多出一个 <Formula tex="-jk" />。
+              落在 <Formula tex="1/r" /> 上，则多一个距离的反比。继续求导并合并同类项，就能看出三个不同的幂次。
+              展开下方推导，找出每支箭头的系数。也可以在实验中换一个位置，让每一步都用新的读数重算。
             </p>
-
-            {/* Echo badges to Chapter 1 */}
             <div className="row" style={{ gap: 8, margin: '10px 0 14px' }}>
-              <button type="button" className="ibtn sm ghost" onClick={() => onSelectChapter(1)}>
-                <Sparkles size={12} /> ↩ 你在 1.3 见过它：sinθ 与轴向哑区
+              <button type="button" className="ibtn sm ghost" onClick={() => onSelectChapter(1, '1.3')}>
+                <Sparkles size={12} /> 1.3　沿轴看不到辐射，和相量抵消有关吗？
               </button>
-              <button type="button" className="ibtn sm ghost" onClick={() => onSelectChapter(1)}>
-                <Sparkles size={12} /> ↩ 你在 1.5 见过它：1/r、1/r²、1/r³ 三项预告
+              <button type="button" className="ibtn sm ghost" onClick={() => onSelectChapter(1, '1.5')}>
+                <Sparkles size={12} /> 1.5　用固定参照比较不同距离的读数
               </button>
-            </div>
-
-            {/* Pre-derivation prediction checkpoint (Spec §1.3 & §2.2 #2) */}
-            <div className="card">
-              <div className="card-h">
-                <span className="tag">推导前预测</span>
-                <span>先猜一次——答案会记下来，在 2.3 节回收</span>
-              </div>
-              <div className="card-b" style={{ display: 'grid', gap: 10 }}>
-                <p style={{ margin: 0, fontFamily: 'var(--f-body)', fontSize: 16 }}>
-                  在动笔推 D2 之前，你猜电基本振子的极向电场 <Formula tex={String.raw`E_\theta`} /> 随距离 <Formula tex="r" /> 变化的规律里一共有几项？
-                </p>
-                <div className="row" style={{ gap: 8 }}>
-                  {['1 项', '2 项', '3 项', '4 项及以上'].map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      className={`ibtn sm${prediction === opt ? ' pri' : ''}`}
-                      onClick={() => setPrediction(opt)}
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-                {prediction && (
-                  <p style={{ margin: 0, fontSize: 13, color: 'var(--c-ink2)' }}>
-                    已记录你的直觉：<strong>{prediction}</strong>。现在推进下方 D2，算出来并随时点开每一步的 <code>[查看数值]</code> 核验！
-                  </p>
-                )}
-              </div>
             </div>
 
             {/* Sticky Side-by-Side D2 + S2 (Spec §1.3 & §2.2 #3) */}
@@ -606,26 +582,13 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
           <section id="s2-3" className="ch02-sec">
             <InquiryLesson id="2.3" />
 
-            {/* Recovery of 2.2 prediction */}
-            <div
-              style={{
-                padding: '10px 14px',
-                borderRadius: 8,
-                background: 'color-mix(in srgb, var(--c-beam) 9%, var(--c-panel))',
-                border: '1px solid var(--c-beam)',
-                marginBottom: 14,
-                fontSize: 13.5,
-              }}
-            >
-              <strong>回收 2.2 预测：</strong>
-              {prediction
-                ? `刚才你猜了「${prediction}」——现在你推出了精确答案：`
-                : '现在你已经推完了 D2：'}
-              <strong>一共三项（1/r、1/r²、1/r³）</strong>。下面用 D3 与 S4 把每一项的来历和极限彻底看清。
-            </div>
+            <p>
+              在三项等长处，辐射项和准静态项恰好抵消，横向电场只剩感应项。磁场里也有这样的一对反向项吗？
+              要判断这里的波与远处的平面波有多接近，还得把电场和磁场放在一起比较。
+            </p>
 
             <p style={{ marginTop: 12 }}>
-              三项距离因子的相对强弱由无量纲电距离 <Formula tex="kr = 2\pi r/\lambda" /> 决定。当 <Formula tex="kr \ll 1" />（<Formula tex="r \ll \lambda/(2\pi)" />）时，<Formula tex="1/r^3" /> 与 <Formula tex="1/r^2" /> 项占绝对主导，电场与磁场相位近似相差 <Formula tex="90^\circ" />，波阻抗 <Formula tex="|E_\theta/H_\varphi|" /> 远大于自由空间本征阻抗 <Formula tex="\eta_0 \approx 377\,\Omega" />，能量主要以无功形式在近场往复储存；当 <Formula tex="kr \gg 1" /> 时，高阶项迅速衰减，仅剩同相的 <Formula tex="1/r" /> 横电磁波，波阻抗平稳收敛至 <Formula tex="\eta_0" />。<Formula tex="kr = 1" />（<Formula tex="r \approx 0.159\lambda" />）正是点源从感应近场过渡到辐射场的关键分水岭。
+              三项距离因子的相对强弱由无量纲电距离 <Formula tex="kr = 2\pi r/\lambda" /> 决定。当 <Formula tex="kr \ll 1" />（<Formula tex="r \ll \lambda/(2\pi)" />）时，<Formula tex="1/r^3" /> 与 <Formula tex="1/r^2" /> 项占绝对主导，电场与磁场相位近似相差 <Formula tex="90^\circ" />，波阻抗 <Formula tex="|E_\theta/H_\varphi|" /> 远大于自由空间本征阻抗 <Formula tex="\eta_0 \approx 377\,\Omega" />，能量主要以无功形式在近场往复储存；当 <Formula tex="kr \gg 1" /> 时，辐射项占主导，电场和磁场趋于同相，波阻抗趋于 <Formula tex="\eta_0" />。回想 1.5 的探针，<Formula tex="kr = 1" />（<Formula tex="r \approx 0.159\lambda" />）只标出横向电场三项等幅的位置。多走一步，其他两项依然存在。
             </p>
 
             <DerivationTheater
@@ -850,11 +813,7 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
 
           {/* 2.R Chapter Review */}
           <section id="s2-r" className="ch02-sec">
-            <div className="sec-kicker">
-              <span className="num">2.7</span>
-              <span>本章回顾 · 约 3 分钟</span>
-            </div>
-            <h2>本章回顾、一页纸速查与知识图谱</h2>
+            <ChapterExperiment id="2.7" />
             <Ch02KnowledgeGraph onJumpSection={jumpTo} onSelectChapter={onSelectChapter} />
           </section>
         </main>

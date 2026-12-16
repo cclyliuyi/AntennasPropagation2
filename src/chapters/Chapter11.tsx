@@ -1,3 +1,4 @@
+import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
@@ -1057,15 +1058,7 @@ export function Chapter11({ theme, onToggleTheme, onSelectChapter }: Chapter11Pr
               11.R 本章回顾与知识图谱
           ============================================================== */}
           <section id="s11-r" className="sec">
-            <div className="sec-h">
-              <span className="sec-num" data-l="through">11.8</span>
-              <div>
-                <h2>本章回顾：一层天空，三种身份</h2>
-                <div className="sec-meta">
-                  <span>三主线汇总 · 24h 昼夜总图 · 29 节点知识图谱 · A1–A8 · SRS-01~10</span>
-                </div>
-              </div>
-            </div>
+            <ChapterExperiment id="11.8" />
 
             <div className="wide">
               <Ch11KnowledgeGraph

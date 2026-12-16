@@ -1313,7 +1313,7 @@ export const FORMULA_SYMBOL_LEXICON: Record<string, FormulaSymbolEntry> = {
     role: 'phase',
     kind: '变量',
     unit: 'rad',
-    meaning: '距离 r 对应的弧度相位 2πr/λ；kr = 1（r ≈ 0.159λ）是近场储能与远场辐射的交界。',
+    meaning: '距离 r 对应的传播相位大小为 2πr/λ。kr = 1 时，赫兹偶极子侧面横向电场的三项等幅。远场近似的精度还取决于天线尺寸和允许误差。',
   },
   omega: {
     id: 'omega',

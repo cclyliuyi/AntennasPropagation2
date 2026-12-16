@@ -122,21 +122,22 @@ export function evaluateT2Coherence(
   let physicsSummary = '';
   let reflectionNote = '';
 
-  if (mode === 'destruct' || coherenceEfficiencyPct < 4) {
-    statusLabel = '反相内耗 · 能量相互抵消';
-    physicsSummary = `${N} 个等幅单元彼此相位错位甚至反相，相量首尾折返原地，总功率跌落至 ${powerTotal.toFixed(1)}（满分相干功率为 ${maxCoherentPower}），正如近地双径干涉的衰落深坑或平行双线反向电流抵消。`;
-    reflectionNote =
-      '团队或系统最可怕的不是单个力量小，而是相位反了——方向互抵时，越多单元反而越接近零输出。';
-  } else if (coherenceEfficiencyPct >= 75) {
-    statusLabel = `同相锁定 · 逼近 N² 律（${powerTotal.toFixed(0)}×）`;
-    physicsSummary = `${N} 个单元相位几乎对齐，相量首尾拉成一条直线：合成场强按 N 倍叠加，辐射功率按 N² 暴涨至 ${powerTotal.toFixed(1)}（比散乱叠加高出 +${gainOverIncoherentDb.toFixed(1)} dB），这正是相控阵与激光相干放大的核心秘密。`;
-    reflectionNote =
-      '力量从来不只是数量的简单加法：把步调对齐，合力的跃升是平方级的（N² vs N）。';
+  if (mode === 'destruct') {
+    statusLabel = '交替反相 · 观察方向的相消';
+    physicsSummary = N + ' 支相量交替反向，这个方向的相对强度为 ' + powerTotal.toFixed(2) +
+      '。严格反相时，每一对的贡献为零。若总数为奇数，还会剩下一支。';
+    reflectionNote = '在 5.3，八支箭头也能首尾闭合。从这两种闭合图形里各去掉一支，剩下的合成场幅分别是多少？';
+  } else if (mode === 'aligned' || spreadDeg === 0) {
+    statusLabel = '同相叠加 · 该方向的相对强度 ' + powerTotal.toFixed(1);
+    physicsSummary = '每个阵元的场幅保持为 1。' + N + ' 支箭头合成长度为 ' + resultantMag.toFixed(2) +
+      '，在这个方向得到单元强度的 ' + powerTotal.toFixed(1) + ' 倍。完全同相时恰为 N²。';
+    reflectionNote = '求总辐射功率还要对所有方向积分。试着在 5.3 偏离正前方，看看这组阵元在哪些方向相消。';
   } else {
-    statusLabel = '相位失配 · 退化为随机游走';
-    physicsSummary = `当相位离散度扩大至 ±${spreadDeg.toFixed(0)}°，相量折线开始原地盘旋：合成功率从 N² = ${maxCoherentPower} 迅速回落至 ${powerTotal.toFixed(1)}（接近非相干极限 N = ${N}），这就是城市多径瑞利衰落的几何本质。`;
-    reflectionNote =
-      '同样的资源与人数，只要缺少统一的节奏与相位对齐，平方级合力就会立刻退化为布朗运动式的内耗。';
+    statusLabel = '相位随机 · 一次读数与统计平均';
+    physicsSummary = '相位在 ±' + spreadDeg.toFixed(0) + '° 内独立均匀取样。本次相对强度为 ' +
+      powerTotal.toFixed(1) + '，按相同条件反复取样的理论平均值为 ' +
+      (maxCoherentPower * theoryRatio).toFixed(1) + '。范围扩到 ±180° 时，理论平均值才降到 ' + N + '。';
+    reflectionNote = '保持相位范围不变，重新取样。每次终点都不同，为什么场幅平方的平均值仍可以预测？';
   }
 
   return {

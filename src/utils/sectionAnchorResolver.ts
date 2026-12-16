@@ -142,6 +142,12 @@ export function findSectionElement(
   chapter: ActiveChapter,
   rawSection: string,
 ): HTMLElement | null {
+  // Chapters 1, 5, 6 and 7 also have a text preface below the 3D stage.
+  // Canonical .0 links should land at the interactive chapter title.
+  if (normalizeSectionToken(rawSection) === chapter + '.0') {
+    const entry = doc.getElementById('opening-' + chapter + '.0');
+    if (entry) return entry;
+  }
   const candidates = resolveSectionDomIds(chapter, rawSection);
   for (const id of candidates) {
     const el = doc.getElementById(id);

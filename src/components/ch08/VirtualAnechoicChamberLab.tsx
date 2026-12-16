@@ -41,6 +41,7 @@ import {
   simulatePlanarNfFf,
   simulateVirtualFarFieldSweep,
 } from '../../kernel/mimo/index.ts';
+import { ScanMap } from './ScanMap.tsx';
 import { ReconcileCard } from './ReconcileCard.tsx';
 import {
   FarFieldChamber3DViewport,
@@ -97,7 +98,7 @@ export function VirtualAnechoicChamberLab({
   const [nfMapMode, setNfMapMode] = useState<NfMapMode>('amp');
   const [nfProgress, setNfProgress] = useState(1.0); // 1.0 = full scan ready immediately; user can replay live scan
   const [isNfScanning, setIsNfScanning] = useState(false);
-  const [planAngleDeg, setPlanAngleDeg] = useState(45);
+  const [planAngleDeg, setPlanAngleDeg] = useState(30);
 
   const rafRef = useRef<number | null>(null);
 
@@ -123,7 +124,11 @@ export function VirtualAnechoicChamberLab({
     setSystem('near_field');
     setIsNfScanning(false);
     setNfProgress(1.0);
-    if (s6Preset.autPreset) setNfAutPreset(s6Preset.autPreset);
+    if (s6Preset.autPreset) {
+      setNfAutPreset(s6Preset.autPreset);
+      setNfCrossPol(false);
+      setNfMapMode('amp');
+    }
     if (s6Preset.daLambda !== undefined) setDaLambda(s6Preset.daLambda);
     if (s6Preset.probeDistLambda !== undefined) setProbeDistLambda(s6Preset.probeDistLambda);
     if (s6Preset.scanLambda !== undefined) setScanLambda(s6Preset.scanLambda);
@@ -344,12 +349,6 @@ export function VirtualAnechoicChamberLab({
     setIsNfScanning(true);
   };
 
-  // Phase color helper for 2D near-field phase map (-pi..pi -> pine-teal / cream / copper cyclic map)
-  const phaseColor = (rad: number) => {
-    const t = (rad + Math.PI) / (2 * Math.PI); // [0, 1]
-    const hue = Math.round(170 + t * 220) % 360;
-    return `hsl(${hue}, 58%, 48%)`;
-  };
 
   return (
     <MathProse>
@@ -1080,6 +1079,14 @@ export function VirtualAnechoicChamberLab({
             </div>
 
             <div className="sb-b" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div role="status" style={{ fontSize: 13, color: 'var(--c-ink2)' }}>
+                每边 <strong>{nfSim.samplePointsPerAxis} 点</strong>，共 {gantry.totalCells.toLocaleString()} 点。
+                几何有效角约为 <strong>±{nfSim.validAngleDeg.toFixed(1)}°</strong>。
+                {nfSim.validAngleDeg > 0
+                  ? <>对照下方远场，角内最大偏差 <strong>{nfSim.maxDevInValidAngleDb.toFixed(2)} dB</strong>（基准 ≥ −30 dB）。</>
+                  : '扫描面没有超出口径，无法用这个几何条件划出有效角范围。'}
+                {nfProgress < 1 && ' 扫描动画正在回放，下方远场曲线使用完整网格。'}
+              </div>
               {nfSim.aliased && (
                 <div
                   role="alert"
@@ -1093,7 +1100,7 @@ export function VirtualAnechoicChamberLab({
                     fontWeight: 600,
                   }}
                 >
-                  空间欠采样混叠警告：当前探头步长 Δ = {spacingLambda}λ &gt; λ/2，平面波谱在可见空间内发生周期折返，2D FFT 远场出现虚假栅瓣！
+                  当前间距 {spacingLambda}λ 超过半波长。不同的传播方向可能在网格上留下相同记录。只改变步长，观察远场实线与虚线的差别。
                 </div>
               )}
 
@@ -1216,7 +1223,7 @@ export function VirtualAnechoicChamberLab({
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(290px, 100%), 1fr))',
                   gap: 14,
                 }}
               >
@@ -1259,87 +1266,12 @@ export function VirtualAnechoicChamberLab({
                     </div>
                   </div>
 
-                  <svg
-                    viewBox="0 0 224 224"
-                    style={{ width: '100%', maxWidth: 238, height: 'auto', display: 'block', margin: '0 auto', borderRadius: 6, background: '#0e171c' }}
-                  >
-                    {Array.from({ length: nfSim.nfMapSize * nfSim.nfMapSize }, (_, idx) => {
-                      const mx = idx % nfSim.nfMapSize;
-                      const my = Math.floor(idx / nfSim.nfMapSize);
-                      const cell = 224 / nfSim.nfMapSize;
-                      const visited = gantry.visitedMask[idx] === 1;
-                      if (!visited) {
-                        return (
-                          <rect
-                            key={idx}
-                            x={mx * cell}
-                            y={my * cell}
-                            width={cell}
-                            height={cell}
-                            fill="#111d24"
-                            stroke="#1a2c35"
-                            strokeWidth="0.3"
-                          />
-                        );
-                      }
-                      const amp = nfSim.nfAmp[idx] * (nfCrossPol ? 0.35 : 1);
-                      const fill =
-                        nfMapMode === 'amp'
-                          ? 'var(--c-beam)'
-                          : phaseColor(nfSim.nfPhaseRad[idx]);
-                      const opacity =
-                        nfMapMode === 'amp'
-                          ? Math.max(0.08, Math.pow(amp, 0.65) * 0.96)
-                          : Math.max(0.18, Math.pow(amp, 0.45) * 0.92);
-                      return (
-                        <rect
-                          key={idx}
-                          x={mx * cell}
-                          y={my * cell}
-                          width={cell + 0.35}
-                          height={cell + 0.35}
-                          fill={fill}
-                          opacity={opacity}
-                        />
-                      );
-                    })}
-
-                    {/* Aperture & Scan Plane Overlays + Live Probe Crosshair */}
-                    {(() => {
-                      const apPx = (daLambda / 32) * 224;
-                      const scPx = Math.min(222, (scanLambda / 32) * 224);
-                      const cell = 224 / nfSim.nfMapSize;
-                      const px = (gantry.probeGridX + 0.5) * cell;
-                      const py = (gantry.probeGridY + 0.5) * cell;
-                      return (
-                        <>
-                          <rect
-                            x={112 - apPx / 2}
-                            y={112 - apPx / 2}
-                            width={apPx}
-                            height={apPx}
-                            fill="none"
-                            stroke="#f8fafc"
-                            strokeWidth="1.2"
-                            strokeDasharray="3 2"
-                          />
-                          <rect
-                            x={112 - scPx / 2}
-                            y={112 - scPx / 2}
-                            width={scPx}
-                            height={scPx}
-                            fill="none"
-                            stroke="#f97316"
-                            strokeWidth="1.8"
-                          />
-                          {/* Active probe crosshair */}
-                          <line x1={px - 7} y1={py} x2={px + 7} y2={py} stroke="#fbbf24" strokeWidth="1.3" />
-                          <line x1={px} y1={py - 7} x2={px} y2={py + 7} stroke="#fbbf24" strokeWidth="1.3" />
-                          <circle cx={px} cy={py} r="2.6" fill="#fbbf24" />
-                        </>
-                      );
-                    })()}
-                  </svg>
+                  <ScanMap sim={nfSim} aperture={daLambda} gantry={gantry}
+                    phase={nfMapMode === 'phase'} cross={nfCrossPol} />
+                  <div style={{ marginTop: 7, fontSize: 12, color: 'var(--c-ink2)' }}>
+                    橙框为扫描面，虚线为口径。{nfMapMode === 'amp' ? '颜色越亮，场幅越大。' : '颜色环绕一周表示相位变化 360°。'}
+                    {nfCrossPol && '交叉极化仅演示幅度乘 0.045、相位加 90° 的假设情形。'}
+                  </div>
 
                   {/* G-12 Engineering Scan Planner */}
                   <div
@@ -1354,7 +1286,7 @@ export function VirtualAnechoicChamberLab({
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                       <span style={{ fontWeight: 600, color: 'var(--c-ink)' }}>
-                        工程扫码盘点（1.2 m 碟 @ 12 GHz, z₀=0.15 m）
+                        另算一例 · 1.2 m 口径，12 GHz，距离 0.15 m
                       </span>
                       <div style={{ display: 'flex', gap: 4 }}>
                         {[30, 45, 60].map((a) => (
@@ -1394,14 +1326,15 @@ export function VirtualAnechoicChamberLab({
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                       <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--c-ink)' }}>
-                        2D FFT 变换远场（实线）vs 口径直接远场（虚线）
+                        实线为近场变换结果，虚线为口径直接远场
                       </span>
                       <span className="num" style={{ fontSize: 11, color: 'var(--c-beam)', fontWeight: 600 }}>
                         有效角 ±{nfSim.validAngleDeg.toFixed(1)}°
                       </span>
                     </div>
 
-                    <svg viewBox="0 0 380 215" style={{ width: '100%', height: 'auto', display: 'block' }}>
+                    <svg viewBox="0 0 380 215" role="img" aria-label="远场切面。横轴为观察角，纵轴为相对峰值的分贝数，灰色区在几何有效角以外。"
+                      style={{ width: '100%', height: 'auto', display: 'block' }}>
                       {(() => {
                         const xOf = (deg: number) => 38 + ((deg + 80) / 160) * 328;
                         const yOf = (db: number) => 16 + ((-Math.max(-55, Math.min(2, db))) / 57) * 174;
@@ -1445,8 +1378,8 @@ export function VirtualAnechoicChamberLab({
                             ))}
                             <line x1={xOf(-vClamped)} y1="16" x2={xOf(-vClamped)} y2="190" stroke="var(--c-warn)" strokeWidth="1.2" strokeDasharray="3 2" />
                             <line x1={xOf(vClamped)} y1="16" x2={xOf(vClamped)} y2="190" stroke="var(--c-warn)" strokeWidth="1.2" strokeDasharray="3 2" />
-                            <text x={Math.min(308, xOf(vClamped) + 4)} y="30" fontSize="8.5" fill="var(--c-ink3)" fontFamily="var(--font-sans)">
-                              截断外不可信
+                            <text x="33" y="10" fontSize="10" textAnchor="end" fill="var(--c-ink3)">
+                              dB
                             </text>
                             <path d={dirPath} fill="none" stroke="var(--c-ink3)" strokeWidth="1.4" strokeDasharray="4 3" />
                             <path
@@ -1459,25 +1392,38 @@ export function VirtualAnechoicChamberLab({
                         );
                       })()}
                     </svg>
+                    <div style={{ fontSize: 12, color: 'var(--c-ink2)', margin: '6px 0 8px' }}>
+                      灰色区在几何有效角以外。固定扫描面，改步长看曲线。固定步长，改边长看灰区。
+                    </div>
+                    <div role="group" aria-label="在远场图上比较采样与截断" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+                      {[1, .5].map(step => <button key={step} type="button"
+                        aria-label={step === 1 ? '步长 λ' : '步长 λ/2'} aria-pressed={spacingLambda === step}
+                        className={'ibtn sm' + (spacingLambda === step ? ' on' : '')}
+                        onClick={() => setSpacingLambda(step)}>步长 {step === 1 ? 'λ' : 'λ/2'}</button>)}
+                      {[26, 10].map(size => <button key={size} type="button"
+                        aria-label={'边长 ' + size + 'λ'} aria-pressed={scanLambda === size}
+                        className={'ibtn sm' + (scanLambda === size ? ' on' : '')}
+                        onClick={() => setScanLambda(size)}>边长 {size}λ</button>)}
+                    </div>
                   </div>
 
                   <ReconcileCard
-                    title="近远场变换核验（2D FFT 平面波谱 vs 口径直接远场）"
+                    title="近远场变换核验"
                     leftLabel="近场 2D FFT 变换远场"
                     leftValue={`±${nfSim.validAngleDeg.toFixed(1)}° 内`}
                     leftSub={`步长 ${spacingLambda}λ · ${nfSim.samplePointsPerAxis}² 采样`}
                     rightLabel="直接远场基准最大偏差"
-                    rightValue={`${nfSim.maxDevInValidAngleDb.toFixed(2)} dB`}
-                    rightSub="统计范围：−30 dB 以上主副瓣"
+                    rightValue={nfSim.validAngleDeg > 0 ? `${nfSim.maxDevInValidAngleDb.toFixed(2)} dB` : '无有效角'}
+                    rightSub="基准不低于 −30 dB 的方向"
                     matches={nfffMatches}
-                    deltaText={nfffMatches ? '有效角内吻合' : nfSim.aliased ? '欠采样混叠失真' : '扫描框截断误差大'}
+                    deltaText={nfffMatches ? '有效角内吻合' : nfSim.aliased ? '有混叠风险' : '需检查截断和偏差'}
                     mismatchTitle="为什么变换远场与真实远场对不上？"
                     mismatchReason={
                       nfSim.aliased
-                        ? `采样步长 Δ = ${spacingLambda}λ 超过了奈奎斯特上限 λ/2，高频平面波谱混叠进主波束与副瓣区域，导致方向图严重畸变。`
-                        : `扫描面边长 L = ${scanLambda}λ 相对口径 D_a = ${daLambda}λ 过窄，边缘场强尚未衰减完毕即被硬截断，产生额外旁瓣误差。`
+                        ? `步长 ${spacingLambda}λ 使传播谱的副本可能在可见区内重叠。保持扫描面边长不变，试试半波长步长，观察哪些波瓣随之改变。`
+                        : `扫描面边长为 ${scanLambda}λ，口径为 ${daLambda}λ。保持步长不变，增大扫描面，比较有效角和截断误差。加窗也会改变波束宽度与副瓣。`
                     }
-                    matchNote="满足 Δ ≤ λ/2 且扫描框留出足够裕量时，仅需在数个波长近处扫描即可用 2D FFT 精确重构远场方向图。"
+                    matchNote="在当前模型的有效角内，直接远场不低于 −30 dB 的方向上，两条曲线的最大偏差小于 1.2 dB。近掠入射的两端不在这次比较范围内。"
                   />
                 </div>
               </div>

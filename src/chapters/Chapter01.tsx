@@ -1,3 +1,6 @@
+import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
+import { openingTitles } from '../data/openingTitles.ts';
+import { DistanceOpening } from '../components/lesson/DistanceOpening.tsx';
 import { WireOpening, ChargeOpening, MirrorOpening } from '../components/lesson/RadiationOpenings.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
@@ -136,7 +139,6 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
   }, [progress]);
 
   // Sandbox states
-  const [heroFreqHz, setHeroFreqHz] = useState<number>(100e6); // 100 MHz FM (λ0/4 = 75 cm)
 
   const [s1, setS1] = useState<S1State>({
     freqHz: 100e6, // Starts at 100 MHz so G1 (λ0/4 <= 12 cm) requires user interaction!
@@ -300,11 +302,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
   // Unified cross-component sandbox sync (Derivation Theater, Misconception, What-If, Frontier)
   const handleSyncSandbox = useCallback(
     (sandboxId: string, preset: Record<string, unknown>, shouldScroll = true) => {
-      if (sandboxId === 'S0') {
-        if (typeof preset.freqHz === 'number') setHeroFreqHz(preset.freqHz);
-        if (shouldScroll) scrollToEl('sec-hero');
-        return;
-      }
+      if (sandboxId === 'S0') sandboxId = 'S1'; // Earlier frequency bookmarks
       if (sandboxId === 'S1') {
         setS1((prev) => {
           const nextFreq = typeof preset.freqHz === 'number' ? preset.freqHz : prev.freqHz;
@@ -551,7 +549,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
       <div id="sec-hero">
         <section className="hero-ch01"><div className="hero-ch01-inner">
           <ChapterOpening chapter={1} />
-          <ChapterHeroStage stageId="ch01" controlledParam={Math.log10(heroFreqHz)} onParamChange={v => setHeroFreqHz(10 ** v)} />
+          <ChapterHeroStage stageId="ch01" />
         </div></section>
       </div>
 
@@ -818,7 +816,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
                   scrollToEl('sec-1.2');
                 }}
               >
-                进入 1.2 双线张成偶极子 <ArrowRight size={14} />
+                进入 1.2 {openingTitles['1.2']} <ArrowRight size={14} />
               </a>
             </div>
           </div>
@@ -909,7 +907,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
                   scrollToEl('sec-1.3');
                 }}
               >
-                进入 1.3 加速电荷的扭折 <ArrowRight size={14} />
+                进入 1.3 {openingTitles['1.3']} <ArrowRight size={14} />
               </a>
             </div>
           </div>
@@ -1013,7 +1011,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
                   scrollToEl('sec-1.4');
                 }}
               >
-                进入 1.4 换一支探针 <ArrowRight size={14} />
+                进入 1.4 {openingTitles['1.4']} <ArrowRight size={14} />
               </a>
             </div>
           </div>
@@ -1093,7 +1091,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
                   scrollToEl('sec-1.5');
                 }}
               >
-                进入 1.5 近场与远场的三项衰减 <ArrowRight size={14} />
+                进入 1.5 {openingTitles['1.5']} <ArrowRight size={14} />
               </a>
             </div>
           </div>
@@ -1101,19 +1099,19 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
 
         {/* ================= 1.5 能量传输（近远场）：三项衰减 ================= */}
         <section className="sec" id="sec-1.5">
-          <InquiryLesson id="1.5" />
+          <InquiryLesson id="1.5" opening={DistanceOpening}
+            onTransfer={rLambda => handleSyncSandbox('S5', { rLambda, chartMode: 'terms' })} />
 
           <p className="hasnote">
-            把天线简化成一小段交变电流，从侧面逐渐走远。距离每翻一倍，横向电场中的三项就各自缩小到原来的八分之一、四分之一和二分之一。它们依次叫<strong>准静态项</strong>、<strong>感应项</strong>和<strong>辐射项</strong>。近处三项都值得留意，走得足够远，衰减最慢的辐射项就占了主导。
+            探针离开天线，三项都在变小。为什么越到远处，辐射项反而显得越大？下图沿用刚才的电流元，换了一个参照。<strong>每到一处，都把当地的辐射项定为 1</strong>。于是辐射项画成水平线，另外两条线告诉你感应项和准静态项相对它还剩多少。
             <span className="mnote">
-              <b>精确流函数等值线</b>
-              下方 S5 左侧画布不是示意动画，而是由计算引擎采用 marching-squares 算法实时提取赫兹偶极子精确流函数{' '}
-              <Formula tex="\Psi(r,\theta,t)" /> 的等值线。你直观看到的“闭合脱壳”，正是精确解析解本身的几何拓扑。
+              <b>怎样读左图</b>
+              绿线沿瞬时电场方向，来自电流元流函数 <Formula tex="\Psi(r,\theta,t)" /> 的等值线。圆周上的箭头表示瞬时能流穿过球面的方向，长度经过压缩。看一整个周期，才能判断能量净流向哪里。
             </span>
           </p>
 
           <p>
-            再想想 1.2 节那个包住天线的球面。半径翻倍，面积变成四倍。远区场幅降到一半，单位面积上通过的平均功率降到四分之一。两者相乘，穿过整个球面的辐射功率恰好不变。拖动下图的球面，看看三项的幅度在哪里相等。
+            把探针经过的位置想成一个球面上的点。球面半径加倍，面积就有四倍。远区同一方向的场幅减半，单位面积上通过的平均功率只剩四分之一。两者相乘，穿过整个球面的平均功率保持不变。切到复功率图，哪条线会随着球面扩大而下降？
           </p>
 
           {/* Sandbox S5 */}
@@ -1133,8 +1131,8 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
           {/* Gate G4 */}
           <GateCard
             id="G4"
-            title="找到近场与远场的精确十字路口"
-            task="在 S5 中拖动观察球面或滑动距离滑块，找到 横向电场中三项幅度相等的位置（使 kr 落在 0.95 ~ 1.05 之间）。"
+            title="三项在什么地方一样长？"
+            task="在 S5 中拖动观察球面，让横向电场的三项幅度尽量接近。练习接受 0.95 ≤ kr ≤ 1.05，精确交点只有一个。"
             passed={g4Passed}
             statusChips={[
               { label: `r/λ = ${s5.rLambda.toFixed(3)}` },
@@ -1148,7 +1146,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
                 ok: g4CurrentOk,
               },
             ]}
-            hintText="把 r/λ 拖到大约 0.159（也就是 λ / 2π）附近，右侧双对数图三条线会严丝合缝交于一点。"
+            hintText="把 r/λ 调到约 0.159，即 1/(2π)。三条线在这里相交。继续往外移动，留意哪一条线下降最快。"
             passMessage="在 kr = 1 处，三项一样长，相位却不同。把探针再挪远一点，三项仍然都在。第 2 章会把它们画成三支箭头，看看加起来还剩多少。"
           />
 
@@ -1379,14 +1377,7 @@ export function Chapter01({ theme, onToggleTheme, onSelectChapter }: Chapter01Pr
 
         {/* ================= 1.9 回扣三问 · 知识图谱 · SRS · 整书地图 ================= */}
         <section className="sec" id="sec-1.9">
-          <div className="eyebrow">
-            <span className="n">1.9</span>
-            <span className="ln" data-l="ledger">
-              收束与延展
-            </span>
-            <span>核心问题回顾 · 知识图谱 · 主动复习 · 全书导览</span>
-          </div>
-          <h2>接收端读数为零，能推断出什么？</h2>
+          <ChapterExperiment id="1.9" />
           <p className="ask">
             <b>本章小结</b>
             发射天线有电流，接收端却测不到信号。改变观察方向、转动接收天线、把电场探针换成磁场探针，分别能检验哪一种解释？

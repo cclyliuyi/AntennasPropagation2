@@ -1,6 +1,9 @@
 import { arrayField, beam, edgeField, kinkFieldPoint, projection, rad, ray, tau } from './models.ts';
+import type { PlateSetting } from './atlasStories.ts';
+import { gratingPresets as spacings } from '../lesson/grating.ts';
 type C = CanvasRenderingContext2D;
 type Point = [number, number];
+type Painter = (c: C, x: number, mode: number, t: number, reference?: PlateSetting) => void;
 export const W = 780,
   H = 460;
 const { sin, cos, PI, hypot, abs } = Math;
@@ -9,7 +12,15 @@ const gold = '#ffbf78',
   white = '#ecf6eb',
   soft = '#a9c9c4',
   blue = '#aebffe',
+  trace = '#e1c3ff',
   grid = '#a5dbdb34';
+
+// Reference marks share the live diagram's scale and clock. Only compare the
+// quantity in view (a voltage curve with a voltage curve, never with power).
+function referenceLine(c: C, points: Point[]) {
+  path(c, points, '#0c243b99', 4, '', [7, 6]);
+  path(c, points, trace, 2, '', [7, 6]);
+}
 function path(c: C, points: Point[], ink: string, width = 1, fill = '', dash: number[] = []) {
   c.beginPath();
   for (const [x, y] of points) c.lineTo(x, y);
@@ -177,7 +188,7 @@ function pillText(
 function radiationRenderer() {
   const WL = 68;
   const ANGLES = Array.from({ length: 16 }, (_, i) => i * 22.5);
-  return function radiation(c: C, x: number, m: number, t: number) {
+  return function radiation(c: C, x: number, m: number, t: number, reference?: PlateSetting) {
     const cx = W / 2,
       cy = 230,
       R = 179;
@@ -189,63 +200,62 @@ function radiationRenderer() {
       path(c, [at(j * rad, R), at(j * rad, R + (j % 30 === 0 ? 10 : 4))], soft, 1);
     for (let a = 0; a < 360; a += 30) path(c, [[cx, cy], at(a * rad, R)], grid, 1, '', [3, 5]);
 
-    // Draw propagating kink electric field lines (batched into 3 clean strokes for silky 60fps)
-    const maxR = 400;
-    const stepR = 7;
-    c.save();
-    if (m) c.globalAlpha = 0.28;
-    // 1) Straight axial lines (0° & 180° — zero kink)
-    c.beginPath();
-    c.strokeStyle = 'rgba(195,228,223,0.48)';
-    c.lineWidth = 1.45;
-    c.moveTo(cx, cy - 32);
-    c.lineTo(cx, cy - maxR);
-    c.moveTo(cx, cy + 32);
-    c.lineTo(cx, cy + maxR);
-    c.stroke();
-
-    // 2) Off-axis kinked field lines batched into positive (mint) and negative (gold) transverse crests
-    const posPath = new Path2D();
-    const negPath = new Path2D();
-    for (const deg of ANGLES) {
-      const sinAbs = abs(sin(deg * rad));
-      if (sinAbs < 1e-6) continue;
-      let prev = kinkFieldPoint(deg, 14, t, WL, 17, m ? 0 : 13);
-      for (let r1 = 14 + stepR; r1 <= maxR; r1 += stepR) {
-        const cur = kinkFieldPoint(deg, r1, t, WL, 17, m ? 0 : 13);
-        const s = 0.5 * (prev.fieldSign + cur.fieldSign);
-        const target = s >= 0 ? posPath : negPath;
-        target.moveTo(cx + prev.x, cy + prev.y);
-        target.lineTo(cx + cur.x, cy + cur.y);
-        prev = cur;
-      }
-    }
-    const radialFade = c.createRadialGradient(cx, cy, 24, cx, cy, maxR);
-    radialFade.addColorStop(0, 'rgba(128,234,217,0.88)');
-    radialFade.addColorStop(0.62, 'rgba(128,234,217,0.72)');
-    radialFade.addColorStop(1, 'rgba(128,234,217,0.06)');
-    c.strokeStyle = radialFade;
-    c.lineWidth = 1.95;
-    c.stroke(posPath);
-
-    const radialFadeNeg = c.createRadialGradient(cx, cy, 24, cx, cy, maxR);
-    radialFadeNeg.addColorStop(0, 'rgba(255,191,120,0.88)');
-    radialFadeNeg.addColorStop(0.62, 'rgba(255,191,120,0.72)');
-    radialFadeNeg.addColorStop(1, 'rgba(255,191,120,0.06)');
-    c.strokeStyle = radialFadeNeg;
-    c.lineWidth = 1.95;
-    c.stroke(negPath);
-
-    // Subtle outward field-line direction arrowheads near r = 106
     if (!m) {
+      // Draw propagating bends only in the instantaneous field view.
+      const maxR = 400;
+      const stepR = 7;
+      c.save();
+      // 1) Straight axial lines (0° & 180° — zero kink)
+      c.beginPath();
+      c.strokeStyle = 'rgba(195,228,223,0.48)';
+      c.lineWidth = 1.45;
+      c.moveTo(cx, cy - 32);
+      c.lineTo(cx, cy - maxR);
+      c.moveTo(cx, cy + 32);
+      c.lineTo(cx, cy + maxR);
+      c.stroke();
+
+      // 2) Off-axis kinked field lines batched into positive (mint) and negative (gold) transverse crests
+      const posPath = new Path2D();
+      const negPath = new Path2D();
+      for (const deg of ANGLES) {
+        const sinAbs = abs(sin(deg * rad));
+        if (sinAbs < 1e-6) continue;
+        let prev = kinkFieldPoint(deg, 14, t, WL, 17, 13);
+        for (let r1 = 14 + stepR; r1 <= maxR; r1 += stepR) {
+          const cur = kinkFieldPoint(deg, r1, t, WL, 17, 13);
+          const s = 0.5 * (prev.fieldSign + cur.fieldSign);
+          const target = s >= 0 ? posPath : negPath;
+          target.moveTo(cx + prev.x, cy + prev.y);
+          target.lineTo(cx + cur.x, cy + cur.y);
+          prev = cur;
+        }
+      }
+      const radialFade = c.createRadialGradient(cx, cy, 24, cx, cy, maxR);
+      radialFade.addColorStop(0, 'rgba(128,234,217,0.88)');
+      radialFade.addColorStop(0.62, 'rgba(128,234,217,0.72)');
+      radialFade.addColorStop(1, 'rgba(128,234,217,0.06)');
+      c.strokeStyle = radialFade;
+      c.lineWidth = 1.95;
+      c.stroke(posPath);
+
+      const radialFadeNeg = c.createRadialGradient(cx, cy, 24, cx, cy, maxR);
+      radialFadeNeg.addColorStop(0, 'rgba(255,191,120,0.88)');
+      radialFadeNeg.addColorStop(0.62, 'rgba(255,191,120,0.72)');
+      radialFadeNeg.addColorStop(1, 'rgba(255,191,120,0.06)');
+      c.strokeStyle = radialFadeNeg;
+      c.lineWidth = 1.95;
+      c.stroke(negPath);
+
+      // Direction arrows along the local tangent.
       for (const deg of ANGLES) {
         if (abs(sin(deg * rad)) < 1e-6) continue;
         const qa = kinkFieldPoint(deg, 100, t, WL, 17, 13);
         const qb = kinkFieldPoint(deg, 112, t, WL, 17, 13);
         arrow(c, cx + qa.x, cy + qa.y, cx + qb.x, cy + qb.y, qa.fieldSign >= 0 ? '#9cf2e4' : '#ffcb90', 1.6);
       }
+      c.restore();
     }
-    c.restore();
 
     // Subtle expanding spherical wavefront shells marking wavelength lambda
     if (!m) {
@@ -293,10 +303,21 @@ function radiationRenderer() {
       '',
       [5, 6],
     );
-    pillText(c, '0°（轴向零辐射）', cx, 18, soft, 'center', 14.5);
+    pillText(c, '0°', cx, 18, soft, 'center', 16);
     pillText(c, '180°', cx, 442, soft, 'center', 14.5);
-    pillText(c, '90°（弯折最强）', 666, 230, mint, 'center', 14.5);
-    pillText(c, '电荷振子轴', cx - 18, 46, soft, 'right', 14);
+    pillText(c, '90°', 630, 230, mint, 'center', 16);
+    pillText(c, '振动轴', cx - 18, 46, soft, 'right', 14);
+
+    if (reference && reference.x !== x) {
+      const a0 = reference.x * rad;
+      const p0 = at(a0, m ? R * sin(a0) ** 2 : R);
+      referenceLine(c, [[cx, cy], p0]);
+      dot(c, ...p0, 7, trace, 2);
+      if (!m) {
+        const field = 62 * sin(a0) * cos(tau * (t - R / WL));
+        referenceLine(c, [p0, [p0[0] + field * cos(a0), p0[1] + field * sin(a0)]]);
+      }
+    }
 
     // Highlighted observation sightline & transverse E_theta probe
     const a = x * rad;
@@ -335,13 +356,13 @@ function radiationRenderer() {
 
     // Center schematic dipole & oscillating charge
     const sy = m ? cy : cy - 13 * cos(tau * t);
-    drawDipoleMini(c, cx, cy, sy);
+    if (!m) drawDipoleMini(c, cx, cy, sy);
 
     // Corner legends
-    text(c, m ? '辐射强度  ∝  sin²θ' : '加速电荷 Kink 场线', 24, 34, white, 'left', 20);
-    text(
+    pillText(c, m ? '强度方向图' : '振动电荷的场线示意', 24, 34, white, 'left', 20);
+    pillText(
       c,
-      m ? '横向弯折平方 → 8 字形方向图' : '青 / Eθ 正向 · 橙 / Eθ 反向',
+      m ? '半径 ∝ sin²θ' : '青 / Eθ 正向 · 橙 / Eθ 反向',
       24,
       62,
       soft,
@@ -430,13 +451,13 @@ function drawReceivingDipole(
 
 // Plate 02 (3.3): Two opposite-sense elliptical waves arriving head-on toward a rotatable linear
 // half-wave dipole receiving antenna, with live port voltage / power waveform readouts.
-function polarization(c: C, x: number, m: number, t: number) {
+function polarization(c: C, x: number, m: number, t: number, reference?: PlateSetting, book = false) {
   // Top physical orientation strip
   text(
     c,
-    '迎面入射波（垂直纸面向你）　·　铜色为可旋转半波偶极子接收天线（倾角 ψ = ' + x + '°）',
+    '面向来波　·　铜杆为接收天线　·　ψ = ' + x + '°',
     W / 2,
-    20,
+    24,
     soft,
     'center',
     14.5,
@@ -450,11 +471,11 @@ function polarization(c: C, x: number, m: number, t: number) {
     const p = projection(x, t * tau, sense),
       { u, v, voltage } = p;
 
-    // Panel heading + incoming wave symbol (circle with center dot = out of page)
-    text(c, sense === 1 ? 'A · 左旋波 ↺' : 'B · 右旋波 ↻', cx, 49, ink, 'center', 19);
-    dot(c, cx - 134, 62, 10, soft, 1.3);
-    dot(c, cx - 134, 62, 2.8, ink);
-    text(c, '来波方向', cx - 118, 62, soft, 'left', 13);
+    // Keep the headings outside the full rotation swept by the antenna.
+    const heading = sense === 1 ? 116 : 664;
+    text(c, sense === 1 ? (book ? '甲 · 逆时针' : 'A · 逆时针') : (book ? '乙 · 顺时针' : 'B · 顺时针'), heading, 24, ink, 'center', 19);
+    dot(c, heading - 72, 24, 10, soft, 1.3);
+    dot(c, heading - 72, 24, 2.8, ink);
 
     // Coordinate crosshairs
     path(
@@ -535,8 +556,8 @@ function polarization(c: C, x: number, m: number, t: number) {
     dot(c, bx, by, 5.5, gold);
 
     // Port voltage / instantaneous power oscilloscope below dipole feeder
-    const curve = (z: number): Point => {
-      const val = projection(x, z * tau, sense).voltage;
+    const curve = (z: number, angle = x): Point => {
+      const val = projection(angle, z * tau, sense).voltage;
       return [cx - 144 + 288 * z, (m ? 404 : 364) - (m ? 80 * val ** 2 : 44 * val)];
     };
     for (let i = 0; i <= 4; i++)
@@ -556,6 +577,8 @@ function polarization(c: C, x: number, m: number, t: number) {
       ],
       soft,
     );
+    if (reference && reference.x !== x)
+      referenceLine(c, samples(128, z => curve(z, reference.x)));
     path(c, samples(128, curve), ink, 2.5);
     const [tx, ty] = curve(t);
     path(
@@ -568,7 +591,7 @@ function polarization(c: C, x: number, m: number, t: number) {
       1,
     );
     dot(c, tx, ty, 5, gold);
-    text(c, m ? '偶极子端口功率 ∝ v²(t)' : '偶极子端口电压 v(t)', cx - 144, 434, ink, 'left', 15);
+    text(c, m ? '功率 ∝ v²(t)　白虚线 / 周期平均' : '偶极子端口电压 v(t)', cx - 144, 434, ink, 'left', 14);
     text(c, '一周期 T', cx + 144, 434, soft, 'right', 14);
     if (m) {
       const avgY = 404 - (80 * p.power) / 2;
@@ -583,7 +606,6 @@ function polarization(c: C, x: number, m: number, t: number) {
         '',
         [6, 5],
       );
-      text(c, '周期平均功率', cx + 140, avgY - 12, white, 'right', 13);
     }
   }
   path(
@@ -595,8 +617,8 @@ function polarization(c: C, x: number, m: number, t: number) {
     grid,
   );
 }
-function array(c: C, x: number, m: number, t: number) {
-  const spacing = [0.5, 0.7, 0.9][m],
+function array(c: C, x: number, m: number, t: number, reference?: PlateSetting) {
+  const spacing = spacings[m],
     b = beam(x, spacing);
   const cx = 390,
     cy = 333,
@@ -615,10 +637,12 @@ function array(c: C, x: number, m: number, t: number) {
     );
   for (let a = -90; a <= 90; a += 1)
     path(c, [at(a * rad, R), at(a * rad, R + (a % 5 === 0 ? 8 : 3))], soft);
-  const pts = samples(900, (k) => {
+  const outline = (u: number, d: number) => samples(900, (k) => {
     const a = (k - 0.5) * PI;
-    return at(a, R * arrayField(sin(a), b.u, spacing));
+    return at(a, R * arrayField(sin(a), u, d));
   });
+  if (reference) referenceLine(c, outline(sin(reference.x * rad), spacings[reference.mode]));
+  const pts = outline(b.u, spacing);
   path(c, [[cx, cy], ...pts, [cx, cy]], mint, 2.3, '#69e9cf3a');
   for (const [a, color] of [
     [x, gold],
@@ -684,7 +708,7 @@ function edgeRenderer() {
     layer: HTMLCanvasElement | null = null;
   const re = new Float32Array(width * height),
     im = new Float32Array(width * height);
-  return (c: C, x: number, m: number, t: number) => {
+  return (c: C, x: number, m: number, t: number, reference?: PlateSetting) => {
     layer ??= c.canvas.ownerDocument.createElement('canvas');
     if (layer.width !== width) {
       layer.width = width;
@@ -767,24 +791,33 @@ function edgeRenderer() {
       2.5,
     );
     dot(c, 218, edge, 5, white);
+    if (reference && reference.x !== x) {
+      const top = 238 - 52 * reference.x;
+      referenceLine(c, [[152, top], [306, top]]);
+      dot(c, 218, top, 8, trace, 2);
+      pillText(c, '原刃顶', 144, top, trace, 'right', 16);
+    }
     dot(c, 690, 238, 11, '#0b2633');
     dot(c, 690, 238, 5, gold);
     c.shadowBlur = 6;
     c.shadowColor = '#051b21';
-    text(c, '刃顶', 201, edge - 18, white, 'right');
+    text(c, '刃顶', 201, edge + (edge > 238 && edge < 280 ? 20 : -18), white, 'right');
     text(c, '接收点', 690, 209, white);
     text(c, '入射方向', 29, 55, white, 'left');
     arrow(c, 30, 82, 126, 82, white);
     text(c, '几何影界', 575, edge + 19, white, 'right', 17);
-    text(c, m ? '亮度 ∝ 相对功率' : '瞬时场　青 / 正　橙 / 负', 752, 428, white, 'right', 17);
+    text(c, m ? '相对功率　暗 / 低　亮 / 高' : '瞬时场　青 / 正　橙 / 负', 752, 428, white, 'right', 17);
     c.shadowBlur = 0;
   };
 }
-function ion(c: C, x: number, m: number, t: number) {
-  const r = ray(x, [8, 10, 14][m]);
+const frequencies = [8, 10, 14];
+function ion(c: C, x: number, m: number, t: number, reference?: PlateSetting) {
+  const r = ray(x, frequencies[m]);
+  const base = reference && ray(reference.x, frequencies[reference.mode]);
   const ground = 405,
     h = 0.76;
-  const extent = Math.max(650, Math.ceil(r.position(r.duration).x / 200) * 200);
+  const extent = Math.max(650, Math.ceil(Math.max(r.position(r.duration).x,
+    base ? base.position(base.duration).x : 0) / 200) * 200);
   const sx = (v: number) => 84 + (v * 634) / extent;
   const sy = (z: number) => ground - h * z;
   for (let j = 0; j < 150; j++) {
@@ -810,7 +843,7 @@ function ion(c: C, x: number, m: number, t: number) {
       [2, 6],
     );
   }
-  for (const z of [0, 100, 250, 400]) text(c, '' + z, 55, sy(z), soft, 'right', 17);
+  for (const z of [0, 100, 250, 400]) text(c, '' + z, 55, sy(z) - (z === 0 ? 10 : 0), soft, 'right', 17);
   text(c, 'km', 52, 46, soft, 'right', 16);
   path(
     c,
@@ -821,8 +854,8 @@ function ion(c: C, x: number, m: number, t: number) {
     soft,
   );
   text(c, '电子密度峰', 755, sy(250) - 16, white, 'right', 17);
-  const pt = (k: number): Point => {
-    const p = r.position(k * r.duration);
+  const pt = (k: number, beam = r): Point => {
+    const p = beam.position(k * beam.duration);
     return [sx(p.x), sy(p.z)];
   };
   path(
@@ -851,6 +884,7 @@ function ion(c: C, x: number, m: number, t: number) {
       'center',
       16,
     );
+  if (base) referenceLine(c, samples(300, k => pt(k, base)));
   path(c, samples(300, pt), gold, 2.7);
   for (let j = 1; j < 38; j++) {
     if (t - j * 0.002 < 0) break;
@@ -867,7 +901,7 @@ function ion(c: C, x: number, m: number, t: number) {
   }
   dot(c, ...pt(0), 6, gold);
   dot(c, ...pt(1), 5, gold);
-  text(c, 'f  =  ' + [8, 10, 14][m] + ' MHz', 102, 43, gold, 'left', 21);
+  text(c, 'f  =  ' + frequencies[m] + ' MHz', 102, 43, gold, 'left', 21);
   text(
     c,
     r.kind === 'return' ? '折返' : r.kind === 'escape' ? '穿透' : '临界',
@@ -878,22 +912,22 @@ function ion(c: C, x: number, m: number, t: number) {
     21,
   );
 }
-export function renderer(id: string) {
-  const draw: Record<string, (c: C, x: number, m: number, t: number) => void> = {
+export function renderer(id: string, book = false) {
+  const draw: Record<string, Painter> = {
     '1.3': radiationRenderer(),
-    '3.3': polarization,
+    '3.3': (ctx, x, mode, t, ref) => polarization(ctx, x, mode, t, ref, book),
     '5.6': array,
     '9.5': edgeRenderer(),
     '11.3': ion,
   };
   const fn = draw[id];
-  return (c: C, x: number, m: number, t: number) => {
+  return (c: C, x: number, m: number, t: number, reference?: PlateSetting) => {
     c.save();
     c.scale(c.canvas.width / W, c.canvas.height / H);
     c.lineCap = 'round';
     c.lineJoin = 'round';
     back(c);
-    fn(c, x, m, t);
+    fn(c, x, m, t, reference);
     c.restore();
   };
 }

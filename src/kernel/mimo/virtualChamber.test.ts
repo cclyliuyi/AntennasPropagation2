@@ -168,6 +168,35 @@ test('finite-range distortion degrades broadside gain when R << 2D²/λ', () => 
   assert.ok(near.edgePhaseDeg > 80);
 });
 
+test('8.4 scan replay, readings and FFT use the same measured lattice before windowing', () => {
+  const preset = { daLambda: 6, probeDistLambda: 4, scanLambda: 26 };
+  const coarse = simulatePlanarNfFf({ ...preset, spacingLambda: 1 });
+  const fine = simulatePlanarNfFf({ ...preset, spacingLambda: .5 });
+  const windowed = simulatePlanarNfFf({ ...preset, spacingLambda: .5, edgeWindow: true });
+  const smaller = simulatePlanarNfFf({ ...preset, scanLambda: 10, spacingLambda: .5 });
+  assert.deepEqual(fine.nfAmp, windowed.nfAmp);
+  assert.deepEqual(fine.nfPhaseRad, windowed.nfPhaseRad);
+  assert.equal(coarse.validAngleDeg, fine.validAngleDeg);
+  assert.ok(smaller.validAngleDeg < fine.validAngleDeg);
+  assert.ok(coarse.maxDevInValidAngleDb > fine.maxDevInValidAngleDb);
+  for (const [scan, n] of [[coarse, 27], [fine, 53], [smaller, 21]] as const) {
+    assert.equal(scan.samplePointsPerAxis, n);
+    assert.equal(scan.nfMapSize, n);
+    const replay = computeProgressiveNearFieldScan(scan, .5);
+    assert.equal(replay.totalCells, n * n);
+    assert.equal(replay.probeGridX, (n - 1) / 2);
+    assert.equal(replay.probeGridY, (n - 1) / 2);
+    assert.equal(replay.probeAmp, scan.nfAmp[(n * n - 1) / 2]);
+  }
+  // A denser grid preserves the old sample locations and their complex readings.
+  for (let y = 0; y < 27; y++) for (let x = 0; x < 27; x++) {
+    const i = y * 27 + x;
+    const j = y * 2 * 53 + x * 2;
+    assert.equal(coarse.nfAmp[i], fine.nfAmp[j]);
+    assert.equal(coarse.nfPhaseRad[i], fine.nfPhaseRad[j]);
+  }
+});
+
 test('computeProgressiveNearFieldScan traverses serpentine grid within bounds', () => {
   const sim = simulatePlanarNfFf({
     autPreset: 'uniform_sq',

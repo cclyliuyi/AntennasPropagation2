@@ -24,9 +24,9 @@ import {
  * ============================================================================ */
 
 const T2_MODE_OPTIONS: { id: T2CoherenceMode; label: string; sub: string }[] = [
-  { id: 'aligned', label: '同相锁定（N² 激光律）', sub: '步调一致，场强 N 倍、功率 N²' },
-  { id: 'random', label: '随机多径（N 游走律）', sub: '相位散乱，折线原地盘旋' },
-  { id: 'destruct', label: '反相抵消（0 内耗律）', sub: '交替反相，力量两两归零' },
+  { id: 'aligned', label: '同相叠加', sub: '场幅 N 倍，该方向强度 N² 倍' },
+  { id: 'random', label: '随机相位', sub: '重新取样，比较多次读数' },
+  { id: 'destruct', label: '交替反相', sub: '相邻贡献两两抵消' },
 ];
 
 export function T2CoherenceStage() {
@@ -68,21 +68,22 @@ export function T2CoherenceStage() {
 
   return (
     <div className="t1-stage-wrap" data-testid="t2-coherence-stage">
+      <p className="t1-physics-copy">固定一个远场方向，把各阵元单独贡献的同极化场幅记作 1。读数 U/U₁ 表示这个方向的辐射强度相对于单个阵元的倍数。换一个方向，各相量的相位差就可能改变。</p>
       <div className="t1-eq-ribbon" aria-label="相干叠加、非相干叠加与相消干涉三态公式">
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">同相锁定 · 平方级合力</span>
+          <span className="t1-eq-label">同相 · 该方向的强度</span>
           <div className="t1-eq-math">
             <Formula tex={String.raw`\left|\sum_{k=1}^{N}\mathrm{e}^{\mathrm{j}\cdot 0}\right|^{2}=N^{2}`} />
           </div>
         </div>
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">相位随机 · 退化为线性</span>
+          <span className="t1-eq-label">独立且整周均匀 · 平均强度</span>
           <div className="t1-eq-math">
             <Formula tex={String.raw`\mathbb{E}\left[\left|\sum_{k=1}^{N}\mathrm{e}^{\mathrm{j}\phi_{k}}\right|^{2}\right]=N`} />
           </div>
         </div>
         <div className="t1-eq-cell">
-          <span className="t1-eq-label">反相抵消 · 能量归零</span>
+          <span className="t1-eq-label">两两反相 · 该方向的零点</span>
           <div className="t1-eq-math">
             <Formula tex={String.raw`\left|\sum_{k=1}^{N}(-1)^{k}\right|^{2}=0\;(N\text{ 偶})`} />
           </div>
@@ -159,7 +160,7 @@ export function T2CoherenceStage() {
               fill="#96efe0"
               fontFamily="var(--f-mono)"
             >
-              满相干圆 |E| = N ({res.countN}) → P = N² ({res.maxCoherentPower})
+              同相时 |E| = N ({res.countN}) → U/U₁ = N² ({res.maxCoherentPower})
             </text>
 
             {/* Incoherent sqrt(N) reference circle */}
@@ -179,7 +180,7 @@ export function T2CoherenceStage() {
               fill="#a4c6c1"
               fontFamily="var(--f-mono)"
             >
-              随机游走期望 √N = {Math.sqrt(res.countN).toFixed(1)}（P = N）
+              整周随机相位 · 场幅均方根 √N = {Math.sqrt(res.countN).toFixed(1)}
             </text>
 
             {/* Tip-to-tail phasor chain */}
@@ -250,7 +251,7 @@ export function T2CoherenceStage() {
             {/* Bottom horizontal power comparison gauge */}
             <g transform="translate(36, 358)">
               <text x="0" y="-6" fontSize="10.5" fill="#a4c6c1" fontFamily="var(--f-ui)">
-                总辐射功率对比（满刻度 N² = {res.maxCoherentPower}）
+                该方向的相对强度（同相时 N² = {res.maxCoherentPower}）
               </text>
               <text
                 x="468"
@@ -260,7 +261,7 @@ export function T2CoherenceStage() {
                 fill="#ffe4bc"
                 fontFamily="var(--f-mono)"
               >
-                P = {res.powerTotal.toFixed(1)} / {res.maxCoherentPower} ({res.coherenceEfficiencyPct.toFixed(1)}%)
+                U/U₁ = {res.powerTotal.toFixed(1)} / {res.maxCoherentPower} ({res.coherenceEfficiencyPct.toFixed(1)}%)
               </text>
               <rect x="0" y="2" width="468" height="14" rx="3" fill="rgba(165, 219, 219,0.14)" />
               <rect
@@ -289,7 +290,7 @@ export function T2CoherenceStage() {
                 fill="#d8eee8"
                 fontFamily="var(--f-mono)"
               >
-                非相干基准 P=N ({res.incoherentPower})
+                非相干均值 N ({res.incoherentPower})
               </text>
             </g>
           </svg>
@@ -393,15 +394,15 @@ export function T2CoherenceStage() {
 
           <div className="t1-kpi-row t1-kpi-3">
             <div className="t1-kpi-box">
-              <span>合成总功率 |Σ|²</span>
+              <span>相对强度 |Σ|²</span>
               <strong className="num">{res.powerTotal.toFixed(1)}</strong>
             </div>
             <div className="t1-kpi-box">
-              <span>相干效率</span>
+              <span>占同相峰值</span>
               <strong className="num">{res.coherenceEfficiencyPct.toFixed(1)}%</strong>
             </div>
             <div className="t1-kpi-box">
-              <span>相对随机增益</span>
+              <span>相对非相干均值</span>
               <strong className="num">
                 {res.gainOverIncoherentDb > -35
                   ? `${res.gainOverIncoherentDb >= 0 ? '+' : ''}${res.gainOverIncoherentDb.toFixed(1)} dB`
@@ -411,7 +412,7 @@ export function T2CoherenceStage() {
           </div>
 
           <div className="t1-formula-box">
-            <span className="t1-formula-kicker">随机相移下的相干衰减解析律</span>
+            <span className="t1-formula-kicker">各相位独立均匀分布于 ±Δφ 内（Δφ 用弧度，sinc x = sin x / x）</span>
             <Formula tex={String.raw`\frac{\mathbb{E}[|E|^{2}]}{N^{2}}=\operatorname{sinc}^{2}(\Delta\phi)\left(1-\frac{1}{N}\right)+\frac{1}{N}`} />
           </div>
 

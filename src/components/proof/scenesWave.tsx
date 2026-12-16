@@ -225,7 +225,7 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
           </text>
           <text x="358" y="180" textAnchor="middle" fill={MINT} fontSize="11.5">远区辐射场 (1/r · TEM)</text>
           <text x="250" y="26" textAnchor="middle" fill={PALE} fontSize="12.5">
-            {isElectrostatic ? '基本电偶极子静电项 vs 辐射项衰减对比' : 'kr = 1 (r ≈ 0.16λ) 为感应项与辐射项交界'}
+            {isElectrostatic ? '基本电偶极子静电项 vs 辐射项衰减对比' : 'kr = 1 (r ≈ 0.159λ) 时两项等幅'}
           </text>
         </>
       );

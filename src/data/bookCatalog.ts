@@ -1,3 +1,4 @@
+import { openingTitles } from './openingTitles.ts';
 import { inquiries } from './inquiries.ts';
 import { rankedFullTextSearch } from '../utils/fullTextSearch.ts';
 
@@ -156,12 +157,12 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
     goldenCount: 12,
     storageKey: 'em_ch01_progress_v1',
     sections: [
-      { num: '1.0', title: '开篇：从充电线到手机天线' },
+      { num: '1.0', title: '开篇：从电子振荡到电磁辐射' },
       { num: '1.1', title: '频谱、波长与电尺寸' },
-      { num: '1.2', title: '平行双线张开为对称振子' },
-      { num: '1.3', title: '加速电荷与电场线扭结' },
-      { num: '1.4', title: '麦克斯韦方程与电磁场耦合' },
-      { num: '1.5', title: '从近场到远场的三项衰减' },
+      { num: '1.2', title: openingTitles['1.2'] },
+      { num: '1.3', title: openingTitles['1.3'] },
+      { num: '1.4', title: openingTitles['1.4'] },
+      { num: '1.5', title: openingTitles['1.5'] },
       { num: '1.6', title: '从发射端到接收端的能量传递' },
       { num: '1.7', title: '工程选频与尺度综合设计实验' },
       { num: '1.8', title: '从太赫兹到太空太阳能输电' },
@@ -188,7 +189,7 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
     sections: [
       { num: '2.0', title: '开篇：源与场之间的桥梁' },
       { num: '2.1', title: '时谐电磁场、推迟势与矢量磁位' },
-      { num: '2.2', title: '赫兹偶极子精确三项场' },
+      { num: '2.2', title: openingTitles['2.2'] },
       { num: '2.3', title: '三区划分与远场判据 2D²/λ' },
       { num: '2.4', title: '小电流环与电磁对偶原理' },
       { num: '2.5', title: '复坡印廷矢量、辐射电阻与远场近似' },
@@ -276,10 +277,10 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
       { num: '5.0', title: '开篇：无机械转动的相控阵平板' },
       { num: '5.1', title: '二元阵与空间干涉原理' },
       { num: '5.2', title: '方向图乘积定理' },
-      { num: '5.3', title: 'N 元均匀直线阵与相量求和' },
+      { num: '5.3', title: openingTitles['5.3'] },
       { num: '5.4', title: '可见区：从 ψ 空间到真实空间' },
       { num: '5.5', title: '电子扫描与波束展宽' },
-      { num: '5.6', title: '栅瓣：空间域的采样定理' },
+      { num: '5.6', title: openingTitles['5.6'] },
       { num: '5.7', title: '方向性系数与辐射功率分析' },
       { num: '5.8', title: '副瓣综合：切比雪夫与泰勒加权' },
       { num: '5.9', title: '平面阵与 u-v 空间' },
@@ -310,7 +311,7 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
     sections: [
       { num: '6.0', title: '开篇：从阵列求和到口径积分' },
       { num: '6.1', title: '惠更斯原理与口径等效源' },
-      { num: '6.2', title: '口径场、幅度锥削与二维傅里叶变换' },
+      { num: '6.2', title: openingTitles['6.2'] },
       { num: '6.3', title: '角锥喇叭与二次相位误差' },
       { num: '6.4', title: '抛物面天线与口径效率' },
       { num: '6.5', title: '双反射面、偏置馈电与反射阵' },
@@ -370,7 +371,7 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
       { num: '8.1', title: 'MIMO 空间复用、分集与包络相关系数 ECC' },
       { num: '8.2', title: '自适应波束形成（MVDR 与 LMS）' },
       { num: '8.3', title: '计算电磁学（FDTD、MoM 与 FEM）' },
-      { num: '8.4', title: '微波暗室、紧缩场与近远场变换' },
+      { num: '8.4', title: openingTitles['8.4'] },
       { num: '8.5', title: '物理引导的阵流形反演' },
       { num: '8.6', title: '天线增益测量与不确定度评估' },
       { num: '8.7', title: '矢量网络分析仪与 SOLT 校准' },
@@ -500,11 +501,12 @@ export const BOOK_CHAPTERS: BookChapterMeta[] = [
 export const BOOK_SEARCH_INDEX: BookSearchItem[] = [
   // Ch 1
   { id: 'idx-1-lambda', chapter: 1, section: '1.1', title: '波长与电尺寸判据', category: 'formula', formulaTex: '\\lambda = \\frac{c}{f},\\quad \\frac{L}{\\lambda}', summary: '天线的辐射特性不取决于绝对几何尺寸，而取决于结构尺寸与波长之比（电尺寸）。', keywords: ['波长', '电尺寸', '频率', '光速'] },
-  { id: 'idx-1-kink', chapter: 1, section: '1.3', title: '加速电荷扭折场线仿真实验', category: 'sandbox', summary: '交互观察静止、匀速与加速电荷的电场线扭折传播，理解电磁辐射的物理起源。', keywords: ['加速电荷', '扭折', '辐射原理'] },
-  { id: 'idx-1-hertz', chapter: 1, section: '1.4', title: '赫兹的驻波实验与场的测量', category: 'sandbox', summary: '移动电场探针与磁场探针，辨别驻波的波节和波腹。', keywords: ['赫兹', '反射板', '波节', '驻波'] },
-  { id: 'idx-1-open', chapter: 1, section: '1.2', title: '平行双线张开为对称振子', category: 'concept', summary: '紧邻双线的反向电流产生的远场几乎相消。逐渐张开双线，观察两臂远场的叠加如何改变。', keywords: ['传输线', '张开', '半波振子', '辐射电阻', '方向图', 'V 形振子', '匹配'] },
+  { id: 'idx-1-kink', chapter: 1, section: '1.3', title: openingTitles['1.3'], category: 'sandbox', summary: '沿不同方向观察振荡的电子，比较加速度的两个分量。再看加速电荷的场线扭折怎样向外传播。', keywords: ['加速电荷扭折场线仿真实验', '加速电荷', '扭折', '辐射原理', '电场线扭结', '加速电荷与电场线扭结', '加速度投影', '辐射盲区'] },
+  { id: 'idx-1-hertz', chapter: 1, section: '1.4', title: openingTitles['1.4'], category: 'sandbox', summary: '在固定探针前更换反射面，比较行波、驻波和电场与磁场的波节。可继续做赫兹驻波实验。', keywords: ['赫兹的驻波实验与场的测量', '赫兹', '反射板', '波节', '驻波', '麦克斯韦方程与电磁场耦合', '同相反射面'] },
+  { id: 'idx-1-open', chapter: 1, section: '1.2', title: openingTitles['1.2'], category: 'concept', summary: '固定馈点电流，折起半波振子，比较法向强度、总辐射功率和三维远场。再看平行双线上的反向电流怎样相消。', keywords: ['平行双线张开为对称振子', '传输线', '张开', '半波振子', '辐射电阻', '方向图', 'V 形振子', '匹配'] },
+  { id: 'idx-1-fields', chapter: 1, section: '1.5', title: openingTitles['1.5'], category: 'sandbox', summary: '在电流元侧面把探针拉远一倍。比较三项各自的衰减倍数与同一标尺下的幅度，再检查合成场。', keywords: ['从近场到远场的三项衰减', '准静态项', '感应项', '辐射项', 'kr=1', '探针'] },
   // Ch 2
-  { id: 'idx-2-hertz', chapter: 2, section: '2.2', title: '赫兹偶极子精确三项场', category: 'formula', formulaTex: 'E_\\theta \\propto \\frac{1}{\\mathrm{j}kr} + \\frac{1}{(\\mathrm{j}kr)^2} + \\frac{1}{(\\mathrm{j}kr)^3}', summary: '$1/r^3$ 静电场、$1/r^2$ 感应场与 $1/r$ 辐射场共存；近场表现为储能振荡，远场能量单向向外辐射。', keywords: ['赫兹偶极子', '三项场', '近场', '远场'] },
+  { id: 'idx-2-hertz', chapter: 2, section: '2.2', title: openingTitles['2.2'], category: 'formula', formulaTex: 'E_\\theta \\propto \\frac{1}{\\mathrm{j}kr} + \\frac{1}{(\\mathrm{j}kr)^2} + \\frac{1}{(\\mathrm{j}kr)^3}', summary: '把准静态项、感应项和辐射项首尾相接。比较三项等幅时的合成场与移动探针后的读数。', keywords: ['赫兹偶极子', '三项场', '近场', '远场'] },
   { id: 'idx-2-ff', chapter: 2, section: '2.3', title: '夫琅禾费远场判据', category: 'formula', formulaTex: 'R_{\\mathrm{ff}} = \\frac{2D^2}{\\lambda}', summary: '口径边缘最大二次相位误差等于 $\\pi/8$（22.5°）时的最小远场测试距离。', keywords: ['远场距离', '夫琅禾费', '2D^2/lambda', '相位误差'] },
   { id: 'idx-2-poynting', chapter: 2, section: '2.5', title: '复坡印廷矢量与辐射功率', category: 'concept', summary: '实部表示向外传播的有功辐射功率，虚部表示在近场周期性交换的无功储能。', keywords: ['坡印廷矢量', '辐射功率', '无功功率'] },
   { id: 'idx-2-duality', chapter: 2, section: '2.4', title: '小磁环与电磁对偶原理', category: 'concept', summary: '电偶极子与磁偶极子互换电场与磁场后方向图形式相同、极化相互正交。', keywords: ['小磁环', '磁偶极子', '对偶原理'] },
@@ -520,13 +522,13 @@ export const BOOK_SEARCH_INDEX: BookSearchItem[] = [
   { id: 'idx-4-chu', chapter: 4, section: '4.7', title: '电小天线 Chu 物理极限', category: 'formula', formulaTex: 'Q_{\\min} = \\frac{1}{(ka)^3} + \\frac{1}{ka}', summary: '缩小天线电尺寸 $ka$ 会使最小品质因数 $Q$ 按 $(ka)^{-3}$ 急剧增大，阻抗带宽随之显著变窄。', keywords: ['Chu极限', '电小天线', '品质因数', '带宽极限'] },
   // Ch 5
   { id: 'idx-5-prod', chapter: 5, section: '5.2', title: '方向图乘积定理', category: 'formula', formulaTex: 'F(\\theta,\\phi) = f_{\\mathrm{e}}(\\theta,\\phi)\\cdot \\mathrm{AF}(\\theta,\\phi)', summary: '总方向图等于单元方向图与阵因子的乘积，使单元设计与阵列排布得以分离分析。', keywords: ['乘积定理', '单元方向图', '阵因子'] },
-  { id: 'idx-5-ula', chapter: 5, section: '5.3', title: '$N$ 元均匀直线阵与相量求和仿真实验', category: 'sandbox', formulaTex: '\\mathrm{AF}(\\psi) = \\frac{\\sin(N\\psi/2)}{N\\sin(\\psi/2)}', summary: '调节相邻阵元相位差，观察 $N$ 个相量首尾相接的合成过程，理解主瓣与 −13.26 dB 第一副瓣。', keywords: ['均匀直线阵', '相量链', '阵因子', '第一副瓣'] },
+  { id: 'idx-5-ula', chapter: 5, section: '5.3', title: openingTitles['5.3'], category: 'sandbox', formulaTex: '\\mathrm{AF}(\\psi) = \\frac{\\sin(N\\psi/2)}{N\\sin(\\psi/2)}', summary: '将八副天线的场相量首尾相接，找出远场零点。关掉一副，再用等比级数和阵因子曲线检查读数。', keywords: ['N 元均匀直线阵与相量求和仿真实验', '均匀直线阵', '相量链', '阵因子', '第一副瓣', 'N 元均匀直线阵与相量求和', '八元阵', '零点', '八边形', '等比级数'] },
   { id: 'idx-5-vis', chapter: 5, section: '5.4', title: '可见区窗口与电子扫描仿真实验', category: 'sandbox', formulaTex: '\\beta = -kd\\sin\\theta_0,\\quad \\psi \\in [\\beta-kd,\\,\\beta+kd]', summary: '电子扫描本质是在周期阵因子上平移可见区窗口；在 $u=\\sin\\theta$ 空间波束宽度不变，在 $\\theta$ 空间按 $1/\\cos\\theta_0$ 展宽。', keywords: ['可见区', '电扫描', '相控阵', '波束展宽'] },
-  { id: 'idx-5-grating', chapter: 5, section: '5.6', title: '栅瓣条件：空间采样定理', category: 'formula', formulaTex: '\\frac{d}{\\lambda} < \\frac{1}{1 + |\\sin\\theta_{\\max}|}', summary: '阵元间距过大将导致周期主瓣副本落入可见区，产生空间混叠与寄生栅瓣。', keywords: ['栅瓣', '空间采样', '混叠', '间距上限'] },
+  { id: 'idx-5-grating', chapter: 5, section: '5.6', title: openingTitles['5.6'], category: 'formula', formulaTex: '\\frac{d}{\\lambda} < \\frac{1}{1 + |\\sin\\theta_{\\max}|}', summary: '固定扫描角，拉开阵元间距，观察另一个等高峰何时进入可见区。比较阵元相位，求出无栅瓣的间距条件。', keywords: ['栅瓣条件：空间采样定理', '栅瓣', '空间采样', '混叠', '间距上限', '栅瓣：空间域的采样定理', '复制峰'] },
   { id: 'idx-5-taper', chapter: 5, section: '5.8', title: '切比雪夫与泰勒低副瓣加权', category: 'concept', summary: '中心强、边缘弱的幅度锥削可抑制副瓣电平，其代价为主瓣展宽与口径锥削效率降低。', keywords: ['切比雪夫', '泰勒加权', '副瓣抑制', '锥削效率'] },
   { id: 'idx-5-planar', chapter: 5, section: '5.9', title: '平面相控阵与 $u$-$v$ 空间', category: 'sandbox', summary: '对比 $16\\times 16$ 二维平面阵的可见圆盘、矩形与三角栅格阵元数及 $\\pm 60^\\circ$ 扫描增益损失。', keywords: ['平面阵', 'u-v空间', '三角栅格', '扫描损失'] },
   // Ch 6
-  { id: 'idx-6-ft2d', chapter: 6, section: '6.2', title: '口径场二维傅里叶变换仿真实验', category: 'sandbox', formulaTex: 'f(u,v) = \\iint_A E_{\\mathrm{a}}(x\',y\')\\,\\mathrm{e}^{\\mathrm{j}k(x\'u+y\'v)}\\,\\mathrm{d}x\'\\mathrm{d}y\'', summary: '连续口径的远场方向图是口径切向场的二维空间傅里叶变换，与第 5 章离散阵因子求和一脉相承。', keywords: ['口径天线', '傅里叶变换', '惠更斯原理', '口径场'] },
+  { id: 'idx-6-ft2d', chapter: 6, section: '6.2', title: openingTitles['6.2'], category: 'sandbox', formulaTex: 'f(u,v) = \\iint_A E_{\\mathrm{a}}(x\',y\')\\,\\mathrm{e}^{\\mathrm{j}k(x\'u+y\'v)}\\,\\mathrm{d}x\'\\mathrm{d}y\'', summary: '将口径等分成小条，观察相消与零点。比较均匀照明和余弦照明，再把相量求和推广到二维傅里叶变换。', keywords: ['口径场二维傅里叶变换仿真实验', '口径天线', '傅里叶变换', '惠更斯原理', '口径场', '口径场、幅度锥削与二维傅里叶变换', '余弦照明'] },
   { id: 'idx-6-horn', chapter: 6, section: '6.3', title: '角锥喇叭与最佳张角权衡', category: 'concept', summary: '口径增大可收窄主瓣，但二次球面相位误差随之加剧，最佳设计在口径面积与相位误差间取得平衡。', keywords: ['喇叭天线', '角锥喇叭', '二次相位误差'] },
   { id: 'idx-6-ruze', chapter: 6, section: '6.6', title: '抛物面反射面与 Ruze 表面精度公式', category: 'formula', formulaTex: '\\eta_{\\mathrm{rms}} = \\exp\\!\\left[-\\left(\\frac{4\\pi\\sigma}{\\lambda}\\right)^2\\right]', summary: '反射面均方根误差 $\\sigma$ 达到 $\\lambda/16$ 时增益损失约 2.7 dB，高频大口径天线对加工精度要求极高。', keywords: ['抛物面', '反射面', 'Ruze', '溢漏效率', '口径效率'] },
   // Ch 7
@@ -537,7 +539,7 @@ export const BOOK_SEARCH_INDEX: BookSearchItem[] = [
   { id: 'idx-8-mimo', chapter: 8, section: '8.1', title: 'MIMO 信道矩阵 SVD 与空间复用容量', category: 'sandbox', formulaTex: 'C = \\sum_{i=1}^{r} \\log_2\\!\\left(1 + \\frac{P_i \\sigma_i^2}{N_0}\\right)', summary: '通过奇异值分解将耦合多天线信道对角化为并行子信道，并按注水定理优化功率分配。', keywords: ['MIMO', 'SVD', '香农容量', '注水定理', '空间复用'] },
   { id: 'idx-8-ecc', chapter: 8, section: '8.1', title: '包络相关系数 ECC 与端口互耦', category: 'formula', summary: '紧凑排布的多天线因互耦 $S_{21}$ 增大而降低分集与复用性能，工程上通常要求 $\\mathrm{ECC} < 0.5$。', keywords: ['ECC', '相关系数', '互耦', '分集'] },
   { id: 'idx-8-mvdr', chapter: 8, section: '8.2', title: '自适应波束形成（MVDR / LMS）', category: 'sandbox', summary: '在干扰方向未知的情况下自动在干扰方向形成深零陷，同时保持期望信号方向增益恒定。', keywords: ['自适应阵列', 'MVDR', 'LMS', '零陷', '抗干扰'] },
-  { id: 'idx-8-meas', chapter: 8, section: '8.4', title: '微波暗室与近远场变换', category: 'concept', summary: '利用平面波谱展开，由近场扫描数据重构远场方向图。', keywords: ['暗室', '近远场变换', '紧缩场'] },
+  { id: 'idx-8-meas', chapter: 8, section: '8.4', title: openingTitles['8.4'], category: 'concept', summary: '为两列不同来向的波补一支探头，检查采样歧义。再到微波暗室改变近场扫描步长和范围，比较重构方向图。', keywords: ['微波暗室与近远场变换', '暗室', '近远场变换', '紧缩场', '微波暗室、紧缩场与近远场变换', '平面近场扫描', '空间采样', '混叠', '采样间距', '探头'] },
   { id: 'idx-8-vna', chapter: 8, section: '8.7', title: '矢量网络分析仪与 VNA 校准', category: 'sandbox', summary: '观察校准前后反射测量的变化。', keywords: ['VNA', '校准', 'SOLT'] },
   // Ch 9
   { id: 'idx-9-fresnel', chapter: 9, section: '9.3', title: '第一菲涅耳区半径与 60% 余隙判据', category: 'sandbox', formulaTex: 'r_1 = \\sqrt{\\frac{\\lambda d_1 d_2}{d_1 + d_2}}', summary: '收发视距连线周围须保留至少 0.6 倍第一菲涅耳半径的无遮挡余隙，方可近似按自由空间传播计算。', keywords: ['菲涅耳区', '余隙', '地形剖面', '视距'] },

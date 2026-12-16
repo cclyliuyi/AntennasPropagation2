@@ -1,5 +1,4 @@
-import {ChapterEtching} from '../../publication/ChapterEtching.tsx';
-import type {ActiveChapter} from '../../data/bookCatalog.ts';
+import { Formula } from '../Formula.tsx';
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   Compass,
@@ -16,6 +15,7 @@ import {
 } from 'lucide-react';
 import {
   HERO_STAGE_SPECS,
+  ch04Geometry,
   computeHeroStageReadouts,
   type HeroStageId,
 } from '../../utils/heroStagePhysics.ts';
@@ -29,6 +29,11 @@ import type {
   Project3DTo2DFn,
   ProjectedPoint,
 } from './threeRuntime.ts';
+
+// Keep KaTeX out of Chinese prose, including live values and projected labels.
+const StageText = memo(function StageText({ text }: { text: string }) {
+  return <>{text.split('$').map((part, i) => i % 2 ? <Formula key={i} tex={part} /> : part)}</>;
+});
 
 const PART1_STAGES = new Set<HeroStageId>([
   'cover',
@@ -126,9 +131,11 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
   const spec = HERO_STAGE_SPECS[stageId];
   const [internalParam, setInternalParam] = useState<number>(spec.defaultParam);
   const [mode, setMode] = useState<number>(spec.defaultMode);
-  const [playing, setPlaying] = useState<boolean>(true);
+  const [playing, setPlaying] = useState(() =>
+    typeof window === 'undefined' || !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
   const [webglFailed, setWebglFailed] = useState<boolean>(false);
-  const [axesVisible, setAxesVisible] = useState<boolean>(stageId !== 'cover');
+  const [axesVisible, setAxesVisible] = useState(false);
   const [labelsVisible, setLabelsVisible] = useState<boolean>(stageId !== 'cover');
   const [cameraPreset, setCameraPreset] = useState<HeroCameraPreset>('iso');
   const [backdropTheme, setBackdropTheme] = useState<HeroBackdropTheme>(() =>
@@ -138,11 +145,13 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
   const [editingNumeric, setEditingNumeric] = useState<boolean>(false);
   const [numericDraft, setNumericDraft] = useState<string>('');
 
+  const wire = stageId === 'ch04' && mode !== 0;
+  const paramLabel = wire ? (mode === 1 ? '引向器间距 $d$' : '螺旋匝数 $N$') : spec.paramLabel;
+  const equation = wire ? (mode === 1 ? 'd/\\lambda' : 'C\\approx\\lambda') : spec.formulaLabel;
   const param = controlledParam !== undefined ? controlledParam : internalParam;
-  const rangePct = useMemo(() => {
-    const span = Math.max(1e-9, spec.paramMax - spec.paramMin);
-    return Math.max(0, Math.min(100, ((param - spec.paramMin) / span) * 100));
-  }, [param, spec.paramMax, spec.paramMin]);
+  const inputValue = wire ? (mode === 1 ? ch04Geometry(param).dLam : ch04Geometry(param).turns) : param;
+  const inputBounds = wire ? (mode === 1 ? [.15, .35, .001] : [4, 10, 1]) : [spec.paramMin, spec.paramMax, spec.paramStep];
+  const rangePct = 100 * (inputValue - inputBounds[0]) / (inputBounds[1] - inputBounds[0]);
 
   const setParam = (next: number) => {
     const clamped = Math.max(spec.paramMin, Math.min(spec.paramMax, next));
@@ -187,7 +196,7 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
   useEffect(() => {
     setInternalParam(spec.defaultParam);
     setMode(spec.defaultMode);
-    setAxesVisible(stageId !== 'cover');
+    setAxesVisible(false);
     setLabelsVisible(stageId !== 'cover');
     setWebglFailed(false);
   }, [stageId, spec.defaultMode, spec.defaultParam]);
@@ -241,7 +250,7 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
         const line = annoLineRefs.current[i];
         if (!card || !dot || !line) continue;
 
-        project(item.pos[0], item.pos[1], item.pos[2], pt);
+        project(item.pos[0], item.pos[1], item.pos[2], pt, item.id);
         const inBounds =
           pt.visible && pt.x >= -16 && pt.x <= w + 16 && pt.y >= -16 && pt.y <= h + 16;
 
@@ -257,40 +266,36 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
         const cardW = card.offsetWidth || 138;
         const cardH = card.offsetHeight || (item.sub ? 36 : 24);
 
-        // Place callout outward from viewport center so antenna silhouette stays clear
-        const placeLeft = ax < w * 0.44;
-        const offsetX = placeLeft ? -(cardW + 24) : 24;
-        const offsetY = ay > h * 0.62 ? -(cardH + 14) : -(cardH * 0.5 + 16);
-
-        let lx = Math.max(padX, Math.min(w - cardW - padX, ax + offsetX));
-        let ly = Math.max(topSafe, Math.min(bottomSafe - cardH, ay + offsetY));
-
-        // Lightweight 2D collision nudge so adjacent callouts never overlap
-        for (let pass = 0; pass < 4; pass++) {
-          let nudged = false;
-          for (let j = 0; j < placed.length; j++) {
-            const p = placed[j];
-            const overlapX = lx < p.x + p.w + 8 && lx + cardW + 8 > p.x;
-            const overlapY = ly < p.y + p.h + 6 && ly + cardH + 6 > p.y;
-            if (overlapX && overlapY) {
-              const pushUp = ly <= p.y;
-              ly = pushUp ? p.y - cardH - 7 : p.y + p.h + 7;
-              ly = Math.max(topSafe, Math.min(bottomSafe - cardH, ly));
-              nudged = true;
-            }
-          }
-          if (!nudged) break;
+        // Prefer the margins. Keep labels on moving waveforms steady so the
+        // leader can track its target without obscuring the experiment.
+        const narrow = w < 590;
+        const placeLeft = ax < w * 0.46;
+        const gap = narrow ? 15 : 62;
+        const position = item.dock;
+        let lx = ax + (placeLeft ? -cardW-gap : gap);
+        let ly = ay - cardH*.5 - 18;
+        if (position) {
+          lx = position[0] * w - cardW/2;
+          ly = position[1] * (h - 44) - cardH/2;
+        } else if (narrow) {
+          ly = ay < h*.49 ? ay - cardH - 37 : ay + 28;
         }
+        lx = Math.max(padX, Math.min(w - cardW - padX, lx));
+        const candidates = [ly, ...placed.flatMap(p => [p.y-cardH-7, p.y+p.h+7]), topSafe, bottomSafe-cardH];
+        const desired = ly;
+        const free = candidates.map(y => Math.max(topSafe, Math.min(bottomSafe-cardH,y)))
+          .filter(y => placed.every(p => lx >= p.x+p.w+6 || lx+cardW+6 <= p.x || y >= p.y+p.h+6 || y+cardH+6 <= p.y));
+        ly = free.sort((a,b) => Math.abs(a-desired)-Math.abs(b-desired))[0] ?? topSafe;
         placed.push({ x: lx, y: ly, w: cardW, h: cardH });
 
-        const attachX = lx + cardW * 0.5 < ax ? lx + cardW : lx;
-        const attachY = ly + cardH * 0.5;
+        const attachX = Math.max(lx, Math.min(lx+cardW, ax));
+        const attachY = Math.max(ly, Math.min(ly+cardH, ay));
 
-        dot.style.opacity = '1';
+        dot.style.opacity = item.dock && stageId === 'ch01' ? '0' : '1';
         dot.style.transform = `translate3d(${ax.toFixed(1)}px, ${ay.toFixed(1)}px, 0)`;
 
         card.style.opacity = '1';
-        card.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0)`;
+        card.style.transform = `translate3d(${Math.round(lx)}px, ${Math.round(ly)}px, 0)`;
 
         line.style.opacity = '0.78';
         line.setAttribute('x1', ax.toFixed(1));
@@ -362,10 +367,17 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
     return () => win.removeEventListener('keydown', onKey);
   }, [expanded, portalDocument]);
 
+  const setPhysicalValue = (value: number) => {
+    const [min, max] = inputBounds;
+    setParam(wire ? .2 + 1.05 * (value - min) / (max - min) : Number(value.toFixed(6)));
+  };
+
   const commitNumericDraft = () => {
     const parsed = Number.parseFloat(numericDraft);
     if (Number.isFinite(parsed)) {
-      setParam(parsed);
+      const [min, max, step] = inputBounds;
+      const value = Math.max(min, Math.min(max, min + step * Math.round((parsed - min) / step)));
+      setPhysicalValue(value);
     }
     setEditingNumeric(false);
   };
@@ -380,15 +392,15 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
       className={`h3d-shell${compact ? ' h3d-compact' : ''}${backdropTheme === 'light' ? ' is-light-canvas' : ''}${expanded ? ' is-expanded' : ''}`}
       aria-label={`${spec.plateCode} ${spec.title}`}
       data-hero3d-stage={stageId}
+      data-no-math="true"
     >
-      {/* Top Monograph Philosophy & Thesis Header */}
       <div className="h3d-header">
         <div className="h3d-head-copy">
           <div className="h3d-kicker-row">
             <span className="h3d-plate-code">{spec.plateCode}</span>
-            <span className="h3d-formula-tag">{spec.formulaLabel}</span>
+            <span className="h3d-formula-tag"><Formula tex={equation} /></span>
           </div>
-          <p className="h3d-philosophy">{spec.philosophy}</p>
+          <p className="h3d-philosophy"><StageText text={spec.philosophy} /></p>
         </div>
 
         <div className="h3d-head-tools">
@@ -397,9 +409,9 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
               <div className="h3d-tool-cluster" role="group" aria-label="三维经典观测视角">
                 {(
                   [
-                    ['iso', '3D'],
-                    ['e-plane', 'E面'],
-                    ['h-plane', 'H面'],
+                    ['iso', '立体'],
+                    ['e-plane', '正视'],
+                    ['h-plane', '俯视'],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -410,6 +422,7 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
                       setCameraPreset(key);
                       runtimeRef.current?.setCameraPreset(key);
                     }}
+                    aria-pressed={cameraPreset === key}
                     title={`切换至${label}观测视角`}
                   >
                     {label}
@@ -442,10 +455,10 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
                   onClick={() => setLabelsVisible((v) => !v)}
                   aria-pressed={labelsVisible}
                   aria-label="切换三维结构标注显示"
-                  title="显示/隐藏实物部件与电磁场标注"
+                  title="显示或隐藏实物部件与电磁场标注"
                 >
                   <Tag size={12} />
-                  <span>标注</span>
+                  <span className="h3d-tag-text">标注</span>
                 </button>
                 <button
                   type="button"
@@ -453,7 +466,7 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
                   onClick={() => setAxesVisible((v) => !v)}
                   aria-pressed={axesVisible}
                   aria-label="切换三维球坐标轴显示"
-                  title="显示/隐藏 +z(θ=0°)/+x/+y 坐标轴"
+                  title="显示或隐藏坐标轴"
                 >
                   <Compass size={13} />
                 </button>
@@ -463,8 +476,8 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
                   onClick={() =>
                     setBackdropTheme((t) => (t === 'dark' ? 'light' : 'dark'))
                   }
-                  aria-label={backdropTheme === 'dark' ? '切换浅纸色美术馆画布' : '切换暗夜天文台画布'}
-                  title={backdropTheme === 'dark' ? '切换浅纸色美术馆画布' : '切换暗夜天文台画布'}
+                  aria-label={backdropTheme === 'dark' ? '切换浅色背景' : '切换深色背景'}
+                  title={backdropTheme === 'dark' ? '切换浅色背景' : '切换深色背景'}
                 >
                   {backdropTheme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
                 </button>
@@ -504,181 +517,173 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
         </div>
       </div>
 
-        <>
-          {/* Unobstructed Central 3D Museum Viewport */}
-          <div
-            className="h3d-viewport-wrap"
-            style={!expanded && viewportHeight ? { height: viewportHeight } : undefined}
-          >
-            {webglFailed ? (
-              <div className="h3d-fallback">
-                <ChapterEtching id={(Number(stageId.slice(2))||1) as ActiveChapter}/>
-                <strong>{spec.title}</strong>
-                <span>三维加速不可用。下方参数与计算读数仍可使用。</span>
-              </div>
-            ) : (
-              <>
-                <span className="h3d-reticle-corner is-tl" aria-hidden="true" />
-                <span className="h3d-reticle-corner is-tr" aria-hidden="true" />
-                <span className="h3d-reticle-corner is-bl" aria-hidden="true" />
-                <span className="h3d-reticle-corner is-br" aria-hidden="true" />
-                <div ref={canvasHostRef} className="h3d-canvas-host" />
-                {labelsVisible && annotations.length > 0 && (
-                  <div className="h3d-anno-layer" aria-hidden="true">
-                    <svg className="h3d-anno-leaders">
-                      {annotations.map((item, idx) => (
-                        <line
-                          key={item.id}
-                          ref={(el) => {
-                            annoLineRefs.current[idx] = el;
-                          }}
-                          className="h3d-anno-line"
-                          data-accent={item.accent ?? 'pine'}
-                        />
-                      ))}
-                    </svg>
-                    {annotations.map((item, idx) => (
-                      <span
-                        key={`${item.id}-dot`}
-                        ref={(el) => {
-                          annoDotRefs.current[idx] = el;
-                        }}
-                        className="h3d-anno-dot"
-                        data-accent={item.accent ?? 'pine'}
-                      />
-                    ))}
-                    {annotations.map((item, idx) => (
-                      <div
-                        key={`${item.id}-card`}
-                        ref={(el) => {
-                          annoCardRefs.current[idx] = el;
-                        }}
-                        className="h3d-anno-card"
-                        data-accent={item.accent ?? 'pine'}
-                      >
-                        <strong className="h3d-anno-title">{item.label}</strong>
-                        {item.sub && <span className="h3d-anno-sub">{item.sub}</span>}
-                      </div>
-                    ))}
+      <div
+        className="h3d-viewport-wrap"
+        style={!expanded && viewportHeight ? { height: viewportHeight } : undefined}
+      >
+        {webglFailed ? (
+          <div className="h3d-fallback">
+            <strong>{spec.title}</strong>
+            <span>三维加速不可用。下方参数与计算读数仍可使用。</span>
+          </div>
+        ) : (
+          <>
+            <div ref={canvasHostRef} className="h3d-canvas-host" />
+            {labelsVisible && annotations.length > 0 && (
+              <div className="h3d-anno-layer" aria-hidden="true">
+                <svg className="h3d-anno-leaders">
+                  {annotations.map((item, idx) => (
+                    <line
+                      key={item.id}
+                      ref={(el) => {
+                        annoLineRefs.current[idx] = el;
+                      }}
+                      className="h3d-anno-line"
+                      data-accent={item.accent ?? 'pine'}
+                    />
+                  ))}
+                </svg>
+                {annotations.map((item, idx) => (
+                  <span
+                    key={`${item.id}-dot`}
+                    ref={(el) => {
+                      annoDotRefs.current[idx] = el;
+                    }}
+                    className="h3d-anno-dot"
+                    data-accent={item.accent ?? 'pine'}
+                  />
+                ))}
+                {annotations.map((item, idx) => (
+                  <div
+                    key={`${item.id}-card`}
+                    ref={(el) => {
+                      annoCardRefs.current[idx] = el;
+                    }}
+                    className="h3d-anno-card"
+                    data-accent={item.accent ?? 'pine'}
+                  >
+                    <strong className="h3d-anno-title"><StageText text={item.label} /></strong>
+                    {item.sub && <span className="h3d-anno-sub"><StageText text={item.sub} /></span>}
                   </div>
-                )}
-                <div className="h3d-status-strip">
-                  <span className="h3d-status-dot" aria-hidden="true" />
-                  <span>{computed.statusLine}</span>
-                </div>
-                <div className="h3d-orbit-hint">拖拽 360° 旋转 · 双击归位</div>
-              </>
+                ))}
+              </div>
+            )}
+            <div className="h3d-status-strip">
+              <span className="h3d-status-dot" aria-hidden="true" />
+              <span><StageText text={computed.statusLine} /></span>
+            </div>
+            <div className="h3d-orbit-hint">拖动旋转 · 双击复位</div>
+          </>
+        )}
+      </div>
+
+      <div className="h3d-dock">
+        <div className="h3d-controls-col">
+          <div className="h3d-slider-row">
+            <label className="h3d-slider-label" htmlFor={`h3d-range-${stageId}`}>
+              <StageText text={paramLabel} />
+            </label>
+            <input
+              id={`h3d-range-${stageId}`}
+              type="range"
+              className="h3d-range"
+              style={{ '--range-pct': `${rangePct.toFixed(1)}%` } as CSSProperties}
+              min={inputBounds[0]}
+              max={inputBounds[1]}
+              step={inputBounds[2]}
+              value={inputValue}
+              onChange={(e) => setPhysicalValue(e.target.valueAsNumber)}
+            />
+            {editingNumeric ? (
+              <input
+                type="number"
+                className="h3d-num-input"
+                min={inputBounds[0]}
+                max={inputBounds[1]}
+                step={inputBounds[2]}
+                value={numericDraft}
+                autoFocus
+                aria-label={'精确输入' + paramLabel.split('$')[0]}
+                onChange={(e) => setNumericDraft(e.target.value)}
+                onBlur={commitNumericDraft}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitNumericDraft();
+                  if (e.key === 'Escape') setEditingNumeric(false);
+                }}
+              />
+            ) : (
+              <button
+                type="button"
+                className="h3d-slider-val h3d-slider-val-btn"
+                title="点击直接输入精确数值"
+                onClick={() => {
+                  setNumericDraft(String(Number(inputValue.toFixed(4))));
+                  setEditingNumeric(true);
+                }}
+              >
+                <Formula tex={spec.paramFormat(param, mode)} />
+              </button>
             )}
           </div>
 
-          {/* Sleek Scientific Control & Tabular-Nums Readout Dock */}
-          <div className="h3d-dock">
-            <div className="h3d-controls-col">
-              <div className="h3d-slider-row">
-                <label className="h3d-slider-label" htmlFor={`h3d-range-${stageId}`}>
-                  {spec.paramLabel}
-                </label>
-                <input
-                  id={`h3d-range-${stageId}`}
-                  type="range"
-                  className="h3d-range"
-                  style={{ '--range-pct': `${rangePct.toFixed(1)}%` } as CSSProperties}
-                  min={spec.paramMin}
-                  max={spec.paramMax}
-                  step={spec.paramStep}
-                  value={param}
-                  onChange={(e) => setParam(parseFloat(e.target.value))}
-                />
-                {editingNumeric ? (
-                  <input
-                    type="number"
-                    className="h3d-num-input"
-                    min={spec.paramMin}
-                    max={spec.paramMax}
-                    step={spec.paramStep}
-                    value={numericDraft}
-                    autoFocus
-                    aria-label={`精确输入${spec.paramLabel}`}
-                    onChange={(e) => setNumericDraft(e.target.value)}
-                    onBlur={commitNumericDraft}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') commitNumericDraft();
-                      if (e.key === 'Escape') setEditingNumeric(false);
-                    }}
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    className="h3d-slider-val h3d-slider-val-btn"
-                    title="点击直接输入精确数值"
-                    onClick={() => {
-                      setNumericDraft(String(Number(param.toFixed(4))));
-                      setEditingNumeric(true);
-                    }}
-                  >
-                    {spec.paramFormat(param, mode)}
-                  </button>
-                )}
-              </div>
-
-              <div className="h3d-presets-row">
-                {spec.modeLabels &&
-                  spec.modeLabels.map((mLabel, mIdx) => (
-                    <button
-                      key={mLabel}
-                      type="button"
-                      className={`h3d-preset-btn is-mode-pill${mode === mIdx ? ' is-active' : ''}`}
-                      onClick={() => {
-                        stateRef.current.mode = mIdx;
-                        setMode(mIdx);
-                        runtimeRef.current?.requestRender();
-                      }}
-                    >
-                      {mLabel}
-                    </button>
-                  ))}
-
-                {spec.modeLabels && spec.presets.length > 0 && (
-                  <span className="h3d-preset-divider" aria-hidden="true" />
-                )}
-
-                {spec.presets.map((preset) => {
-                  const active =
-                    Math.abs(param - preset.param) <= spec.paramStep * 1.6 &&
-                    (preset.mode === undefined || preset.mode === mode);
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      className={`h3d-preset-btn${active ? ' is-active' : ''}`}
-                      onClick={() => {
-                        if (preset.mode !== undefined) {
-                          stateRef.current.mode = preset.mode;
-                          setMode(preset.mode);
-                        }
-                        setParam(preset.param);
-                      }}
-                    >
-                      {preset.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="h3d-readouts-grid">
-              {computed.readouts.map((r) => (
-                <div key={r.label} className="h3d-readout-cell" data-accent={r.accent ?? 'cyan'}>
-                  <span className="h3d-readout-label">{r.label}</span>
-                  <div className="h3d-readout-val" data-accent={r.accent ?? 'cyan'}>
-                    <span>{r.value}</span>
-                    {r.unit && <span className="h3d-readout-unit">{r.unit}</span>}
-                  </div>
-                </div>
+          <div className="h3d-presets-row">
+            {spec.modeLabels &&
+              spec.modeLabels.map((mLabel, mIdx) => (
+                <button
+                  key={mLabel}
+                  aria-pressed={mode === mIdx}
+                  type="button"
+                  className={`h3d-preset-btn is-mode-pill${mode === mIdx ? ' is-active' : ''}`}
+                  onClick={() => {
+                    stateRef.current.mode = mIdx;
+                    setMode(mIdx);
+                    runtimeRef.current?.requestRender();
+                  }}
+                >
+                  <StageText text={mLabel} />
+                </button>
               ))}
-            </div>
+
+            {spec.modeLabels && spec.presets.length > 0 && (
+              <span className="h3d-preset-divider" aria-hidden="true" />
+            )}
+
+            {spec.presets.map((preset) => {
+              const active =
+                Math.abs(param - preset.param) < spec.paramStep * 0.49 &&
+                (preset.mode === undefined || preset.mode === mode);
+              return (
+                <button
+                  key={preset.id}
+                  aria-pressed={active}
+                  type="button"
+                  className={`h3d-preset-btn${active ? ' is-active' : ''}`}
+                  onClick={() => {
+                    if (preset.mode !== undefined) {
+                      stateRef.current.mode = preset.mode;
+                      setMode(preset.mode);
+                    }
+                    setParam(preset.param);
+                  }}
+                >
+                  <StageText text={preset.label} />
+                </button>
+              );
+            })}
           </div>
-        </>
+        </div>
+
+        <div className="h3d-readouts-grid">
+          {computed.readouts.map((r) => (
+            <div key={r.label} className="h3d-readout-cell" data-accent={r.accent ?? 'cyan'}>
+              <span className="h3d-readout-label"><StageText text={r.label} /></span>
+              <div className="h3d-readout-val" data-accent={r.accent ?? 'cyan'}>
+                <Formula tex={r.unit ? r.value + '\\,\\mathrm{' + r.unit + '}' : r.value} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </section>
   );
 });

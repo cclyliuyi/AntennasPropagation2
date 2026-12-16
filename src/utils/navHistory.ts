@@ -45,7 +45,8 @@ export interface NavTarget {
 
 export const BOOK_ANCHOR_LABELS: Record<string, { label: string; shortLabel: string }> = {
   cover: { label: '全书首页 · 封面与扉页', shortLabel: '首页 · 封面' },
-  preface: { label: '全书首页 · 前言与主线', shortLabel: '首页 · 前言' },
+  'field-atlas': { label: '全书首页 · 电磁图志', shortLabel: '首页 · 电磁图志' },
+  preface: { label: '全书首页 · 写给读者', shortLabel: '首页 · 写给读者' },
   toc: { label: '全书首页 · 总目录', shortLabel: '首页 · 总目录' },
   methodology: { label: '全书首页 · 八大可迁移方法论', shortLabel: '首页 · 方法论' },
   'antenna-atlas': { label: '全书首页 · 天线家族图谱', shortLabel: '首页 · 天线图谱' },
@@ -65,6 +66,7 @@ export const BOOK_ANCHOR_LABELS: Record<string, { label: string; shortLabel: str
 const BOOK_ANCHOR_SCAN_ORDER = [
   'cover',
   'toc',
+  'field-atlas',
   'preface',
   'methodology',
   'antenna-atlas',

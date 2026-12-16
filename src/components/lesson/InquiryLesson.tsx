@@ -1,7 +1,12 @@
+import { discoveryOpenings } from './discovery/Discovery.tsx';
+import { studies } from './discovery/registry.ts';
 import { openingPositions } from './radiation.ts';
+import { ReadingComparison } from './ReadingComparison.tsx';
+import { gratingPresets } from './grating.ts';
+import type { Observation } from './observation.ts';
 import { FieldPlate } from '../field/FieldPlate.tsx';
 import { byLesson } from '../field/stories.ts';
-import { memo, useEffect, useState, useRef, type ReactNode, type ComponentType } from 'react';
+import { memo, useEffect, useState, useRef, type ReactNode, type ComponentType, type Ref } from 'react';
 import { ArrowRight, ArrowLeft, ArrowDown, NotebookPen, Sparkles, Check } from 'lucide-react';
 import { inquiries } from '../../data/inquiries.ts';
 import { BOOK_CHAPTERS } from '../../data/bookCatalog.ts';
@@ -63,19 +68,31 @@ function findFollowingLab(panelEl: HTMLElement | null): HTMLElement | null {
 
 export type LessonOpeningProps = {
   position: number;
-  setPosition: (x: number) => void;
+  observation?: Observation;
+  setPosition: (x: number, observation?: Observation) => void;
   go: (step: number) => void;
+  onTransfer?: (position: number, observation?: Observation) => void;
+  pauseForReading?: Ref<() => void>;
+  reference?: {
+    reading?: Entry['comparison'];
+    keep: () => void;
+    exchange: () => void;
+    clear: () => void;
+  };
 };
 
 export const InquiryLesson = memo(function InquiryLesson({
   id,
-  opening: Opening,
+  opening: customOpening,
+  onTransfer,
   children,
 }: {
   id: string;
   opening?: ComponentType<LessonOpeningProps>;
+  onTransfer?: LessonOpeningProps['onTransfer'];
   children?: (x: number, setX: (value: number) => void) => ReactNode;
 }) {
+  const Opening = customOpening ?? discoveryOpenings.get(id);
   const q = inquiries.get(id)!;
   const ch = BOOK_CHAPTERS[Number(id.split('.')[0]) - 1];
   const title = ch.sections.find((s) => s.num === id)?.title ?? q.question;
@@ -87,8 +104,9 @@ export const InquiryLesson = memo(function InquiryLesson({
   const [error, setError] = useState('');
   const [hasFollowingLab, setHasFollowingLab] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
-  const [noteDraft, setNoteDraft] = useState(() => readEntry(id).note ?? '');
-  const [noteStatus, setNoteStatus] = useState<'idle' | 'saved'>('idle');
+  const [recall, setRecall] = useState(0);
+  const pauseForReading = useRef<(() => void) | null>(null);
+  const note = record.note ?? '';
   const [copiedAi, setCopiedAi] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const labRef = useRef<HTMLElement | null>(null);
@@ -101,24 +119,12 @@ export const InquiryLesson = memo(function InquiryLesson({
     setHasFollowingLab(Boolean(lab));
   }, [id]);
 
-  // Debounced auto-save for personal inquiry notes (Audit #5)
-  useEffect(() => {
-    if (noteDraft === (recordRef.current.note ?? '')) return;
-    const timer = window.setTimeout(() => {
-      const next = { position: Opening ? openingPositions[id] : undefined, ...recordRef.current, note: noteDraft };
-      store(next);
-      confirm(writeEntry(id, next));
-      setNoteStatus('saved');
-      window.setTimeout(() => setNoteStatus('idle'), 1600);
-    }, 400);
-    return () => window.clearTimeout(timer);
-  }, [id, noteDraft, Opening]);
 
   const activePhases = hasFollowingLab ? phases.slice(0, 4) : phases;
   const lastStepIndex = activePhases.length - 1;
   const safeStep = Math.min(step, lastStepIndex);
 
-  const x = record.position ?? (Opening ? openingPositions[id] : undefined) ?? q.reference;
+  const x = record.position ?? openingPositions[id] ?? studies.get(id)?.axes[0].start ?? q.reference;
   const [inputName, inputUnit = ''] = q.input.split(' / ');
   const [outputName, outputUnit = ''] = q.output.split(' / ');
   const answer = direction(q);
@@ -126,11 +132,15 @@ export const InquiryLesson = memo(function InquiryLesson({
   const m = record.measurement;
   const update = (patch: Partial<Entry>) => {
     const next = { ...recordRef.current, ...patch };
+    recordRef.current = next;
     store(next);
     confirm(writeEntry(id, next));
   };
-  const setX = (value: number) => {
-    update({ position: value });
+  const setX = (value: number, observation?: Observation) => {
+    if (observation?.kind === 'grating') {
+      const preset = gratingPresets.indexOf(observation.spacing);
+      update({ position: value, observation, mode: preset < 0 ? undefined : preset });
+    } else update(observation ? { position: value, observation } : { position: value });
     setDraft('');
     setError('');
   };
@@ -151,11 +161,29 @@ export const InquiryLesson = memo(function InquiryLesson({
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
+  function keepReading(exchange = false) {
+    pauseForReading.current?.();
+    const { position = x, observation, comparison } = recordRef.current;
+    const current = { position, observation };
+    if (exchange && comparison) {
+      const obs = comparison.observation;
+      const preset = obs?.kind === 'grating' ? gratingPresets.indexOf(obs.spacing) : -1;
+      update({ position: comparison.position, observation: obs, mode: preset < 0 ? undefined : preset, comparison: current });
+      // Recreate visual clocks at their stored time, with autoplay disabled for sampling.
+      if (customOpening) setRecall(n => n + 1);
+      setDraft('');
+      setError('');
+      go(-1);
+    } else {
+      update({ position, comparison: current });
+    }
+  }
   async function handleCopyForAi() {
+    pauseForReading.current?.();
     const prompt = buildInquiryAiPrompt({
       inquiry: q,
-      entry: { ...recordRef.current, note: noteDraft },
-      x,
+      entry: recordRef.current,
+      x: recordRef.current.position ?? x,
       sectionTitle: title,
     });
     const ok = await copyTextToClipboard(prompt);
@@ -178,12 +206,13 @@ export const InquiryLesson = memo(function InquiryLesson({
   );
   const plate = byLesson.get(id);
   const special = (children || plate) && safeStep === 2;
-  const hasNote = noteDraft.trim().length > 0;
+  const hasNote = note.trim().length > 0;
   return (
     <div className="wide inquiry" data-lesson={id} data-no-math="true" ref={panel}>
       {Opening && (
         <div hidden={safeStep !== -1}>
-          <Opening position={x} setPosition={setX} go={go} />
+          <Opening key={recall} pauseForReading={pauseForReading} position={x} observation={record.observation} setPosition={setX} go={go} onTransfer={onTransfer}
+            reference={{ reading:record.comparison, keep:()=>keepReading(), exchange:()=>keepReading(true), clear:()=>update({comparison:undefined}) }}/>
         </div>
       )}
       {safeStep >= 0 && Opening && (
@@ -230,7 +259,9 @@ export const InquiryLesson = memo(function InquiryLesson({
           x={x}
           mode={record.mode ?? plate.steps[0].mode}
           onChange={(position, mode) => {
-            update({ position, mode });
+            update({ position, mode, ...(id === '5.6' ? {
+              observation: { kind: 'grating', spacing: gratingPresets[mode] },
+            } : {}) });
             setDraft('');
             setError('');
           }}
@@ -415,7 +446,6 @@ export const InquiryLesson = memo(function InquiryLesson({
                 </div>
               </>
             )}
-            {!saved && <small>本机存储不可用，当前记录仅保存在本次会话中。</small>}
             <div className="iq-turn">
               {safeStep > 0 && (
                 <button type="button" onClick={() => go(safeStep - 1)}>
@@ -455,10 +485,13 @@ export const InquiryLesson = memo(function InquiryLesson({
           type="button"
           className="iq-util-btn"
           aria-expanded={noteOpen}
-          onClick={() => setNoteOpen((v) => !v)}
+          onClick={() => {
+            if (!noteOpen) pauseForReading.current?.();
+            setNoteOpen(v => !v);
+          }}
         >
           <NotebookPen size={14} />
-          <span>探究笔记{hasNote ? '（已记）' : ''}</span>
+          <span>探究笔记{record.comparison ? '（已保留读数）' : hasNote ? '（已记）' : ''}</span>
         </button>
         <button
           type="button"
@@ -470,21 +503,27 @@ export const InquiryLesson = memo(function InquiryLesson({
           <span>{copiedAi ? '已复制 AI 提示词' : '复制给 AI'}</span>
         </button>
       </div>
+      {!saved && <small role="status">本机存储不可用，当前记录仅保存在本次会话中。关闭页面前请导出笔记。</small>}
       {noteOpen && (
         <div className="iq-note-drawer">
+          {Opening && <ReadingComparison id={id} position={x} entry={record}
+            onKeep={() => keepReading()} onExchange={() => keepReading(true)}
+            onReturn={() => go(-1)} onClear={() => update({ comparison: undefined })} />}
           <div className="iq-note-prompt">
             <span>延伸思考：</span>
             {q.reflection}
           </div>
           <textarea
             rows={3}
-            value={noteDraft}
-            onChange={(e) => setNoteDraft(e.target.value)}
+            value={note}
+            // Save the small per-lesson record immediately, including a final keystroke
+            // just before following a link, reloading or closing the offline reader.
+            onChange={e => update({ note: e.target.value, ...(Opening ? { position: x } : {}) })}
             placeholder="记录你的物理直觉、实验观察或疑问（自动保存，可在首页学习档案一键导出 Markdown 笔记）..."
             aria-label={id + ' 探究笔记'}
           />
           <div className="iq-note-foot">
-            <span>{noteStatus === 'saved' ? '已自动保存到本机学习档案' : '自动保存 · 支持首页「导出探究笔记 (.md)」'}</span>
+            <span>{saved && (hasNote ? '已自动保存到本机' : '输入后自动保存')}{saved && ' · '}可在首页导出探究笔记（.md）</span>
           </div>
         </div>
       )}

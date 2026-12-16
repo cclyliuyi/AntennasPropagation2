@@ -1,3 +1,4 @@
+import { detectCurrentBookAnchor } from '../utils/navHistory.ts';
 import { inquiries } from '../data/inquiries.ts';
 import { useEffect, useRef, useState } from 'react';
 import { Orbit, ArrowLeft, ArrowRight, BookOpen, Menu, Moon, Search, Sun, X, Bookmark } from 'lucide-react';
@@ -33,7 +34,7 @@ function FlightLaunch() {
 }
 
 const links = [
-  ['toc', '全书目录'], ['preface', '前言'], ['methodology', '方法论'],
+  ['toc', '全书目录'], ['field-atlas', '电磁图志'], ['preface', '写给读者'], ['methodology', '方法论'],
   ['antenna-atlas', '天线图谱'], ['studio', '导学与演练'], ['appendix', '附录'],
 ];
 
@@ -48,9 +49,19 @@ interface OpeningProps {
 
 export function BookOpening({ theme, onToggleTheme, onOpenSearch, navigate, resume, onSelectChapter }: OpeningProps) {
   const [menu, setMenu] = useState(false);
+  const [current, setCurrent] = useState<string>();
   const bar = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const chapter = resume ?? 1;
+  const frontispiece = current === 'field-atlas' || current === 'preface';
+
+  useEffect(() => {
+    const update = () => setCurrent(detectCurrentBookAnchor(document));
+    const event = 'onscrollend' in document ? 'scrollend' : 'scroll';
+    update();
+    document.addEventListener(event, update, { passive: true });
+    return () => document.removeEventListener(event, update);
+  }, []);
 
   useEffect(() => {
     if (!menu) return;
@@ -67,7 +78,7 @@ export function BookOpening({ theme, onToggleTheme, onOpenSearch, navigate, resu
   }
 
   return <>
-    <header className="edition-bar" ref={bar} onKeyDown={e => {
+    <header className={frontispiece ? 'edition-bar is-frontispiece' : 'edition-bar'} ref={bar} onKeyDown={e => {
       if (e.key === 'Escape' && menu) {
         setMenu(false);
         menuButton.current?.focus();
@@ -82,9 +93,13 @@ export function BookOpening({ theme, onToggleTheme, onOpenSearch, navigate, resu
           {BOOK_IMPRINT.title}
         </a>
         <nav id="edition-links" className={menu ? 'is-open' : ''} aria-label="全书导航">
-          <a className="plate-jump" href="#book/field-atlas" onClick={e=>{e.preventDefault();jump('field-atlas')}}>电磁图志</a>
           {links.map(([id, label]) =>
-            <a key={id} href={`#book/${id}`} onClick={e => { e.preventDefault(); jump(id); }}>{label}</a>)}
+            <a key={id} href={`#book/${id}`} aria-current={current === id ? 'location' : undefined}
+              onClick={e => {
+                if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                jump(id);
+              }}>{label}</a>)}
         </nav>
         <div className="edition-tools">
           <button type="button" aria-label="全书快速检索" title="全书检索（Ctrl+K）" onClick={() => { setMenu(false); onOpenSearch(); }}>

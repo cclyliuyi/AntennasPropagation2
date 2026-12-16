@@ -7,7 +7,7 @@ import { dipoleReading } from '../../kernel/dipolePlate.ts';
 
 const near = (x: number, y: number) => assert.ok(Math.abs(x - y) < 1e-10, x + ' vs ' + y);
 
-test('The opening controls use the same grid and units as the three inquiries', () => {
+test('The opening controls use the same grid and units as their inquiries', () => {
   for (const [id, x] of Object.entries(openingPositions)) {
     const q = inquiries.get(id)!;
     assert.ok(x >= q.min && x <= q.max);
@@ -39,10 +39,11 @@ test('Incident and reflected arrows reproduce both readings in the Hertz experim
   }
 });
 
-test('Notes retain both readings and leave other chapters unchanged', () => {
+test('Notes retain the original readings, include new experiments and ignore unknown sections', () => {
   assert.match(openingSummary('1.2', 90), /50\.0%.*54\.8%/);
   assert.match(openingSummary('1.4', .5), /0\.00 倍.*2\.00 倍/);
-  assert.equal(openingSummary('3.3', 45), '');
+  assert.match(openingSummary('3.3', 45), /45°.*62\.5%/);
+  assert.equal(openingSummary('unknown', 45), '');
 });
 
 test('Taking away the plate removes only the reflected wave at every probe position', () => {

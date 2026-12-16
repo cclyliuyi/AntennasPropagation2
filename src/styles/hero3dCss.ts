@@ -24,10 +24,12 @@ export const HERO3D_CSS = `
   --h3d-card-bg: #0d2b30;
   --h3d-track: rgba(168, 219, 208, 0.24);
   --h3d-hud-bg: rgba(8, 32, 36, 0.86);
-  --h3d-viewport-bg: radial-gradient(ellipse 76% 68% at 50% 44%, #134144 0%, #0b292d 56%, #06191c 100%);
-  --h3d-reticle: rgba(255, 172, 114, 0.38);
+  --h3d-viewport-bg: radial-gradient(ellipse 76% 68% at 50% 44%, #16383d 0%, #0c252c 58%, #06161d 100%);
 
-  margin: 22px 0 26px;
+  margin: 18px auto 26px;
+  max-width: 1120px;
+  text-align: left;
+  min-width: 0;
   border: 1px solid var(--h3d-border);
   border-radius: 10px;
   background: var(--h3d-bg);
@@ -58,8 +60,7 @@ export const HERO3D_CSS = `
   --h3d-card-bg: #fffcf7;
   --h3d-track: rgba(19, 63, 64, 0.18);
   --h3d-hud-bg: rgba(253, 250, 244, 0.92);
-  --h3d-viewport-bg: radial-gradient(ellipse 78% 70% at 50% 42%, #fffdf8 0%, #f6f1e6 58%, #ebe3d3 100%);
-  --h3d-reticle: rgba(179, 82, 35, 0.34);
+  --h3d-viewport-bg: radial-gradient(ellipse 78% 70% at 50% 42%, #ffffff 0%, #f5f6f2 58%, #e3e9e6 100%);
 
   box-shadow: 0 18px 44px -18px rgba(19, 63, 64, 0.12), 0 2px 8px rgba(19, 63, 64, 0.05);
 }
@@ -105,8 +106,8 @@ export const HERO3D_CSS = `
 
 .h3d-plate-code {
   font-family: var(--f-mono, "JetBrains Mono", monospace);
-  font-size: 11px;
-  letter-spacing: 0.09em;
+  font-size: 13px;
+  letter-spacing: 0.04em;
   color: var(--h3d-brass);
   text-transform: uppercase;
   font-weight: 600;
@@ -114,7 +115,7 @@ export const HERO3D_CSS = `
 
 .h3d-formula-tag {
   font-family: var(--f-mono, "JetBrains Mono", monospace);
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--h3d-ink2);
   background: transparent;
   padding: 0;
@@ -132,6 +133,7 @@ export const HERO3D_CSS = `
   margin: 0;
   font-family: var(--f-edition, "Noto Serif SC", "Songti SC", Georgia, serif);
   font-size: 15.5px;
+  text-wrap: pretty;
   line-height: 1.56;
   color: var(--h3d-pine);
   font-weight: 500;
@@ -165,8 +167,8 @@ export const HERO3D_CSS = `
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 26px;
-  min-width: 26px;
+  height: 29px;
+  min-width: 28px;
   padding: 0 7px;
   border-radius: 4px;
   border: 1px solid transparent;
@@ -193,11 +195,13 @@ export const HERO3D_CSS = `
 .h3d-shell .h3d-cam-btn {
   padding: 0 7px;
   font-family: var(--f-mono, "JetBrains Mono", monospace);
-  font-size: 10.8px;
+  font-size: 12px;
 }
 
 .h3d-shell.is-expanded {
   position: fixed;
+  max-width: none;
+  overflow: auto;
   inset: 14px;
   z-index: 980;
   margin: 0;
@@ -210,7 +214,7 @@ export const HERO3D_CSS = `
 .h3d-shell.is-expanded .h3d-viewport-wrap {
   flex: 1 1 auto;
   height: auto !important;
-  min-height: 380px;
+  min-height: min(350px, 52svh);
 }
 
 .h3d-viewport-wrap {
@@ -232,21 +236,6 @@ export const HERO3D_CSS = `
 }
 
 /* Delicate optical viewfinder corner hairlines */
-.h3d-reticle-corner {
-  position: absolute;
-  width: 12px;
-  height: 12px;
-  pointer-events: none;
-  z-index: 2;
-  border-color: var(--h3d-reticle);
-  border-style: solid;
-  border-width: 0;
-}
-.h3d-reticle-corner.is-tl { top: 10px; left: 12px; border-top-width: 1px; border-left-width: 1px; }
-.h3d-reticle-corner.is-tr { top: 10px; right: 12px; border-top-width: 1px; border-right-width: 1px; }
-.h3d-reticle-corner.is-bl { bottom: 10px; left: 12px; border-bottom-width: 1px; border-left-width: 1px; }
-.h3d-reticle-corner.is-br { bottom: 10px; right: 12px; border-bottom-width: 1px; border-right-width: 1px; }
-
 .h3d-canvas-host {
   position: absolute;
   inset: 0;
@@ -522,9 +511,9 @@ export const HERO3D_CSS = `
 
 .h3d-readout-label {
   display: block;
-  font-size: 10.5px;
-  color: var(--h3d-ink3);
-  margin-bottom: 3px;
+  font-size: 11.5px;
+  color: var(--h3d-ink2);
+  margin-bottom: 4px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -535,7 +524,7 @@ export const HERO3D_CSS = `
   align-items: baseline;
   gap: 4px;
   font-family: var(--f-mono, "JetBrains Mono", monospace);
-  font-size: 13.8px;
+  font-size: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--h3d-ink);
@@ -591,8 +580,7 @@ export const HERO3D_CSS = `
 
 .h3d-anno-line {
   stroke: rgba(19, 63, 64, 0.56);
-  stroke-width: 1.1;
-  stroke-dasharray: 2.5 2.5;
+  stroke-width: .85;
   opacity: 0;
 }
 
@@ -664,7 +652,7 @@ export const HERO3D_CSS = `
   background: rgba(253, 250, 244, 0.92);
   border: 1px solid rgba(19, 63, 64, 0.24);
   box-shadow: 0 2px 8px rgba(19, 32, 34, 0.08);
-  max-width: 176px;
+  max-width: 180px;
   opacity: 0;
   will-change: transform;
 }
@@ -688,8 +676,8 @@ export const HERO3D_CSS = `
 }
 
 .h3d-anno-title {
-  font-size: 11px;
-  line-height: 1.25;
+  font-size: 12px;
+  line-height: 1.42;
   font-weight: 600;
   color: #133f40;
   white-space: nowrap;
@@ -716,7 +704,7 @@ export const HERO3D_CSS = `
 }
 
 .h3d-anno-sub {
-  font-size: 9.8px;
+  font-size: 11px;
   line-height: 1.2;
   color: #546363;
   white-space: nowrap;
@@ -726,11 +714,60 @@ export const HERO3D_CSS = `
   color: #a8c2be;
 }
 
+body .h3d-shell .katex { font-size: 1.06em; letter-spacing: normal; color: inherit; }
+/* KaTeX's mathrm falls back to italic Math for lower-case Greek. */
+body .h3d-shell .katex .h3d-constant .mathnormal {
+  font-family: "Times New Roman", serif;
+  font-style: normal;
+}
+body .h3d-shell .h3d-readout-val .katex { font-size: 1.1em; }
+body .h3d-shell .h3d-head-copy p { margin: 0; text-indent: 0; color: var(--h3d-pine); }
+body .h3d-shell .h3d-anno-card { text-indent: 0; letter-spacing: normal; }
+body .h3d-shell .h3d-preset-btn { min-height: 30px; line-height: 1.4; }
+.h3d-shell button:focus-visible { outline: 2px solid var(--h3d-brass); outline-offset: 2px; }
+.h3d-shell { container: lab / inline-size; }
+@container lab (max-width: 970px) {
+  .h3d-dock { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .h3d-readout-cell { padding: 6px 8px; }
+}
+@container lab (max-width: 590px) {
+  .h3d-head-tools { width: 100%; gap: 5px; }
+  .h3d-header { gap: 10px; padding: 12px; }
+  .h3d-head-copy { flex: 1 0 100%; }
+  .h3d-shell .h3d-icon-btn { padding-inline: 5px; }
+  .h3d-head-tools .h3d-tool-cluster { flex-wrap: wrap; }
+  .h3d-slider-row { gap: 6px; flex-wrap: nowrap; }
+  .h3d-slider-row .h3d-slider-label { font-size: 12px; }
+  .h3d-slider-row .h3d-range { min-width: 44px; flex-basis: 0; }
+  .h3d-presets-row { gap: 5px; }
+  .h3d-shell .h3d-preset-btn { padding: 4px 7px; }
+  .h3d-anno-sub { display: none; }
+  .h3d-readouts-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
+  .h3d-readout-cell { padding: 7px 4px; }
+  .h3d-readout-val { flex-wrap: wrap; }
+  .h3d-anno-title { font-size: 10px; }
+  .h3d-orbit-hint { display: none; }
+}
+@container lab (max-width: 350px) {
+  .h3d-dock { padding-inline: 9px; }
+  .h3d-tag-text, .h3d-formula-tag::before { display: none; }
+  .h3d-head-tools .h3d-tool-cluster { gap: 0; }
+  .h3d-head-tools .h3d-tool-cluster .h3d-icon-btn { min-width: 28px; }
+  .h3d-kicker-row { gap: 4px 8px; }
+  .h3d-readout-cell { padding: 6px 3px; }
+  .h3d-readout-cell .h3d-readout-label { line-height: 1.48; }
+  .h3d-head-copy .h3d-philosophy { font-size: 14px; }
+  .h3d-shell .h3d-preset-btn { padding-inline: 5px; }
+  .h3d-slider-row .h3d-slider-val-btn { min-width: 0; }
+  .h3d-preset-divider { display: none; }
+  .h3d-anno-layer .h3d-anno-card { padding-inline: 4px; }
+  .h3d-readout-cell .h3d-readout-val { font-size: 11px; }
+}
 @media (max-width: 600px) {
   .h3d-header, .h3d-dock { padding: 12px; gap: 10px; }
   .h3d-head-tools, .h3d-tool-cluster { flex-wrap: wrap; max-width: 100%; }
   .h3d-shell .h3d-icon-btn { min-height: 31px; min-width: 30px; }
-  .h3d-shell:not(.is-expanded) .h3d-viewport-wrap { height: clamp(240px, 72vw, 340px); }
+  .h3d-shell:not(.is-expanded) .h3d-viewport-wrap { height: clamp(264px, 76vw, 340px); }
   .h3d-readouts-grid { gap: 4px; }
   .h3d-readout-cell { padding: 7px 5px; }
   .h3d-readout-cell .h3d-readout-val, .h3d-readout-cell .h3d-readout-label {
@@ -746,7 +783,7 @@ export const HERO3D_CSS = `
 }
 @media (max-width: 860px) {
   .h3d-dock {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .h3d-viewport-wrap {
     height: 350px;

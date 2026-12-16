@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useProbeTrack } from './useProbeTrack.ts';
+import { rotaryDrag } from './rotaryDrag.ts';
 import { Pause, Play, RotateCcw, StepForward } from 'lucide-react';
 import { accelerationProjection, chargeSample, reflectionSign, waveSample, type Boundary } from './radiation.ts';
 import { plateX, probeDistance, probeX, railSpan } from './probeRail.ts';
@@ -112,7 +114,7 @@ export function ElectronMotion({angle,move}:{angle:number;move:(deg:number)=>voi
           <path d="M-16 0H16" stroke="#fff3c4" strokeWidth="4" strokeLinecap="round"/>
           <circle r="8" fill="#ffc37a" stroke="#092f35" strokeWidth="2"/>
         </g>
-        <g style={{cursor:'grab',touchAction:'none'}} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);drag(e)}}
+        <g ref={rotaryDrag} style={{cursor:'grab'}} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);drag(e)}}
           onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))drag(e)}}>
           <rect x="-18" y="-132" width="156" height="264" fill="transparent"/>
         </g>
@@ -163,6 +165,7 @@ export function ReflectionMotion({x,move,boundary,magnetic}:{
     if(p)move(probeDistance(p.x));
   };
   const envelope=(polarity:number)=>path(xs.map(d=>polarity*2*Math.abs(sign===1?Math.cos(tau*d):Math.sin(tau*d))),baseline[2]);
+  const track = useProbeTrack(drag);
   return <Timeline reflection>{t=>{
     const waves=xs.map(d=>waveSample(d,t,sign));
     const values=[waves.map(w=>w.incident),waves.map(w=>w.reflected),waves.map(w=>w.sum)];
@@ -222,9 +225,7 @@ export function ReflectionMotion({x,move,boundary,magnetic}:{
         <text textAnchor="middle" y="21" fill={ink} fontSize="13">{d?d+' λ':plate?'板面':'原板面'}</text>
       </g>)}
       <circle cx={probeX(x)} cy="294" r="5" fill={orange}/>
-      <g style={{cursor:'ew-resize',touchAction:'pan-y'}}
-        onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);drag(e)}}
-        onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))drag(e)}}>
+      <g style={{cursor:'ew-resize'}} {...track}>
         <rect x="52" y="37" width="334" height="284" fill="transparent"/>
       </g>
     </svg>

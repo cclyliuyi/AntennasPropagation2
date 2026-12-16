@@ -13,7 +13,7 @@
 
 import * as THREE from 'three';
 import type { NfAutPreset } from '../../kernel/mimo/nfff.ts';
-import type { NearFieldGantryState, VirtualAutId } from '../../kernel/mimo/virtualChamber.ts';
+import { crossProbeFactor, type NearFieldGantryState, type VirtualAutId } from '../../kernel/mimo/virtualChamber.ts';
 import {
   CHAMBER_DIMS,
   computeFarField3DLayout,
@@ -1140,7 +1140,7 @@ function paintNearFieldHeatmapCanvas(
         continue;
       }
       const rawVal = nfAmp ? Number(nfAmp[idx] ?? 0) : Math.exp(-(((ix - n * 0.5) ** 2 + (iy - n * 0.5) ** 2) / (n * n * 0.12)));
-      const linear = Math.max(0, Math.min(1, crossPol ? rawVal * 0.42 : rawVal));
+      const linear = Math.max(0, Math.min(1, crossPol ? rawVal * crossProbeFactor : rawVal));
       const v = Math.pow(linear, 0.58); // Perceptual gamma lift so sidelobes & main beam pop in 3D
       let r = 16;
       let g = 78;
@@ -1475,7 +1475,7 @@ export function buildNearFieldChamberScene(
       scanPlaneMesh.position.set(lay.scanX - 0.02, centerY, 0);
       scanPlaneMesh.scale.set(lay.scanHalfSize, lay.scanHalfSize, 1);
 
-      const sig = `${st.autPreset}-${st.daLambda}-${st.probeDistLambda}-${st.scanLambda}-${st.crossPol}-${st.gantry.scannedCells}`;
+      const sig = `${st.autPreset}-${st.daLambda}-${st.probeDistLambda}-${st.scanLambda}-${st.crossPol}-${st.gantry.totalCells}-${st.gantry.scannedCells}`;
       if (sig !== lastHeatmapSig && heatmapCtx) {
         lastHeatmapSig = sig;
         paintNearFieldHeatmapCanvas(heatmapCtx, 256, 256, st.gantry, st.nfAmp, st.crossPol);
