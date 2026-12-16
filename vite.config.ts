@@ -126,7 +126,7 @@ export default defineConfig(() => {
       // Keep the web and offline editions in Vite's same CSS cascade order.
       cssCodeSplit: false,
       rollupOptions: {
-        input: ['index.html','src/flight/index.html'],
+        input: ['index.html', 'src/flight/index.html', 'antenna-museum/index.html'],
         output: {
           manualChunks(id: string) {
             if (id.includes('node_modules')) {
