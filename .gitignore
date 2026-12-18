@@ -1,8 +1,21 @@
+# ===== 依赖与构建产物 =====
 node_modules/
 build/
 dist/
 coverage/
+
+# ===== 本地环境 =====
 .DS_Store
 *.log
 .env*
 !.env.example
+
+# ===== 测试文件（仅本地运行，不进远程仓库）=====
+# Google AI Studio 单仓库拉取上限 1000 个文件，仓库须保持在限值内。
+# 测试文件只用于本地测试（run-tests），应用运行与 vite 构建均不引用。
+# 本地文件不受影响；如需在别处跑测试，从本地副本单独取。
+__tests__/
+*.test.ts
+*.test.tsx
+*.test.js
+*.test.jsx
