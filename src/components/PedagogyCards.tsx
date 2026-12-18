@@ -39,6 +39,8 @@ interface GateCardProps {
   title: string;
   task: string;
   passed: boolean;
+  /** When supplied, saved completion is independent of the live instrument. */
+  currentPassed?: boolean;
   statusChips: Array<{ label: string; ok?: boolean; warn?: boolean }>;
   hintText?: string;
   passMessage: string;
@@ -49,13 +51,16 @@ export const GateCard = memo(function GateCard({
   id,
   title,
   task,
-  passed,
+  passed: completed,
+  currentPassed,
   statusChips,
   hintText,
   passMessage,
   extraAction,
 }: GateCardProps) {
   const [open, setOpen] = useState(false);
+  const passed = currentPassed ?? completed;
+  const historical = completed && !passed;
 
   return (
     <MathProse>
@@ -77,10 +82,10 @@ export const GateCard = memo(function GateCard({
         <span className={`reinforce-meta${passed ? ' is-done' : ''}`}>
           {passed ? (
             <>
-              <CheckCircle2 size={13} /> 已达标
+              <CheckCircle2 size={13} /> {currentPassed === undefined ? '已达标' : '当前达标'}
             </>
           ) : (
-            open ? '收起任务' : '展开任务'
+            historical ? '曾完成 · 当前未达标' : open ? '收起任务' : '展开任务'
           )}
           <ChevronDown
             size={14}
@@ -287,13 +292,14 @@ export const WhatIfStrip = memo(function WhatIfStrip({ items, onApply }: WhatIfS
 });
 
 interface MicroCheckGroupProps {
+  anchor?: string;
   section: string;
   checks: MicroCheckSpec[];
   completedIds: Record<string, boolean>;
   onComplete: (id: string, ok: boolean) => void;
 }
 
-export const MicroCheckGroup = memo(function MicroCheckGroup({ section, checks, completedIds, onComplete }: MicroCheckGroupProps) {
+export const MicroCheckGroup = memo(function MicroCheckGroup({ section, anchor, checks, completedIds, onComplete }: MicroCheckGroupProps) {
   const [open, setOpen] = useState(false);
   if (checks.length === 0) return null;
   const passedCount = checks.filter((c) => completedIds[c.id]).length;
@@ -302,7 +308,7 @@ export const MicroCheckGroup = memo(function MicroCheckGroup({ section, checks, 
   return (
     <div
       className={`reinforce-drawer${open ? ' is-open' : ''}`}
-      id={`mc-${section}`}
+      id={anchor ?? `mc-${section}`}
       data-reinforce="microcheck"
     >
       <button
@@ -1814,8 +1820,8 @@ function SingleMicroCheck({
       ],
       { aLambda: 0.003 },
     );
-    // Max radiation points toward parasitic rod (+x) when F/B > 0 dB (for spacing 0.25λ, L <= 0.445λ)
-    const isOk = res.fbDb > 0.1 && dirLen <= 0.45;
+    // Compare the two axial readings, without assuming the peak is on axis.
+    const isOk = res.fbDb > 0.1;
     const pts = res.hPlane
       .map((p) => {
         const rad = (p.angleDeg * Math.PI) / 180;
@@ -1878,8 +1884,8 @@ function SingleMicroCheck({
             {dirChecked && (
               <p className={`fb ${isOk ? 'ok' : 'no'}`}>
                 {isOk
-                  ? `达标！最大辐射已指向寄生杆一侧（+x），但 F/B 仅 ${res.fbDb.toFixed(2)} dB——单根引向器的前后比并不强，需与反射器配合。${spec.explanation}`
-                  : `当前 F/B = ${res.fbDb.toFixed(2)} dB（波束还偏向 −x 反射侧）。把寄生杆剪得比有源振子（0.47λ）更短、呈容性（≤ 0.445λ）试试！`}
+                  ? `达标。寄生杆一侧（+x）的读数较大，前后比为 ${res.fbDb.toFixed(2)} dB。${spec.explanation}`
+                  : `当前 F/B = ${res.fbDb.toFixed(2)} dB。试着比较 0.44λ 和 0.45λ 时的两侧读数，目标是让前方比后方强 0.1 dB 以上。`}
               </p>
             )}
           </div>

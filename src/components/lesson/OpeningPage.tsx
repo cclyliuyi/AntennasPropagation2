@@ -1,3 +1,4 @@
+import { sectionForActivity } from '../../data/ch01Outline.ts';
 import { openingTitles } from '../../data/openingTitles.ts';
 import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
@@ -12,7 +13,7 @@ const routes = {
   '1.3': ['不移动探针，也能让它读零吗？', '1.4'],
   '1.4': ['探针移远一倍，场幅就减半吗？', '1.5'],
   '1.5': ['三支等长的箭头，加起来有多长？', '2.2'],
-  '2.2': ['探针真正测到的波形是什么样？', '1.5'],
+  '2.2': ['回到振荡电荷，探针波形比加速度晚了多久？', '1.3'],
   '5.3': ['把阵元铺满一个面，还能相消吗？', '6.2'],
   '5.6': ['把阵列换成接收探头，还能分清这两个方向吗？', '8.4'],
   '6.2': ['只留下八个阵元，零点还在吗？', '5.3'],
@@ -25,7 +26,7 @@ export function OpeningPage({ id, lead, children }: {
   children: ReactNode;
 }) {
   return <div className="opening-story">
-    <h2><span>{id}</span>{openingTitles[id]}</h2>
+    <h2><span>{sectionForActivity(id)}</span>{openingTitles[id]}</h2>
     <p className="story-lead">{lead}</p>
     {children}
   </div>;
@@ -40,7 +41,7 @@ export function OpeningPath({ id, go }: { id: string; go?: (step: number) => voi
     ? [study.next[1], study.next[0]]
     : routes[id as keyof typeof routes];
   return (
-    <nav className="story-path" aria-label={id + ' 继续探索'}>
+    <nav className="story-path" aria-label={sectionForActivity(id) + ' 继续探索'}>
       {go && <div className="story-steps">
         {learningStages.map((stage, i) => (
           <button type="button" key={stage} onClick={() => go(i)}>
@@ -49,8 +50,8 @@ export function OpeningPath({ id, go }: { id: string; go?: (step: number) => voi
         ))}
       </div>}
       <button type="button" className="story-next"
-        onClick={() => onSelectChapter(Number(target.split('.')[0]) as ActiveChapter, target)}>
-        {target}　{question} <ArrowRight size={16} />
+        onClick={() => onSelectChapter(Number(target.split('.')[0]) as ActiveChapter, sectionForActivity(target))}>
+        {sectionForActivity(target)}　{question} <ArrowRight size={16} />
       </button>
     </nav>
   );

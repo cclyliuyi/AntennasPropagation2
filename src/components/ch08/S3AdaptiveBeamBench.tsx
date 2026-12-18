@@ -27,10 +27,13 @@ export interface S3Preset {
   mu?: number;
   steerErrorDeg?: number;
   diagLoading?: number;
+  sinrDb?: number;
+  windowAvgSinrDb?: number;
   _nonce?: number;
 }
 
 interface S3AdaptiveBeamBenchProps {
+  onSnapshot?: (value: S3Preset) => void;
   preset?: S3Preset | null;
   onGateG2Pass?: () => void;
 }
@@ -47,7 +50,7 @@ const ALGO_OPTIONS: Array<{ id: BeamAlgo; label: string }> = [
 const SEED = 20261203;
 const ANGLES = Array.from({ length: 361 }, (_, i) => -90 + i * 0.5);
 
-export function S3AdaptiveBeamBench({ preset, onGateG2Pass }: S3AdaptiveBeamBenchProps) {
+export function S3AdaptiveBeamBench({ preset, onSnapshot, onGateG2Pass }: S3AdaptiveBeamBenchProps) {
   const [n, setN] = useState(8);
   const [algo, setAlgo] = useState<BeamAlgo>('mvdr');
   const [thetaSDeg, setThetaSDeg] = useState(0);
@@ -58,6 +61,11 @@ export function S3AdaptiveBeamBench({ preset, onGateG2Pass }: S3AdaptiveBeamBenc
 
   useEffect(() => {
     if (!preset) return;
+    if ('overload8' in preset && preset.overload8) { setOverloadDemo(); return; }
+    if ('inrDb' in preset) {
+      setN(8); setThetaSDeg(0); setSteerErrorDeg(0); setDiagLoading(0);
+      setInterferers([{thetaDeg:'intfTheta' in preset ? Number(preset.intfTheta) : 30, inrDb:Number(preset.inrDb)}]);
+    }
     if (preset.n !== undefined) setN(preset.n);
     if (preset.algo !== undefined) setAlgo(preset.algo);
     if (preset.thetaSDeg !== undefined) setThetaSDeg(preset.thetaSDeg);
@@ -145,18 +153,29 @@ export function S3AdaptiveBeamBench({ preset, onGateG2Pass }: S3AdaptiveBeamBenc
     };
   }, [scene, algo, mu, diagLoading, interferers, n, thetaSDeg]);
 
-  // Gate G2 check in useEffect (NEVER during render)
+  const referenceScene = n === 8 && thetaSDeg === 0 && steerErrorDeg === 0 && interferers.length === 1 &&
+    interferers[0].thetaDeg === 30 && interferers[0].inrDb === 20;
+  function trainAt(logStep: number) {
+    setN(8);
+    setThetaSDeg(0);
+    setSteerErrorDeg(0);
+    setInterferers([{ thetaDeg: 30, inrDb: 20 }]);
+    setAlgo('lms');
+    setLogMu(logStep);
+  }
+
+  // Use the same reference condition for the gate and the displayed comparison.
   useEffect(() => {
     if (
       onGateG2Pass &&
       algo === 'lms' &&
       !result.lmsRes.diverged &&
-      interferers.length >= 1 &&
+      referenceScene &&
       result.lmsRes.windowAvgSinrDb >= 5.8
     ) {
       onGateG2Pass();
     }
-  }, [algo, result.lmsRes.diverged, result.lmsRes.windowAvgSinrDb, interferers.length, onGateG2Pass]);
+  }, [algo, result.lmsRes.diverged, result.lmsRes.windowAvgSinrDb, referenceScene, onGateG2Pass]);
 
   const addInterferer = () => {
     if (interferers.length >= 8) return;
@@ -186,6 +205,11 @@ export function S3AdaptiveBeamBench({ preset, onGateG2Pass }: S3AdaptiveBeamBenc
     const l = Math.log10(Math.max(1e-5, Math.min(5e-3, val)));
     return ((l - -5) / (-2.301 - -5)) * 100;
   };
+
+  useEffect(() => {
+    onSnapshot?.({ n, algo, thetaSDeg, interferers, mu, steerErrorDeg, diagLoading, sinrDb: result.sinrActive,
+      windowAvgSinrDb: (algo==='lms'||algo==='nlms') && !result.lmsRes.diverged ? result.lmsRes.windowAvgSinrDb : undefined });
+  }, [n, algo, thetaSDeg, interferers, mu, steerErrorDeg, diagLoading, result.sinrActive, result.lmsRes.windowAvgSinrDb, onSnapshot]);
 
   return (
     <MathProse>
@@ -219,8 +243,36 @@ export function S3AdaptiveBeamBench({ preset, onGateG2Pass }: S3AdaptiveBeamBenc
       <HardwareSpecimenStrip
         specimen={SANDBOX_HARDWARE.S3AdaptiveBeamBench}
         variant="sandbox"
-        liveStatus={`${n} 元微带线阵 · ${ALGO_OPTIONS.find((o) => o.id === algo)?.label ?? algo} · 期望 ${thetaSDeg}° / ${interferers.length} 个干扰源 · 输出 SINR ${result.sinrActive > -90 ? `${result.sinrActive.toFixed(1)} dB` : '发散'}`}
+        liveStatus={`${n} 元微带线阵 · ${ALGO_OPTIONS.find((o) => o.id === algo)?.label ?? algo} · 期望 ${thetaSDeg}° / ${interferers.length} 个干扰源 · ${algo==='lms'||algo==='nlms'?'末次权值':'当前'} SINR ${result.sinrActive > -90 ? `${result.sinrActive.toFixed(1)} dB` : '发散'}`}
       />
+
+      <div className="e8-action">
+        <strong>把一个比信号强 20 dB 的干扰源移过来。固定权值在哪个角度恰好够用？</strong>
+        <div className="e8-row">{[30,20,0].map(d=><button type="button" key={d}
+          aria-pressed={algo==='mvdr' && n===8 && thetaSDeg===0 && steerErrorDeg===0 && interferers.length===1 && interferers[0].thetaDeg===d && interferers[0].inrDb===20}
+          onClick={()=>{
+          setN(8); setThetaSDeg(0); setAlgo('mvdr'); setDiagLoading(0); setSteerErrorDeg(0);
+          setInterferers([{thetaDeg:d,inrDb:20}]);
+        }}>{d===0?'与信号同向':d+'° 干扰'}</button>)}
+        <output>{algo==='lms'||algo==='nlms' ? '下列是对照算法，训练判据见下方。' : '相同来波条件下比较两种权值。'}　常规 {result.sinrConv.toFixed(2)} dB　MVDR {result.sinrMvdrExact.toFixed(2)} dB</output></div>
+        {interferers.some(i=>i.thetaDeg===thetaSDeg) ? '同向信号的导向矢量相同。只靠这组空间权值，保留信号的同时也保留了干扰。' : '比较两条方向图在干扰来向上的响应，再换样本协方差，看看估计误差的影响。'}
+      </div>
+
+      <div className="e8-action" data-no-math="true">
+        <strong>再给 1000 步训练时间，步长越小越好吗？</strong>
+        <p>以下三次均恢复 8 元阵、目标 0°、单个 30° 干扰源（比噪声高 20 dB）和准确指向。使用同一批样本，只改 LMS 步长 μ。比较最后 200 步的平均 SINR。</p>
+        <div className="e8-row">
+          {[-5, -3.5, -2.35].map(step => <button type="button" key={step}
+            aria-pressed={referenceScene && algo === 'lms' && Math.abs(logMu - step) < 1e-6}
+            onClick={() => trainAt(step)}>μ = {(10 ** step).toExponential(2)}</button>)}
+        </div>
+        <output aria-live="polite">{algo !== 'lms' ? '选一档步长开始，训练目标为 5.8 dB。'
+          : !referenceScene ? '场景已变。选上方任一档可恢复对照条件。'
+          : result.lmsRes.diverged ? '训练发散。减小步长，再看平均值。'
+          : <>LMS 末次权值 {result.sinrActive.toFixed(2)} dB，验收看最后 200 步均值 {result.lmsRes.windowAvgSinrDb.toFixed(2)} dB。{result.lmsRes.windowAvgSinrDb >= 5.8
+            ? '这一档达到目标。把步长调得更小，检查有限步数内的收敛速度。'
+            : '未达到目标。对照训练曲线，看末段还在爬升，还是已经大幅波动。'}</>}</output>
+      </div>
 
       {/* Algorithm & Array Size Bar */}
       <div className="sb-ctrl" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
@@ -279,8 +331,8 @@ export function S3AdaptiveBeamBench({ preset, onGateG2Pass }: S3AdaptiveBeamBenc
         }}
       >
         <label className="ctrl-item">
-          <div className="ctrl-top">
-            <span>期望信号方向 θ_s</span>
+          <div className="ctrl-top" data-no-math="true">
+            <span>期望信号方向 θₛ</span>
             <span className="num">{thetaSDeg}°</span>
           </div>
           <input
@@ -295,7 +347,7 @@ export function S3AdaptiveBeamBench({ preset, onGateG2Pass }: S3AdaptiveBeamBenc
 
         {interferers[0] && (
           <label className="ctrl-item">
-            <div className="ctrl-top">
+            <div className="ctrl-top" data-no-math="true">
               <span>主干扰 #1 角度 / 强度 INR</span>
               <span className="num">
                 {interferers[0].thetaDeg}° · {interferers[0].inrDb} dB
@@ -329,7 +381,7 @@ export function S3AdaptiveBeamBench({ preset, onGateG2Pass }: S3AdaptiveBeamBenc
         )}
 
         <label className="ctrl-item">
-          <div className="ctrl-top">
+          <div className="ctrl-top" data-no-math="true">
             <span>LMS 步长 μ（2/λ_max = {result.eig.muMaxTheory.toExponential(1)}）</span>
             <span className="num" style={{ color: mu > result.eig.muMaxTheory ? 'var(--c-warn)' : 'var(--c-ink)' }}>
               {mu.toExponential(2)}
@@ -374,7 +426,7 @@ export function S3AdaptiveBeamBench({ preset, onGateG2Pass }: S3AdaptiveBeamBenc
         </label>
 
         <label className="ctrl-item">
-          <div className="ctrl-top">
+          <div className="ctrl-top" data-no-math="true">
             <span>指向失配 / 对角加载 δ</span>
             <span className="num">
               {steerErrorDeg > 0 ? `+${steerErrorDeg}°` : `${steerErrorDeg}°`} · δ={diagLoading}
@@ -451,7 +503,7 @@ export function S3AdaptiveBeamBench({ preset, onGateG2Pass }: S3AdaptiveBeamBenc
             <span className="num" style={{ fontSize: 11.5, color: result.lmsRes.diverged && (algo === 'lms' || algo === 'nlms') ? 'var(--c-warn)' : 'var(--c-beam)' }}>
               {(algo === 'lms' || algo === 'nlms') && result.lmsRes.diverged
                 ? `LMS 在第 ${result.lmsRes.divergedAt} 步发散！`
-                : `输出 SINR = ${result.sinrActive.toFixed(2)} dB`}
+                : `${ALGO_OPTIONS.find(o=>o.id===algo)?.label} ${algo==='lms'||algo==='nlms'?'末次权值':'输出'} SINR = ${result.sinrActive.toFixed(2)} dB`}
             </span>
           </div>
 
@@ -521,7 +573,7 @@ export function S3AdaptiveBeamBench({ preset, onGateG2Pass }: S3AdaptiveBeamBenc
               <span className="num" style={{ fontSize: 11, color: result.lmsRes.diverged ? 'var(--c-warn)' : 'var(--c-ink3)' }}>
                 {result.lmsRes.diverged
                   ? '发散 (μ > 2/λ_max)'
-                  : `800–1000 步均 ${result.lmsRes.windowAvgSinrDb.toFixed(2)} dB`}
+                  : `最后 200 步均 ${result.lmsRes.windowAvgSinrDb.toFixed(2)} dB`}
               </span>
             </div>
             <svg viewBox="0 0 320 120" style={{ width: '100%', height: 'auto', display: 'block' }}>

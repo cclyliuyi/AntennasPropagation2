@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Pause, Play, RotateCcw } from 'lucide-react';
+import { CheckCircle2, Pause, Play, RotateCcw } from 'lucide-react';
 import {
   CemWizardInput,
   FdtdSourceType,
@@ -18,10 +18,16 @@ export interface S4Preset {
   nLambda?: number;
   courant?: number;
   sourceType?: FdtdSourceType;
+  wiz?: CemWizardInput;
+  sizeLambda?: number;
+  scaleNLambda?: number;
+  freqGhz?: number;
+  checked?: Record<string,boolean>;
   _nonce?: number;
 }
 
 interface S4CemLabProps {
+  onSnapshot?: (value: S4Preset) => void;
   preset?: S4Preset | null;
   onGateG3Pass?: () => void;
 }
@@ -49,7 +55,7 @@ const VERIFY_ITEMS = [
   },
 ];
 
-export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
+export function S4CemLab({ preset, onSnapshot, onGateG3Pass }: S4CemLabProps) {
   const [tab, setTab] = useState<'wizard' | 'fdtd' | 'convergence'>('fdtd');
 
   // Tab 1: Wizard + Resource Scale Estimator
@@ -66,7 +72,9 @@ export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
   const [nLambda, setNLambda] = useState(10);
   const [courant, setCourant] = useState(0.5);
   const [sourceType, setSourceType] = useState<FdtdSourceType>('pulse');
-  const [playing, setPlaying] = useState(true);
+  const reducedMotion = usePrefersReducedMotion();
+  const [playing, setPlaying] = useState(!reducedMotion);
+  useEffect(()=>{if (reducedMotion) setPlaying(false)},[reducedMotion]);
   const [simTick, setSimTick] = useState(0);
   const [resetCounter, setResetCounter] = useState(0);
 
@@ -78,6 +86,11 @@ export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
 
   useEffect(() => {
     if (!preset) return;
+    if (preset.wiz) setWiz(preset.wiz);
+    if (preset.sizeLambda) setSizeLambda(preset.sizeLambda);
+    if (preset.scaleNLambda) setScaleNLambda(preset.scaleNLambda);
+    if (preset.freqGhz) setFreqGhz(preset.freqGhz);
+    if (preset.checked) setChecked(preset.checked);
     if (preset.tab) setTab(preset.tab);
     if (preset.nLambda !== undefined) setNLambda(preset.nLambda);
     if (preset.courant !== undefined) setCourant(preset.courant);
@@ -88,13 +101,12 @@ export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
   useEffect(() => {
     if (
       onGateG3Pass &&
-      Math.abs(courant - 0.5) <= 0.02 &&
-      nLambda >= 30 &&
-      nLambda <= 34
+      tab === 'fdtd' && courant === .5 &&
+      Math.abs(fdtdDispersionFormula(nLambda, courant, 20).phaseErrDegOverDist) < 10
     ) {
       onGateG3Pass();
     }
-  }, [courant, nLambda, onGateG3Pass]);
+  }, [courant, nLambda, tab, onGateG3Pass]);
 
   // Recreate real Yee1D whenever grid parameters or resetCounter change
   useEffect(() => {
@@ -112,14 +124,14 @@ export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
     setSimTick((t) => t + 1);
   }, [nLambda, courant, sourceType, resetCounter]);
 
-  const isVisible = useElementVisible(canvasRef);
-  const reducedMotion = usePrefersReducedMotion();
+  const benchRef=useRef<HTMLDivElement>(null);
+  const isVisible = useElementVisible(benchRef);
 
   // Real-time FDTD stepping & canvas drawing loop (HiDPI DPR-scaled, pauses offscreen)
   useEffect(() => {
     if (tab !== 'fdtd') return;
     let rafId = 0;
-    const shouldAnimate = playing && isVisible && !reducedMotion;
+    const shouldAnimate = playing && isVisible;
 
     const drawCanvas = (sim: Yee1D) => {
       const canvas = canvasRef.current;
@@ -136,7 +148,7 @@ export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const styles = getComputedStyle(document.documentElement);
+      const styles = getComputedStyle(canvas);
       const bg = styles.getPropertyValue('--c-panel').trim() || '#ffffff';
       const rule = styles.getPropertyValue('--c-rule').trim() || '#e4e1d9';
       const ink3 = styles.getPropertyValue('--c-ink3').trim() || '#7c786e';
@@ -245,7 +257,7 @@ export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
       last = now;
       const sim = simRef.current;
       if (sim) {
-        if (playing && !sim.diverged) {
+        if (shouldAnimate && !sim.diverged) {
           accum += dt;
           let stepped = false;
           while (accum >= stepInterval) {
@@ -280,7 +292,7 @@ export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
 
     rafId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafId);
-  }, [tab, playing, nLambda, courant, sourceType, isVisible, reducedMotion]);
+  }, [tab, playing, nLambda, courant, sourceType, isVisible, resetCounter]);
 
   // Exact dispersion formula + independent measured phase velocity from real Yee1D (Iron Rule #1 P7)
   const dispersionFormula = useMemo(
@@ -328,9 +340,13 @@ export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
     return v.toFixed(0);
   };
 
+  useEffect(() => {
+    onSnapshot?.({ tab, nLambda, courant, sourceType, wiz, sizeLambda, scaleNLambda, freqGhz, checked });
+  }, [tab, nLambda, courant, sourceType, wiz, sizeLambda, scaleNLambda, freqGhz, checked, onSnapshot]);
+
   return (
     <MathProse>
-    <div className="sb wide" id="sb-s4">
+    <div className="sb wide" id="sb-s4" ref={benchRef}>
       <div className="sb-h">
         <div className="sb-h-l">
           <span className="sb-tag">S4</span>
@@ -357,6 +373,22 @@ export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
           </div>
         </div>
       </div>
+
+      {tab === 'fdtd' && <div className="e8-action">
+        <strong>先固定网格，只越过稳定边界一点。再固定时间步比例，检查传播 20λ 后的相位。</strong>
+        <div className="e8-row">{[[10,1],[10,1.01],[10,.5],[20,.5],[32,.5]].map(([cells,S])=>
+          <button type="button" key={cells+'-'+S} aria-pressed={cells===nLambda&&S===courant&&sourceType==='pulse'}
+            onClick={()=>{setNLambda(cells);setCourant(S);setSourceType("pulse");setResetCounter(v=>v+1);setPlaying(true)}}>λ/{cells} · S = {S}</button>)}</div>
+        <div className="e8-row">
+          <span>固定 S = 0.50，从每波长 {nLambda} 格继续试</span>
+          {[-1,1].map(change=><button type="button" key={change} disabled={nLambda+change<5||nLambda+change>60}
+            onClick={()=>{setNLambda(nLambda+change);setCourant(.5);setSourceType('pulse');setResetCounter(v=>v+1);setPlaying(true)}}>
+            {change<0?'退一格':'加一格'}</button>)}
+        </div>
+        <output aria-live="polite">{dispersionFormula.stable && Number.isFinite(dispersionFormula.phaseErrDegOverDist)
+          ? <>按一维色散关系估计，传播 20λ 后累计相位误差为 {Math.abs(dispersionFormula.phaseErrDegOverDist).toFixed(2)}°，{Math.abs(dispersionFormula.phaseErrDegOverDist)<10?'小于 10°':'未低于 10°'}。若路径加倍到 40λ，误差约为 {Math.abs(dispersionFormula.phaseErrDegOverDist*2).toFixed(2)}°，{Math.abs(dispersionFormula.phaseErrDegOverDist*2)<10?'仍小于':'已达到或超过'} 10°。</>
+          : '当前没有可比较的实数传播相位。先回到稳定、可传播的网格。'}</output>
+      </div>}
 
       {/* TAB 1: Wizard + Resource Scale Estimator */}
       {tab === 'wizard' && (
@@ -474,7 +506,7 @@ export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 12 }}>
                 <label className="ctrl-item">
-                  <div className="ctrl-top">
+                  <div className="ctrl-top" data-no-math="true">
                     <span>电尺寸 L / λ</span>
                     <span className="num">{sizeLambda}λ</span>
                   </div>
@@ -482,7 +514,7 @@ export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
                 </label>
 
                 <label className="ctrl-item">
-                  <div className="ctrl-top">
+                  <div className="ctrl-top" data-no-math="true">
                     <span>网格密度 N_λ（每波长单元数）</span>
                     <span className="num">λ / {scaleNLambda}</span>
                   </div>
@@ -490,7 +522,7 @@ export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
                 </label>
 
                 <label className="ctrl-item">
-                  <div className="ctrl-top">
+                  <div className="ctrl-top" data-no-math="true">
                     <span>中心频率 f（用于算 Δx 与 3D CFL Δt）</span>
                     <span className="num">{freqGhz} GHz</span>
                   </div>
@@ -540,7 +572,7 @@ export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
             style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}
           >
             <label className="ctrl-item">
-              <div className="ctrl-top">
+              <div className="ctrl-top" data-no-math="true">
                 <span>每波长网格数 N_λ</span>
                 <span className="num">{nLambda} 格/λ（Δx = λ/{nLambda}）</span>
               </div>
@@ -555,7 +587,7 @@ export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
             </label>
 
             <label className="ctrl-item">
-              <div className="ctrl-top">
+              <div className="ctrl-top" data-no-math="true">
                 <span>库朗数 S = cΔt / Δx（一维上限 1.00）</span>
                 <span className="num" style={{ color: courant > 1 ? 'var(--c-warn)' : 'var(--c-ink)' }}>
                   S = {courant.toFixed(2)}
@@ -599,60 +631,6 @@ export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
                 连续波
               </button>
             </div>
-          </div>
-
-          {/* Quick Experiment Presets */}
-          <div className="sb-ctrl" style={{ borderTop: 'none', paddingTop: 0, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            <button
-              type="button"
-              className="ibtn sm"
-              style={{ borderColor: 'var(--c-warn)', color: 'var(--c-warn)' }}
-              onClick={() => {
-                setNLambda(10);
-                setCourant(1.01);
-                setSourceType('pulse');
-                setPlaying(true);
-              }}
-            >
-              <AlertTriangle size={12} />
-              S = 1.01 触发真实 CFL 发散
-            </button>
-            <button
-              type="button"
-              className="ibtn sm"
-              onClick={() => {
-                setNLambda(10);
-                setCourant(1.0);
-                setSourceType('pulse');
-                setPlaying(true);
-              }}
-            >
-              S = 1.00 一维魔术步长（零色散）
-            </button>
-            <button
-              type="button"
-              className="ibtn sm"
-              onClick={() => {
-                setNLambda(10);
-                setCourant(0.5);
-                setSourceType('pulse');
-                setPlaying(true);
-              }}
-            >
-              λ/10 · S = 0.5（看波包拖尾）
-            </button>
-            <button
-              type="button"
-              className="ibtn sm"
-              onClick={() => {
-                setNLambda(32);
-                setCourant(0.5);
-                setSourceType('pulse');
-                setPlaying(true);
-              }}
-            >
-              λ/32 · S = 0.5（达标 G3）
-            </button>
           </div>
 
           <div className="sb-b">
@@ -841,7 +819,7 @@ export function S4CemLab({ preset, onGateG3Pass }: S4CemLabProps) {
                 })()}
               </svg>
               <div style={{ fontSize: 11.5, color: 'var(--c-ink3)', marginTop: 4 }}>
-                点旁标注为传播 20λ 后的相位误差：λ/5 → 424°（彻底失真），λ/10 → 93°，λ/20 → 22.8°，λ/40 → 5.7°。
+                点旁为传播 20λ 后的累计相位误差。{convPoints.map(p => 'λ/' + p.nl + ' 对应 ' + p.phaseErr20.toFixed(1) + '°').join('，')}。
               </div>
             </div>
 

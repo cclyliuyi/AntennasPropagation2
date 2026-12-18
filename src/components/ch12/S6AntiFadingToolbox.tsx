@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { RefreshCw, ArrowDownToLine } from 'lucide-react';
 import {
   type ModulationId,
@@ -7,9 +7,11 @@ import {
   snrForTargetBerDb,
 } from '../../kernel/channel/ber';
 import { type QuadrantId } from '../../kernel/channel/tdl';
+import { StreetBranches } from './StreetBranches.tsx';
 import { MathProse } from '../RichText.tsx';
 
 interface S6AntiFadingToolboxProps {
+  externalPreset?: Record<string, unknown> | null;
   activeQuadrant?: QuadrantId;
   activeDiversityAvailable?: Array<'space' | 'frequency' | 'time' | 'polarization'>;
   onWriteToBudget?: (payload: { lossDb: number; label: string; source: string }) => void;
@@ -22,13 +24,14 @@ const DIVERSITY_CARDS: Array<{
   need: string;
   echo: string;
 }> = [
-  { id: 'space', title: '空间分集', need: '天线间距 d ≥ 0.5λ (散射环境)', echo: '↩ 第 5 / 8 章 MIMO' },
+  { id: 'space', title: '空间分集', need: '须验证两天线处衰落相关性，间距相同也可能遇到不同结果', echo: '↩ 第 5 / 8 章 MIMO' },
   { id: 'frequency', title: '频率分集', need: '跳频/子载波间距 Δf > B_c（需频率选择性）', echo: '↩ S3 相干带宽' },
   { id: 'time', title: '时间分集', need: '交织深度 > T_c（需时变快衰落）', echo: '↩ S4 相干时间' },
-  { id: 'polarization', title: '极化分集', need: '双正交极化（不占额外横向空间）', echo: '↩ 第 3 / 8 章' },
+  { id: 'polarization', title: '极化分集', need: '两种极化均要有足够的功率，并验证相关性', echo: '↩ 第 3 / 8 章' },
 ];
 
 export function S6AntiFadingToolbox({
+  externalPreset,
   activeQuadrant = 'selective_slow',
   activeDiversityAvailable = ['space', 'polarization', 'frequency'],
   onWriteToBudget,
@@ -40,6 +43,24 @@ export function S6AntiFadingToolbox({
   const [axisMode, setAxisMode] = useState<'per_branch' | 'total'>('per_branch');
   const [seed, setSeed] = useState(101);
   const [writtenMsg, setWrittenMsg] = useState('');
+
+  const [subset,setSubset] = useState<string[] | null>(null);
+  const show = (curve:string) => !subset || subset.includes(curve);
+  useEffect(() => {
+    if (!externalPreset) return;
+    const p = externalPreset;
+    if (Array.isArray(p.curves)) {
+      setSubset(p.curves);
+      if (p.curves.includes('mrc4')) setMrcL(4);
+      setTargetBer(1e-3);
+      setAxisMode('per_branch');
+      setModulation('bpsk');
+    }
+    if (typeof p.targetBer === 'number') setTargetBer(p.targetBer);
+    if (typeof p.mrcL === 'number') setMrcL(p.mrcL);
+    if (p.axisMode === 'total' || p.axisMode === 'per_branch') setAxisMode(p.axisMode);
+    if (typeof p.seed === 'number') setSeed(p.seed);
+  },[externalPreset]);
 
   const snrMin = -5;
   const snrMax = 40;
@@ -115,13 +136,17 @@ export function S6AntiFadingToolbox({
 
   return (
     <MathProse>
-    <div className="sandbox-card" id="sandbox-S6">
+    <div className="sandbox-card probe12" id="sandbox-S6">
       <div className="sandbox-head">
         <div>
           <span className="sandbox-kicker">交互仿真实验 S6 · 抗衰落与分集工具箱</span>
-          <h4 className="sandbox-title">把误码率瀑布从 1/SNR 扳回 1/SNR^L：理论解析曲线 + 蒙特卡洛比特实测</h4>
+          <h4 className="sandbox-title">把两副天线拉开，能让它们错开深谷吗？</h4>
         </div>
-        <div className="sandbox-actions">
+      </div>
+      <StreetBranches total={axisMode === 'total'} setTotal={flag => setAxisMode(flag ? 'total' : 'per_branch')}/>
+      <div className="p12-row" style={{justifyContent:'space-between'}}>
+        <strong>独立支路的理论误码率与蒙特卡洛仿真</strong>
+                <div className="sandbox-actions">
           <button type="button" className="btn btn-sm" onClick={() => setSeed((s) => s + 1)}>
             <RefreshCw size={13} /> 换一组 (#{seed})
           </button>
@@ -130,7 +155,17 @@ export function S6AntiFadingToolbox({
           </button>
         </div>
       </div>
-
+      <div className="p12-row">
+        {[
+          {name:'无衰落',curves:['awgn']},
+          {name:'加瑞利单路',curves:['awgn','rayleigh']},
+          {name:'加 2、4 路最大比合并',curves:['awgn','rayleigh','mrc2','mrc4']},
+          {name:'全部曲线',curves:null},
+        ].map((p,i)=><button key={p.name} type="button" className="p12-tiny"
+          aria-pressed={(subset?.length ?? 0) === (p.curves?.length ?? 0)}
+          onClick={()=>{setSubset(p.curves); if(i===2)setMrcL(4)}}>{p.name}</button>)}
+      </div>
+      <div className="p12-note">横轴为平均每比特信噪比。圆点为比特仿真，零误码样本不画在对数轴上。写入瀑布图的是下方 MRC 计算所得附加余量，最小值为 0 dB。</div>
       <div className="ch12-s6-grid" style={{ gap: 14 }}>
         {/* Left: Log-Y BER vs SNR */}
         <div className="card" style={{ padding: '12px 14px' }}>
@@ -139,7 +174,7 @@ export function S6AntiFadingToolbox({
               误码率 BER vs 平均信噪比（{axisMode === 'per_branch' ? '每支路 SNR' : '总功率归一化 SNR'}）
             </span>
             <span style={{ fontSize: '0.71rem', fontFamily: 'var(--font-mono)', color: 'var(--c-ink-3)' }}>
-              MC 实测点: {mcPoints.nBits.toLocaleString()} bits/点 · 种子 #{seed}
+              {modulation === 'qam16' ? '16-QAM 格雷映射近似' : mcPoints.nBits.toLocaleString()+' bits/点 · 种子 #'+seed}
             </span>
           </div>
 
@@ -176,7 +211,7 @@ export function S6AntiFadingToolbox({
               strokeWidth="1.2"
               strokeDasharray="5,3"
             />
-            {snrRay <= snrMax && snrMrc <= snrMax && mrcL > 1 && (
+            {show('mrc'+mrcL) && snrRay <= snrMax && snrMrc <= snrMax && mrcL > 1 && (
               <g>
                 <line
                   x1={mapX(snrMrc)}
@@ -201,15 +236,15 @@ export function S6AntiFadingToolbox({
             )}
 
             {/* Theoretical Curves */}
-            <path d={curves.awgn} fill="none" stroke="var(--c-approx)" strokeWidth="1.6" strokeDasharray="5,3" />
-            <path d={curves.rayleigh} fill="none" stroke="var(--c-warn)" strokeWidth="2.2" />
-            <path d={curves.rician} fill="none" stroke="var(--c-amp)" strokeWidth="1.8" />
-            <path d={curves.sc2} fill="none" stroke="var(--c-phase)" strokeWidth="1.4" strokeDasharray="3,3" />
-            <path d={curves.mrc2} fill="none" stroke="var(--c-beam)" strokeWidth="1.5" strokeOpacity="0.55" />
-            <path d={curves.mrcActive} fill="none" stroke="var(--c-beam)" strokeWidth="2.5" />
+            <path visibility={show('awgn') ? "visible" : "hidden"} d={curves.awgn} fill="none" stroke="var(--c-approx)" strokeWidth="1.6" strokeDasharray="5,3" />
+            <path visibility={show('rayleigh') ? "visible" : "hidden"} d={curves.rayleigh} fill="none" stroke="var(--c-warn)" strokeWidth="2.2" />
+            <path visibility={show('rician') ? "visible" : "hidden"} d={curves.rician} fill="none" stroke="var(--c-amp)" strokeWidth="1.8" />
+            <path visibility={show('sc2') ? "visible" : "hidden"} d={curves.sc2} fill="none" stroke="var(--c-phase)" strokeWidth="1.4" strokeDasharray="3,3" />
+            <path visibility={show('mrc2') ? "visible" : "hidden"} d={curves.mrc2} fill="none" stroke="var(--c-beam)" strokeWidth="1.5" strokeOpacity="0.55" />
+            <path visibility={show('mrc'+mrcL) ? "visible" : "hidden"} d={curves.mrcActive} fill="none" stroke="var(--c-beam)" strokeWidth="2.5" />
 
             {/* Monte Carlo Sample Dots (shown for BPSK/QPSK) */}
-            {modulation !== 'qam16' &&
+            {show('rayleigh') && modulation !== 'qam16' &&
               mcPoints.rayPts.map((pt) =>
                 pt.ber >= 1e-6 ? (
                   <circle
@@ -223,7 +258,7 @@ export function S6AntiFadingToolbox({
                   />
                 ) : null,
               )}
-            {modulation !== 'qam16' &&
+            {show('mrc'+mrcL) && modulation !== 'qam16' &&
               mcPoints.mrcPts.map((pt) =>
                 pt.ber >= 1e-6 ? (
                   <circle
@@ -240,14 +275,15 @@ export function S6AntiFadingToolbox({
 
             {/* Legend */}
             <g transform={`translate(${w - 178}, ${padT + 8})`}>
-              <rect width="156" height="92" rx="6" fill="var(--c-surface)" fillOpacity="0.92" stroke="var(--c-line)" />
+              <rect width="156" height={subset ? 12+16*subset.length : 108} rx="6" fill="var(--c-surface)" fillOpacity="0.92" stroke="var(--c-line)" />
               {[
                 { label: 'AWGN 无衰落基线', color: 'var(--c-approx)', dash: '4,2' },
                 { label: '瑞利 L=1 (实线+圆点)', color: 'var(--c-warn)', dash: undefined },
                 { label: `莱斯 K=${ricianKDb} dB`, color: 'var(--c-amp)', dash: undefined },
+                { label: 'MRC L=2', color: 'var(--c-beam)', dash: '2,2' },
                 { label: `MRC L=${mrcL} (实线+圆点)`, color: 'var(--c-beam)', dash: undefined },
                 { label: 'SC 选择合并 L=2', color: 'var(--c-phase)', dash: '3,2' },
-              ].map((item, idx) => (
+              ].filter((_,i)=>show(['awgn','rayleigh','rician','mrc2','mrc'+mrcL,'sc2'][i])).map((item, idx) => (
                 <g key={item.label} transform={`translate(8, ${14 + idx * 16})`}>
                   <line x1={0} y1={0} x2={16} y2={0} stroke={item.color} strokeWidth="2" strokeDasharray={item.dash} />
                   <text x={22} y={3.5} fontSize="9.5" fill="var(--c-ink)">{item.label}</text>
@@ -295,11 +331,11 @@ export function S6AntiFadingToolbox({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <label className="ctrl-label">
                 <span>MRC 支路数 L = <strong>{mrcL}</strong></span>
-                <input type="range" min={1} max={8} step={1} value={mrcL} onChange={(e) => setMrcL(Number(e.target.value))} />
+                <input type="range" min={1} max={8} step={1} value={mrcL} onChange={(e) => {setSubset(null);setMrcL(Number(e.target.value))}} />
               </label>
               <label className="ctrl-label">
                 <span>莱斯 K = <strong>{ricianKDb} dB</strong></span>
-                <input type="range" min={0} max={15} step={1} value={ricianKDb} onChange={(e) => setRicianKDb(Number(e.target.value))} />
+                <input type="range" min={0} max={15} step={1} value={ricianKDb} onChange={(e) => {setSubset(null);setRicianKDb(Number(e.target.value))}} />
               </label>
             </div>
 
@@ -347,7 +383,7 @@ export function S6AntiFadingToolbox({
           {/* 4 Diversity Source Cards linked to S5 Quadrant */}
           <div className="card" style={{ padding: '10px 12px' }}>
             <div style={{ fontSize: '0.75rem', fontWeight: 600, marginBottom: 6 }}>
-              四种独立分集来源（随 S5 当前象限联动高亮：{activeQuadrant.replace('_', ' / ')}）
+              S5 观测尺度下的分集选择　{({flat_slow:'平坦慢变',flat_fast:'平坦快变',selective_slow:'频选慢变',selective_fast:'频选快变'})[activeQuadrant]}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6 }}>
               {DIVERSITY_CARDS.map((card) => {
@@ -360,13 +396,13 @@ export function S6AntiFadingToolbox({
                       borderRadius: 6,
                       border: `1px solid ${avail ? 'var(--c-beam)' : 'var(--c-line)'}`,
                       background: avail ? 'var(--c-surface)' : 'var(--c-surface-2)',
-                      opacity: avail ? 1 : 0.55,
+                      opacity: avail ? 1 : 0.8,
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', fontWeight: 700 }}>
                       <span>{card.title}</span>
                       <span style={{ color: avail ? 'var(--c-ok)' : 'var(--c-ink-3)', fontSize: '0.68rem' }}>
-                        {avail ? '可用' : '受限'}
+                        {avail ? '可尝试' : '受限'}
                       </span>
                     </div>
                     <div style={{ fontSize: '0.69rem', color: 'var(--c-ink-2)', marginTop: 2 }}>{card.need}</div>

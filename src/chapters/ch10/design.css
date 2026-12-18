@@ -1,0 +1,214 @@
+.atm-design,
+.atm-inset {
+  padding: 12px 16px;
+  background: #f1f7fb;
+  border-block: 1px solid #d6e4ee;
+  color: #274762;
+  font: 14px/1.55 var(--font-sans, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+[data-theme='dark'] .chapter-ten :is(.atm-design, .atm-inset) {
+  background: var(--c-panel);
+  color: var(--c-ink);
+  border-color: var(--c-rule);
+}
+[data-theme='dark'] .chapter-ten .atm-design select {
+  color: var(--c-ink);
+  border-color: var(--c-rule2);
+  background: var(--c-sunk);
+}
+[data-theme='dark'] .chapter-ten :is(.atm-amounts, .atm-control, .atm-lanes) b,
+[data-theme='dark'] .chapter-ten .atm-design .ibtn:disabled {
+  color: #97ccff;
+}
+[data-theme='dark'] .chapter-ten .atm-warn { color: #ffb682; }
+[data-theme='dark'] .chapter-ten :is(#sandbox-S5, #sandbox-S6, #sandbox-fixed, .atm-workshop)
+  .ibtn:is(.active, [aria-pressed='true']) {
+  color: #97ccff;
+  background: color-mix(in srgb, #97ccff 15%, var(--c-sheet));
+  border-color: currentColor;
+  box-shadow: none;
+}
+.atm-design select {
+  border: 1px solid #acbfd0;
+  border-radius: 5px;
+  background: #fff;
+  color: #234b6d;
+  padding: 4px;
+}
+.atm-design .ibtn,
+.atm-inset .ibtn {
+  font-size: 13px;
+  min-height: 32px;
+}
+.atm-design .ibtn:disabled {
+  color: #315f42;
+  opacity: 0.9;
+  cursor: default;
+}
+.atm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.atm-stat {
+  flex: 1 1 auto;
+}
+.atm-compare {
+  margin-top: 8px;
+  display: grid;
+  gap: 5px;
+}
+.atm-warn {
+  color: #954114;
+}
+.atm-inset {
+  display: grid;
+  gap: 10px;
+  background: #fffdf9;
+  color: var(--c-ink);
+  border-block-color: var(--c-rule);
+}
+.atm-inset input[type='range'],
+.atm-control input[type='range'] {
+  min-width: 0;
+  width: 100%;
+  accent-color: #225e9e;
+}
+.atm-inset .atm-row input[type='range'] {
+  flex: 1 0 145px;
+}
+.atm-amounts,
+.atm-fixed-grid,
+.atm-lanes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 12px;
+}
+.atm-amounts > div {
+  border-left: 2px solid #89adc9;
+  padding-left: 10px;
+}
+.atm-amounts b {
+  display: block;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  color: #195789;
+}
+.atm-fixed-grid {
+  grid-template-columns: minmax(270px, 0.83fr) minmax(350px, 1.17fr);
+  padding: 14px;
+}
+.atm-fixed-grid > * {
+  min-width: 0;
+}
+.atm-control {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 8px;
+}
+.atm-control label,
+.atm-lanes label {
+  font: 14px/1.5 var(--font-sans, sans-serif);
+}
+.atm-control b,
+.atm-lanes b {
+  float: right;
+  color: #195789;
+  font-variant-numeric: tabular-nums;
+}
+.atm-noise {
+  display: grid;
+  grid-template-columns: 6em minmax(40px, 1fr) 6em;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.atm-noise i {
+  display: block;
+  height: 10px;
+  border-radius: 2px;
+  background: #2d699f;
+}
+.atm-noise b {
+  text-align: right;
+}
+.atm-readout {
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.atm-design + .atm-inset {
+  border-top: 0;
+}
+.atm-workshop input,
+.atm-workshop select {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 1050px) {
+  .atm-fixed-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 690px) {
+  .atm-fixed-grid,
+  .atm-design,
+  .atm-inset {
+    padding: 10px;
+  }
+  .atm-stat {
+    min-width: 115px;
+  }
+  .atm-control label,
+  .atm-inset,
+  .atm-design {
+    font-size: 13px;
+  }
+  .atm-fixed-grid .atm-waterfall,
+  .ch10-s5-grid .atm-waterfall {
+    padding: 9px !important;
+  }
+  .atm-waterfall .atm-totals {
+    grid-template-columns: 1fr !important;
+  }
+  .atm-waterfall .atm-step {
+    grid-template-columns: 93px minmax(6px, 1fr) 85px !important;
+  }
+  .ch10-s5-grid,
+  .ch10-s6-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .ch10-s5-grid > *,
+  .ch10-s6-grid > * {
+    min-width: 0;
+  }
+}
+
+.chapter-ten :is(#sandbox-S5, #sandbox-S6, #sandbox-fixed, .atm-workshop) .ibtn.active {
+  background: #e3f1fc;
+  color: #104778;
+  border-color: #6a9eca;
+  box-shadow: inset 0 -2px #3373a3;
+}
+.chapter-ten
+  :is(#sandbox-S5, #sandbox-S6, #sandbox-fixed, .atm-workshop)
+  :is(button, select, input, textarea):focus-visible {
+  outline: 3px solid #ad5114;
+  outline-offset: 2px;
+}
+.atm-inset.atm-row {
+  display: flex;
+}
+.atm-noise i {
+  transition:
+    width 0.14s ease-out,
+    margin-left 0.14s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .atm-noise i {
+    transition: none;
+  }
+}

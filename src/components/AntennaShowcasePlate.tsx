@@ -15,6 +15,8 @@ export interface AntennaShowcasePlateProps {
   antennaId: string;
   /** Optional target document when rendered inside an iframe portal (e.g. Chapter 05) */
   portalDocument?: Document;
+  /** A short, section-specific pair of captions. Keep the same zoom, overlays and schematic. */
+  reading?: { title: string; caption: string }[];
 }
 
 /**
@@ -647,6 +649,7 @@ const PlateMedia: React.FC<{
 export const AntennaShowcasePlate: React.FC<AntennaShowcasePlateProps> = React.memo(({
   antennaId,
   portalDocument,
+  reading,
 }) => {
   const entry: AntennaShowcaseEntry | undefined = getAntennaById(antennaId);
   const [zoomIndex, setZoomIndex] = useState<number | null>(null);
@@ -678,7 +681,8 @@ export const AntennaShowcasePlate: React.FC<AntennaShowcasePlateProps> = React.m
 
   if (!entry) return null;
 
-  const zoomedPlate = zoomIndex !== null ? entry.plates[zoomIndex] : null;
+  const plates = reading ? entry.plates.map((plate, i) => ({ ...plate, ...reading[i] })) : entry.plates;
+  const zoomedPlate = zoomIndex !== null ? plates[zoomIndex] : null;
   const modalHost = portalDocument?.body ?? (typeof document !== 'undefined' ? document.body : null);
 
   const lightboxNode =
@@ -799,6 +803,7 @@ export const AntennaShowcasePlate: React.FC<AntennaShowcasePlateProps> = React.m
       aria-label={`${isPropagation ? '传播场景图谱' : '工程图谱'}：${entry.nameZh}`}
       data-antenna-plate={entry.id}
     >
+      {!reading && <>
       {/* Band 1: Monograph Header & Tabular Parameter Strip */}
       <header className="ant-plate-head">
         <div className="ant-plate-title-group">
@@ -840,10 +845,11 @@ export const AntennaShowcasePlate: React.FC<AntennaShowcasePlateProps> = React.m
           <span className="ant-plate-spec-val">{entry.distinctive.polarization}</span>
         </div>
       </div>
+      </>}
 
       {/* Band 2: Side-by-Side Dual Visual Plates (Hardware Render + Application Scene) */}
       <div className="ant-plate-grid">
-        {entry.plates.map((plate, idx) => {
+        {plates.map((plate, idx) => {
           const isSvgView = Boolean(schematicMode[idx]);
           return (
             <figure key={plate.figureCode} className="ant-plate-figure">
@@ -882,7 +888,7 @@ export const AntennaShowcasePlate: React.FC<AntennaShowcasePlateProps> = React.m
                     aria-pressed={isSvgView}
                   >
                     <Layers size={12} aria-hidden="true" />
-                    <span>{isSvgView ? '切回实景照片' : '切换电磁原理图解'}</span>
+                    <span>{isSvgView ? (reading ? '看原图' : '切回实景照片') : (reading ? '看原理图' : '切换电磁原理图解')}</span>
                   </button>
                 )}
               </figcaption>
@@ -891,6 +897,7 @@ export const AntennaShowcasePlate: React.FC<AntennaShowcasePlateProps> = React.m
         })}
       </div>
 
+      {!reading && <>
       {/* Band 3: Structured Distinctive Profile ("单独特色") & Reading Guide */}
       <div className="ant-plate-distinctive">
         <p className="ant-plate-distinctive-lead">
@@ -919,6 +926,7 @@ export const AntennaShowcasePlate: React.FC<AntennaShowcasePlateProps> = React.m
           </span>
         </div>
       </div>
+      </>}
 
       {lightboxNode}
     </aside>

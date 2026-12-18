@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { pairSpec } from '../../chapters/ch07/design.ts';
+import { useEffect, useMemo, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { sweepCoupledResonators } from '../../kernel/index.ts';
+import { coupledZin, s11FromZ, sweepCoupledResonators } from '../../kernel/index.ts';
 import { KernelPeek } from '../KernelPeek.tsx';
 import { TradeoffTable } from './TradeoffTable.tsx';
 import { MathProse } from '../RichText.tsx';
@@ -16,6 +17,7 @@ export interface S6State {
 }
 
 interface S6BroadbandCoupledProps {
+  f1Ghz?: number; z0?: number; linked?: boolean;
   state: S6State;
   onChange: (next: S6State) => void;
 }
@@ -48,23 +50,17 @@ const STRUCT_TABS = [
  * Explicitly carries "电路级模型" corner badge, pairs radiation efficiency alongside S11/BW,
  * and shows Smith Chart dual-resonance loop + dual-dip |S11|.
  */
-export function S6BroadbandCoupled({ state, onChange }: S6BroadbandCoupledProps) {
+export function S6BroadbandCoupled({ state, onChange, f1Ghz: boardFrequency=2.45, z0: boardPort=50, linked=false }: S6BroadbandCoupledProps) {
   const [structTab, setStructTab] = useState('stacked');
 
-  const sweep = useMemo(
-    () =>
-      sweepCoupledResonators({
-        r1: state.r1,
-        q1: state.q1,
-        f1Ghz: 2.45,
-        r2: state.r2,
-        q2: state.q2,
-        f2Ghz: 2.45 * state.f2Ratio,
-        J: state.J,
-        z0: 50,
-      }),
-    [state.r1, state.q1, state.r2, state.q2, state.f2Ratio, state.J],
-  );
+  const [preview, setExample] = useState(false);
+  const example = preview && !linked;
+  useEffect(() => { if (linked) setExample(false); }, [linked]);
+  const f1Ghz = example ? 2.45 : boardFrequency;
+  const z0 = example ? 50 : boardPort;
+  const spec = useMemo(() => pairSpec(state, f1Ghz, z0), [state, f1Ghz, z0]);
+  const sweep = useMemo(()=>sweepCoupledResonators(spec,1601),[spec]);
+  const vswr = s11FromZ(coupledZin(f1Ghz, spec), z0).vswr;
 
   const singleRefFbw = (1 / (Math.SQRT2 * state.q1)) * 100;
   const smCx = 104;
@@ -99,7 +95,7 @@ export function S6BroadbandCoupled({ state, onChange }: S6BroadbandCoupledProps)
               key={jVal}
               type="button"
               aria-pressed={Math.abs(state.J - jVal) < 0.0005}
-              onClick={() => onChange({ ...state, r1: 100, r2: 50, q1: 40, q2: 40, f2Ratio: 1.0, J: jVal })}
+              onClick={() => onChange({ ...state, J: jVal })}
             >
               {jVal === 0 ? '单谐振 J=0' : `J=${jVal.toFixed(3)}`}
             </button>
@@ -108,12 +104,22 @@ export function S6BroadbandCoupled({ state, onChange }: S6BroadbandCoupledProps)
         <button
           type="button"
           className="ibtn sm ghost"
-          onClick={() => onChange({ r1: 100, q1: 40, r2: 50, q2: 40, f2Ratio: 1.0, J: 0.02, etaRefPct: state.etaRefPct })}
+          onClick={() => {
+            setExample(true);
+            onChange({ r1: 100, q1: 40, r2: 50, q2: 40, f2Ratio: 1.0, J: 0.02, etaRefPct: state.etaRefPct });
+          }}
         >
-          <RotateCcw size={12} /> 最优耦合
+          <RotateCcw size={12} /> 载入对照组
         </button>
       </div>
 
+      <div className="p7-bench">
+        <b>f₁ = {f1Ghz.toFixed(4)} GHz　f₂ = {(f1Ghz*state.f2Ratio).toFixed(4)} GHz</b>　{z0} Ω 端口
+        {example && <button type="button" className="ibtn sm" onClick={() => setExample(false)}>沿用当前板频率和端口</button>}
+        <p aria-live="polite">在 f₁ 处，驻波比为 <strong>{vswr.toFixed(3)}</strong>，{vswr <= 2 ? '满足' : '超过'} 2 的上限。</p>
+        <p>VSWR ≤ 2　{sweep.segments.length===0?'没有合格频段':sweep.segments.map(g=>g.fLowGhz.toFixed(4)+'–'+g.fHighGhz.toFixed(4)+' GHz').join('　与　')}</p>
+        <small>{sweep.isSplitBand?'中间断开了，两个区间不能相加。':'先载入对照组，再只改 J。观察两个谷底之间的峰何时越过门槛。'}　{example ? '本次对照固定在 2.45 GHz、50 Ω。采用时只带走电路参数，7.7 按母板频率和端口重算。' : '沿用贴片谐振频率和端口，R、Q、J 是独立的电路假设。'}</small>
+      </div>
       <div
         style={{
           display: 'grid',
@@ -222,7 +228,7 @@ export function S6BroadbandCoupled({ state, onChange }: S6BroadbandCoupledProps)
             ))}
             <path d={s11Path} fill="none" stroke="var(--c-phase)" strokeWidth={2.3} />
             <text x={34} y={176} fontSize={9} fill="var(--c-ink3)" fontFamily="var(--f-mono)">{fMin.toFixed(2)}</text>
-            <text x={153} y={176} textAnchor="middle" fontSize={9.5} fill="var(--c-ink)" fontFamily="var(--f-mono)">2.45 GHz</text>
+            <text x={153} y={176} textAnchor="middle" fontSize={9.5} fill="var(--c-ink)" fontFamily="var(--f-mono)">{((fMin+fMax)/2).toFixed(4)} GHz</text>
             <text x={272} y={176} textAnchor="end" fontSize={9} fill="var(--c-ink3)" fontFamily="var(--f-mono)">{fMax.toFixed(2)}</text>
           </svg>
 

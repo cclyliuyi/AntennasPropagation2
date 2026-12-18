@@ -44,12 +44,17 @@ export function getHeroStageAnnotations(
     case 'ch03':
       return [
         { id: 'horn', label: '双极化喇叭', sub: '两个正交馈电分量', pos: [-1.73, 1.05, .595], accent: 'ink' },
-        { id: 'pattern', label: '辐射方向图', sub: ['宽波束', '定向波束', '高增益笔形波束'][mode], pos: [-.31, .92, 0], accent: 'pine' },
+        { id: 'pattern', label: '辐射方向图', sub: ['宽波束', '定向波束', '窄波束'][mode], pos: [-.31, .92, 0], accent: 'pine' },
         { id: 'locus', label: '电场端点轨迹', sub: param === 0 ? '直线 · 等相位' : param === 90 ? '圆 · 相差 90°' : '椭圆 · 相差 ' + param.toFixed(0) + '°', pos: [2.37, 1.12, 0], accent: 'copper' },
         { id: 'dial', label: '观测截面', sub: '垂直于传播方向', pos: [2.4, -.24, .98], accent: 'ink' },
       ];
 
     case 'ch04': {
+      if (mode >= 3) return [
+        { id: 'whip', label: '竖直金属杆', sub: '外露 ' + Math.round(param * 1000) / 10 + ' cm', pos: [0, .05 + param, 0], accent: 'copper' },
+        { id: 'roof', label: '金属车顶', sub: '馈线的另一端接在哪里？', pos: [-1, .04, .46], accent: 'ink' },
+        { id: 'incoming', label: '固定电台', sub: '竖直极化来波', pos: [2.22, .48, 0], accent: 'pine' },
+      ];
       if (mode === 1) return [
         { id: 'ref', label: '反射器', sub: '位于馈电单元后方', pos: [-1.98, 1.17, .13], accent: 'ink' },
         { id: 'driven', label: '有源振子', sub: '同轴馈电', pos: [-1.32, .56, .13], accent: 'copper' },
@@ -142,10 +147,10 @@ export function getHeroStageAnnotations(
       const m = ch11IonoMetrics(param, mode);
       const items: Hero3DAnnotation[] = [
         { id: 'tx', label: '短波发射站', sub: m.freqMhz.toFixed(1) + ' MHz', pos: [-3.187, .013, 2.294], accent: 'copper' },
-        { id: 'f2', label: '电离层 F₂ 层', sub: m.hmKm + ' km · 高度放大示意', pos: [3.32, 1.48, 2.294], accent: 'pine' },
-        { id: 'skip', label: m.skipKm ? '首个返回点' : '近垂直返回', sub: m.skipKm ? '跃距 ' + Math.round(m.skipKm) + ' km' : '跃距为零', pos: [.33, -.099, 2.294], accent: 'copper' },
+        { id: 'f2', label: 'F₂ 层 · 垂直临频 ' + m.fcMhz + ' MHz', sub: m.hmKm + ' km · 高度放大示意', pos: [3.32, 1.48, 2.294], accent: 'pine' },
+        { id: 'skip', label: m.skipKm ? '首个返回点' : m.ratio < 1 ? '垂直回波' : '临界状态', sub: m.skipKm ? '跃距约 ' + Math.round(m.skipKm) + ' km' : '跃距为零', pos: [.33, -.099, 2.294], accent: 'copper' },
       ];
-      if (param > 1) items.push({ id:'escape', label:'高仰角射线穿透', sub:'仰角大于 ' + m.maxRefractElevDeg.toFixed(0) + '°', pos:[-2.2, 2.57, 2.294], accent:'ink' });
+      if (m.ratio > 1) items.push({ id:'escape', label:'垂直波穿透', sub:'仰角大于 ' + m.maxRefractElevDeg.toFixed(1) + '°', pos:[-2.2, 2.57, 2.294], accent:'ink' });
       return items;
     }
 

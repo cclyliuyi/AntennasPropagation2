@@ -17,7 +17,7 @@ import {
 } from '../core/linalg.ts';
 import { createRng, SeededRng } from '../core/prng.ts';
 
-export type MimoChannelMode = 'identity' | 'ones' | 'rician' | 'los_geom';
+export type MimoChannelMode = 'identity' | 'phase' | 'ones' | 'rician' | 'los_geom';
 
 export interface MimoCapacityResult {
   singularValues: number[];
@@ -82,6 +82,7 @@ export function buildChannelMatrix(
   nr: number,
   mode: MimoChannelMode,
   opts?: {
+    phaseDeg?: number;
     kDb?: number; // Rician K-factor in dB (<= -50 treated as pure Rayleigh K = 0)
     rng?: SeededRng;
     dtM?: number;
@@ -91,6 +92,18 @@ export function buildChannelMatrix(
   },
 ): CMat {
   const h = cmatZeros(nr, nt);
+
+  // Only relative phase changes. The two columns each carry unit energy.
+  if (mode === 'phase') {
+    if (nt !== 2 || nr !== 2) throw new RangeError('相位对照需要 2×2 信道');
+    const angle = (opts?.phaseDeg ?? 0) * Math.PI / 180;
+    const k = Math.SQRT1_2;
+    cmatSet(h, 0, 0, k, 0);
+    cmatSet(h, 0, 1, k, 0);
+    cmatSet(h, 1, 0, k, 0);
+    cmatSet(h, 1, 1, k * Math.cos(angle), k * Math.sin(angle));
+    return h;
+  }
 
   if (mode === 'identity') {
     const m = Math.min(nr, nt);
@@ -154,6 +167,7 @@ export function simulateErgodicCapacity(params: {
   nr: number;
   snrDb: number;
   mode: MimoChannelMode;
+  phaseDeg?: number;
   kDb?: number;
   nRealizations?: number;
   seed?: number;
@@ -182,7 +196,7 @@ export function simulateErgodicCapacity(params: {
     lambdaM,
   } = params;
 
-  const isDeterministic = mode === 'identity' || mode === 'ones' || mode === 'los_geom';
+  const isDeterministic = mode === 'phase' || mode === 'identity' || mode === 'ones' || mode === 'los_geom';
   const count = isDeterministic ? 1 : Math.max(1, nRealizations);
   const rng = createRng(seed);
 
@@ -196,6 +210,7 @@ export function simulateErgodicCapacity(params: {
 
   for (let i = 0; i < count; i++) {
     let h = buildChannelMatrix(nt, nr, mode, {
+      phaseDeg: params.phaseDeg,
       kDb,
       rng,
       dtM,

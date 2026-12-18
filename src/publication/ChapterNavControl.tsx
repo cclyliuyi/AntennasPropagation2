@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -19,6 +19,7 @@ import {
   getAdjacentChapters,
   getChapterMeta,
   type ActiveChapter,
+  type ChapterSectionOutline,
 } from '../data/bookCatalog.ts';
 import {
   LEARNING_DEPTH_METAS,
@@ -27,9 +28,118 @@ import {
 } from '../utils/learningDepth.ts';
 import { usePublication } from './PublicationContext.tsx';
 import { prefetchChapter } from '../utils/chapterPrefetch.ts';
+import { findSectionElement } from '../utils/sectionAnchorResolver.ts';
+import { chapterRoutes } from './chapterRoutes.ts';
 
 interface ChapterNavControlProps {
   currentChapter: ActiveChapter;
+}
+
+// Match navigation targets, including non-numeric anchors such as s3-w and rain-noise.
+export function currentTocSection(doc: Document, chapter: ActiveChapter) {
+  const page = chapter === 5
+    ? doc.querySelector<HTMLIFrameElement>('.ch05-embed-frame')?.contentDocument
+    : doc;
+  const { sections } = getChapterMeta(chapter);
+  let current = sections[0].num;
+  if (!page) return current;
+  let nearest = -Infinity;
+  for (const { num } of sections) {
+    const rect = findSectionElement(page, chapter, num)?.getBoundingClientRect();
+    if (rect && rect.height > 0 && rect.top <= 180 && rect.top > nearest) {
+      current = num;
+      nearest = rect.top;
+    }
+  }
+  return current;
+}
+
+interface ChapterTocProps {
+  chapter: ActiveChapter;
+  currentSection: string;
+  onSelect: (section: string) => void;
+  onClose: () => void;
+}
+
+export function ChapterToc({ chapter, currentSection, onSelect, onClose }: ChapterTocProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const meta = getChapterMeta(chapter);
+  const opening = meta.sections[0];
+  const groups = chapterRoutes(chapter);
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current!;
+    dialog.showModal();
+    // Keep the reader's place visible even when the last group is below the fold.
+    dialog.querySelector<HTMLButtonElement>('[aria-current="location"]')?.focus();
+    return () => dialog.close();
+  }, []);
+
+  function sectionLink(section: ChapterSectionOutline) {
+    const tier = classifySectionPedagogyTier(chapter, section.num);
+    const { glyph, shortLabel } = PEDAGOGY_TIER_METAS[tier];
+    return (
+      <button
+        type="button"
+        className="pub-mobile-toc-item"
+        aria-current={section.num === currentSection ? 'location' : undefined}
+        onClick={() => onSelect(section.num)}
+      >
+        <span className="num">{section.num}</span>
+        <span>{section.title}</span>
+        <span className={`pub-ptier-text is-${tier}`}>{glyph} {shortLabel}</span>
+      </button>
+    );
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="pub-mobile-toc-backdrop"
+      data-no-math="true"
+      aria-label={`第 ${chapter} 章小节目录`}
+      onCancel={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="pub-mobile-toc-sheet">
+        <div className="pub-mobile-toc-head">
+          <div>
+            <span className="pub-mobile-toc-kicker">第 {chapter} 章 · 本章目录</span>
+            <strong>{meta.title}</strong>
+          </div>
+          <button type="button" className="ibtn sm ghost" onClick={onClose} aria-label="关闭本章目录">
+            <X size={16} />
+          </button>
+        </div>
+        <nav className="pub-mobile-toc-list" aria-label="按问题查找小节">
+          {sectionLink(opening)}
+          {groups.map(({ title, items }, index) => {
+            const first = items[0].section.num;
+            const last = items[items.length - 1].section.num;
+            const active = items.some(({ section }) => section.num === currentSection);
+            return (
+              <details
+                key={first}
+                className="pub-mobile-toc-group"
+                open={active || (index === 0 && currentSection === opening.num)}
+              >
+                <summary>
+                  <span className="pub-mobile-toc-range num">{first === last ? first : `${first}–${last}`}</span>
+                  {title}
+                  <ChevronDown size={16} aria-hidden="true" />
+                </summary>
+                <ul>
+                  {items.map(({ section }) => <li key={section.num}>{sectionLink(section)}</li>)}
+                </ul>
+              </details>
+            );
+          })}
+        </nav>
+      </div>
+    </dialog>
+  );
 }
 
 export function ChapterNavControl({ currentChapter }: ChapterNavControlProps) {
@@ -51,14 +161,14 @@ export function ChapterNavControl({ currentChapter }: ChapterNavControlProps) {
 
   const [open, setOpen] = useState(false);
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
-  const [tocDrawerOpen, setTocDrawerOpen] = useState(false);
+  const [tocSection, setTocSection] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const meta = getChapterMeta(currentChapter);
   const { prev, next } = getAdjacentChapters(currentChapter);
 
   useEffect(() => {
-    if (!open && !tocDrawerOpen && !viewMenuOpen) return;
+    if (!open && !viewMenuOpen) return;
     const onPointerDown = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
@@ -69,7 +179,6 @@ export function ChapterNavControl({ currentChapter }: ChapterNavControlProps) {
       if (e.key === 'Escape') {
         setOpen(false);
         setViewMenuOpen(false);
-        setTocDrawerOpen(false);
       }
     };
     document.addEventListener('mousedown', onPointerDown);
@@ -78,7 +187,7 @@ export function ChapterNavControl({ currentChapter }: ChapterNavControlProps) {
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, tocDrawerOpen, viewMenuOpen]);
+  }, [open, viewMenuOpen]);
 
   return (
     <div className="pub-ch-nav" ref={containerRef}>
@@ -224,13 +333,14 @@ export function ChapterNavControl({ currentChapter }: ChapterNavControlProps) {
 
       <button
         type="button"
-        className={`pub-ch-nav-search pub-mobile-toc-btn ${tocDrawerOpen ? 'on' : ''}`}
+        className="pub-ch-nav-search pub-mobile-toc-btn"
         onClick={() => {
           setOpen(false);
           setViewMenuOpen(false);
-          setTocDrawerOpen((v) => !v);
+          setTocSection(currentTocSection(document, currentChapter));
         }}
-        aria-expanded={tocDrawerOpen}
+        aria-expanded={tocSection !== null}
+        aria-haspopup="dialog"
         aria-label="展开本章小节目录"
         title="本章小节快速导航"
       >
@@ -304,57 +414,16 @@ export function ChapterNavControl({ currentChapter }: ChapterNavControlProps) {
         </div>
       )}
 
-      {tocDrawerOpen && (
-        <div
-          className="pub-mobile-toc-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`第 ${meta.id} 章小节目录`}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setTocDrawerOpen(false);
+      {tocSection && (
+        <ChapterToc
+          chapter={currentChapter}
+          currentSection={tocSection}
+          onClose={() => setTocSection(null)}
+          onSelect={(num) => {
+            setTocSection(null);
+            onSelectChapter(currentChapter, num);
           }}
-        >
-          <div className="pub-mobile-toc-sheet">
-            <div className="pub-mobile-toc-head">
-              <div>
-                <span className="pub-mobile-toc-kicker">第 {meta.id} 章 · 小节直达</span>
-                <strong>{meta.title}</strong>
-              </div>
-              <button
-                type="button"
-                className="ibtn sm ghost"
-                onClick={() => setTocDrawerOpen(false)}
-                aria-label="关闭本章目录"
-              >
-                <X size={15} />
-              </button>
-            </div>
-            <ul className="pub-mobile-toc-list">
-              {meta.sections.map((sec) => {
-                const pTier = classifySectionPedagogyTier(currentChapter, sec.num);
-                const pMeta = PEDAGOGY_TIER_METAS[pTier];
-                return (
-                  <li key={sec.num}>
-                    <button
-                      type="button"
-                      className="pub-mobile-toc-item"
-                      onClick={() => {
-                        setTocDrawerOpen(false);
-                        onSelectChapter(currentChapter, sec.num);
-                      }}
-                    >
-                      <span className="num">{sec.num}</span>
-                      <span>{sec.title}</span>
-                      <span className={`pub-ptier-text is-${pTier}`}>
-                        {pMeta.glyph} {pMeta.shortLabel}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </div>
+        />
       )}
     </div>
   );

@@ -1,3 +1,5 @@
+import { fieldOf, roadBudget, relayBudget, validDesign } from '../../chapters/ch09/design.ts';
+import { signed } from '../../chapters/ch09/road.ts';
 import { ArrowUpRight, Layers, RotateCcw, X } from 'lucide-react';
 import { MathProse } from '../RichText.tsx';
 
@@ -43,19 +45,41 @@ export function LinkBudgetWaterfall({
   onResetSlot,
   compact = false,
 }: LinkBudgetWaterfallProps) {
-  // Reference microwave link budget (Tx 27 dBm + 35 dBi + Rx 35 dBi -> EIRP 62 dBm)
-  const ptDbm = 27.0;
-  const gtDbi = 35.0;
-  const grDbi = 35.0;
+  const {route, draft} = slot.snapshotParams ?? {};
+  if (slot.deltaDb!==null && !slot.sourceAnchor && !slot.snapshotParams) {
+    return <div className="ch9-verdict"><strong>{slot.label}　{signed(slot.deltaDb,2)} dB</strong>
+      <div>{slot.snapshotSummary}。这条旧记录缺少收发参数，请在实验中重新写入，再核对余量。</div>
+      {onResetSlot && <button type="button" className="ibtn sm" onClick={onResetSlot}>清空槽位</button>}
+    </div>;
+  }
+  if (route==='W3' && validDesign('W3',draft)) {
+    const {field,margin}=fieldOf(draft);
+    return <div className="ch9-verdict" data-no-math="true">
+      <strong>{slot.linkTitle}</strong>　{slot.snapshotSummary}
+      <div className="ch9-margins">
+        <div><span>理想地参考场强</span><b>{field.e0MvPerM.toFixed(3)} mV/m</b></div>
+        <div><span>地面衰减 20 log₁₀ A</span><b>{signed(field.ADb,2)} dB</b></div>
+        <div><span>接收场强</span><b>{field.eMvPerM.toFixed(3)} mV/m</b></div>
+        <div data-fail={margin<0}><span>相对 {draft.thresholdMv} mV/m 的余量</span><b>{signed(margin,2)} dB</b></div>
+      </div>
+      <div>场强已包含随距离扩散的影响。把理想地场强乘 A 得到接收场强，勿再减一次自由空间损耗。</div>
+      <div className="ch9-buttons">
+        {onJumpSource && <button type="button" className="ibtn sm" onClick={()=>onJumpSource(slot)}>返回 W3 复现此状态</button>}
+        {onResetSlot && <button type="button" className="ibtn sm" onClick={onResetSlot}>清空槽位</button>}
+      </div>
+    </div>;
+  }
+  const road=slot.sourceSandbox==='S5'?slot.snapshotParams:route==='W2'?draft:undefined;
+  const mobile=validDesign('W2',road);
+  const {ptDbm,gtDbi,grDbi,threshold:rxSens}=mobile?roadBudget(road):relayBudget;
   const fspl = slot.fsplDb;
   const groundDelta = slot.deltaDb ?? 0;
   const isLit = slot.deltaDb !== null;
 
-  const afterTx = ptDbm + gtDbi; // 62 dBm
-  const afterFs = afterTx - fspl; // -78.05 dBm
-  const afterGr = afterFs + grDbi; // -43.05 dBm (free-space Pr)
+  const afterTx = ptDbm + gtDbi;
+  const afterFs = afterTx - fspl;
+  const afterGr = afterFs + grDbi;
   const afterGround = afterGr + groundDelta;
-  const rxSens = -75.0; // dBm typical 6 GHz QAM receiver threshold
   const marginDb = afterGround - rxSens;
 
   const steps = [
@@ -86,7 +110,7 @@ export function LinkBudgetWaterfall({
       level: `${afterGr.toFixed(1)} dBm`,
       color: 'var(--c-amp)',
       lit: true,
-      note: 'Ch 6 · 反射面天线',
+      note: mobile?'示例终端':'Ch 6 · 反射面天线',
       clickable: false,
     },
     {
@@ -141,7 +165,7 @@ export function LinkBudgetWaterfall({
         <div>
           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink)' }}>{slot.linkTitle}</div>
           <div style={{ fontSize: 11, color: 'var(--c-ink3)' }}>
-            全书贯通链路预算瀑布图（接收门限 −75 dBm）
+            教学预算 · 发射 {ptDbm} dBm · 发射增益 {gtDbi} dBi · 接收门限 {rxSens} dBm
           </div>
         </div>
         {isLit && onResetSlot && (
@@ -241,7 +265,7 @@ export function LinkBudgetWaterfall({
             : 'var(--c-sunk)',
         }}
       >
-        <div className="ro-k">当前剩余余量（留给第 10 章大气雨衰 + 第 12 章多径衰落）</div>
+        <div className="ro-k">当前接收余量 · 尚未计入大气和额外衰落余量</div>
         <div className="ro-v num" style={{ color: isLit ? (marginDb >= 10 ? 'var(--c-ok)' : 'var(--c-warn)') : 'var(--c-ink2)' }}>
           {isLit
             ? `P_r = ${afterGround.toFixed(2)} dBm · 余量 ${marginDb >= 0 ? '+' : ''}${marginDb.toFixed(2)} dB`

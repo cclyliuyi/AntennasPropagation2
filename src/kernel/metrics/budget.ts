@@ -39,6 +39,8 @@ export interface LinkBudgetInput {
   pointingLossDb: number;
   rxMismatchLossDb: number;
   rxFeederLossDb: number;
+  /** Extra path losses from the chapter workshop, outside the transmit reference plane. */
+  pathLosses?: ReadonlyArray<{ name: string; db: number }>;
   /** Radar cross section in dBsm (used in radar mode) */
   sigmaDbsm: number;
   /** Noise setup: either direct T_sys (K) or NF (dB, assumes T_A = 290 K => T_sys = F*290) */
@@ -212,7 +214,7 @@ export function evaluateLinkBudget(inp: LinkBudgetInput): LinkBudgetResult {
     steps.push({ id, label, deltaDb, cumulativeDbm: cur, kind, chapterRef });
   };
 
-  steps.push({ id: 'pt', label: '发射功率 Pt', deltaDb: 0, cumulativeDbm: cur, kind: 'start' });
+  steps.push({ id: 'pt', label: '发射机输出', deltaDb: 0, cumulativeDbm: cur, kind: 'start' });
   if (inp.txFeederLossDb !== 0) {
     pushStep('tx_feeder', '发射馈线损耗', -Math.abs(inp.txFeederLossDb), 'loss');
   }
@@ -241,8 +243,11 @@ export function evaluateLinkBudget(inp: LinkBudgetInput): LinkBudgetResult {
   pushStep('slot_atmo', '大气与雨衰（第 10 章）', -Math.abs(inp.slots.atmoLossDb), 'slot', '第 10 章');
   pushStep('slot_fading', '衰落余量（第 12 章）', -Math.abs(inp.slots.fadingLossDb), 'slot', '第 12 章');
 
+  inp.pathLosses?.forEach(({ name, db }, i) => {
+    if (db !== 0) pushStep('path_' + i, name, -Math.abs(db), 'loss');
+  });
   if (inp.polLossDb !== 0) {
-    pushStep('pol', '极化失配损耗 PLF', -Math.abs(inp.polLossDb), 'loss');
+    pushStep('pol', '极化失配损耗', -Math.abs(inp.polLossDb), 'loss');
   }
   if (inp.pointingLossDb !== 0) {
     pushStep('pointing', '波束指向损耗', -Math.abs(inp.pointingLossDb), 'loss');

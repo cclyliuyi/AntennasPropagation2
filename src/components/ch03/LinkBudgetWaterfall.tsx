@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Lock, Radio, Radar } from 'lucide-react';
+import { AlertTriangle, Radio, Radar } from 'lucide-react';
 import {
   LINK_BUDGET_PRESETS,
   evaluateLinkBudget,
@@ -13,29 +13,146 @@ import {
 } from '../../kernel/metrics/index.ts';
 import { KernelPeek } from '../KernelPeek.tsx';
 import { MathProse } from '../RichText.tsx';
+import { usePreviousSetup } from './usePreviousSetup.ts';
+import { linkDistanceLogStep } from './readingConditions.ts';
 
 interface LinkBudgetWaterfallProps {
   externalPreset?: Record<string, unknown> | null;
   onResultChange?: (input: LinkBudgetInput, result: LinkBudgetResult) => void;
 }
 
-export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudgetWaterfallProps) {
-  const [presetId, setPresetId] = useState<LinkPresetId>('wifi');
-  const [inp, setInp] = useState<LinkBudgetInput>(() => {
-    const base = LINK_BUDGET_PRESETS.wifi.input;
-    return { ...base, slots: loadLinkSlots('wifi') };
+type Reference = { preset: LinkPresetId | null; input: LinkBudgetInput };
+const wifi = LINK_BUDGET_PRESETS.wifi.input;
+const bandwidthLabel = (hz: number) => hz >= 1e6 ? Number((hz / 1e6).toFixed(2)) + ' MHz' : Number((hz / 1e3).toFixed(2)) + ' kHz';
+const signedDb = (value: number) => (value > 0 ? '+' : '') + value.toFixed(2) + ' dB';
+// Keep the final usable BLE step (+0.004 dB) distinct from the zero-margin boundary.
+const powerDigits = (r: LinkBudgetResult) => Math.abs(r.marginDb) < .01 ? 3 : 2;
+
+function requiresReserve({ preset, input }: Reference) {
+  return preset === 'wifi' && input.mode === 'comm' && input.reqMode === 'snr';
+}
+
+function meetsTextbookSetup(input: LinkBudgetInput) {
+  return (Object.keys(wifi) as (keyof LinkBudgetInput)[]).every(k => {
+    if (k === 'slots') return Object.values(input.slots).every(v => v === 0);
+    return k === 'bwHz' || input[k] === wifi[k];
   });
+}
+
+function MarginStatus({ margin, reserve }: { margin: number; reserve: boolean }) {
+  return <span style={{display: 'flex', flexWrap: 'wrap', columnGap: 12}}>
+    <strong style={{color: margin >= 0 ? 'var(--c-ok)' : 'var(--c-warn)'}}>
+      {margin >= 0 ? '达到接收门限，链路闭合' : '低于接收门限，链路中断'}
+    </strong>
+    {reserve && <strong style={{color: margin >= 10 ? 'var(--c-ok)' : 'var(--c-warn)'}}>
+      {margin >= 10 ? '已留足 10 dB' : '未留足 10 dB'}
+    </strong>}
+  </span>;
+}
+
+export function withReserveLoss(input: LinkBudgetInput) {
+  return evaluateLinkBudget({ ...input, slots: { ...input.slots, fadingLossDb: input.slots.fadingLossDb + 10 } });
+}
+
+export function BudgetComparison({ current, result, reference, onBand, onKeep, onRestore, onReset }: {
+  current: Reference;
+  result: LinkBudgetResult;
+  reference: Reference;
+  onBand: (hz: number) => void;
+  onKeep: () => void;
+  onRestore: () => void;
+  onReset: () => void;
+}) {
+  const before = useMemo(() => evaluateLinkBudget(reference.input), [reference]);
+  const { input } = current;
+  const snrLabel = (r: Reference) => r.input.reqMode === 'snr' ? r.input.requiredSnrDb + ' dB' : '指定灵敏度';
+  const label = (r: Reference) => r.preset ? LINK_BUDGET_PRESETS[r.preset].name : '综合练习';
+  const target = requiresReserve(current) ? 10 : 0;
+  const left = result.marginDb - target;
+  const [checkReserve, tryReserve] = useState(false);
+  const stressed = target && checkReserve ? withReserveLoss(input) : null;
+  return <div className="m3-budget-compare" data-no-math="true">
+    <div className="m3-budget-task">
+      <b>{target ? '留出 10 dB，哪一档最宽？' : '实收功率够用吗？'}</b>
+      {input.reqMode === 'sensitivity' ?
+        <span>这里直接指定灵敏度。单独改变带宽会改变噪声和信噪比，给定的功率门限保持不变。</span> :
+        <><span>只改等效噪声带宽，保持信号总功率不变。</span>
+          <div className="m3-actions" role="group" aria-label="只调整预算中的噪声带宽">
+            {[20, 80, 160].map(mhz => <button type="button" key={mhz} aria-pressed={input.bwHz === mhz * 1e6}
+              onClick={() => onBand(mhz * 1e6)}>{mhz} MHz</button>)}
+          </div>
+        </>}
+      {(!target || !meetsTextbookSetup(input)) && <p>当前条件与正文起点不同。点「复位到正文 Wi-Fi」可恢复 100 m、20 MHz 和 20 dB 解调门限。</p>}
+      <output aria-live="polite">
+        <MarginStatus margin={result.marginDb} reserve={!!target}/>
+        {!!target && (left >= 0 ? '预留后还可损耗 ' + left.toFixed(2) + ' dB。' : '距预留目标还差 ' + (-left).toFixed(2) + ' dB。')}
+        相比对照，余量变化 {signedDb(result.marginDb - before.marginDb)}。
+      </output>
+      {!!target && <div className="m3-actions">
+        <button type="button" aria-pressed={checkReserve} onClick={() => tryReserve(!checkReserve)}>
+          {checkReserve ? '收起损耗核验' : '试加 10 dB 损耗'}
+        </button>
+      </div>}
+      {stressed && <output>若再损耗 10 dB，实收 {stressed.prDbm.toFixed(2)} dBm，
+        门限仍为 {stressed.requiredPrDbm.toFixed(2)} dBm。此时余量 {signedDb(stressed.marginDb)}，
+        {stressed.marginDb >= 0 ? '仍能解调。' : '已低于解调门限。'}对照表保留加损耗前的读数。</output>}
+    </div>
+    <div>
+      <table aria-label="同一参考面的链路读数对照">
+        <thead><tr><th scope="col">接收端</th><th scope="col">对照</th><th scope="col">当前</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">起始方案</th><td>{label(reference)}</td><td>{label(current)}</td></tr>
+          <tr><th scope="row">带宽</th><td>{bandwidthLabel(reference.input.bwHz)}</td><td>{bandwidthLabel(input.bwHz)}</td></tr>
+          <tr><th scope="row">所需信噪比</th><td>{snrLabel(reference)}</td><td>{snrLabel(current)}</td></tr>
+          {([
+            ['实收', 'prDbm', 'dBm'], ['噪声', 'noiseDbm', 'dBm'], ['门限', 'requiredPrDbm', 'dBm'],
+            ['信噪比', 'snrDb', 'dB'], ['余量', 'marginDb', 'dB'],
+          ] as const).map(([name, key, unit]) =>
+            <tr key={key}><th scope="row">{name} / {unit}</th><td>{before[key].toFixed(powerDigits(before))}</td><td>{result[key].toFixed(powerDigits(result))}</td></tr>)}
+        </tbody>
+      </table>
+      <div className="m3-actions">
+        <button type="button" onClick={onKeep}>留作对照</button>
+        <button type="button" onClick={onRestore}>恢复对照</button>
+        <button type="button" onClick={() => { tryReserve(false); onReset(); }}>复位到正文 Wi-Fi</button>
+      </div>
+    </div>
+  </div>;
+}
+
+export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudgetWaterfallProps) {
+  const [presetId, setPresetId] = useState<LinkPresetId | null>('wifi');
+  const [tuning, setTuning] = useState(false);
+  // Published examples start at zero additional loss. Saved losses are restored on request.
+  const [inp, setInp] = useState<LinkBudgetInput>(wifi);
+  const [reference, setReference] = useState<Reference>({ preset: 'wifi', input: wifi });
+  const { previous, remember } = usePreviousSetup(externalPreset, { presetId, inp, reference, tuning });
+  const savedSlots = useMemo(() => presetId ? loadLinkSlots(presetId) : null, [presetId, inp.slots]);
 
   // Apply external presets (from D6, What-Ifs, Misconceptions, or Workshop)
   useEffect(() => {
     if (!externalPreset) return;
+    if (externalPreset.workshopInput) {
+      setTuning(true);
+      const input = externalPreset.workshopInput as LinkBudgetInput;
+      setPresetId(null);
+      setInp({ ...input, slots: { ...input.slots } });
+      setReference({preset: null, input});
+      return;
+    }
+    const pid = typeof externalPreset.preset === 'string' && Object.hasOwn(LINK_BUDGET_PRESETS, externalPreset.preset)
+      ? externalPreset.preset as LinkPresetId : null;
+    if (pid) {
+      const base = LINK_BUDGET_PRESETS[pid].input;
+      setPresetId(pid);
+      setTuning(pid !== 'wifi');
+      setReference({ preset: pid, input: externalPreset.compareSnr && typeof externalPreset.bwHz === 'number'
+        ? { ...base, bwHz: externalPreset.bwHz } : base });
+    }
     setInp((prev) => {
-      let next = { ...prev, slots: { ...prev.slots } };
-      if (typeof externalPreset.preset === 'string' && externalPreset.preset in LINK_BUDGET_PRESETS) {
-        const pid = externalPreset.preset as LinkPresetId;
-        setPresetId(pid);
-        next = { ...LINK_BUDGET_PRESETS[pid].input, slots: loadLinkSlots(pid) };
-      }
+      // Formula examples start with the published conditions, without erasing saved experiments.
+      const source = pid ? LINK_BUDGET_PRESETS[pid].input : prev;
+      const next = { ...source, slots: { ...source.slots } };
       if (typeof externalPreset.mode === 'string') next.mode = externalPreset.mode as LinkMode;
       if (typeof externalPreset.apertureMode === 'string') next.apertureMode = externalPreset.apertureMode as ApertureMode;
       if (typeof externalPreset.freqHz === 'number') next.freqHz = externalPreset.freqHz;
@@ -48,6 +165,7 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
       if (typeof externalPreset.txEtaAp === 'number') next.txEtaAp = externalPreset.txEtaAp;
       if (typeof externalPreset.rxEtaAp === 'number') next.rxEtaAp = externalPreset.rxEtaAp;
       if (typeof externalPreset.bwHz === 'number') next.bwHz = externalPreset.bwHz;
+      if (typeof externalPreset.requiredSnrDb === 'number') next.requiredSnrDb = externalPreset.requiredSnrDb;
       if (typeof externalPreset.sigmaDbsm === 'number') next.sigmaDbsm = externalPreset.sigmaDbsm;
       if (typeof externalPreset.polLossDb === 'number') next.polLossDb = externalPreset.polLossDb;
       return next;
@@ -62,13 +180,14 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
 
   const selectPreset = (pid: LinkPresetId) => {
     setPresetId(pid);
-    setInp({ ...LINK_BUDGET_PRESETS[pid].input, slots: loadLinkSlots(pid) });
+    setTuning(pid !== 'wifi');
+    setInp(LINK_BUDGET_PRESETS[pid].input);
   };
 
   const updateSlot = (key: 'groundLossDb' | 'atmoLossDb' | 'fadingLossDb', val: number) => {
     setInp((prev) => {
       const nextSlots = { ...prev.slots, [key]: Math.max(0, val) };
-      saveLinkSlots(presetId, nextSlots);
+      if (presetId) saveLinkSlots(presetId, nextSlots);
       return { ...prev, slots: nextSlots };
     });
   };
@@ -78,7 +197,7 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
     if (m >= 1e9) return `${(m / 1e9).toFixed(2)}×10⁶ km`;
     if (m >= 1e6) return `${(m / 1e3).toFixed(0)} km`;
     if (m >= 1e3) return `${(m / 1e3).toFixed(2)} km`;
-    return `${m.toFixed(1)} m`;
+    return `${m.toFixed(presetId === 'ble' ? 2 : 1)} m`;
   };
   const fmtFreq = (hz: number) =>
     hz >= 1e9 ? `${(hz / 1e9).toFixed(2)} GHz` : `${(hz / 1e6).toFixed(1)} MHz`;
@@ -107,7 +226,21 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
     <div className="sbx" id="sbx-S7" data-testid="s7-link-budget">
       <div className="sbx-h">
         <span className="sb-id">S7</span>
-        <span className="sbx-t">交互式无线链路预算台 · 弗里斯传输 × 雷达方程 × 跨章损耗槽位</span>
+        <span className="sbx-t">完整链路预算 · 从发射机输出到接收门限</span>
+        {previous && <button type="button" className="ibtn sm" onClick={() => {
+          remember(); setPresetId(previous.presetId); setInp(previous.inp); setReference(previous.reference); setTuning(previous.tuning);
+        }}>换回上一组 · {previous.presetId ? LINK_BUDGET_PRESETS[previous.presetId].name : '综合练习'}　{bandwidthLabel(previous.inp.bwHz)}</button>}
+      </div>
+      <BudgetComparison current={{input: inp, preset: presetId}} result={res} reference={reference}
+        onBand={bwHz => setInp(p => ({...p, bwHz}))}
+        onKeep={() => setReference({preset: presetId, input: inp})}
+        onRestore={() => { setPresetId(reference.preset); setInp(reference.input); }}
+        onReset={() => {
+          if (inp !== wifi || presetId !== 'wifi' || reference.input !== wifi) remember();
+          selectPreset('wifi'); setReference({ preset: 'wifi', input: wifi });
+        }}/>
+      <div className="m3-budget-settings">
+        <span>更换模型</span>
         <span style={{ flex: 1 }} />
         <div className="seg" role="group" aria-label="通信或雷达模式">
           <button
@@ -150,11 +283,12 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
         style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'space-between' }}
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-          <span style={{ fontSize: 12, color: 'var(--c-ink3)' }}>工程预设：</span>
+          <span>工程预设</span>
           {(Object.keys(LINK_BUDGET_PRESETS) as LinkPresetId[]).map((pid) => (
             <button
               key={pid}
               type="button"
+              aria-pressed={presetId === pid}
               className={`ibtn sm${presetId === pid ? ' pri' : ''}`}
               onClick={() => selectPreset(pid)}
             >
@@ -191,6 +325,8 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
         </div>
       </div>
 
+      <p className="m3-budget-note">瀑布图从发射机输出开始，扣掉发射馈线和端口失配损耗，才得到 3.6 节的天线接受功率。两端都填普通增益。选择工程预设会重新载入整组条件，附加传播损耗归零，对照仍保留。</p>
+      {!presetId && <p className="m3-budget-note">当前采用综合练习中的功率、损耗、带宽、系统温度和接收门限。选择预设可切回独立实验。</p>}
       {/* Near-field warning (A3) */}
       {res.inNearFieldWarning && (
         <div
@@ -208,13 +344,14 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
           <AlertTriangle size={14} style={{ color: 'var(--c-geom)', flex: 'none' }} />
           <span>
             <strong>A3 近场警告</strong>：当前距离 {fmtDist(inp.distanceM)} 小于夫琅禾费远场起点 2D_a²/λ ={' '}
-            <strong>{fmtDist(res.farFieldMinM)}</strong>，弗里斯方程不再成立（详见第 2 章 S5）。
+            <strong>{fmtDist(res.farFieldMinM)}</strong>，弗里斯方程不再成立（详见 2.6 节）。
           </span>
         </div>
       )}
 
       {/* Waterfall SVG (horizontally scrollable on narrow screens) */}
-      <div style={{ background: 'var(--c-panel)', padding: '12px 14px 6px', overflowX: 'auto' }}>
+      <div role="region" aria-label="链路预算瀑布图，可左右滚动" tabIndex={0}
+        style={{ background: 'var(--c-panel)', padding: '12px 14px 6px', overflowX: 'auto' }}>
         <svg viewBox={`0 0 ${svgW} ${svgH}`} width="100%" style={{ minWidth: 720, maxHeight: 265, display: 'block' }}>
           {/* Noise floor dashed line */}
           <line
@@ -423,7 +560,7 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
         </div>
         <div>
           <div style={{ fontSize: 10.5, color: 'var(--c-ink3)' }}>接收功率 Pr</div>
-          <div className="num" style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--c-efield)' }}>{res.prDbm.toFixed(2)} dBm</div>
+          <div className="num" style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--c-efield)' }}>{res.prDbm.toFixed(powerDigits(res))} dBm</div>
         </div>
         <div>
           <div style={{ fontSize: 10.5, color: 'var(--c-ink3)' }}>SNR / C/N₀</div>
@@ -435,11 +572,12 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
           <div style={{ fontSize: 10.5, color: 'var(--c-ink3)' }}>链路余量 Margin</div>
           <div className="num" style={{ fontSize: 14.5, fontWeight: 600, color: res.marginDb >= 0 ? 'var(--c-ok)' : 'var(--c-warn)' }}>
             {res.marginDb >= 0 ? '+' : ''}
-            {res.marginDb.toFixed(2)} dB {res.marginDb >= 0 ? '✓ 闭合' : '✗ 中断'}
+            {res.marginDb.toFixed(powerDigits(res))} dB
+            <MarginStatus margin={res.marginDb} reserve={requiresReserve({preset: presetId, input: inp})}/>
           </div>
         </div>
         <div>
-          <div style={{ fontSize: 10.5, color: 'var(--c-ink3)' }}>最大可达距离</div>
+          <div style={{ fontSize: 10.5, color: 'var(--c-ink3)' }}>{requiresReserve({preset: presetId, input: inp}) ? '刚好闭合的距离（余量 0 dB）' : '最大可达距离'}</div>
           <div className="num" style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--c-geom)' }}>
             {fmtDist(res.maxRangeM)}
           </div>
@@ -452,11 +590,13 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
         </div>
       </div>
 
+      <details className="m3-tuning" open={tuning} onToggle={e => setTuning(e.currentTarget.open)}>
+      <summary>调整链路参数　发射功率、收发距离、损耗与解调门限</summary>
       {/* 4-column grouped controls (Spec §8 S7 layout) */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))',
           gap: 14,
           padding: 16,
           background: 'var(--c-panel)',
@@ -469,7 +609,7 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
           </div>
           <label className="sl" data-tok="beam">
             <span className="lb">
-              <span>发射功率 Pt</span>
+              <span>发射机输出功率</span>
               <b className="num">{inp.ptDbm.toFixed(1)} dBm</b>
             </span>
             <input type="range" min={-20} max={70} step={0.5} value={inp.ptDbm} onChange={(e) => setInp((p) => ({ ...p, ptDbm: Number(e.target.value) }))} />
@@ -493,17 +633,24 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
           )}
           <label className="sl" data-tok="reactive">
             <span className="lb">
-              <span>发射馈线 + 失配损耗</span>
-              <b className="num">{(inp.txFeederLossDb + inp.txMismatchLossDb).toFixed(2)} dB</b>
+              <span>发射馈线损耗</span>
+              <b className="num">{(inp.txFeederLossDb).toFixed(2)} dB</b>
             </span>
             <input type="range" min={0} max={8} step={0.1} value={inp.txFeederLossDb} onChange={(e) => setInp((p) => ({ ...p, txFeederLossDb: Number(e.target.value) }))} />
+          </label>
+          <label className="sl" data-tok="reactive">
+            <span className="lb">
+              <span>发射端口失配损耗</span>
+              <b className="num">{(inp.txMismatchLossDb).toFixed(2)} dB</b>
+            </span>
+            <input type="range" min={0} max={8} step={0.1} value={inp.txMismatchLossDb} onChange={(e) => setInp((p) => ({ ...p, txMismatchLossDb: Number(e.target.value) }))} />
           </label>
         </div>
 
         {/* Col 2: Path & Future-Chapter Slots */}
         <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink)', borderBottom: '1px solid var(--c-rule)', paddingBottom: 4 }}>
-            2. 路径与跨章槽位
+            2. 传播路径
           </div>
           <label className="sl" data-tok="geom">
             <span className="lb">
@@ -528,7 +675,8 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
               type="range"
               min={0}
               max={13.5}
-              step={0.02}
+              step={linkDistanceLogStep}
+              aria-valuetext={fmtDist(inp.distanceM)}
               value={Math.max(0, Math.min(13.5, logDist))}
               onChange={(e) => setInp((p) => ({ ...p, distanceM: Math.pow(10, Number(e.target.value)) }))}
             />
@@ -546,8 +694,10 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
           {/* Unlockable cross-chapter slots */}
           <div style={{ padding: 8, background: 'var(--c-sunk)', borderRadius: 6, border: '1px dashed var(--c-rule2)', display: 'grid', gap: 5 }}>
             <div style={{ fontSize: 11, color: 'var(--c-ink3)', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <Lock size={11} /> 待解锁跨章损耗槽位（已持久化）
+              {presetId ? '附加传播损耗（修改后保存到本机）' : '综合练习中的附加传播损耗'}
             </div>
+            {savedSlots && Object.values(savedSlots).some(value => value !== 0) &&
+              <button type="button" className="ibtn sm" onClick={() => setInp(p => ({...p, slots: savedSlots}))}>恢复本机保存的损耗</button>}
             {[
               ['groundLossDb', 'Ch9 地面/遮挡'],
               ['atmoLossDb', 'Ch10 大气/雨衰'],
@@ -604,17 +754,31 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
 
           <label className="sl" data-tok="phase">
             <span className="lb">
-              <span>极化失配损耗 PLF</span>
+              <span>极化损耗 −10 log₁₀ PLF</span>
               <b className="num">{inp.polLossDb.toFixed(2)} dB</b>
             </span>
             <input type="range" min={0} max={10} step={0.1} value={inp.polLossDb} onChange={(e) => setInp((p) => ({ ...p, polLossDb: Number(e.target.value) }))} />
           </label>
           <label className="sl" data-tok="reactive">
             <span className="lb">
-              <span>指向 + 接收馈线损耗</span>
-              <b className="num">{(inp.pointingLossDb + inp.rxFeederLossDb).toFixed(2)} dB</b>
+              <span>指向损耗</span>
+              <b className="num">{(inp.pointingLossDb).toFixed(2)} dB</b>
             </span>
             <input type="range" min={0} max={8} step={0.1} value={inp.pointingLossDb} onChange={(e) => setInp((p) => ({ ...p, pointingLossDb: Number(e.target.value) }))} />
+          </label>
+          <label className="sl" data-tok="reactive">
+            <span className="lb">
+              <span>接收端口失配损耗</span>
+              <b className="num">{(inp.rxMismatchLossDb).toFixed(2)} dB</b>
+            </span>
+            <input type="range" min={0} max={8} step={0.1} value={inp.rxMismatchLossDb} onChange={(e) => setInp((p) => ({ ...p, rxMismatchLossDb: Number(e.target.value) }))} />
+          </label>
+          <label className="sl" data-tok="reactive">
+            <span className="lb">
+              <span>接收馈线损耗</span>
+              <b className="num">{(inp.rxFeederLossDb).toFixed(2)} dB</b>
+            </span>
+            <input type="range" min={0} max={8} step={0.1} value={inp.rxFeederLossDb} onChange={(e) => setInp((p) => ({ ...p, rxFeederLossDb: Number(e.target.value) }))} />
           </label>
         </div>
 
@@ -651,7 +815,7 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
 
           <label className="sl" data-tok="geom">
             <span className="lb">
-              <span>信号带宽 B</span>
+              <span>等效噪声带宽 B</span>
               <b className="num">{inp.bwHz >= 1e6 ? `${(inp.bwHz / 1e6).toFixed(1)} MHz` : `${(inp.bwHz / 1e3).toFixed(1)} kHz`}</b>
             </span>
             <input
@@ -689,7 +853,7 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
         <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink)', marginBottom: 6 }}>
           敏感度条 · “如果还差 3 dB，花在哪一级最划算？”
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 215px), 1fr))', gap: 8 }}>
           {res.sensitivity.map((h) => (
             <div key={h.id} style={{ padding: '8px 10px', background: 'var(--c-panel)', border: '1px solid var(--c-rule)', borderRadius: 6, fontSize: 11.5 }}>
               <div style={{ fontWeight: 600, color: 'var(--c-ink)' }}>{h.label}</div>
@@ -702,7 +866,7 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
 
       <KernelPeek
         modelName="metrics/budget.ts :: evaluateLinkBudget"
-        validity="满足 P8 弗里斯互易性与口径/增益形式逐位一致，以及 P9 瀑布守恒（所有命名台阶之和严格等于 Pr − Pt，误差 < 10⁻⁹ dB）。"
+        validity="发射机输出扣除发射馈线及失配损耗，才得到公式中的天线接受功率。若输入实现增益，请将该端的失配损耗设为零。"
         formulas={[
           'FSPL = 20 log₁₀(4πd/λ) = 32.45 + 20 log f_MHz + 20 log d_km',
           'P_r/P_t = G_t G_r (λ/4πd)² = A_et A_er / (λ² d²)',
@@ -714,6 +878,7 @@ export function LinkBudgetWaterfall({ externalPreset, onResultChange }: LinkBudg
           { label: 'N₀', value: `${res.n0DbmHz.toFixed(2)} dBm/Hz` },
         ]}
       />
+      </details>
     </div>
       </MathProse>
   );

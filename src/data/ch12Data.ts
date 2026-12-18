@@ -21,7 +21,7 @@ export const CH12_LANES: Array<{ id: Ch12LaneId; label: string; color: string; q
     id: 'small',
     label: '小尺度主线',
     color: 'var(--c-beam)',
-    question: '移动终端仅位移半个波长，为何接收信号功率可能骤降 20 dB 以上？',
+    question: '移动终端仅位移几厘米，为何接收信号功率可能骤降 20 dB 以上？',
   },
   {
     id: 'system',
@@ -46,14 +46,14 @@ export const CH12_SECTIONS: Ch12SectionMeta[] = [
   { id: 's12-2', num: '12.2', shortTitle: '随机相量叠加：瑞利与莱斯小尺度衰落', title: '随机相量叠加：瑞利与莱斯小尺度衰落', lane: 'small', duration: '约 9 分钟' },
   { id: 's12-3', num: '12.3', shortTitle: '功率延迟分布 PDP 与相干带宽', title: '功率延迟分布 PDP 与相干带宽', lane: 'small', duration: '约 10 分钟' },
   { id: 's12-4', num: '12.4', shortTitle: '多普勒扩展、相干时间与抗衰落分集', title: '多普勒扩展、相干时间与抗衰落分集', lane: 'system', duration: '约 11 分钟' },
-  { id: 's12-5', num: '12.5', shortTitle: '毫米波传播特性与香农容量边界', title: '毫米波传播特性与香农容量边界', lane: 'system', duration: '约 12 分钟' },
+  { id: 's12-5', num: '12.5', shortTitle: '从信噪比、带宽到香农容量与通感权衡', title: '从信噪比、带宽到香农容量与通感权衡', lane: 'system', duration: '约 12 分钟' },
   { id: 'ris-lab', num: '12.6', shortTitle: '毫米波稀疏信道与智能超表面 RIS', title: '毫米波稀疏信道与智能超表面 RIS', lane: 'system', duration: '约 8 分钟' },
   { id: 'end-to-end', num: '12.7', shortTitle: '全书端到端无线链路综合设计实验（S8）', title: '全书端到端无线链路综合设计实验（S8）', lane: 'system', duration: '30–60 分钟' },
   { id: 's12-r', num: '12.8', shortTitle: '全书十二章知识总图与综合回顾', title: '全书十二章知识总图与综合回顾', duration: '约 5 分钟' },
 ];
 
 // ============================================================
-// Derivations D1–D6 (Strictly Verbatim from Chapter 12 Spec §7)
+// Derivations D1–D6 (expanded derivations with original sandbox actions)
 // ============================================================
 export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', DerivationSpec> = {
   D1: {
@@ -72,12 +72,24 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's1',
         depth: 'core',
-        tex: 'L_{\\text{自由空间}}\\propto 20\\log_{10}d,\\qquad L_{\\text{平地远区}}\\propto 40\\log_{10}d',
+        tex: String.raw`\begin{aligned}\Delta L_{\rm free}&=20\lg(d/d_0)\\\Delta L_{\rm two\,ray}&\simeq40\lg(d/d_0)\end{aligned}`,
         narration:
           '已经见过两个极端：自由空间每十倍距离损耗 20 dB，平地远区 40 dB。真实环境落在两者之间或之外——把这个斜率当作一个待定的参数。',
         why: '↩ 3.6、↩ 9.4。',
         sandboxActionLabel: '同步 S1：900 MHz 自由空间 vs 平地双径',
         sandboxPreset: { models: ['fspl', 'tworay'], freqMhz: 900, hb: 30, hm: 1.5, seed: 12 },
+      },
+      {
+        id: 'via-2-1',
+        depth: 'detail',
+        tex: String.raw`\frac{\bar P_r(d)}{\bar P_r(d_0)}=\left(\frac d{d_0}\right)^{-n_L}`,
+        narration: '把天线与频率固定，先选一个参考距离，消去未知的比例常数。这里的功率指用于拟合趋势的代表值。',
+      },
+      {
+        id: 'via-2-2',
+        depth: 'detail',
+        tex: String.raw`\Delta L=-10\lg\frac{\bar P_r(d)}{\bar P_r(d_0)}`,
+        narration: '功率减小对应损耗增大，所以需要负号。距离翻倍时增加 3.0103 倍路径损耗指数的分贝数。',
       },
       {
         id: 's2',
@@ -90,7 +102,7 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's3',
         depth: 'core',
-        tex: 'L_{\\text{Hata,城区}}=69.55+26.16\\log_{10}f-13.82\\log_{10}h_b-a(h_m)+\\big(44.9-6.55\\log_{10}h_b\\big)\\log_{10}d',
+        tex: String.raw`\begin{aligned} L_{\rm Hata}&=69.55+26.16\lg f\\&-13.82\lg h_b-a(h_m)\\&+(44.9-6.55\lg h_b)\lg d \end{aligned}`,
         narration:
           '奥村在东京实测、秦正治拟合出的公式，就是这种形式：最后一项的系数除以 10 即路径损耗指数，它随基站天线高度变化。',
         why: 'f 以 MHz、d 以 km、高度以 m 计；适用 150–1500 MHz、1–20 km、h_b 30–200 m。h_b=30 m 时 n_L=3.52。',
@@ -100,7 +112,7 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
           id: 'A1',
           drop: '具体地形、街道走向、建筑分布',
           condition: '模型标定的频率、距离、高度范围内；给出的是中值',
-          meter: 'S1 的“适用范围”虚线与实测散点',
+          meter: 'S1 的“适用范围”虚线与模拟散点',
         },
         checkpoint: {
           type: 'numeric',
@@ -116,17 +128,29 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's4',
         depth: 'core',
-        tex: 'L(d)=\\bar L(d)+\\T{amp}{X_\\sigma},\\qquad X_\\sigma\\sim\\mathcal N\\big(0,\\ \\sigma_s^{2}\\big)\\ \\ (\\mathrm{dB})',
+        tex: String.raw`\begin{aligned}L(d)&=\bar L(d)+X_\sigma\\X_\sigma&\sim\mathcal N(0,\sigma_s^2)\quad\mathrm{(dB)}\end{aligned}`,
         narration:
           '同样距离的不同地点，有的被楼挡住，有的正对街口。实测值围绕中值上下散开，用分贝表示时近似服从高斯分布——这就是对数正态阴影衰落。',
         why: '许多独立的遮挡因子在线性域相乘，取对数后相加——中心极限定理给出高斯分布。',
-        sandboxActionLabel: '同步 S1：打开实测散点（σ_s=8 dB, 种子 #12）',
+        sandboxActionLabel: '同步 S1：打开模拟散点（σ_s=8 dB, 种子 #12）',
         sandboxPreset: { showScatter: true, sigmaS: 8, seed: 12 },
+      },
+      {
+        id: 'via-5-1',
+        depth: 'detail',
+        tex: String.raw`\begin{aligned}M&=L_{\max}-\bar L(d)\\L(d)\le L_{\max}&\iff X_\sigma\le M\end{aligned}`,
+        narration: '接收门限与允许的最大损耗对应。预留 M dB，就能容纳不超过 M 的额外损耗。',
+      },
+      {
+        id: 'via-5-2',
+        depth: 'detail',
+        tex: String.raw`Z=X_\sigma/\sigma_s,\quad P(Z\le z)=\Phi(z)`,
+        narration: '把分贝残差除以正的标准差，就能用同一张标准正态分布表处理不同街区。',
       },
       {
         id: 's5',
         depth: 'core',
-        tex: 'P\\big(\\text{边缘处收得到}\\big)=P\\big(X_\\sigma<M_{\\text{阴}}\\big)=\\Phi\\!\\Big(\\frac{M_{\\text{阴}}}{\\sigma_s}\\Big)\\ \\Longrightarrow\\ \\boxed{\\T{amp}{M_{\\text{阴}}}=\\sigma_s\\,\\Phi^{-1}(p)}',
+        tex: String.raw`\begin{aligned}p&=P(X_\sigma\le M)=\Phi(M/\sigma_s)\\ M&=\sigma_s\Phi^{-1}(p)\end{aligned}`,
         narration:
           '只按中值设计，小区边缘只有一半的地点收得到。要让边缘 p 这么多的地点都收得到，就得多留一份余量：标准差乘以高斯分布的分位数。',
         why: 'p=90% → 1.28 σ_s；95% → 1.645 σ_s；99% → 2.33 σ_s。σ_s=8 dB：10.3 / 13.2 / 18.6 dB。',
@@ -134,9 +158,33 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         sandboxPreset: { sigmaS: 8, edgeTargetPct: 90, showScatter: true, seed: 12 },
       },
       {
+        id: 'via-6-1',
+        depth: 'detail',
+        tex: String.raw`u=d/R,\qquad dF=\frac{2\pi d\,\mathrm{d}d}{\pi R^2}=2u\,\mathrm{d}u`,
+        narration: '边缘达标率只检查一条圆周。若用户在圆盘上均匀分布，需要按每个圆环所占的面积加权。',
+      },
+      {
+        id: 'via-6-2',
+        depth: 'detail',
+        tex: String.raw`F_u=\int_0^1 2u\,\Phi\left(\frac{M-10n_L\lg u}{\sigma_s}\right)\mathrm{d}u`,
+        narration: '内圈距离更小，余量更大。把同一幂律和标准差视为全区有效，对各圈达标概率取平均。这是忽略近站距离下限的示意积分。',
+      },
+      {
+        id: 'via-6-3',
+        depth: 'detail',
+        tex: String.raw`\begin{aligned}x&=-\ln u,\quad a=\frac{M}{\sqrt 2\sigma_s}\\b&=\frac{10 n_L\lg e}{\sqrt 2\sigma_s}\\F_u&=\int_0^\infty e^{-2x}[1+\mathrm{erf}(a+bx)]\,dx\end{aligned}`,
+        narration: '变量替换消掉对数。对指数项积分、对误差函数求导，边界贡献为 (1+erf a)/2。',
+      },
+      {
+        id: 'via-6-4',
+        depth: 'detail',
+        tex: String.raw`-2x-(a+bx)^2=-(a+bx+1/b)^2+(1+2ab)/b^2`,
+        narration: '剩余积分是高斯尾部。配平方后用互补误差函数 erfc 表示，b 为正。',
+      },
+      {
         id: 's6',
         depth: 'detail',
-        tex: 'F_u=\\frac12\\Big[1+\\mathrm{erf}(a)+\\exp\\!\\Big(\\frac{1+2ab}{b^{2}}\\Big)\\Big(1-\\mathrm{erf}\\frac{1+ab}{b}\\Big)\\Big],\\quad a=\\frac{M_{\\text{阴}}}{\\sigma_s\\sqrt2},\\ b=\\frac{10\\,n_L\\log_{10}\\mathrm e}{\\sigma_s\\sqrt2}',
+        tex: String.raw`\begin{aligned}F_u={}&\tfrac12(1+\mathrm{erf}\,a)\\&+\tfrac12e^{(1+2ab)/b^2}\mathrm{erfc}(a+1/b)\end{aligned}`,
         narration:
           '小区内部离基站更近，信号更强。把覆盖概率对整个圆形小区积分，得到面积覆盖率——它总比边缘覆盖率高。',
         why: 'n_L=3.5、σ_s=8 dB：边缘 75% ↔ 面积 89.9%；边缘 90% ↔ 面积 96.6%。',
@@ -152,7 +200,7 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
     lo: 'LO3',
     gist: '许多相位随机的小相量首尾相接，中心极限定理让实部和虚部各自趋于高斯分布——合成包络服从瑞利分布，功率服从指数分布；加上一条强直射就变成莱斯分布。',
     recap: [
-      '无主导直射（N ≳ 8）：包络 r 服从瑞利分布，功率 γ 服从指数分布，P(γ < γ₀) = 1 − e^{−γ₀/γ̄} ≈ γ₀/γ̄。',
+      '无主导直射（散射路径多且无主导项）：包络 r 服从瑞利分布，功率 γ 服从指数分布，P(γ < γ₀) = 1 − e^{−γ₀/γ̄} ≈ γ₀/γ̄。',
       '瑞利“十倍律”：低 10 dB 约 10%（9.5%），低 20 dB 约 1%（1.0%），低 30 dB 约 0.1%。',
       '莱斯 K 因子 = 直射功率 / 散射功率：K=6 dB 时 1% 中断余量降到 11.6 dB；K=10 dB 时降到 6.2 dB。',
     ],
@@ -160,37 +208,96 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's1',
         depth: 'core',
-        tex: '\\T{phase}{h}=\\sum_{k=1}^{N}a_k\\,e^{j\\phi_k},\\qquad\\phi_k=-\\frac{2\\pi}{\\lambda}\\,\\ell_k',
+        tex: String.raw`h=\sum_k a_k e^{j\phi_k},\quad \phi_k=\phi_{k,0}-2\pi\ell_k/\lambda`,
         narration:
           '接收点的场是所有路径之和。每条路径是一个小相量：幅度是它的强弱，相位由它走过的路程决定。路程差一个波长，相位就转一整圈——所以各路径的相位实际上是乱的。',
         sandboxActionLabel: '同步 S2：N=8 瑞利随机相量链（种子 #3）',
         sandboxPreset: { nPaths: 8, kDb: -100, seed: 3 },
       },
       {
+        id: 'via-2-1',
+        depth: 'detail',
+        tex: String.raw`\begin{aligned}X&=\sum_k a_k\cos\phi_k\\Y&=\sum_k a_k\sin\phi_k\end{aligned}`,
+        narration: '要求合成箭头的长度，先沿两条正交轴相加。路径相位包含传播与反射相移。在一小段街区中先固定各路幅度。',
+      },
+      {
+        id: 'via-2-2',
+        depth: 'detail',
+        tex: String.raw`\mathbb E[\cos\phi]=\frac1{2\pi}\int_0^{2\pi}\cos u\,du=0`,
+        narration: '相位在一圈内等可能。隔半圈的投影正负相抵，正弦投影的均值也为零。',
+      },
+      {
+        id: 'via-2-3',
+        depth: 'detail',
+        tex: String.raw`\mathbb E[\cos^2\phi]=\tfrac12,\qquad\mathbb E[\cos\phi\sin\phi]=0`,
+        narration: '用二倍角公式，cos² 的常数项为一半，其余项积分为零。正弦投影分走另一半功率。',
+      },
+      {
+        id: 'via-2-4',
+        depth: 'detail',
+        tex: String.raw`\mathrm{Var}(X)=\mathrm{Var}(Y)=\tfrac12\sum_k a_k^2=\sigma^2`,
+        narration: '独立相位使不同路径的交叉项平均为零。每一支的方差可以相加，同一路的两种投影也不相关。',
+      },
+      {
         id: 's2',
         depth: 'core',
-        tex: '\\T{h_ch}{h}=\\T{efield}{X}+j\\T{hfield}{Y},\\qquad X,\\ Y\\ \\xrightarrow{\\ N\\ \\text{大}\\ }\\ \\mathcal N\\big(0,\\ \\T{warn}{\\sigma}^{2}\\big)\\ \\text{且相互独立}',
-        narration:
-          '把和拆成实部与虚部。它们各自是许多独立小量之和——中心极限定理说，这样的和趋于高斯分布。合成相量的端点，落在复平面上一团以原点为中心的圆形云里。',
+        tex: String.raw`(X,Y)\ \approx\ \mathcal N(\mathbf{0},\sigma^2 I_2)`,
+        narration: '没有单路支配、许多独立小量相加时，联合中心极限定理给出二维高斯近似。此时不相关的两个高斯分量彼此独立。只有两路时不能直接套用。',
         sandboxActionLabel: '同步 S2：N=32，洗牌 2000 次观察复平面云团',
         sandboxPreset: { nPaths: 32, kDb: -100, nSamples: 2000, seed: 3 },
         approx: {
           id: 'A2',
           drop: '路径数有限、各径幅度不等时的偏离',
-          condition: 'N ≳ 6–8 条幅度相近的独立路径，无主导路径',
+          condition: '许多独立、相位均匀的散射路径，无主导项',
           meter: 'S2 的 K-S 拟合优度读数',
         },
       },
       {
+        id: 'via-3-1',
+        depth: 'detail',
+        tex: String.raw`p_{X,Y}(x,y)=\frac{1}{2\pi\sigma^2}\exp\left[-\frac{x^2+y^2}{2\sigma^2}\right]`,
+        narration: '独立分量的密度相乘。指数里只有到原点距离的平方，所以同一个圆周上处处等密。',
+      },
+      {
+        id: 'via-3-2',
+        depth: 'detail',
+        tex: String.raw`x=r\cos\theta,\quad y=r\sin\theta`,
+        narration: '接收包络只关心长度。用极坐标把角度单独列出来，稍后累加所有方向。',
+      },
+      {
+        id: 'via-3-3',
+        depth: 'detail',
+        tex: String.raw`\left|\frac{\partial(x,y)}{\partial(r,\theta)}\right|=\begin{vmatrix}\cos\theta&-r\sin\theta\\\sin\theta&r\cos\theta\end{vmatrix}=r`,
+        narration: '按两行两列展开，得到 r 乘正弦平方与余弦平方之和。这就是圆环里小扇区的面积因子。',
+      },
+      {
+        id: 'via-3-4',
+        depth: 'detail',
+        tex: String.raw`p_R(r)=\int_0^{2\pi}\frac{r}{2\pi\sigma^2}e^{-r^2/(2\sigma^2)}\,d\theta`,
+        narration: '沿圆周积分，系数中的 2π 消掉。导入实验里加宽环带时，落在里面的样本比例近似等于密度乘环宽。',
+      },
+      {
+        id: 'via-3-5',
+        depth: 'detail',
+        tex: String.raw`\gamma=r^2,\quad \frac{dr}{d\gamma}=\frac1{2\sqrt\gamma},\quad \bar\gamma=2\sigma^2`,
+        narration: '用功率作为横轴时，等宽的功率区间对应不同的包络区间。把包络密度乘以这个换元因子。',
+      },
+      {
         id: 's3',
         depth: 'core',
-        tex: '\\boxed{p(r)=\\frac{r}{\\sigma^{2}}\\,e^{-r^{2}/2\\sigma^{2}}}\\quad(r=|h|)\\qquad\\qquad p(\\gamma)=\\frac{1}{\\bar\\gamma}\\,e^{-\\gamma/\\bar\\gamma}\\quad(\\gamma=|h|^{2})',
+        tex: String.raw`\begin{aligned}p_R(r)&=\frac r{\sigma^2}e^{-r^2/(2\sigma^2)},\quad r\ge0\\p_\gamma(g)&=\frac1{\bar\gamma}e^{-g/\bar\gamma},\quad g\ge0\end{aligned}`,
         narration: '两个独立高斯量合成的长度，服从瑞利分布；它的平方——功率——服从指数分布。',
+      },
+      {
+        id: 'via-4-1',
+        depth: 'detail',
+        tex: String.raw`P_{\rm out}=\int_0^{\gamma_0}p_\gamma(g)\,dg,\quad \gamma_0/\bar\gamma=10^{-M/10}`,
+        narration: '只数功率低于接收门限的样本。门限比均值低 M dB 时，先把分贝差换成功率比。',
       },
       {
         id: 's4',
         depth: 'core',
-        tex: '\\boxed{P\\big(\\gamma<\\gamma_0\\big)=1-e^{-\\gamma_0/\\bar\\gamma}}\\ \\approx\\ \\frac{\\gamma_0}{\\bar\\gamma}\\quad(\\gamma_0\\ll\\bar\\gamma)',
+        tex: String.raw`\begin{aligned}P(\gamma<\gamma_0)&=1-e^{-\gamma_0/\bar\gamma}\\&\simeq\gamma_0/\bar\gamma\quad(\gamma_0\ll\bar\gamma)\end{aligned}`,
         narration:
           '功率低于某个门限的概率。门限远低于平均值时，这个概率就等于门限与平均功率之比——低 10 dB 是 10%，低 20 dB 是 1%，低 30 dB 是千分之一。',
         why: '精确值：9.52%、0.995%、0.100%。中位数比平均值低 1.59 dB。',
@@ -207,6 +314,12 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         },
       },
       {
+        id: 'via-5-1',
+        depth: 'detail',
+        tex: String.raw`M=-10\lg[-\ln(1-P_{\rm out})]`,
+        narration: '将上式反过来解余量。中断目标 1% 时，门限约为均值的 0.01005 倍，要预留 19.98 dB。',
+      },
+      {
         id: 's5',
         depth: 'core',
         tex: 'h=\\underbrace{A\\,e^{j\\phi_0}}_{\\text{直射}}+\\underbrace{X+jY}_{\\text{散射}},\\qquad\\boxed{\\T{amp}{K}=\\frac{A^{2}}{2\\sigma^{2}}}',
@@ -216,10 +329,28 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         sandboxPreset: { nPaths: 16, kDb: 10, seed: 3 },
       },
       {
+        id: 'via-6-1',
+        depth: 'detail',
+        tex: String.raw`|h|=|he^{-j\phi_0}|=|A+X^\prime+jY^\prime|`,
+        narration: '把坐标系一起旋转，让直达相量沿实轴。圆对称散射云的形状不变，长度也不变。',
+      },
+      {
+        id: 'via-6-2',
+        depth: 'detail',
+        tex: String.raw`(r\cos\theta-A)^2+(r\sin\theta)^2=r^2+A^2-2Ar\cos\theta`,
+        narration: '高斯云的中心平移到 (A,0)，但接收包络仍从原点量。展开平方，同一个环上各角度的概率密度不再相等。',
+      },
+      {
+        id: 'via-6-3',
+        depth: 'detail',
+        tex: String.raw`I_0(z)=\frac1{2\pi}\int_0^{2\pi} e^{z\cos\theta}\,d\theta`,
+        narration: '把与角度无关的因子移到积分外。剩下的角平均定义为零阶第一类修正贝塞尔函数。这里 z = Ar/σ²。',
+      },
+      {
         id: 's6',
         depth: 'core',
         tex: 'p(r)=\\frac{r}{\\sigma^{2}}\\exp\\!\\Big(-\\frac{r^{2}+A^{2}}{2\\sigma^{2}}\\Big)\\,I_0\\!\\Big(\\frac{A\\,r}{\\sigma^{2}}\\Big)',
-        narration: '包络服从莱斯分布。K 趋于零时退回瑞利；K 很大时趋于一个窄的高斯峰——几乎不衰落。',
+        narration: '当直达幅度 A 为零，I₀(0)=1，公式退化为瑞利密度。按同一平均功率比较时保持 A²+2σ² 不变。K 越大，点云相对于平均半径越集中。',
         why: '功率比平均值低 10 dB 的概率：K=0 dB 时 7.3%；6 dB 时 1.6%；10 dB 时 0.074%。1% 中断所需余量：瑞利 20.0 dB；K=6 dB 时 11.6 dB；K=10 dB 时 6.2 dB。',
       },
     ],
@@ -233,7 +364,7 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
     lo: 'LO4',
     gist: '冲激响应 h(τ) 与频率响应 H(f) 构成傅里叶变换对：回波拖得越长（σ_τ 越大），频率响应的缺口就越密（相干带宽 B_c 越小）。',
     recap: [
-      '两径信道 |H(f)|² = 1 + b² + 2b cos(2πfΔτ)，相邻深缺口间距严格为 1/Δτ。',
+      '两径信道 |H(f)|² = 1 + b² + 2b cos(2πfΔτ)，相邻深缺口间距为 1/Δτ。',
       '均方根时延扩展 σ_τ 与相干带宽成反比：B_c ≈ 1/(5σ_τ)（相关 0.5，本章默认）或 1/(50σ_τ)（相关 0.9）。',
       '平坦 vs 频选是信号带宽与 B_c 比较的结果；时域上等价于码间干扰与循环前缀 T_CP ≥ τ_max。',
     ],
@@ -248,6 +379,18 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         sandboxPreset: { preset: 'single', fSpanMhz: 5, seed: 1 },
       },
       {
+        id: 'via-2-1',
+        depth: 'detail',
+        tex: String.raw`y(t)=\sum_k a_k x(t-\tau_k)`,
+        narration: '先冻结接收位置。每条路径可以看作对同一份输入做一次缩放、相移和延时，aₖ 包含中心频率的初相。',
+      },
+      {
+        id: 'via-2-2',
+        depth: 'detail',
+        tex: String.raw`\int \delta(\tau-\tau_k)e^{-j2\pi f\tau}\,d\tau=e^{-j2\pi f\tau_k}`,
+        narration: '傅里叶变换中，冲激只留下到达时刻的取值。这里的 f 代表相对中心频率的频偏。',
+      },
+      {
         id: 's2',
         depth: 'core',
         tex: '\\T{phase}{H(f)}=\\sum_k a_k\\,e^{-j2\\pi f\\tau_k}',
@@ -256,9 +399,15 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         why: '↩ 6.2 口径场与方向图的关系：a_k ↔ 口径上的激励，τ_k ↔ 位置，f ↔ 角度变量。',
       },
       {
+        id: 'via-3-1',
+        depth: 'detail',
+        tex: String.raw`|1+be^{-j\psi}|^2=(1+be^{-j\psi})(1+be^{j\psi})`,
+        narration: '先把直达幅度取为 1，回波相对幅度为正实数 b，中心频率同相。复数乘以共轭才是功率。两项交叉乘积相加成为 2b cos ψ。',
+      },
+      {
         id: 's3',
         depth: 'core',
-        tex: '\\text{两径：}\\quad|H(f)|^{2}=1+b^{2}+2b\\cos(2\\pi f\\,\\Delta\\tau)\\qquad\\Longrightarrow\\qquad\\text{缺口间隔}=\\frac{1}{\\Delta\\tau}',
+        tex: String.raw`\begin{aligned}|H(f)|^2&=1+b^2+2b\cos(2\pi f\Delta\tau)\\\Delta f_{\rm notch}&=1/\Delta\tau\end{aligned}`,
         narration:
           '最简单的情形，一条直达、一条回波（相对幅度 b，晚到 Δτ）。两个相量时而同向时而反向，频率响应像梳子：每隔 1/Δτ 一个缺口。',
         sandboxActionLabel: '同步 S3：两径等幅 Δτ=1 μs（1 MHz 梳状缺口）',
@@ -275,19 +424,42 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         },
       },
       {
+        id: 'via-4-1',
+        depth: 'detail',
+        tex: String.raw`|H|_{\min}^2=(1-b)^2,\quad |H|_{\max}^2=(1+b)^2`,
+        narration: '只有等幅两路反相时才能完全抵消。街道探针会再除以 1+b² 归一化，凹口位置不变。',
+      },
+      {
+        id: 'via-4-2',
+        depth: 'detail',
+        tex: String.raw`w_k=\frac{P_k}{\sum P_i},\qquad\sigma_\tau^2=\sum_k w_k(\tau_k-\bar\tau)^2`,
+        narration: '用相对平均功率作非负权重。先求加权平均时延，再把各条路径偏离均值的距离平方求和。整体增加一个时延，所有偏差不变。',
+      },
+      {
         id: 's4',
         depth: 'core',
-        tex: '\\bar\\tau=\\frac{\\sum_k P_k\\tau_k}{\\sum_k P_k},\\qquad\\boxed{\\T{geom}{\\sigma_\\tau}=\\sqrt{\\frac{\\sum_k P_k\\tau_k^{2}}{\\sum_k P_k}-\\bar\\tau^{2}}}\\qquad(P_k=|a_k|^{2})',
+        tex: String.raw`\begin{aligned}\bar\tau&=\sum_k w_k\tau_k\\\sigma_\tau&=\sqrt{\sum_k w_k\tau_k^2-\bar\tau^2}\end{aligned}`,
         narration:
           '很多条路径时，用一个数概括回波拖得有多“散”：以功率为权重的时延标准差——均方根时延扩展。',
         why: '标准抽头模型：步行 EPA 43 ns；车载 EVA 357 ns；典型城区 ETU 991 ns。两条等幅路径 Δτ=1 μs 为 500 ns。',
       },
       {
+        id: 'via-5-1',
+        depth: 'detail',
+        tex: String.raw`\Delta\tau=1\,\mu s:\quad\bar\tau=0.5\,\mu s,\quad \sigma_\tau=0.5\,\mu s`,
+        narration: '理想等功率双径，两路各偏离平均值半个时差。平均功率不含两径间的瞬时交叉项。',
+      },
+      {
+        id: 'via-5-2',
+        depth: 'detail',
+        tex: String.raw`\rho_H(\Delta f)=\sum_k w_k e^{-j2\pi\Delta f\tau_k}`,
+        narration: '在互不相关散射近似下，把两频点的响应相乘并对其中一个取共轭，取平均时不同路径的交叉项消失。延迟越分散，同样频偏带来的相位差越大。',
+      },
+      {
         id: 's5',
         depth: 'core',
-        tex: '\\boxed{\\T{beam}{B_c}\\approx\\frac{1}{5\\,\\sigma_\\tau}}\\quad(\\text{相关系数}\\ 0.5)\\qquad\\qquad B_c\\approx\\frac{1}{50\\,\\sigma_\\tau}\\quad(0.9)',
-        narration:
-          '时延散得越开，频率响应起伏得越密。相隔多远的两个频率，信道增益还“差不多”？这个频率间隔叫相干带宽，与时延扩展成反比。',
+        tex: String.raw`B_{c,0.5}\sim(5\sigma_\tau)^{-1},\quad B_{c,0.9}\sim(50\sigma_\tau)^{-1}`,
+        narration: '两条都是量级估计。等功率双径有 |ρ| = |cos(πΔfΔτ)|，时差 1 μs 时首次降至 0.5 约在 333 kHz，经验值则是 400 kHz。两者都不同于 1 MHz 的凹口间隔。',
         approx: {
           id: 'A3',
           drop: '功率时延谱的具体形状',
@@ -298,7 +470,7 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's6',
         depth: 'core',
-        tex: 'B_{\\text{信号}}\\ll B_c:\\ \\text{平坦衰落}\\qquad\\qquad B_{\\text{信号}}\\gg B_c:\\ \\text{频率选择性衰落}',
+        tex: String.raw`\begin{aligned}B_{\rm sig}\ll B_c&:\ \text{近似平坦}\\B_{\rm sig}\gg B_c&:\ \text{明显频率选择性}\end{aligned}`,
         narration:
           '信号的带宽比相干带宽窄得多，整个频带一起涨落——平坦衰落。宽得多，带内就有的地方强、有的地方弱——频率选择性衰落。',
         sandboxActionLabel: '同步 S3：典型城区 ETU（σ_τ=991 ns, B=200 kHz）',
@@ -307,9 +479,8 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's7',
         depth: 'core',
-        tex: '\\text{时域的同一件事：}\\quad T_{\\text{符号}}\\gg\\sigma_\\tau\\ \\Leftrightarrow\\ \\text{平坦}\\qquad T_{\\text{符号}}\\lesssim\\sigma_\\tau\\ \\Leftrightarrow\\ \\text{码间干扰}\\qquad T_{\\mathrm{CP}}\\ge\\tau_{\\max}',
-        narration:
-          '带宽宽就是符号短。符号比回波拖尾还短时，前一个符号的回波叠到后一个符号上。多载波系统把符号拉长，并添加循环前缀以消除符号间干扰。',
+        tex: String.raw`T_{\rm CP}\ge\tau_{\max}-\tau_{\min},\quad \eta=\frac{T_u}{T_u+T_{\rm CP}}`,
+        narration: '若有效符号时长为 Tᵤ，在它前面复制末尾的一段。到有效窗口开始时，最迟回波也应来自本符号。定时准确且符号内信道近似不变时，丢弃前缀后可按子载波单独均衡。保护时间越长，有效时间占比越低。',
         why: '15 kHz 子载波间隔的常规循环前缀约 4.7 μs，可容纳 1.4 km 路程差；30 kHz 时 2.34 μs（0.70 km）。',
       },
     ],
@@ -321,13 +492,19 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
     section: '12.4',
     sandbox: 'S4',
     lo: 'LO5',
-    gist: '接收机运动把多径展开成 U 形多普勒谱，其傅里叶逆变换是零阶贝塞尔函数 J₀(2πf_m Δt)——相干时间 T_c 与相关距离 0.38λ 本质上是同一件事。',
+    gist: '沿不同方向投影速度，得到不同的频移。平面内各向均匀散射时会出现 U 形谱。自相关函数把空间位移与时间间隔联系起来。',
     recap: [
       '最大多普勒频移 f_m = v/λ；二维各向同性散射给出 U 形克拉克谱与自相关 J₀(2πf_m Δt)。',
-      '相干时间 T_c ≈ 0.423/f_m（本章默认）；移动 0.38λ 信道就“换了一个”。',
+      '相干时间 T_c ≈ 0.423/f_m（本章默认）；均匀散射下，约 0.38λ 处出现第一个相关零点。',
       '电平通过率 N_R 与平均衰落持续时间 τ̄_衰 的乘积严格等于低于门限的概率 1 − e^{−ρ²}。',
     ],
     steps: [
+      {
+        id: 'via-1-1',
+        depth: 'detail',
+        tex: String.raw`\Delta\ell_k\simeq-v\Delta t\cos\alpha_k,\quad \Delta\phi_k=-2\pi\Delta\ell_k/\lambda`,
+        narration: '来波源方向与速度平行时，路程缩短最快。先把路程变化变成弧度，再除以 2π 和所用时间，就得到每秒多遇到的周期数。',
+      },
       {
         id: 's1',
         depth: 'core',
@@ -344,9 +521,21 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         narration: '于是每个小相量以自己的速率旋转。它们的和——信道增益——随时间起伏。',
       },
       {
+        id: 'via-3-1',
+        depth: 'detail',
+        tex: String.raw`f=f_m\cos\alpha,\quad |df/d\alpha|=f_m|\sin\alpha|`,
+        narration: '平面内来波方位均匀分布。相同的角度小区间在频率轴上被压缩或拉宽。靠近正前方、正后方时，频率随角度变化很慢。',
+      },
+      {
+        id: 'via-3-2',
+        depth: 'detail',
+        tex: String.raw`S(f)\,df=2\frac{|d\alpha|}{2\pi}`,
+        narration: '每个区间内的频移对应两个对称的来波方向，因此要乘 2。用归一化总功率 1 除以所在频带宽度，得到谱密度。',
+      },
+      {
         id: 's3',
         depth: 'core',
-        tex: '\\text{到达角均匀分布：}\\qquad S(f)=\\frac{1}{\\pi f_m\\sqrt{1-(f/f_m)^{2}}},\\quad|f|<f_m',
+        tex: String.raw`S(f)=\frac{1}{\pi\sqrt{f_m^2-f^2}},\qquad |f|<f_m`,
         narration:
           '假设散射体均匀分布在接收机四周（克拉克模型）。接收信号的频谱从一根谱线展宽成一个浴缸形：两端 ±f_m 处最高。',
         approx: {
@@ -355,6 +544,12 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
           condition: '二维各向同性散射；毫米波的稀疏信道明显偏离',
           meter: 'S4 的到达角分布选项（均匀 vs 扇区）',
         },
+      },
+      {
+        id: 'via-4-1',
+        depth: 'detail',
+        tex: String.raw`R(\Delta t)=\frac1{2\pi}\int_0^{2\pi}e^{j2\pi f_m\Delta t\cos\alpha}\,d\alpha`,
+        narration: '将两个时刻的信道作共轭乘积再平均，独立随机初相使不同路径的交叉项消失。每个来向只剩一项时间差带来的相位。这个角平均就是 J₀ 的积分表达式。',
       },
       {
         id: 's4',
@@ -368,8 +563,8 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         id: 's5',
         depth: 'core',
         tex: '\\boxed{\\T{beam}{T_c}\\approx\\frac{0.423}{f_m}}',
-        narration: '信道“保持差不多不变”的时间——相干时间，与最大多普勒频移成反比。',
-        why: '最宽松估计 1/f_m；相关系数 0.5 为 9/(16πf_m)=0.179/f_m；0.423/f_m 是两者几何平均。使用时须注明定义。',
+        narration: '这里用常见的几何平均经验尺度。也可以先规定相关门限，再求首次降到该值的时间。两种定义得到的数值不同。',
+        why: '最宽松估计 1/f_m；0.423/f_m 是经验时间尺度。S4 另标出功率相关约为 0.5 的时间，即场相关幅度约为 0.707 时的 0.179/f_m。使用时须注明定义。',
         checkpoint: {
           type: 'numeric',
           prompt: '载频 3.5 GHz、车速 120 km/h。最大多普勒频移约多少 Hz？',
@@ -384,15 +579,39 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's6',
         depth: 'core',
-        tex: 'T_{\\text{符号/帧}}\\ll T_c:\\ \\text{慢衰落}\\qquad\\qquad T_{\\text{符号/帧}}\\gtrsim T_c:\\ \\text{快衰落}',
+        tex: String.raw`\begin{aligned}T_s\ll T_c&:\ \text{慢衰落}\\T_s\gtrsim T_c&:\ \text{快衰落}\end{aligned}`,
         narration: '与上一节一样，快慢是相对的：拿信号的时间尺度去比相干时间。',
         sandboxActionLabel: '同步 S4：高铁 350 km/h、3.5 GHz（f_m=1135 Hz, 快衰落）',
         sandboxPreset: { vKmh: 350, freqGhz: 3.5, slotMs: 0.5, seed: 5 },
       },
       {
+        id: 'via-7-1',
+        depth: 'detail',
+        tex: String.raw`p_{\rm low}=1-e^{-\rho^2},\qquad \rho=\frac{r_0}{\sqrt{\mathbb E[R^2]}}`,
+        narration: '先将包络门限按均方根幅度归一化，再用瑞利分布计算总的低于门限时间比例。功率比为 −10 dB 时，ρ 是 0.1 的平方根。',
+      },
+      {
+        id: 'via-7-2',
+        depth: 'detail',
+        tex: String.raw`N_R=p_R(r_0)\int_0^\infty u\,p_{\dot R}(u)\,du`,
+        narration: '在很短的时间里，向上斜率为 u 的轨迹只有从门限下方宽约 uΔt 的区域出发才会穿越。平稳、可微的各向均匀瑞利模型中幅度和斜率独立，上穿与下穿的长期平均速率相同。',
+      },
+      {
+        id: 'via-7-3',
+        depth: 'detail',
+        tex: String.raw`\sigma_{\dot R}^2=2\pi^2 f_m^2\sigma^2,\quad \mathbb E[(\dot R)_+]=\frac{\sigma_{\dot R}}{\sqrt{2\pi}}`,
+        narration: '每个分量求导都会乘 2πf。对均匀来向，频移平方的均值为最大频移平方的一半。径向斜率是高斯导数沿包络方向的投影，正半轴的一阶矩给出右式。',
+      },
+      {
+        id: 'via-7-4',
+        depth: 'detail',
+        tex: String.raw`\bar T_{\rm fade}=\frac{p_{\rm low}}{N_R}`,
+        narration: '观察足够长时间，总低谷时长除以下穿次数就是平均持续时间。上下同除以总观察时长，得到比例除以速率。静止无下穿时不使用这一除法。',
+      },
+      {
         id: 's7',
         depth: 'detail',
-        tex: 'N_R=\\sqrt{2\\pi}\\,f_m\\,\\rho\\,e^{-\\rho^{2}},\\qquad\\bar\\tau_{\\text{衰}}=\\frac{e^{\\rho^{2}}-1}{\\rho\\,f_m\\sqrt{2\\pi}},\\qquad\\rho=\\frac{r_{\\text{门限}}}{r_{\\mathrm{rms}}}',
+        tex: String.raw`\begin{aligned}N_R&=\sqrt{2\pi}f_m\rho e^{-\rho^2}\\\bar T_{\rm fade}&=\frac{e^{\rho^2}-1}{\sqrt{2\pi} f_m\rho}\end{aligned}`,
         narration:
           '每秒有多少次向下穿过门限（电平通过率），每次在门限以下停留多久（平均衰落持续时间）。门限越低，穿越越少、停留越短。',
         why: 'f_m=100 Hz：ρ=−10 dB → 71.7 次/s、1.33 ms；−20 dB → 24.8 次/s、0.40 ms。二者之积等于低于门限的时间比例 1−e^{−ρ²}。',
@@ -410,7 +629,7 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
     recap: [
       '瑞利平均误码率 P̄_b = ½[1 − √(γ̄/(1+γ̄))] ≈ 1/(4γ̄)，达到 10⁻³ 需 24.0 dB（比 AWGN 6.8 dB 多 17.2 dB）。',
       'L 路最大比合并使高信噪比误码率按 γ̄^{−L} 衰减：每 10 dB 降 10^L 倍（L=2 需 11.1 dB，L=4 仅 4.0 dB）。',
-      '分集四来源：空间（>0.38λ）、频率（>B_c）、时间（>T_c）与极化。',
+      '分集四来源：空间（检验相关性）、频率（>B_c）、时间（>T_c）与极化。',
     ],
     steps: [
       {
@@ -428,6 +647,18 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         tex: '\\bar P_b=\\int_0^\\infty Q\\big(\\sqrt{2\\gamma}\\big)\\cdot\\frac{1}{\\bar\\gamma_b}\\,e^{-\\gamma/\\bar\\gamma_b}\\,d\\gamma',
         narration:
           '瑞利信道里，瞬时信噪比是个随机数（指数分布）。平均误码率，是把瀑布曲线按这个分布加权平均。',
+      },
+      {
+        id: 'via-3-1',
+        depth: 'detail',
+        tex: String.raw`\frac{d}{d\gamma}Q(\sqrt{2\gamma})=-\frac{e^{-\gamma}}{2\sqrt{\pi\gamma}}`,
+        narration: 'Q 是标准高斯右尾积分。用链式法则求导，便能把上一行含有尾积分的平均误码率换成容易积分的指数函数。',
+      },
+      {
+        id: 'via-3-2',
+        depth: 'detail',
+        tex: String.raw`\bar P_b=\frac12-\int_0^\infty\frac{e^{-(1+1/\bar\gamma_b)g}}{2\sqrt{\pi g}}\,dg`,
+        narration: '对指数密度求原函数，对 Q 函数求导，作分部积分。边界处 Q(0) 为一半，无穷远处指数项消失。令 g 是新变量的平方，再用高斯积分。',
       },
       {
         id: 's3',
@@ -453,15 +684,39 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's4',
         depth: 'core',
-        tex: 'P\\big(\\text{所有}\\ L\\ \\text{路同时深衰落}\\big)=\\big[P(\\text{一路深衰落})\\big]^{L}\\ \\propto\\ \\bar\\gamma^{-L}',
+        tex: String.raw`P_{\rm all}=P_{\rm one}^{\,L}\propto\bar\gamma^{-L}`,
         narration:
           '对策：准备 L 份独立衰落的副本。单路陷入深衰落的概率约为 1/γ̄ 量级，而 L 路同时陷入深衰落的概率则降至其 L 次方。',
         why: '↩ 8.1 分集增益。',
       },
       {
+        id: 'via-5-1',
+        depth: 'detail',
+        tex: String.raw`z=\sum_i h_i^* y_i,\quad y_i=h_i x+n_i`,
+        narration: '每路乘以信道的共轭，先抵消相位，再按幅度加权。这里假定接收机准确知道各路信道，噪声独立、方差相同。',
+      },
+      {
+        id: 'via-5-2',
+        depth: 'detail',
+        tex: String.raw`\gamma_{\rm out}=\frac{E_b(\sum|h_i|^2)^2}{N_0\sum|h_i|^2}=\sum_i\gamma_i`,
+        narration: '信号先同相相加再平方，独立噪声按各路功率相加，约掉一个公共因子，合并后信噪比等于各路之和。',
+      },
+      {
+        id: 'via-5-3',
+        depth: 'detail',
+        tex: String.raw`p_{\rm out}(g)=\frac{g^{L-1}e^{-g/\bar\gamma_b}}{(L-1)!\,\bar\gamma_b^L}`,
+        narration: '各路为独立同分布瑞利衰落时，瞬时信噪比是同均值指数变量。逐路卷积得到伽马密度。这里的平均信噪比是每支路值。',
+      },
+      {
+        id: 'via-5-4',
+        depth: 'detail',
+        tex: String.raw`\bar P_b^{(L)}=\frac1\pi\int_0^{\pi/2}\left(1+\frac{\bar\gamma_b}{\sin^2\theta}\right)^{-L}d\theta`,
+        narration: '将 Q 函数写成角积分，对每个指数信噪比取平均可得到一个倒数。独立的 L 路使这些倒数相乘。高信噪比时提取负 L 次方，剩余正弦偶次幂积分决定系数。',
+      },
+      {
         id: 's5',
         depth: 'core',
-        tex: '\\bar P_b^{(L)}=\\Big(\\frac{1-\\mu}{2}\\Big)^{L}\\sum_{k=0}^{L-1}\\binom{L-1+k}{k}\\Big(\\frac{1+\\mu}{2}\\Big)^{k}\\ \\approx\\ \\binom{2L-1}{L}\\Big(\\frac{1}{4\\bar\\gamma_b}\\Big)^{L},\\quad\\mu=\\sqrt{\\frac{\\bar\\gamma_b}{1+\\bar\\gamma_b}}',
+        tex: String.raw`\begin{aligned}\mu&=\sqrt{\bar\gamma_b/(1+\bar\gamma_b)}\\\bar P_b^{(L)}&=\left(\frac{1-\mu}{2}\right)^L\\&\ \cdot\sum_{k=0}^{L-1}\binom{L-1+k}{k}\left(\frac{1+\mu}{2}\right)^k\\&\sim\binom{2L-1}{L}(4\bar\gamma_b)^{-L}\end{aligned}`,
         narration:
           'L 路最大比合并的精确结果（每支路平均信噪比 γ̄_b）。高信噪比时误码率按 γ̄ 的 −L 次方下降：曲线的斜率变成 L 倍。L 叫分集阶数。',
         why: '达到 10⁻³：L=2 需 11.1 dB；L=4 需 4.0 dB。',
@@ -471,9 +726,8 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's6',
         depth: 'core',
-        tex: '\\text{独立副本从哪来：}\\quad\\text{空间}\\ (\\Delta x>0.38\\lambda)\\qquad\\text{频率}\\ (\\Delta f>B_c)\\qquad\\text{时间}\\ (\\Delta t>T_c)\\qquad\\text{极化}',
-        narration:
-          '两把尺子在这里派上用场。隔开超过一个相干带宽的频率、超过一个相干时间的时刻、超过相关距离的天线，看到的衰落彼此独立。均衡器与多载波加编码收集频率分集；交织加编码收集时间分集；多天线收集空间分集。',
+        tex: String.raw`R_{\rm space}(\Delta x)=J_0(2\pi\Delta x/\lambda)`,
+        narration: '在理想平面均匀散射下，第一处零相关距离约为 0.38λ。更远处相关性会振荡，实际阵列还受互耦与方向图影响。频率、时间和极化也能用于分集，仍需验证相关性。',
       },
     ],
   },
@@ -481,7 +735,7 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
   D6: {
     id: 'D6',
     title: '一块反射面要多大才有用',
-    section: '12.5',
+    section: '12.6',
     sandbox: 'S7',
     lo: 'LO7',
     gist: '无源智能反射面的级联路径增益服从“乘积律” (A / 4πd₁d₂)²；要想追平一条畅通直射路径，反射面面积必须等于该处第一菲涅耳区半径的平方 r₁²。',
@@ -496,7 +750,7 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         depth: 'core',
         tex: 'P_{\\text{截获}}=\\frac{P_t G_t}{4\\pi d_1^{2}}\\cdot\\T{geom}{A}',
         narration: '距离发射机 d₁ 处放一块面积为 A 的反射面。它能截获的功率，是那里的功率密度乘以面积。',
-        sandboxActionLabel: '同步 S7 ②：28 GHz, d₁=20 m, d₂=50 m, N=1024',
+        sandboxActionLabel: '同步 S7 ③：28 GHz, d₁=20 m, d₂=50 m, N=1024',
         sandboxPreset: { tab: 'ris', freqGhz: 28, d1: 20, d2: 50, nElements: 1024, directBlockDb: 0 },
       },
       {
@@ -514,9 +768,21 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         },
       },
       {
+        id: 'via-3-1',
+        depth: 'detail',
+        tex: String.raw`S_2=\frac{P_{\rm intercepted}G_{\rm face}}{4\pi d_2^2}`,
+        narration: '反射面无源，先用截获的功率作为可重新辐射的上限，再乘定向增益，最后除以第二段球面面积，得到手机处的功率密度。',
+      },
+      {
+        id: 'via-3-2',
+        depth: 'detail',
+        tex: String.raw`A_{e,r}=\frac{\lambda^2G_r}{4\pi},\qquad P_r=S_2 A_{e,r}`,
+        narration: '第六章的有效口径把功率密度换回接收功率。接收口径里的波长平方恰好与反射面增益里的波长平方约掉。',
+      },
+      {
         id: 's3',
         depth: 'core',
-        tex: 'P_r=P_{\\text{截获}}\\cdot\\frac{G_{\\text{面}}}{4\\pi d_2^{2}}\\cdot\\frac{\\lambda^{2}G_r}{4\\pi}\\quad\\Longrightarrow\\quad\\boxed{\\frac{P_r}{P_t G_t G_r}=\\Big(\\frac{A}{4\\pi d_1 d_2}\\Big)^{2}}',
+        tex: String.raw`\frac{P_r}{P_tG_tG_r}=\left(\frac{A}{4\pi d_1d_2}\right)^2`,
         narration:
           '再走 d₂ 到接收机。整理后，波长消掉了：级联路径增益只取决于面积和两段距离的乘积。',
         why: '面积翻倍（单元数翻倍），接收功率变 4 倍（+6 dB）——N² 律。',
@@ -535,25 +801,36 @@ export const CH12_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's4',
         depth: 'core',
-        tex: '\\text{直射路径：}\\quad\\frac{P_r}{P_t G_t G_r}=\\Big(\\frac{\\lambda}{4\\pi(d_1+d_2)}\\Big)^{2}',
+        tex: String.raw`\frac{P_{r,\rm LOS}}{P_tG_tG_r}=\left[\frac{\lambda}{4\pi(d_1+d_2)}\right]^2`,
         narration: '对比同样两端之间的直射路径（如果它没被挡住）：路径损耗取决于距离之和。',
+      },
+      {
+        id: 'via-5-1',
+        depth: 'detail',
+        tex: String.raw`\frac{A}{d_1d_2}=\frac{\lambda}{d_1+d_2}`,
+        narration: '以两段长度之和作比较距离，让理想直达和反射功率相等。去掉公共因子后取正平方根。真实街角若直线距离更短，要换成两端的实际距离。',
       },
       {
         id: 's5',
         depth: 'core',
         tex: '\\boxed{A_{\\text{平衡}}=\\frac{\\lambda\\,d_1 d_2}{d_1+d_2}=r_1^{2}}',
         narration:
-          '令两者相等，解出面积。这个式子似曾相识——它正是反射面所在位置第一菲涅耳区半径的平方。反射面要大到能“盖住”第一菲涅耳区，才抵得上一条畅通的直射路径。',
+          '令两者相等，解出面积。这个式子似曾相识——它正是反射面所在位置第一菲涅耳区半径的平方。注意这里是半径的平方，圆形菲涅耳区的面积还多一个 π。',
         why: '↩ 9.3。28 GHz、d₁=20 m、d₂=50 m：0.153 m²（39 cm 见方，半波长单元约 5337 个）。',
-        sandboxActionLabel: '同步 S7 ②：对比 16384 单元反超直射路径',
+        sandboxActionLabel: '同步 S7 ③：对比 16384 单元反超直射路径',
         sandboxPreset: { tab: 'ris', freqGhz: 28, d1: 20, d2: 50, nElements: 16384, directBlockDb: 0 },
+      },
+      {
+        id: 'via-6-1',
+        depth: 'detail',
+        tex: String.raw`A_{\rm req}=A_{\rm balance}10^{-L_{\rm block}/20}`,
+        narration: '直达路额外衰减 L dB，所需反射功率比缩小到原来的 10 的负 L/10 次方。面积取平方根，25 dB 遮挡使平衡面积约为原来的 5.6%。这里忽略两条路径之间的相干交叉项。',
       },
       {
         id: 's6',
         depth: 'core',
         tex: 'd_1 d_2\\ \\text{在}\\ d_1+d_2\\ \\text{固定时，于}\\ d_1=d_2\\ \\text{处最大}',
-        narration:
-          '两段距离的乘积在中点最大——所以反射面放在路径正中间最吃亏，贴近发射机或接收机最划算。',
+        narration: '若两段总长固定，在路径中点两段距离的乘积最大。移近一端会改善这个理想预算，但实际选址还要保证照明、可视性与远场条件。',
         why: '同上例把反射面移到 d₁=5 m、d₂=65 m：平衡面积降到 0.050 m²（仅需 1735 个单元）。',
       },
     ],
@@ -578,7 +855,7 @@ export const CH12_MISCONCEPTIONS: Record<'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6'
     id: 'M2',
     myth: '“阴影衰落和多径衰落是一回事，都是‘信号不稳’。”',
     truth:
-      '尺度差三个量级：阴影由建筑遮挡造成，走出几十米才明显变化，服从对数正态分布；多径快衰落挪半个波长（几厘米）就掉 20 dB，服从瑞利/莱斯分布。对策也截然不同：阴影靠余量与选址，多径靠分集与多载波。',
+      '尺度差三个量级：阴影由建筑遮挡造成，走出几十米才明显变化，服从对数正态分布；多径快衰落移动几厘米就可能相差 20 dB，服从瑞利/莱斯分布。对策也截然不同：阴影靠余量与选址，多径靠分集与多载波。',
     question: '固定平均功率，改变路径数后，局部深衰落如何变化？',
     actionLabel: '在 S2 观察小尺度衰落',
     targetSandbox: 'S2',
@@ -650,7 +927,7 @@ export const CH12_MISCONCEPTIONS: Record<'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6'
     truth:
       'RIS 是无源器件：级联路径损耗服从乘积律 (A/4πd₁d₂)²。28 GHz、20 m + 50 m 下 256 单元比 70 m 直射弱 26 dB，面积达到第一菲涅耳区半径平方 r₁²（约 5337 单元）才打平。它的价值是在直射被挡住时造一条可控反射路。',
     question: '当直射路径完全畅通时，几百个单元的小 RIS 面板能打赢直射吗？',
-    actionLabel: '在 S7 ② 对比直射畅通 vs 遮挡 25 dB',
+    actionLabel: '在 S7 ③ 对比直射畅通 vs 遮挡 25 dB',
     targetSandbox: 'S7',
     preset: { tab: 'ris', freqGhz: 28, d1: 20, d2: 50, nElements: 256, directBlockDb: 25 },
   },
@@ -691,7 +968,7 @@ export const CH12_WHATIFS: WhatIfItem[] = [
     id: 'wi-4',
     question: '如果坐上 350 km/h 高铁？',
     phenomenon: '3.5 GHz 最大多普勒迅速升至 1135 Hz，相干时间压缩至 0.373 ms，0.5 ms 时隙进入快衰落！',
-    why: '列车每 0.44 ms 就走过半个波长，信道在一个时隙内就会翻转。',
+    why: '列车每 0.44 ms 就走过半个波长，一个时隙内的信道变化已不能忽略。',
     tradeoff: '需把子载波间隔放大到 60–120 kHz 并加密导频，但这会缩短循环前缀。',
     targetSandbox: 'S4',
     preset: { vKmh: 350, freqGhz: 3.5, slotMs: 0.5 },
@@ -699,9 +976,9 @@ export const CH12_WHATIFS: WhatIfItem[] = [
   {
     id: 'wi-5',
     question: '如果换成四天线接收 (MRC L=4)？',
-    phenomenon: '达到 BER=10⁻³ 所需每支路 SNR 从 24.0 dB 狂降到 4.0 dB（节省 20 dB）。',
+    phenomenon: '达到 BER=10⁻³ 所需每支路 SNR 从 24.0 dB 下降到 4.0 dB（节省 20 dB）。',
     why: '四路独立衰落同时落入深谷的概率是单路的 4 次方，曲线斜率变 4 倍陡。',
-    tradeoff: '终端需容纳 4 副间距 ≥ 0.38λ 的天线与 4 套射频通道，增加功耗与体积。',
+    tradeoff: '终端需容纳 4 副低相关天线与 4 套射频通道，增加功耗与体积。',
     targetSandbox: 'S6',
     preset: { curves: ['awgn', 'rayleigh', 'mrc2', 'mrc4'] },
   },
@@ -717,7 +994,7 @@ export const CH12_WHATIFS: WhatIfItem[] = [
 ];
 
 // ============================================================
-// Micro-Checks MC-1 ~ MC-16 (Spec §11.1)
+// Micro-Checks MC-1 ~ MC-21 (Spec §11.1)
 // ============================================================
 export const CH12_MICRO_CHECKS: Record<string, MicroCheckSpec[]> = {
   '12.1': [
@@ -784,6 +1061,12 @@ export const CH12_MICRO_CHECKS: Record<string, MicroCheckSpec[]> = {
     },
   ],
   '12.2': [
+    {
+      id:'MC-17',section:'12.2',lo:'LO-12.3',kind:'mcq',
+      prompt:'两路相向平面波原先等幅同相。把第二路场幅减半，再沿来波方向走 λ/4。此时功率相对原先单独第一路为多少？',
+      options:['A. 0','B. 1/2','C. 1/4'],answer:'C',
+      explanation:'相对相位变化 180°，但反向箭头的长度不同，余下半个场幅。场幅平方才是功率。回到 S2，把其中一路的幅度减半，检查谷底。',
+    },
     {
       id: 'MC-6',
       section: '12.2',
@@ -871,6 +1154,12 @@ export const CH12_MICRO_CHECKS: Record<string, MicroCheckSpec[]> = {
   ],
   '12.4': [
     {
+      id:'MC-18',section:'12.4',lo:'LO-12.5',kind:'mcq',
+      prompt:'同一段静止散射环境，保持匀速且完整走过相同路径。速度加倍，低于同一门限的时间占比怎样变？',
+      options:['A. 加倍','B. 不变','C. 减半'],answer:'B',
+      explanation:'每个深谷持续时间和总行程时间一起减半，二者相除不变。若按每秒数下穿次数，读数才会加倍。切回地点轴核对两次经过的位置。',
+    },
+    {
       id: 'MC-12',
       section: '12.4',
       lo: 'LO-12.5',
@@ -914,8 +1203,30 @@ export const CH12_MICRO_CHECKS: Record<string, MicroCheckSpec[]> = {
   ],
   '12.5': [
     {
+      id: 'MC-19', section:'12.5', lo:'LO-12.7', kind:'mcq',
+      prompt:'把信道带宽从 20 MHz 加到 40 MHz，接收总功率和噪声谱密度均不变。哪一项会精确翻倍？',
+      options:['A. 香农容量','B. 带内噪声功率','C. 线性信噪比'],answer:'B',
+      explanation:'噪声谱密度乘以带宽，噪声功率翻倍。信噪比减半，容量通常增加却不到两倍。在容量实验里改选固定信噪比，再比较两次容量。',
+    },
+  ],
+  '12.7': [
+    {
+      id:'MC-20',section:'12.7',lo:'LO-12.8',kind:'mcq',
+      prompt:'400 MHz 带宽下，街角的边缘信噪比是 −1.44 dB。把阵列增益提高 6 dB，可以承诺 1 Gbit/s 吗？',
+      options:['A. 可以，信噪比已经为正','B. 还不行，理想情况下仍差约 2.1 dB','C. 可以，6 dB 代表容量变成四倍'], answer:'B',
+      explanation:'目标对应 6.68 dB，增加 6 dB 后只有 4.57 dB。功率增益不能直接乘在速率上。用 S8 的“接收也扩阵”检查新的理想上限。',
+    },
+    {
+      id:'MC-21',section:'12.7',lo:'LO-12.8',kind:'mcq',
+      prompt:'换成 3.5 GHz 地面基站向街角手机发射。第十一章保存的星地极化损耗该如何处理？',
+      options:['A. 保留作对照，先确认新路径是否经过电离层','B. 把各章最差的损耗都扣一遍','C. 直接把旧值减半'],answer:'A',
+      explanation:'地面短链路不经过电离层。星地算例还需匹配频率、仰角和极化。任意缩放或把所有损耗相加，都会把另一条路径的条件强加给当前设计。',
+    },
+  ],
+  '12.6': [
+    {
       id: 'MC-15',
-      section: '12.5',
+      section: '12.6',
       lo: 'LO-12.7',
       prompt: '两端天线的物理口径面积都固定不变，在自由空间中把载频从 3.5 GHz 升高到 28 GHz，接收功率会？',
       kind: 'mcq',
@@ -930,7 +1241,7 @@ export const CH12_MICRO_CHECKS: Record<string, MicroCheckSpec[]> = {
     },
     {
       id: 'MC-16',
-      section: '12.5',
+      section: '12.6',
       lo: 'LO-12.7',
       prompt: '理想智能反射面（RIS）在单元间距不变的情况下把单元数 N 翻倍（面积翻倍），级联路径的接收功率增加多少？',
       kind: 'mcq',
@@ -953,12 +1264,12 @@ export interface Ch12ApproxItem {
 }
 
 export const CH12_APPROX_LEDGER: Ch12ApproxItem[] = [
-  { id: 'A1', source: 'D1-s3', dropped: '具体地形与建筑细节', condition: '模型标定范围内的统计中值', errorVis: 'S1：超出范围转虚线；“实测散点”显示离散程度' },
+  { id: 'A1', source: 'D1-s3', dropped: '具体地形与建筑细节', condition: '模型标定范围内的统计中值', errorVis: 'S1：超出范围转虚线；“模拟散点”显示离散程度' },
   { id: 'A2', source: 'D2-s2', dropped: '有限路径数、各径不等幅', condition: 'N ≳ 6–8，无主导直射路径', errorVis: 'S2：K-S 拟合优度随 N 变化' },
   { id: 'A3', source: 'D3-s5', dropped: '功率时延谱的具体形状', condition: '量级经验关系（须注明 0.5 或 0.9）', errorVis: 'S3：样本频率相关函数量出的 B_c vs 公式值' },
   { id: 'A4', source: 'D4-s3', dropped: '非均匀到达角、三维散射', condition: '二维各向同性散射（克拉克模型）', errorVis: 'S4：到达角分布切换为“扇区”时谱形与自相关的变化' },
   { id: 'A5', source: 'D6-s2', dropped: '单元损耗、相位量化、投影因子', condition: '理想无损连续相位反射面', errorVis: 'S7“实现损耗”滑块（0–10 dB）与 1/2 比特量化' },
-  { id: 'A6', source: '12.5 分镜 3', dropped: '人体真实三维形状与双侧绕射', condition: '单刀刃近似', errorVis: 'S7 读数旁“单刀刃近似”角标' },
+  { id: 'A6', source: '12.6 人体遮挡', dropped: '人体真实三维形状与双侧绕射', condition: '单刀刃近似', errorVis: 'S7 读数旁“单刀刃近似”角标' },
 ];
 
 // ============================================================
@@ -977,7 +1288,7 @@ export const CH12_SRS_CARDS: Ch12SrsCard[] = [
   { id: 'SRS-02', nodeId: 'c.coverage', front: '阴影余量公式及 90% 边缘覆盖的系数值？', back: 'M_阴 = σ_s Φ⁻¹(p)；p=90% 时 1.28 σ_s（95% 为 1.645 σ_s）；圆形小区面积覆盖率恒高于边缘覆盖率。' },
   { id: 'SRS-03', nodeId: 'c.rayleigh', front: '瑞利衰落深谷的“十倍律”是什么？', back: 'P(γ < γ₀) = 1 − e^{−γ₀/γ̄} ≈ γ₀/γ̄：低于平均值 10 dB 约 10%（9.5%），−20 dB 约 1%，−30 dB 约 0.1%。' },
   { id: 'SRS-04', nodeId: 'c.rician', front: '莱斯 K 因子的物理含义与典型 1% 衰落余量？', back: 'K = 直射功率 / 散射功率。K=0（−∞ dB）即瑞利（1% 余量 20.0 dB）；K=6 dB 时 11.6 dB；K=10 dB 时 6.2 dB。' },
-  { id: 'SRS-05', nodeId: 'c.cohbw', front: '时延扩展与相干带宽的关系？两径缺口间隔？', back: 'B_c ≈ 1/(5σ_τ)（相关 0.5，本章默认）或 1/(50σ_τ)（0.9）；两径缺口间隔严格为 1/Δτ。', contrastPair: ['平坦衰落', '频率选择性衰落'] },
+  { id: 'SRS-05', nodeId: 'c.cohbw', front: '时延扩展与相干带宽的关系？两径缺口间隔？', back: 'B_c ≈ 1/(5σ_τ)（相关 0.5，本章默认）或 1/(50σ_τ)（0.9）；两径缺口间隔为 1/Δτ。', contrastPair: ['平坦衰落', '频率选择性衰落'] },
   { id: 'SRS-06', nodeId: 'c.cohtime', front: '最大多普勒频移、相干时间与空间相关距离？', back: 'f_m = v/λ；T_c ≈ 0.423/f_m（默认）；相关距离 0.38λ（J₀ 第一零点）。', contrastPair: ['慢衰落', '快衰落'] },
   { id: 'SRS-07', nodeId: 'c.quadrants', front: '相干带宽与相干时间“两把尺子”怎么判断信道四象限？', back: '拿信号带宽 B 比 B_c、拿帧/符号时长 T 比 T_c；“平坦/频选”“慢/快”永远是信号与信道相比的结果。' },
   { id: 'SRS-08', nodeId: 'c.ber', front: '衰落信道中的平均误码率与分集阶数 L 的作用？', back: '瑞利单路 P̄_b ≈ 1/(4γ̄)（每 10 dB 仅降 10 倍）；L 路独立分集 P̄_b ∝ γ̄^{−L}（每 10 dB 降 10^L 倍）。' },
@@ -1042,10 +1353,10 @@ export const CH12_KG_NODES: Ch12KgNode[] = [
 
   { id: 'c.ber', label: '衰落信道的误码率', type: 'theorem', lane: 'system', section: '12.4', derivation: 'D5', sandbox: 'S6', chapter: 12 },
   { id: 'c.countermeasures', label: '抗衰落：分集/OFDM/交织', type: 'engineering', lane: 'system', section: '12.4', derivation: 'D5', sandbox: 'S6', chapter: 12, highways: ['budget'] },
-  { id: 'c.mmwave', label: '毫米波/太赫兹信道', type: 'concept', lane: 'system', section: '12.5', sandbox: 'S7', chapter: 12, highways: ['fresnel'] },
-  { id: 'c.ris', label: '智能反射面 (RIS)', type: 'theorem', lane: 'system', section: '12.5', derivation: 'D6', sandbox: 'S7', chapter: 12, highways: ['fresnel'] },
-  { id: 'c.fadeslot', label: '链路预算「衰落余量」槽', type: 'engineering', lane: 'system', section: '12.5', sandbox: 'S8', chapter: 12, highways: ['budget'] },
-  { id: 'c.e2e', label: '端到端系统设计 (Capstone)', type: 'engineering', lane: 'system', section: '12.5', sandbox: 'S8', chapter: 12, highways: ['budget', 'fourier', 'fresnel'] },
+  { id: 'c.mmwave', label: '毫米波/太赫兹信道', type: 'concept', lane: 'system', section: '12.6', sandbox: 'S7', chapter: 12, highways: ['fresnel'] },
+  { id: 'c.ris', label: '智能反射面 (RIS)', type: 'theorem', lane: 'system', section: '12.6', derivation: 'D6', sandbox: 'S7', chapter: 12, highways: ['fresnel'] },
+  { id: 'c.fadeslot', label: '链路预算「衰落余量」槽', type: 'engineering', lane: 'system', section: '12.7', sandbox: 'S8', chapter: 12, highways: ['budget'] },
+  { id: 'c.e2e', label: '端到端系统设计 (Capstone)', type: 'engineering', lane: 'system', section: '12.7', sandbox: 'S8', chapter: 12, highways: ['budget', 'fourier', 'fresnel'] },
 ];
 
 export const CH12_KG_EDGES: Ch12KgEdge[] = [
@@ -1106,7 +1417,7 @@ export interface BookQuestionCard {
 
 export const FULL_BOOK_QUESTIONS: BookQuestionCard[] = [
   { ch: 1, title: '导论与辐射本质', question: '为什么手机里没有伸出几米长的金属杆？', answer: '天线尺寸与波长同量级：1–5 GHz 波长仅几厘米到十几厘米，配合高介电加载与缝隙/倒 F 结构就能藏进机身。', availableCh: 1 },
-  { ch: 2, title: '电磁辐射基础', question: '变化的电流如何“甩脱”导体飞向远方？', answer: '加速电荷产生 1/r 辐射场，电磁场能量不再回流电源，而是以坡印亭矢量沿径向永久带走。', availableCh: 2 },
+  { ch: 2, title: '从电流到辐射场', question: '已知源电流，如何求得远方的辐射场？', answer: '用推迟势积分叠加各段电流的贡献，取旋度求得磁场，再由源外的磁场求电场。远处的 1/r 项携带净辐射功率。', availableCh: 2 },
   { ch: 3, title: '天线参数与链路预算', question: '发射功率、增益和距离怎样决定接收端还剩多少瓦？', answer: '弗里斯方程 P_r = P_t G_t G_r (λ/4πd)² 与有效口径 A_e = λ²G/4π 建立了全书链路瀑布图的骨架。', availableCh: 3 },
   { ch: 4, title: '线天线与阻抗匹配', question: '为什么半波偶极子总出现在 0.48λ 而非精确 0.50λ？', answer: '有限导体半径带来端部电容效应，缩短约 2–5% 才能让输入电抗归零、实现共轭匹配。', availableCh: 4 },
   { ch: 5, title: '阵列天线与波束赋形', question: '为何由多个小阵元组成的相控阵无需机械转动即可实现波束扫描？', answer: '相量求和：给各阵元施加线性相位梯度，相干叠加方向随之偏转，同时带来 10 lg N 的阵列增益。', availableCh: 5 },
@@ -1171,8 +1482,8 @@ export const CH12_WORKSHOP_CASES: Ch12WorkshopCase[] = [
     title: 'W1：28 GHz 街道热点',
     subtitle: '400 MHz 带宽 · 200 m · 90% 边缘覆盖 · 目标速率 ≥ 1 Gbit/s',
     brief:
-      '基站 8×8 阵列（单元 5 dBi，总功率 28 dBm），终端 4 元阵列，噪声系数 7 dB。视距下边缘信噪比高达 28.3 dB（3.75 Gbit/s）；但一拐街角进入非视距，中值骤降至 134.5 dB 且 σ_s 升至 7.82 dB，边缘信噪比跌至 −1.4 dB（不通！）。请论证补救方案与代价。',
-    keyNumbers: ['EIRP 51.06 dBm', '噪声 −80.96 dBm', '视距边缘 28.25 dB ✔', '非视距边缘 −1.43 dB ✘'],
+      '基站 8×8 阵列（单元 5 dBi，总功率 28 dBm），终端 4 元阵列，噪声系数 7 dB。视距下边缘信噪比高达 28.3 dB（3.75 Gbit/s）；但一拐街角进入非视距，中值骤降至 134.5 dB 且 σ_s 升至 7.82 dB，边缘信噪比跌至 −1.4 dB（未达到速率目标）。请论证补救方案与代价。',
+    keyNumbers: ['EIRP 51.06 dBm', '噪声 −80.96 dBm', '视距边缘 28.25 dB ✔', '非视距边缘 −1.44 dB ✘'],
     tradeoffHint: '可行补救：(a) 升至 16×16 + 8 元（+9 dB → 7.6 dB, 1.10 Gbit/s）；(b) 小区半径缩至 100 m（9.2 dB, 1.29 Gbit/s，站点数 ×4）；(c) 街角加 RIS；(d) 回落 3.5 GHz 保障广域覆盖。',
   },
   {
@@ -1191,8 +1502,8 @@ export const CH12_WORKSHOP_CASES: Ch12WorkshopCase[] = [
     title: 'W3：低轨卫星直连手机（全书综合）',
     subtitle: '550 km LEO · 2 GHz / 5 MHz · EIRP 50 dBW · 手机 0 dBi 线极化',
     brief:
-      '最低仰角 30° 时斜距 993 km、FSPL 158.4 dB、多普勒 ±40.4 kHz。卫星圆极化对手机线极化有固定 3 dB 失配，却使 6.8° 法拉第旋转（50 TECU）彻底无影响。室外开阔 SNR 高达 18.4 dB，但进入室内扣掉 20 dB 建筑穿透即跌成负值——请量化“为何仅限室外”并核算 50 dBW 所需的星载阵列规模。',
-    keyNumbers: ['30° 斜距 992.8 km', 'FSPL 158.41 dB', '室外 SNR 18.40 dB ✔', '室内 −20 dB → −1.6 dB ✘'],
+      '最低仰角 30° 时斜距 993 km、FSPL 158.4 dB、多普勒 ±40.4 kHz。卫星圆极化对手机线极化有固定 3 dB 失配，却使 6.8° 法拉第旋转（50 TECU）彻底无影响。室外开阔 SNR 高达 18.5 dB，但进入室内扣掉 20 dB 建筑穿透即跌成负值——请量化“为何仅限室外”并核算 50 dBW 所需的星载阵列规模。',
+    keyNumbers: ['30° 斜距 992.8 km', 'FSPL 158.41 dB', '室外 SNR 18.50 dB ✔', '室内 −20 dB → −1.5 dB ✘'],
     tradeoffHint: '把第 3 章热噪声、第 5 章星载相控阵、第 10 章轨道几何/大气、第 11 章法拉第旋转、第 12 章阴影与穿墙全部装进同一张瀑布图。',
   },
 ];

@@ -1,3 +1,4 @@
+import { ChapterQuestionMap } from '../publication/ChapterQuestionMap.tsx';
 import { scrollToChapterTarget as scrollToEl } from './scrollToChapterTarget.ts';
 import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
@@ -6,8 +7,6 @@ import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
 import { AntennaShowcasePlate } from '../components/AntennaShowcasePlate.tsx';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight,
-  CheckCircle2,
   Cpu,
   Moon,
   Sun,
@@ -15,14 +14,8 @@ import {
 } from 'lucide-react';
 import {
   C0,
-  COPPER_SIGMA,
   SUBSTRATES,
-  designPatch,
-  patchEdgeResistance,
-  rinCos2,
-  probeReactance,
-  sweepResonator,
-  computeQBudget,
+  analyzePatch,
   cpAxialRatio,
   aipArrayAnalysis,
   analyzeSlotWaveguide,
@@ -43,7 +36,14 @@ import {
   WhatIfStrip,
   MicroCheckGroup,
 } from '../components/PedagogyCards.tsx';
-import { StackupScene } from '../components/ch07/StackupScene.tsx';
+import { TwinSlots } from './ch07/TwinSlots.tsx';
+import { TerminalMap, ShortWall, PhysicalPatch, TurnReceiver, NarrowAperture, EfficiencyTest, TransferCheck } from './ch07/Scenes.tsx';
+import { DerivationNotes } from './ch07/DerivationNotes.tsx';
+import { DesignLink, ReferenceLink, useDesign, useTrial } from './ch07/SharedDesign.tsx';
+import { patchExercise, feedResponse, fromBudget, fromFeed, onBlank } from './ch07/design.ts';
+import './ch07/reading.css';
+import './ch07/twinSlots.css';
+import '../components/ch07/S2CavitySimulator.css';
 import { TradeoffTable, TradeoffRow } from '../components/ch07/TradeoffTable.tsx';
 import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
 import { S1PatchDesigner as RawS1PatchDesigner, S1State } from '../components/ch07/S1PatchDesigner.tsx';
@@ -52,10 +52,9 @@ import { S3FeedTuner as RawS3FeedTuner, S3State } from '../components/ch07/S3Fee
 import { S4QBudgetBench as RawS4QBudgetBench, S4State } from '../components/ch07/S4QBudgetBench.tsx';
 import { S5CircularPolTuner as RawS5CircularPolTuner, S5State } from '../components/ch07/S5CircularPolTuner.tsx';
 import { S6BroadbandCoupled as RawS6BroadbandCoupled, S6State } from '../components/ch07/S6BroadbandCoupled.tsx';
-import { S7TerminalFrontier as RawS7TerminalFrontier, S7State } from '../components/ch07/S7TerminalFrontier.tsx';
+import { S7TerminalFrontier as RawS7TerminalFrontier, S7State, initialTerminal } from '../components/ch07/S7TerminalFrontier.tsx';
 import { S7SlotWaveguide as RawS8SlotWaveguide, S7SlotState } from '../components/ch06/S7SlotWaveguide.tsx';
 import { Ch07Workshop as RawCh07Workshop } from '../components/ch07/Ch07Workshop.tsx';
-import { LabExportToolbar } from '../components/LabExportToolbar.tsx';
 import { Ch07KnowledgeGraph as RawCh07KnowledgeGraph } from '../components/ch07/Ch07KnowledgeGraph.tsx';
 import { MathProse } from '../components/RichText.tsx';
 import { EngineeringCaseCard } from '../components/EngineeringCaseCard.tsx';
@@ -184,96 +183,27 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
     }
   }, [progress]);
 
-  // ---------------- Sandbox States (S1–S7) ----------------
-  const [s1, setS1] = useState<S1State>({
-    f0Ghz: 2.45,
-    substrateId: 'fr4',
-    epsR: 4.4,
-    hMm: 1.6,
-    mode: 'design',
-    manualWMm: 37.23,
-    manualLMm: 28.81,
+  const book=useDesign();
+  const b=book.current;
+  const [g1Revealed, setG1Revealed] = useState(false);
+  const [s1,setS1,t1]=useTrial(book.trials.S1,b);
+  const [s2,setS2,t2]=useTrial(book.trials.S2,b);
+  const [s3,setS3,t3]=useTrial(book.trials.S3,b);
+  const [s4,updateS4,t4]=useTrial(book.trials.S4,b);
+  const [s5,setS5,t5]=useTrial(book.trials.S5,b);
+  const [s6,setS6,t6]=useTrial(book.trials.S6,b);
+  const setS4=(value:S4State|((v:S4State)=>S4State))=>updateS4(prev=>{
+    const v=typeof value==='function'?value(prev):value;
+    return v.epsR===prev.epsR&&v.hMm===prev.hMm&&v.f0Ghz===prev.f0Ghz?v:{...v,WMm:undefined,LMm:undefined};
   });
-
-  const [s2, setS2] = useState<S2State>({
-    WMm: 37.23,
-    LMm: 28.81,
-    epsR: 4.4,
-    hMm: 1.6,
-    m: 1,
-    n: 0,
-    view: 'cavity',
-    showAllWalls: true,
-    squareLock: false,
-    finiteGroundNote: false,
-  });
-
-  const [s3, setS3] = useState<S3State>({
-    f0Ghz: 2.45,
-    epsR: 4.4,
-    hMm: 1.6,
-    tand: 0.02,
-    x0Mm: 3.5, // starts mismatched near edge so user drags to 50 Ω to pass G2!
-    feedType: 'probe',
-    rpMm: 0.65,
-    couplingRatio: 0.45,
-    z0Ohm: 50,
-  });
-
-  const [s4, setS4] = useState<S4State>({
-    f0Ghz: 2.45,
-    substrateId: 'fr4',
-    epsR: 4.4,
-    hMm: 1.6,
-    tand: 0.02,
-    sigma: COPPER_SIGMA,
-  });
-
-  const [s5, setS5] = useState<S5State>({
-    Q: 40,
-    splitPct: 0.6, // starts off-optimal so user drags toward Δ=1/Q=2.5% to pass G3!
-    imbalanceDb: 0,
-    sense: 'RHCP',
-    feedScheme: 'single',
-    fCursorNorm: 1.0,
-    geomStyle: 'corner',
-  });
-
-  const [s6, setS6] = useState<S6State>({
-    r1: 50,
-    q1: 30,
-    r2: 50,
-    q2: 30,
-    f2Ratio: 1.0,
-    J: 0.015,
-    etaRefPct: 86,
-  });
-
-  const [s7, setS7] = useState<S7State>({
-    tab: 'pifa',
-    L1Mm: 22,
-    L2Mm: 14,
-    WsMm: 5.5,
-    HMm: 6,
-    clearanceMm: 8,
-    aipBandGhz: 28,
-    aipN: 4,
-    aipScanDeg: 0,
-    pLambda: 0.25,
-    stepDeg: 60,
-    thetaIDeg: 0,
-    bits: Infinity,
-  });
-
-  const [s8, setS8] = useState<S7SlotState>({
-    freqGhz: 10.0,
-    f0Ghz: 10.0,
-    nSlots: 16,
-    taper: 'cosine',
-  });
+  const blank=useMemo(()=>onBlank(t1.base,s1),[t1.base,s1]);
+  const budget=useMemo(()=>fromBudget(t4.base,s4),[t4.base,s4]);
+  const base6=analyzePatch(t6.base.WMm,t6.base.LMm,t6.base.epsR,t6.base.hMm);
+  const [s7, setS7] = useState<S7State>(()=>b.terminal?{...b.terminal,bits:b.terminal.bits||Infinity}:initialTerminal);
+  const [s8, setS8] = useState<S7SlotState>(()=>b.guide??{freqGhz:10,f0Ghz:10,nSlots:16,taper:'uniform'});
   const handleS8Change = useCallback((p: Partial<S7SlotState>) => setS8((prev) => ({ ...prev, ...p })), []);
   const s8SlotSnap = useMemo(
-    () => (kernelOpen ? analyzeSlotWaveguide(22.86, s8.freqGhz, s8.f0Ghz, s8.nSlots, s8.taper) : null),
+    () => (kernelOpen ? analyzeSlotWaveguide(22.86, s8.freqGhz, s8.f0Ghz, s8.nSlots, s8.taper,s8) : null),
     [kernelOpen, s8],
   );
 
@@ -286,26 +216,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
     );
   }, []);
 
-  // G2 live check: S3 default FR-4 matched to |S11| <= -20 dB
-  const s3Live = useMemo(() => {
-    const f0Hz = s3.f0Ghz * 1e9;
-    const d = designPatch(f0Hz, s3.epsR, s3.hMm);
-    const slot = patchEdgeResistance(d.WMm, d.LMm, d.lambda0Mm);
-    const rin = rinCos2(slot.rEdgeOhm, s3.x0Mm, d.LMm);
-    const q = computeQBudget(f0Hz, s3.epsR, s3.hMm, s3.tand, COPPER_SIGMA);
-    const xp = s3.feedType === 'probe' ? probeReactance(s3.hMm, s3.rpMm, s3.epsR, f0Hz).xpOhm : 0;
-    const sw = sweepResonator({
-      f0Hz,
-      rinOhm: rin,
-      qTotal: q.qT,
-      xpAtF0Ohm: xp,
-      z0: s3.z0Ohm,
-      spanRatio: 0.06,
-      nPoints: 121,
-    });
-    return { d, slot, rin, q, xp, sw };
-  }, [s3]);
-
+  const s3Live = useMemo(()=>feedResponse(s3),[s3]);
   // G3 live check: S5 axial ratio at f0 <= 1 dB
   const s5LiveAr = useMemo(
     () =>
@@ -313,9 +224,9 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
         fNorm: 1.0,
         Q: s5.Q,
         splitFrac: s5.splitPct / 100,
-        imbalanceDb: s5.imbalanceDb,
+        imbalanceDb: s5.imbalanceDb, sense:s5.sense, feedScheme:s5.feedScheme,
       }),
-    [s5.Q, s5.splitPct, s5.imbalanceDb],
+    [s5],
   );
 
   useEffect(() => {
@@ -385,7 +296,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
       return;
     }
     if (sandboxId === 'S3') {
-      setS3((prev) => ({ ...prev, ...(preset as Partial<S3State>) }));
+      setS3((prev) => ({ ...prev, ...('f0Ghz' in preset||'epsR' in preset||'hMm' in preset?{WMm:undefined,LMm:undefined}:{}), ...(preset as Partial<S3State>) }));
       if (shouldScroll) scrollToEl('sb-S3');
       return;
     }
@@ -421,10 +332,10 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
       return;
     }
     if (sandboxId === 'S8') {
-      setS8((prev) => ({ ...prev, ...(preset as Partial<S7SlotState>) }));
+      setS8((prev) => ({ ...prev, mode:"array",staggered:true,spacingRatio:0.5,offsetMm:4, ...(preset as Partial<S7SlotState>) }));
       if (shouldScroll) scrollToEl('sb-S8');
     }
-  }, []);
+  }, [setS1,setS2,setS3,setS4,setS5,setS6]);
 
   const handleCompleteCheck = useCallback((id: string, ok: boolean) => {
     if (!ok) return;
@@ -479,28 +390,20 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
   const activeSecMeta = CH07_SECTIONS.find((s) => s.num === activeSec) ?? CH07_SECTIONS[0];
   const activeLine: Ch07MainlineKey = activeSecMeta.mainline ?? 'radiate';
 
-  // Kernel Drawer Snapshots
-  const s1DesignSnap = useMemo(
-    () => designPatch(s1.f0Ghz * 1e9, s1.epsR, s1.hMm),
-    [s1.f0Ghz, s1.epsR, s1.hMm],
-  );
-  const s4QSnap = useMemo(
-    () => computeQBudget(s4.f0Ghz * 1e9, s4.epsR, s4.hMm, s4.tand, s4.sigma),
-    [s4],
-  );
+  const s1DesignSnap=useMemo(()=>analyzePatch(blank.WMm,blank.LMm,blank.epsR,blank.hMm),[blank]);
+  const patchGate = patchExercise(s1, g1Revealed, s1DesignSnap.f0Ghz);
+  useEffect(() => {
+    if (patchGate.passed) markGatePassed('G1');
+  }, [patchGate.passed, markGatePassed]);
+  const s4QSnap=useMemo(()=>feedResponse(budget).q,[budget]);
   const s7AipSnap = useMemo(
     () => aipArrayAnalysis({ fGhz: s7.aipBandGhz, nPerSide: s7.aipN, scanDeg: s7.aipScanDeg }),
     [s7.aipBandGhz, s7.aipN, s7.aipScanDeg],
   );
 
-  // Three-question contract completion
-  const q1Done = Boolean(masteredSections['7.1']);
-  const q2Done = g1Passed || g2Passed || Boolean(masteredSections['7.2']) || Boolean(masteredSections['7.3']) || Boolean(masteredSections['7.4']);
-  const q3Done = g3Passed || Boolean(masteredSections['7.5']) || Boolean(masteredSections['7.6']);
-
   return (
     <MathProse>
-    <div id="top">
+    <div id="top" className="chapter-seven">
       {/* ---------- Sticky Topbar ---------- */}
       <header className="topbar">
         <a
@@ -600,137 +503,27 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
 
       {/* ---------- Main Textbook Sections ---------- */}
       <main>
-        {/* ================= 7.0 开篇：从电流元到磁流元与三问契约 ================= */}
+        {/* ================= 7.0 从矩形口径到窄缝 ================= */}
         <section className="sec" id="sec-7.0">
-          <div className="eyebrow">
-            <span className="n">7.0</span>
-            <span className="ln" data-l="radiate">
-              全章问题契约 · 从电流元到磁流元
-            </span>
-            <span>约 2 分钟 · 为什么缝隙和微带是一家人？</span>
-          </div>
-          <h2>开篇：从电流元到磁流元——波导缝隙怎么和微带天线扯上了关系？</h2>
-          <p className="prose">
-            回顾前面几章：第 2 章赫兹偶极子、第 4 章对称振子与八木天线、第 5 章振子相控阵，本质上都是<strong>电流元 <Formula tex="\mathbf{J}" /></strong> 驱动的辐射器；第 6 章的惠更斯等效原理又为我们打开了一扇新大门——口面上的切向电场可以等价为<strong>面磁流 <Formula tex="\mathbf{M}_{\mathrm{s}} = -\hat{\mathbf{n}}\times\mathbf{E}_{\mathrm{a}}" /></strong>。进入第 7 章，主角正式从电流元交棒给<strong>磁流元</strong>，而磁流元在工程中最典型的代表，就是<strong>缝隙（Slot）</strong>。
-          </p>
-          <p className="prose">
-            沿着“磁流元缝隙”这条主根，现代射频工程长出了两大枝繁叶茂的天线家族：一支是直接刻在金属壁上的<strong>波导缝隙天线</strong>（用于远洋雷达、机载平板阵与高速飞行器共形蒙皮），另一支则是印在电路板上的<strong>微带贴片天线</strong>（遍布汽车 77 GHz 雷达、北斗接收机与智能手机）。你也许立刻会好奇：<strong>波导壁上实实在在铣出来的金属缝隙，怎么会和贴在 PCB 上的一块实心铜箔扯上关系？</strong>带着这个悬念，我们先立下全章三个核心问题：
-          </p>
-
-          {/* Visual 2-Branch Magnetic Current Map */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-              gap: 12,
-              margin: '14px 0 16px',
-            }}
-          >
-            <div
-              style={{
-                padding: '12px 15px',
-                borderRadius: 6,
-                border: '1px solid var(--c-rule2)',
-                background: 'var(--c-sheet, var(--c-sunk))',
-              }}
-            >
-              <div style={{ fontSize: 12, fontFamily: 'var(--f-mono)', color: 'var(--c-copper)', fontWeight: 600, marginBottom: 4 }}>
-                支脉 ① · 显性磁流缝（§7.1）
-              </div>
-              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--c-ink)', marginBottom: 4 }}>
-                单缝巴比涅互补与波导缝隙阵
-              </div>
-              <div style={{ fontSize: 13, lineHeight: 1.65, color: 'var(--c-ink2)' }}>
-                在金属导电屏或矩形波导壁上直接切开窄缝，截断壁电流形成显性磁流元 <Formula tex="\mathbf{M}_{\mathrm{s}}" />；全金属无介质损耗、耐千瓦级雷达脉冲。
-              </div>
-            </div>
-            <div
-              style={{
-                padding: '12px 15px',
-                borderRadius: 6,
-                border: '1px solid var(--c-rule2)',
-                background: 'var(--c-sheet, var(--c-sunk))',
-              }}
-            >
-              <div style={{ fontSize: 12, fontFamily: 'var(--f-mono)', color: 'var(--c-copper)', fontWeight: 600, marginBottom: 4 }}>
-                支脉 ② · 隐性等效缝（§7.2 – §7.6）
-              </div>
-              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--c-ink)', marginBottom: 4 }}>
-                微带贴片（等效双缝）与现代终端落地
-              </div>
-              <div style={{ fontSize: 13, lineHeight: 1.65, color: 'var(--c-ink2)' }}>
-                把金属腔压扁成薄介质 PCB 贴片——虽未开孔，两端边缘场却等效为<strong>两条同向磁流缝</strong>！随后一路演进至宽带、圆极化、手机边框断缝 IFA/PIFA 与毫米波 AiP。
-              </div>
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-              gap: 12,
-              marginTop: 14,
-            }}
-          >
-            {[
-              {
-                num: '问题 ① · 磁流元与缝隙主线',
-                done: q1Done,
-                q: '金属导电壁上切出的窄缝为何与半波振子严格对偶？波导宽边纵缝阵如何靠“交替偏置 ±xₙ”同时解决反相补偿与低副瓣加权？',
-                sec: '7.1',
-              },
-              {
-                num: '问题 ② · 从缝隙到微带机理',
-                done: q2Done,
-                q: '波导缝隙怎么会和 PCB 微带铜箔扯上关系？贴片等效出的“双磁流缝”与薄腔模为何带来 321 Ω 高阻抗和仅百分之一二的窄带宽？',
-                sec: '7.2',
-              },
-              {
-                num: '问题 ③ · 微带突破与终端落地',
-                done: q3Done,
-                q: '面对宽带、圆极化、小型化与手机超窄净空，微带与边框断缝如何通过切角微扰、口径开缝耦合、倒 F 短路与毫米波 AiP 实现落地？',
-                sec: '7.5',
-              },
-            ].map((item) => (
-              <button
-                key={item.num}
-                type="button"
-                onClick={() => scrollToEl(`sec-${item.sec}`)}
-                style={{
-                  textAlign: 'left',
-                  padding: '12px 14px',
-                  borderRadius: 6,
-                  cursor: 'pointer',
-                  border: `1.5px solid ${item.done ? 'var(--c-ok)' : 'var(--c-rule)'}`,
-                  background: item.done
-                    ? 'color-mix(in srgb, var(--c-ok) 8%, var(--c-panel))'
-                    : 'var(--c-panel)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <span className="num" style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--c-ink2)' }}>
-                    {item.num}
-                  </span>
-                  {item.done && <CheckCircle2 size={14} color="var(--c-ok)" />}
-                </div>
-                <div style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--c-ink)' }}>{item.q}</div>
-              </button>
-            ))}
-          </div>
+          <h2><span className="p7-n">7.0</span> 从矩形口径到窄缝</h2>
+          <p className="prose">接着 6.8 的问题，先保留长边和口面场强，只把短边从 2λ 缩到 1λ。在短边所在的切面上，原来第一个零点离正前方 30°。压窄开口后，在哪儿还能找到它？</p>
+          <NarrowAperture />
+          <p className="prose">第一个零点从方向余弦 0.5 退到 1。波束展宽了，正前方的场幅却随开口面积减半，功率密度降到四分之一。继续压成窄缝，只要知道缝里的切向电场，仍能用口径等效法。真正的新问题是<strong>谁在缝里建立电场</strong>。先看金属壁上切出来的缝，再找一块完整铜片上看不见的两条缝。</p>
+          <p className="prose">本章要把一块贴片装进 40 mm 见方的无线模块。先用 2.45 GHz 练习，最后带着自己的设计检查整个 Wi-Fi 频段。手机边框上的断口也会出现，届时再判断它与波导开缝有什么区别。</p>
+          <TerminalMap />
+          <ChapterQuestionMap chapter={7} practiced={masteredSections} />
         </section>
-
-        {/* ================= 7.1 缝隙天线：磁流元、巴比涅互补与波导宽边纵缝阵 ================= */}
         <section className="sec" id="sec-7.1">
-          <InquiryLesson id="7.1" />
-
-          <h3 style={{ marginTop: 18 }}>7.1.1 磁流元与巴比涅—布克互补原理：把偶极子“反相刻进金属板”</h3>
-          <p className="prose">
-            第 4 章我们把一根长度 <Formula tex="\lambda/2" /> 的金属细导线放在空气中，通以高频电流 <Formula tex="\mathbf{J}" />，得到了半波对称振子（输入电阻 <Formula tex="Z_{\mathrm{d}} \approx 73.08\ \Omega" />）。现在做一个大胆的几何互补操作：取一块无限大理想导电薄金属板，在正中央掏出一道尺寸完全相同的 <Formula tex="\lambda/2" /> 窄长缝隙，并在缝口中点跨接馈源施加横向电场 <Formula tex="\mathbf{E}_{\mathrm{a}}" />。由第 6 章惠更斯等效原理，缝口切向电场等效为沿缝长方向流动的<strong>面磁流元 <Formula tex="\mathbf{M}_{\mathrm{s}} = -2\hat{\mathbf{n}}\times\mathbf{E}_{\mathrm{a}}" /></strong>——这就是<strong>缝隙天线（Slot Antenna）</strong>，也是电磁学里磁流元辐射最直接、最纯粹的物理载体。
-          </p>
-          <p className="prose">
-            <strong>巴比涅—布克（Babinet–Booker）电磁对偶原理</strong>证明了这道窄缝与互补金属振子之间令人惊叹的严格对称性：二者远场方向图形状完全相同，但电场 <Formula tex="\mathbf{E}" /> 与磁场 <Formula tex="\mathbf{H}" /> 严格互换（即竖直放置的窄缝辐射<strong>水平极化</strong>波，与竖直偶极子正交 <span className="num">90°</span>），且输入阻抗满足精确的倒数关系 <Formula tex="Z_{\mathrm{slot}} Z_{\mathrm{d}} = \eta_0^2 / 4" />。代入自由空间波阻抗 <Formula tex="\eta_0 = 376.73\ \Omega" /> 与半波振子 <Formula tex="Z_{\mathrm{d}} = 73.08\ \Omega" />，立得自由空间双侧辐射半波单缝的谐振输入电阻高达 <b className="num">485.5 Ω</b>；若背面加上金属谐振背腔（或开在波导壁上仅向单侧半空间辐射），辐射功率减半、等效输入电阻还将再翻一倍！
-          </p>
-
+          <h2><span className="p7-n">7.1</span> 金属壁上开一道缝，开在哪里才有用？</h2>
+          <p className="prose">看实物上的长缝。它们沿着波导排成一列，中心却轮流偏向两侧。先别急着找间距，猜猜每条缝向外辐射的电场沿哪一个方向。</p>
+          {/* 实物与应用场景图版：图 7.A / 图 7.B WR-90 波导宽边纵缝阵 */}
+          <div className="wide" style={{ marginTop: 20 }}>
+            <AntennaShowcasePlate antennaId="slotted-waveguide" />
+          </div>
+          <TurnReceiver />
+          <p className="prose">竖直振子的电流沿杆流动。竖直窄缝的两条长边之间出现电压时，电场却横跨缝宽。在理想导体平面上方，用第六章的镜像等效写成 <Formula tex="\mathbf M_s=-2\hat{\mathbf n}\times\mathbf E_t" />，磁流沿缝延伸。这里的磁流是用来重建外部场的等效源。</p>
+          <p className="prose">用第三章的极化投影就能解释刚才的读数。接收振子从竖直转过 <Formula tex="\alpha"/>，两次接收功率分别按 <Formula tex="\cos^2\alpha"/> 和 <Formula tex="\sin^2\alpha"/> 变化。对于无限薄、无限大的理想导电屏及两侧相同的均匀介质，互补结构还有 <Formula tex="Z_{\rm slot} Z_{\rm dip}=\eta^2/4"/>。取自由空间中已调谐的振子电阻 73 Ω，互补缝约为 486 Ω。实际波导上的槽不能直接套用这个阻抗。</p>
+          <details className="p7-notes"><summary>对照半波振子与互补缝隙的场和阻抗</summary>
           {/* Editorial SVG: Electric Dipole (J) <-> Babinet Complementary Slot (Ms) */}
           <div className="sb" style={{ margin: '18px 0' }}>
             <div className="sb-head">
@@ -842,16 +635,30 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
               </svg>
             </div>
           </div>
-
-          <h3 style={{ marginTop: 24 }}>7.1.2 矩形波导 <Formula tex="\mathrm{TE}_{10}" /> 壁电流与三类波导开缝法则</h3>
-          <p className="prose">
-            在 X / Ku / Ka 波段高功率雷达与卫星载荷中，单条缝隙增益有限，而用同轴线或微带线去给几十上百条缝隙做并馈功分网络，介质插损和功率击穿会立刻成为灾难。微波工程师想出了一个绝妙的一体化方案：<strong>直接把空心矩形金属波导既当低损耗馈电干线、又当辐射阵列骨架——在波导金属壁上直接铣出一排缝隙！</strong>
-          </p>
-          <p className="prose">
-            但波导壁不是哪里都能乱开缝的。缝隙辐射的铁律是：<strong>只有切开（截断）波导内壁表面电流的缝隙，才能在缝口两岸激起电压差并对外辐射；若缝隙顺着电流线平行切开，电流绕都不必绕，缝隙完全“哑火”！</strong>对于矩形波导主模 <Formula tex="\mathrm{TE}_{10}" />，宽壁上的横向电流满足 <Formula tex="J_x(x) \propto \sin(\pi x/a)" />（正中轴线 <Formula tex="x=0" /> 处严格为零，靠近两侧壁最大），纵向电流满足 <Formula tex="J_z(x) \propto \cos(\pi x/a)" />。由此衍生出工程中最经典的三类波导缝隙构型：
-          </p>
-
-          {/* Engineering Comparison Table: 3 Waveguide Slot Types */}
+          </details>
+          <details className="p7-notes"><summary>换一个振子阻抗，互补缝的阻抗会怎样变？</summary><InquiryLesson id="7.1" /></details>
+          <h3>现在把缝移到波导宽壁上</h3>
+          <p className="prose">想象把金属壁上的电流画成许多细线。沿着电流切开，电流仍能顺着缝走。横着切断，电荷在两岸积累，才容易建立跨缝电场。在矩形波导 <Formula tex="\mathrm{TE}_{10}"/> 模下，以宽壁中线为 <Formula tex="x=0"/>，跨过纵缝的电流分量正比于 <Formula tex="\sin(\pi x/a)"/>。因此中线是零点，换到另一侧还会反号。</p>
+          <p className="prose">沿波导走 <Formula tex="\lambda_g/2"/>，导波的相位落后 180°。将下一条缝移到另一侧，又翻一次符号。回到第五章的二元阵，在正前方，两份辐射恰好同相。换频后，金属上的间距不变，导波波长却变了。</p>
+          <DerivationNotes id="D1">
+          <DerivationTheater
+            spec={CH07_DERIVATIONS.D1}
+            onCheckpointPass={() => handlePassDeriv('D1')}
+            onSyncSandbox={handleSyncSandbox}
+          />
+          </DerivationNotes>
+          <p className="prose">按「复位」，把单缝从 +4 mm 拖到中线，再移到 −4 mm。场激励和电导因子，谁变了号？回到 +4 mm，切到「双缝」，在 10 GHz 下从同侧改成交错。两支小箭头何时同向？再读右侧的合场百分数。</p>
+          {/* WR-90 Slot Waveguide Interactive Simulator */}
+          <div className="wide" style={{ marginTop: 18 }}>
+            <S8SlotWaveguide sandboxId="S8" badgeLabel="S8 · 缝隙阵" state={s8} onChange={handleS8Change} />
+          </div>
+          <p className="prose">保持 10 GHz 和交错，切到「整阵」。复位后先读「均匀分布」的副瓣和半功率宽度。若要求 10 GHz 时第一副瓣低于 −18 dB，16 条缝该怎样分配激励？再点「余弦锥削」，第一副瓣从约 −13.1 dB 降到 −20.7 dB，半功率波束宽度也从 4.8° 增到 5.7°。</p>
+        <TransferCheck ask="再要求主瓣偏离正前方不超过 3°。保持缝距 19.85 mm，换到 9 GHz 和 11 GHz，哪一个还能通过？" correct={2} answers={[
+          ['只有 9 GHz', '调到 9 GHz。导波波长变长，相邻两缝之间的相移不足半周，峰值偏到约 −8.9°。'],
+          ['只有 11 GHz', '11 GHz 的峰值偏到约 +6.7°。比低频端更靠近正前方，仍超过 3°。'],
+          ['两端都超限', '从 9 到 11 GHz，峰值从约 −8.9° 经 0° 移到 +6.7°。切回均匀分布，幅度加权也补不回相位差。'],
+        ]}/>
+        <details className="p7-notes"><summary>工程选型 · 另外两种切缝方法与波导终端</summary>          {/* Engineering Comparison Table: 3 Waveguide Slot Types */}
           <div className="card" style={{ margin: '16px 0 20px' }}>
             <div className="card-h">
               <span className="tag">开缝选位法则</span>
@@ -874,7 +681,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
                     <td>截断宽壁横向电流 <Formula tex="J_x \propto \sin(\pi x/a)" /></td>
                     <td>并联电导 <Formula tex="g_n \propto \sin^2(\pi x_n/a)" />，靠偏心距 <Formula tex="|x_n|" /> 精确调幅</td>
                     <td>高纯度垂直于波导轴线的线极化，交叉极化极低</td>
-                    <td>船用 X 波段旋转导航雷达、机载平板缝隙火控雷达</td>
+                    <td>船用 X 波段旋转导航雷达、卫星通信阵列</td>
                   </tr>
                   <tr>
                     <td><strong>宽边中心斜缝</strong></td>
@@ -894,31 +701,9 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
               </table>
             </div>
           </div>
-
-          <h3 style={{ marginTop: 24 }}>7.1.3 交替偏置、Stegen 泰勒加权、驻波阵 vs 行波阵与色散频扫</h3>
-          <p className="prose">
-            在最经典的<strong>宽边偏置纵缝阵</strong>里，所有精妙设计环环相扣：由于波导内导行波以波导波长 <Formula tex="\lambda_{\mathrm{g}} = \lambda_0 / \sqrt{1-(f_c/f)^2} > \lambda_0" /> 传输，沿轴向每隔 <Formula tex="d = \lambda_{\mathrm{g}0}/2" />（WR-90 @ 10 GHz 为 <span className="num">19.85 mm</span>）开一道缝时，相邻两缝处的波导内场本已反相 <span className="num">180°</span>；工程师顺势把纵缝绕宽壁中轴线<strong>左右交替偏置（<Formula tex="+x_1, -x_2, +x_3, \dots" />）</strong>，利用中轴两侧横向壁电流方向相反的天然对称性再翻转 <span className="num">180°</span>，负负得正实现全阵同相边射！同时按 Stegen 归一化电导公式 <Formula tex="g_n \propto \sin^2(\pi x_n/a)" />，让两端缝隙贴近中轴、中间缝隙远离中轴，便无需任何衰减器或功分网，直接雕琢出 <span className="num">−30 dB</span> 以下的泰勒低副瓣！
-          </p>
-          <p className="prose">
-            按波导末端边界不同，纵缝阵又分为两类工程体制：<strong>驻波阵（谐振阵）</strong>在末缝外 <Formula tex="\lambda_{\mathrm{g}}/4" /> 处封死金属短路板，所有缝并联满足 <Formula tex="\sum g_n = 1" />，能实现精准垂直边射与超过 <span className="num">85%</span> 的超高辐射效率，代价是相对带宽仅约 <span className="num">2%–5%</span>；<strong>行波阵（非谐振阵）</strong>则在末端接吸收匹配负载并令缝距略偏离 <Formula tex="\lambda_{\mathrm{g}}/2" /> 以避免各缝反射同相叠加，带宽更宽且主波束略微偏斜，非常适合利用波导强烈色散实现<strong>频率扫描（Beam Squint）</strong>——只需改变发射机频率，无需移相器即可让雷达波束自动偏转。
-          </p>
-
-          <DerivationTheater
-            spec={CH07_DERIVATIONS.D1}
-            onCheckpointPass={() => handlePassDeriv('D1')}
-            onSyncSandbox={handleSyncSandbox}
-          />
-
-          {/* 实物与应用场景图版：图 7.A / 图 7.B WR-90 波导宽边纵缝阵 */}
-          <div className="wide" style={{ marginTop: 20 }}>
-            <AntennaShowcasePlate antennaId="slotted-waveguide" />
-          </div>
-
-          {/* WR-90 Slot Waveguide Interactive Simulator */}
-          <div className="wide" style={{ marginTop: 18 }}>
-            <S8SlotWaveguide sandboxId="S8" badgeLabel="S8 · 缝隙阵" state={s8} onChange={handleS8Change} />
-          </div>
-
+          <p className="prose">谐振驻波阵常在末缝外约 <Formula tex="\lambda_g/4"/> 处短路，把腹点放在缝上。行波阵可在末端接匹配负载，代价是剩余功率被吸收。实验的扫频采用行波相位模型，给定幅度加权。实物的偏置与电导还需按缝长、壁厚和互耦校准。</p>
+          </details>
+          <ReferenceLink book={book} kind="guide" value={s8} load={()=>b.guide&&setS8(b.guide)}/>
           <div style={{ marginTop: 16 }}>
             <MisconceptionCard
               item={CH07_MISCONCEPTIONS.find((m) => m.id === 'M10')!}
@@ -932,40 +717,69 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
             completedIds={completedMap}
             onComplete={handleCompleteCheck}
           />
-
-          {/* Curiosity Transition Bridge: Waveguide Slot -> Microstrip Patch */}
-          <div
-            style={{
-              marginTop: 24,
-              padding: '16px 18px',
-              borderRadius: 8,
-              border: '1.5px solid var(--c-efield)',
-              background: 'color-mix(in srgb, var(--c-efield) 6%, var(--c-panel))',
-            }}
-          >
-            <div style={{ fontSize: 12, fontFamily: 'var(--f-mono)', color: 'var(--c-efield)', fontWeight: 700, marginBottom: 6 }}>
-              悬念转折 · 从显性金属缝到隐性等效缝
-            </div>
-            <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--c-ink)', marginBottom: 6 }}>
-              波导缝隙阵这么强，为什么手机和汽车防撞雷达里装的却是“微带贴片”？它们之间到底藏着什么秘密联系？
-            </div>
-            <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.75, color: 'var(--c-ink2)' }}>
-              波导缝隙阵全金属空腔、效率高达 85%+、能扛千瓦脉冲功率，却厚重刚硬、加工昂贵，既塞不进 1 厘米厚的手机，也做不成几十元一块的批量车载 PCB 雷达。现在做一次思想实验：把这根空心金属波导沿高度<strong>压扁到仅 1.6 mm</strong>、中间填上电路板介质，再把顶壁裁成一块长度约半介质波长的矩形铜箔——表面既没打孔也没铣缝。<strong>它凭什么还能向外辐射？</strong>进入下一节，你会看到惊人的真相：这块实心铜贴片的两端边缘场，恰好等效成<strong>两条同相的磁流缝隙</strong>！
-            </p>
-          </div>
+          <p className="prose p7-next">这一次靠交换偏置方向补偿了相位。下一块铜片上连一个孔都没有，能从哪里找到两次反向？</p>
         </section>
-
-        {/* ================= 7.2 悬念揭晓：微带贴片作为“等效双缝”与传输线模型 ================= */}
         <section className="sec" id="sec-7.2">
-          <InquiryLesson id="7.2" />
-          <p className="prose">
-            悬念揭晓！一块最经典的矩形微带贴片天线只有三层“三明治”结构：底面是整片铜箔地板（<Formula tex="z=0" />），中间是厚度仅 <Formula tex="h\ll\lambda_0" /> 的介质基片（介电常数 <Formula tex="\varepsilon_r" />），顶面蚀刻出一块长 <Formula tex="L" />、宽 <Formula tex="W" /> 的矩形铜贴片（<Formula tex="z=h" />）。虽然铜箔表面一片完整，但当它工作在半波谐振状态时，贴片下方受束缚的电磁场从左右两端开口向外鼓出强烈的<strong>边缘场</strong>——这些边缘场在空气侧等价为<strong>两道相距 <Formula tex="L_{\mathrm{eff}}" />、极化完全同向的面磁流辐射缝</strong>！
-          </p>
-
-          {/* Unified Comparison Table: Waveguide Single-Slot Array vs Microstrip Dual-Slot Patch */}
-          <div className="card" style={{ margin: '16px 0 20px' }}>
+          <h2><span className="p7-n">7.2</span> 完整的铜片上，两条辐射缝藏在哪里？</h2>
+          <p className="prose">把一张铜箔贴在有接地面的电路板上。没有波导，也没有刻缝。假如它能像刚才的双缝那样辐射，你会把两条缝画在哪里？</p>
+          <PhysicalPatch board={blank} />
+          <p className="prose">让贴片在长度方向上两端开路。电流不能越过端点，电荷却可以在两头积聚。最低阶的长度驻波正好容下半个波长，电压从一个波腹经过零点，走到另一个反号的波腹。取地板向上为 <Formula tex="+z"/>，在主模 <Formula tex="\mathrm{TM}_{10}"/> 下，<Formula tex="E_z(x,t)\approx E_0\cos(\pi x/L)\cos\omega t"/>。暂停在同一时刻，左端朝上，右端朝下。</p>
+          <div className="wide p7-main" id="p7-dual"><TwinSlots WMm={blank.WMm} LMm={blank.LMm} hMm={blank.hMm} epsR={blank.epsR} fGhz={s1DesignSnap.f0Ghz} /></div>
+          <h3>把刚才的两个动作写在同一行</h3>
+          <p className="prose">在右端，除了电场，<strong>指向腔外的法向也反了</strong>。以同一组坐标比较，令 <Formula tex="\hat{\mathbf n}_R=-\hat{\mathbf n}_L"/>，<Formula tex="\mathbf E_{t,R}=-\mathbf E_{t,L}"/>，于是</p>
+          <div className="p7-equation"><Formula tex="\mathbf M_R=-2(-\hat{\mathbf n}_L)\times(-\mathbf E_{t,L})=\mathbf M_L" /></div>
+          <p className="prose">系数 2 包括地板镜像。左端的 <Formula tex="(-\hat x)\times(+\hat z)"/> 与右端的 <Formula tex="(+\hat x)\times(-\hat z)"/> 都指向 <Formula tex="+\hat y"/>，再乘负号，两端磁流就都指向 <Formula tex="-\hat y"/>。过半个周期，两支箭头一起掉头，相对方向不变。</p>
+          <p className="prose">这时才能用第五章的二元阵。正上方两路等程、同极化，场幅相加。探针向一侧移动，路程差约为 <Formula tex="L_e\sin\theta"/>，两路就不再处处同相。这里用有效长度估计两缝间距。</p>
+          <DerivationNotes id="D3">
+          <DerivationTheater
+            spec={CH07_DERIVATIONS.D3}
+            onCheckpointPass={() => handlePassDeriv('D3')}
+            onSyncSandbox={handleSyncSandbox}
+          />
+          </DerivationNotes>
+          <h3>知道了为什么能辐射，要剪多长的铜片？</h3>
+          <p className="prose">要让两端反号，需要的是<strong>电长度</strong>达到半波。场一部分在空气里，一部分在介质里，先用有效介电常数估计相速。边缘的场又比铜片两头各多走了 <Formula tex="\Delta L"/>，所以要从半个导波波长里扣掉两段。</p>
+          <div className="p7-equation"><Formula tex="L_e=L+2\Delta L\simeq\frac{c}{2 f_r\sqrt{\varepsilon_{\rm eff}}}" /></div>
+          <p className="prose">宽度 W 决定每条缝有多长，也影响边缘场和辐射电阻。选「默认 FR-4」，只加长 0.50 mm，记下谐振频率。按「回到计算尺寸」，再只加宽 0.50 mm。哪一次会让谐振点移出 2450 ± 5 MHz？</p>
+          <DerivationNotes id="D2">
+          <DerivationTheater
+            spec={CH07_DERIVATIONS.D2}
+            onCheckpointPass={() => handlePassDeriv('D2')}
+            onSyncSandbox={handleSyncSandbox}
+          />
+          </DerivationNotes>
+          <details className="p7-notes"><summary>先练一次估算 · 改变有效介电常数，半波长度变多少？</summary><InquiryLesson id="7.2" /></details>
+            <S1PatchDesigner
+              state={s1}
+              onChange={setS1} onProbe={()=>scrollToEl('p7-dual')}
+              g1Revealed={g1Revealed} setG1Revealed={setG1Revealed}
+            />
+          <p className="prose">在 1.6 mm 厚的默认板上，加长让谐振频率降低约 40 MHz，加宽只降低约 1 MHz。若加工时只能把一个方向的尺寸公差收紧，先保住两缝间的长度 L。再看 G1，若忘记扣掉两端的延伸量，实际谐振会偏到目标的哪一侧？宽度还关系到馈电，下一步要单独检查。</p>
+        <TransferCheck ask="同批板的谐振点偏低，介质和宽度都不能换。重做掩膜，先试哪一刀？" correct={0} answers={[
+          ['略缩短 L', '让两缝靠近一些，容纳半个波长所需的频率就会升高。切到分析模式，把 L 往回调，检查频率。'],
+          ['略增加 L', '长度增加，能容下的半波更长，频率会继续降低。再试一次「只加长」。'],
+          ['只移动馈点', '移动馈点能改变端口匹配。这里要修正贴片自身的驻波频率，先看有效长度。'],
+        ]}/>
+        <DesignLink lab="S1" book={book} trial={t1} next={blank} go={['sb-S2','去看四条边']} tip="上方剖面和双缝探针会跟随这里的试调。" />
+          <GateCard
+            id="G1"
+            title="用尺寸反查一次谐振频率"
+            task="在 S1 选一个长度试制。保留默认 FR-4 板（εr = 4.4，厚 1.6 mm），在分析模式下调节尺寸。按当前宽度和长度反算的谐振频率须在 2450 ± 10 MHz 内。这是练习容差，实物还要扫频。"
+            passed={g1Passed} currentPassed={patchGate.passed}
+            statusChips={[
+              { label: '2.45 GHz 基准板', ok: patchGate.board },
+              { label: '试制后在分析模式调整', ok: patchGate.analyzing },
+              { label: `预计谐振 ${(s1DesignSnap.f0Ghz * 1000).toFixed(2)} MHz`, ok: patchGate.analyzing && patchGate.inBand },
+            ]}
+            hintText="先固定 W = 37.23 mm，频率偏高就加长 L，偏低就缩短。改变宽度后，要重新核对频率。"
+            passMessage="在基准宽度 37.23 mm 下，从介质中的有效半波长扣掉两端边缘延伸，长度约为 28.81 mm。换宽度后，有效介电常数和边缘延伸也会变。"
+            extraAction={{ label: '回到 S1 试试其他板材', onClick: () => scrollToEl('sb-S1') }}
+          />
+          <p className="prose">实际产品会把多个贴片串成一列，再把多列排成阵。看下面车载传感器的电路板，先找单个贴片，再找馈线。每片上的两条等效缝与不同贴片之间的阵列间距，分别决定哪一层叠加？</p>
+          <AntennaShowcasePlate antennaId="microstrip-patch" />
+          <details className="p7-notes"><summary>工程对照 · 波导实缝、贴片等效缝与地板馈电缝</summary>          <div className="card" style={{ margin: '16px 0 20px' }}>
             <div className="card-h">
-              <span className="tag">磁流元双子星</span>
+              <span className="tag">结构比较</span>
               <span>波导缝隙阵（显性单缝阵）vs 微带贴片天线（介质腔等效双缝）</span>
             </div>
             <div className="card-b" style={{ overflowX: 'auto' }}>
@@ -990,214 +804,19 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
                   </tr>
                   <tr>
                     <td><strong>效率、带宽与功率</strong></td>
-                    <td>全金属空腔无介质损耗（效率常 &gt; 85%，千瓦级脉冲功率，驻波阵带宽 2–5%）</td>
-                    <td>受介质 <Formula tex="\tan\delta" /> 与薄腔高 <Formula tex="Q" /> 制约（单层带宽 1–3%，效率 45–92%，瓦级）</td>
+                    <td>全金属空腔无介质损耗，有导体损耗与接缝损耗</td>
+                    <td>薄板的高 <Formula tex="Q" /> 限制带宽，介质损耗又会降低效率。见 7.4 的对照实验。</td>
                   </tr>
                   <tr>
                     <td><strong>典型工程落地</strong></td>
-                    <td>远洋船舶 X 波段导航雷达、机载平板火控雷达、高速飞行器共形蒙皮</td>
-                    <td>车载 77 GHz 串馈防撞雷达、GNSS 陶瓷贴片、手机边框 IFA/PIFA、5G 毫米波 AiP</td>
+                    <td>远洋船舶 X 波段导航雷达、高速飞行器共形蒙皮</td>
+                    <td>车载 77 GHz 串馈防撞雷达、GNSS 陶瓷贴片、5G 毫米波 AiP</td>
                   </tr>
                 </tbody>
               </table>
             </div>
           </div>
-
-          <p className="prose">
-            先从毫米尺度建立对微带贴片“三明治”结构的真实手感，拖动下方叠层模型的滑块，把这三层结构拉开看清楚：
-          </p>
-
-          <div className="sb" style={{ margin: '18px 0' }}>
-            <div className="sb-head">
-              <span className="sb-id">结构剖析</span>
-              <span className="sb-title">标准 2.45 GHz FR-4 微带贴片三明治叠层（默认尺寸：W = 37.23 mm，L = 28.81 mm，h = 1.60 mm）</span>
-              <span className="sp" />
-              <span className="model-badge">毫米实尺参考</span>
-            </div>
-            <div style={{ padding: 14, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 16, alignItems: 'center' }}>
-              <StackupScene WMm={37.23} LMm={28.81} hMm={1.6} epsR={4.4} feedType="probe" x0Mm={10.69} />
-              <div style={{ fontSize: 13.5, lineHeight: 1.75, color: 'var(--c-ink2)' }}>
-                <p style={{ margin: '0 0 8px' }}>
-                  <strong style={{ color: 'var(--c-ink)' }}>第一步先有毫米手感：</strong>
-                  在 2.45 GHz（Wi-Fi / 蓝牙频段），自由空间波长 <Formula tex="\lambda_0 = 122.4\ \mathrm{mm}" />，半波长超过 6 厘米。但印在常见 FR-4 电路板（<Formula tex="\varepsilon_r = 4.4,\ h = 1.6\ \mathrm{mm}" />）上时，贴片长度只需要 <b className="num">28.81 mm</b>——只比一枚直径 25 mm 的一元硬币略长一点！
-                </p>
-                <p style={{ margin: 0 }}>
-                  全章微带仿真实验均以该 <strong>2.45 GHz FR-4 微带贴片（37.23 × 28.81 × 1.60 mm）</strong> 为默认参考算例，可将每一个抽象电磁量都落实到真实电路板的毫米尺度上。
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <p className="prose">
-            在工程产品中，单一微带贴片常常沿中心微带线串联成列、再按不等规模排布收发子阵：例如智能汽车前向防撞雷达工作于 <span className="num">77 GHz</span>（<Formula tex="\lambda_0 \approx 3.9\ \mathrm{mm}" />），在低损耗 PTFE/陶瓷基板上印制宽度锥削的串馈贴片列阵，并通过 <span className="num">3</span> 发 <span className="num">4</span> 收（<Formula tex="N_{\mathrm{T}}=3,\ N_{\mathrm{R}}=4" />）的 MIMO 布局合成 <Formula tex="N_{\mathrm{virt}} = N_{\mathrm{T}} N_{\mathrm{R}} = 12" /> 元等效虚拟孔径，既压低副瓣又成倍提升水平角分辨率。
-          </p>
-
-          <AntennaShowcasePlate antennaId="microstrip-patch" />
-
-          <DerivationTheater
-            spec={CH07_DERIVATIONS.D2}
-            onCheckpointPass={() => handlePassDeriv('D2')}
-            onSyncSandbox={handleSyncSandbox}
-          />
-
-          <div id="sb-S1" style={{ marginTop: 22 }}>
-            <S1PatchDesigner
-              state={s1}
-              onChange={setS1}
-              g1Passed={g1Passed}
-              onGateG1Pass={() => markGatePassed('G1')}
-            />
-          </div>
-
-          <GateCard
-            id="G1"
-            title="先猜再看——2.45 GHz FR-4 贴片到底有多长？"
-            task="在上方 S1 仿真实验的「G1 尺寸预测模式」中，先拖动猜想标尺写下你直觉中的贴片长度 L，再点击「揭晓真实尺寸」，对比三种常见估算误差（61.18 mm / 29.17 mm / 30.29 mm）与真值 28.81 mm 的差距。"
-            passed={g1Passed}
-            statusChips={[
-              { label: `基准 f₀ = 2.45 GHz · FR-4 (εr=4.4)`, ok: true },
-              { label: g1Passed ? '已揭晓并对照三重误差 ✓' : '待在 S1 完成“先猜再揭晓”', ok: g1Passed },
-            ]}
-            hintText="在 S1 左上角点击「先猜再揭晓」按钮，滑出你的直觉长度再揭晓。"
-            passMessage="你已经建立了微带贴片的毫米手感：介质缩短与两端 2ΔL 边缘延伸共同把 61.18 mm 的自由空间半波长压缩到了 28.81 mm。"
-            extraAction={{ label: '回到 S1 试试其他板材', onClick: () => scrollToEl('sb-S1') }}
-          />
-
-          <h3 style={{ marginTop: 28 }}>为什么一块紧贴地板的铜片能等效成“两道同向缝隙”并向正上方辐射？</h3>
-          <p className="prose">
-            把贴片当成一段宽度为 <Formula tex="W" />、长度约半波长的开路微带传输线。谐振时，贴片下方竖直电场 <Formula tex="E_z" /> 在左端（<Formula tex="x=0" />）与右端（<Formula tex="x=L" />）正好反向（一正一负），但在贴片两端边缘向外鼓出的<strong>边缘场（fringing fields）</strong>里，两端水平分量 <Formula tex="E_x" /> 却指向同一个方向——就像在地板上同时切开了 7.1 节里的<strong>两道完全同相的磁流缝隙</strong>！
-          </p>
-
-          {/* Conceptual Side-View Fringing Field Diagram — ONLY place curved field lines are allowed (Iron Rule #4: explicit 示意 badge) */}
-          <div className="sb" style={{ margin: '16px 0' }}>
-            <div className="sb-head">
-              <span className="sb-id">物理机制侧视图</span>
-              <span className="sb-title">两端边缘场的竖直分量反向相消、水平分量同向相加 → 等效为两条同向磁流缝</span>
-              <span className="sp" />
-              <span className="model-badge schematic">示意 · 边缘场概念图</span>
-            </div>
-            <div style={{ padding: 14 }}>
-              <svg
-                viewBox="0 0 720 205"
-                style={{
-                  width: '100%',
-                  height: 'auto',
-                  display: 'block',
-                  background: 'var(--c-sunk)',
-                  borderRadius: 6,
-                  border: '1px solid var(--c-rule)',
-                }}
-                role="img"
-                aria-label="微带贴片侧视边缘场示意图：贴片内部竖直电场两端反向，但两端鼓出的水平边缘场同向叠加"
-              >
-                <defs>
-                  <marker id="arr-e" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-                    <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--c-efield)" />
-                  </marker>
-                  <marker id="arr-ex" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                    <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--c-beam)" />
-                  </marker>
-                </defs>
-
-                {/* Substrate */}
-                <rect x={40} y={115} width={640} height={46} fill="var(--c-medium-3)" fillOpacity={0.62} stroke="var(--c-rule2)" />
-                {/* Ground plane */}
-                <line x1={32} y1={161} x2={688} y2={161} stroke="var(--c-ink)" strokeWidth={4} />
-                <text x={54} y={178} fontSize={11} fill="var(--c-ink2)" fontFamily="var(--f-mono)">地板 z = 0</text>
-                <text x={668} y={142} textAnchor="end" fontSize={11} fill="var(--c-ink2)" fontFamily="var(--f-mono)">基片 εr, 厚 h</text>
-
-                {/* Copper Patch */}
-                <rect x={165} y={108} width={390} height={7} fill="var(--c-geom)" stroke="var(--c-ink)" strokeWidth={1.2} />
-                <text x={360} y={98} textAnchor="middle" fontSize={11.5} fill="var(--c-ink)" fontFamily="var(--f-mono)" fontWeight={600}>
-                  贴片长度 L（正中间 x = L/2 为电压零点 E_z = 0）
-                </text>
-
-                {/* Internal vertical Ez arrows: left half pointing UP (+), right half pointing DOWN (-) */}
-                {[188, 224, 266, 312].map((x, idx) => {
-                  const len = 32 - idx * 6;
-                  return (
-                    <line
-                      key={`l-${x}`}
-                      x1={x}
-                      y1={156}
-                      x2={x}
-                      y2={156 - len}
-                      stroke="var(--c-efield)"
-                      strokeWidth={1.8}
-                      markerEnd="url(#arr-e)"
-                    />
-                  );
-                })}
-                {[408, 454, 496, 532].map((x, idx) => {
-                  const len = 14 + idx * 6;
-                  return (
-                    <line
-                      key={`r-${x}`}
-                      x1={x}
-                      y1={119}
-                      x2={x}
-                      y2={119 + len}
-                      stroke="#3B4252"
-                      strokeWidth={1.8}
-                      markerEnd="url(#arr-e)"
-                    />
-                  );
-                })}
-                <circle cx={360} cy={138} r={4} fill="var(--c-panel)" stroke="var(--c-ink)" strokeWidth={1.3} />
-                <text x={360} y={154} textAnchor="middle" fontSize={10} fill="var(--c-ink3)" fontFamily="var(--f-mono)">Ez=0</text>
-
-                {/* Left fringing curved field lines (bulging left, from ground up to patch -> horizontal component points RIGHT!) */}
-                <path d="M 122 160 C 115 124, 134 111, 165 111" fill="none" stroke="var(--c-efield)" strokeWidth={1.7} strokeDasharray="4 2" markerEnd="url(#arr-e)" />
-                <path d="M 142 160 C 138 134, 148 118, 165 116" fill="none" stroke="var(--c-efield)" strokeWidth={1.5} strokeDasharray="4 2" markerEnd="url(#arr-e)" />
-
-                {/* Right fringing curved field lines (bulging right, from patch down to ground -> horizontal component ALSO points RIGHT!) */}
-                <path d="M 555 111 C 586 111, 605 124, 598 160" fill="none" stroke="#3B4252" strokeWidth={1.7} strokeDasharray="4 2" markerEnd="url(#arr-e)" />
-                <path d="M 555 116 C 572 118, 582 134, 578 160" fill="none" stroke="#3B4252" strokeWidth={1.5} strokeDasharray="4 2" markerEnd="url(#arr-e)" />
-
-                {/* Additive horizontal Ex vectors on both edges! */}
-                <line x1={116} y1={72} x2={170} y2={72} stroke="var(--c-beam)" strokeWidth={2.8} markerEnd="url(#arr-ex)" />
-                <text x={143} y={56} textAnchor="middle" fontSize={11.5} fill="var(--c-beam)" fontWeight={600}>
-                  缝 1：水平 E_x 向右 →
-                </text>
-                <text x={143} y={40} textAnchor="middle" fontSize={10.5} fill="var(--c-ink2)" fontFamily="var(--f-mono)">
-                  扩展 ΔL · 磁流 M_s
-                </text>
-
-                <line x1={550} y1={72} x2={604} y2={72} stroke="var(--c-beam)" strokeWidth={2.8} markerEnd="url(#arr-ex)" />
-                <text x={577} y={56} textAnchor="middle" fontSize={11.5} fill="var(--c-beam)" fontWeight={600}>
-                  缝 2：水平 E_x 同向右 →
-                </text>
-                <text x={577} y={40} textAnchor="middle" fontSize={10.5} fill="var(--c-ink2)" fontFamily="var(--f-mono)">
-                  扩展 ΔL · 同向 M_s
-                </text>
-
-                {/* Broadside upward radiation arrow */}
-                <line x1={360} y1={66} x2={360} y2={20} stroke="var(--c-beam)" strokeWidth={2.5} markerEnd="url(#arr-ex)" />
-                <text x={372} y={32} fontSize={11.5} fill="var(--c-beam)" fontWeight={600}>
-                  两缝在 +z 法线同相相长辐射！
-                </text>
-              </svg>
-              <div className="row" style={{ marginTop: 10, gap: 8, flexWrap: 'wrap' }}>
-                <span className="echo-badge">↩ 7.1 单缝磁流元 M_s = −2 n̂ × E</span>
-                <span className="echo-badge">↩ 5.1 二元边射阵（间距 L_e &lt; λ₀/2）</span>
-                <button
-                  type="button"
-                  className="echo-badge"
-                  style={{ cursor: 'pointer', background: 'transparent' }}
-                  onClick={() => onSelectChapter(6)}
-                >
-                  ↩ 6.1 口径面等效磁流（点击跳转第 6 章）
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <DerivationTheater
-            spec={CH07_DERIVATIONS.D3}
-            onCheckpointPass={() => handlePassDeriv('D3')}
-            onSyncSandbox={handleSyncSandbox}
-          />
-
+          </details>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12, marginTop: 18 }}>
             <MisconceptionCard
               item={CH07_MISCONCEPTIONS.find((m) => m.id === 'M1')!}
@@ -1215,65 +834,29 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
             completedIds={completedMap}
             onComplete={handleCompleteCheck}
           />
+          <p className="prose p7-next">刚才只取了左右两端。透明侧壁明明围了一圈，另外两条边的场去哪儿了？</p>
         </section>
-
-        {/* ================= 7.3 腔模理论与高次模 ================= */}
         <section className="sec" id="sec-7.3">
           <InquiryLesson id="7.3" />
-          <p className="prose">
-            7.2 节的传输线双缝模型直观揭示了微带贴片与 7.1 节缝隙天线的血缘关系，但一维传输线既无法分析宽边方向的高次模，也难以严谨回答一个关键疑问：<strong>贴片上下两条非辐射边同样存在竖直电场，为何却几乎不向法线方向辐射？</strong>为此需要升级至<strong>腔模理论（Cavity Model）</strong>——由于基片厚度 <Formula tex="h \ll \lambda" />，将贴片与地板之间的薄介质腔抽象为上下理想电壁、四周理想磁壁的扁平谐振腔，腔内仅存在竖直电场驻波 <Formula tex="E_z(x,y) = E_0 \cos(m\pi x/L)\cos(n\pi y/W)" />。
-          </p>
-          <p className="prose">
-            按惠更斯等效原理，腔体四周磁壁的切向电场等效为环绕贴片边缘的面磁流 <Formula tex={String.raw`\mathbf M_s = -2\hat{\mathbf n}\times\hat{\mathbf z}E_z`} />（系数 2 来自金属地板镜像加倍）。观察主模 <Formula tex="\mathrm{TM}_{10}" />：在左右两条辐射边（<Formula tex="x=0" /> 与 <Formula tex="x=L" />）上，不仅竖直电场 <Formula tex="E_z" /> 符号相反，外法向单位矢量 <Formula tex="\hat{\mathbf n}" /> 也恰好相反，负负得正后两条等效面磁流指向<strong>完全相同</strong>，因而在 <Formula tex="+z" /> 法线方向同相相长辐射；而在上下两条非辐射边（<Formula tex="y=0, W" />）上，外法向保持不变，但 <Formula tex="E_z(x) \propto \cos(\pi x/L)" /> 在中点 <Formula tex="x=L/2" /> 处反号，导致左右半边的等效磁流等大反向，在正上方严格抵消。若激励至二阶模 <Formula tex="\mathrm{TM}_{20}" />，左右两辐射边的 <Formula tex="E_z" /> 变为同号而法向仍相反，两条磁流反而反向相消，法线方向随即塌陷为辐射零点。
-          </p>
-
-          {/* 4 Narrative Mode Quick-Preset Buttons */}
-          <div className="row" style={{ gap: 8, flexWrap: 'wrap', margin: '14px 0 10px' }}>
-            <span style={{ fontSize: 12.5, color: 'var(--c-ink3)' }}>剧情一键观察：</span>
-            {[
-              { label: '① TM₁₀ 主模（双辐射缝同向）', preset: { m: 1, n: 0, view: 'cavity', showAllWalls: true, squareLock: false } },
-              { label: '② TM₀₁ 横向模（极化转 90°）', preset: { m: 0, n: 1, view: 'cavity', showAllWalls: true, squareLock: false } },
-              { label: '③ TM₂₀ 二阶模（法线零点双瓣）', preset: { m: 2, n: 0, view: 'cavity', showAllWalls: true, squareLock: false } },
-              { label: '④ TM₁₁ 对角模（四象限交替）', preset: { m: 1, n: 1, view: 'cavity', showAllWalls: true, squareLock: false } },
-            ].map((b) => (
-              <button
-                key={b.label}
-                type="button"
-                className="ibtn sm"
-                onClick={() => handleSyncSandbox('S2', b.preset)}
-              >
-                {b.label}
-              </button>
-            ))}
-          </div>
-
-          <div id="sb-S2">
-            <S2CavitySimulator state={s2} onChange={setS2} />
-          </div>
-
+          <p className="prose">把探针沿上边从左推到右。两头读数的绝对值相等，符号却相反。这次探针一直在<strong>同一面墙上</strong>，外法向没有翻转。于是左半边和右半边的磁流正好反向，在正上方积分相消。侧边有场，只是它对这个方向的净贡献为零。</p>
+          <p className="prose">一维传输线看不出沿宽度的变化。将贴片和地板近似成电壁，四周开边近似成磁壁，薄腔里两个方向都能形成驻波。用 <Formula tex="m,n"/> 分别数长、宽方向的半波数。换模式时，请同时读出新的谐振频率。</p>
+          <DerivationNotes id="D4">
           <DerivationTheater
             spec={CH07_DERIVATIONS.D4}
             onCheckpointPass={() => handlePassDeriv('D4')}
             onSyncSandbox={handleSyncSandbox}
           />
-
-          {/* Square-patch Degeneracy Callout */}
-          <div
-            style={{
-              marginTop: 16,
-              padding: '12px 15px',
-              borderRadius: 6,
-              borderLeft: '3px solid var(--c-phase)',
-              background: 'var(--c-sunk)',
-              fontSize: 13.5,
-              lineHeight: 1.65,
-              color: 'var(--c-ink2)',
-            }}
-          >
-            <strong style={{ color: 'var(--c-ink)' }}>与 7.5 节圆极化设计的衔接（方形贴片简并模）：</strong>
-            在 S2 右上角点击「锁定方形 <Formula tex="W=L" />」，你会看到 <Formula tex="\mathrm{TM}_{10}" /> 与 <Formula tex="\mathrm{TM}_{01}" /> 的频率刻度瞬间重合在同一点。两个极化互相垂直、频率却完全一样的模式叫<strong>简并模（degenerate modes）</strong>——7.5 节只需要在方形对角切掉不到 1% 的面积，就能把它们合成圆极化。
-          </div>
-
+          </DerivationNotes>
+          <p className="prose">按「恢复主模」，先取消上边，再取消左端。若合场幅度只剩一半，正上方强度还有一半吗？勾选只改变求和项，腔里的驻波仍在。再恢复主模，换到 TM₂₀，看看左右两端电场的符号。</p>
+            <S2CavitySimulator state={s2} onChange={setS2} theme={theme} />
+        <p className="prose">接收机在板的正上方，就选能让两端磁流同相的 TM₁₀。TM₂₀ 在自己的谐振点也有很强的边缘场，但两端电场同号、法向相反，恰好在这个方向抵消。</p>
+        <TransferCheck ask="回到主模。若计算时只漏掉右端，正上方的功率密度还剩多少？" correct={1} answers={[
+          ['二分之一', '少了一半的是相干相加的场幅。功率密度还要取场幅的平方。'],
+          ['四分之一', '左右两端原来同相等幅，侧边各自积分为零。只剩一端时，场幅从两份减到一份。'],
+          ['仍是原值', '试着取消上边，再恢复并取消右端。上边自身相消，右端在主模中却有一整份贡献。'],
+        ]}/>
+          <DesignLink lab="S2" book={book} trial={t2} next={onBlank(t2.base,{...book.trials.S1,mode:'analyze',epsR:s2.epsR,hMm:s2.hMm,manualWMm:s2.squareLock?s2.LMm:s2.WMm,manualLMm:s2.LMm})} tip="只采用板形。切换模式和开关边界仅用来观察。" />
+          <p className="prose">试着锁定方形。两条边一样长时，沿两个方向的半波可以出现在同一频率，这叫简并。把这个条件留到 7.5，再看怎样让两个正交模轮流达到峰值。</p>
           <div style={{ marginTop: 16 }}>
             <MisconceptionCard
               item={CH07_MISCONCEPTIONS.find((m) => m.id === 'M3')!}
@@ -1287,35 +870,32 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
             completedIds={completedMap}
             onComplete={handleCompleteCheck}
           />
+          <p className="prose p7-next">端点电压最高，直接把 50 Ω 馈线焊在那里，能把功率送进去吗？</p>
         </section>
-
-        {/* ================= 7.4 馈电技术、阻抗匹配与 Q 值预算 ================= */}
         <section className="sec" id="sec-7.4">
           <InquiryLesson id="7.4" />
-          <p className="prose">
-            贴片算出来了，也知道它像 7.1 节的缝隙天线一样靠两条等效磁流缝辐射，现在把 50 Ω 同轴线或微带线接上去——问题立刻来了：在 7.2 节算出的边缘输入电阻高达 <b className="num">321 Ω</b>！如果硬从辐射边直接喂进去，超过一半的入射功率会被立刻弹回发射机。幸运的是，贴片内部本身就是半个驻波：沿着长度方向往正中间走，电压按 <Formula tex="\cos(\pi x_0 / L)" /> 下降，输入电阻则按 <Formula tex="\cos^2(\pi x_0 / L)" /> 从 321 Ω 连续降到正中心的 0 Ω——<strong>50 Ω 匹配点天然就藏在贴片里面！</strong>而四种经典馈电方式里的<strong>口径耦合馈电（Aperture-Coupled）</strong>更是妙手：直接在金属地板上切开一道缝隙（7.1 节的磁流单缝！），隔板非接触激励上层微带贴片，让显性缝隙与微带贴片在馈电端再度合流。
-          </p>
-
+          <p className="prose">同一块板在谐振时有确定的辐射功率。把馈点向内移动，取到的电压按余弦下降。由 <Formula tex="R_{\rm in}=|V|^2/(2P)"/>，用峰值相量和相同的模式归一化，电阻按余弦的平方下降。边缘的高电阻，正好给了我们一个选择馈点的机会。</p>
+          <DerivationNotes id="D5">
           <DerivationTheater
             spec={CH07_DERIVATIONS.D5}
             onCheckpointPass={() => handlePassDeriv('D5')}
             onSyncSandbox={handleSyncSandbox}
           />
-
-          <div id="sb-S3" style={{ marginTop: 22 }}>
+          </DerivationNotes>
+          <p className="prose">上面假设边缘电阻为 200 Ω。现在按「恢复 2.45 GHz 板」，先读探针在距边缘 3.5 mm 处的电阻，再把电阻调到 50 Ω。蓝色目标线穿过反射谷底吗？保持位置，换成内嵌馈电再看。</p>
             <S3FeedTuner
               state={s3}
               onChange={setS3}
               g2Passed={g2Passed}
               onGateG2Pass={() => markGatePassed('G2')}
             />
-          </div>
-
+          <p className="prose">默认板的 50 Ω 电阻点距边缘约 10.69 mm。探针还串入一段感抗，谷底移到约 2.462 GHz，低至 −28.6 dB。在指定的 2.450 GHz，读数只有 −17.4 dB。若要求在目标频点低于 −20 dB，这个馈点仍未达标。保持馈点换内嵌，回到目标线，看去掉探针感抗能否过关。</p>
+        <DesignLink lab="S3" book={book} trial={t3} next={fromFeed(t3.base,s3)} tip="探针实验固定铜片尺寸。改变板厚时，谐振频率可能同时改变。" />
           <GateCard
             id="G2"
-            title="把默认贴片调到 |S₁₁| ≤ −20 dB"
-            task="在上方 S3 仿真实验中，沿贴片拖动馈电点 x₀（默认起点在 3.5 mm 失配区），观察史密斯圆图阻抗圆扫过圆心并把最小 |S₁₁| 压到 −20 dB 以下。注意：读数卡片同时锁定显示着辐射效率 η_rad！"
-            passed={g2Passed}
+            title="找到反射谷底不高于 −20 dB 的馈点"
+            task="沿贴片移动馈点 x₀，让扫频曲线上最靠近史密斯圆图圆心的一点达到门槛。记下谷底频率和目标频率各自的读数，再看辐射效率是否随之改变。"
+            passed={g2Passed} currentPassed={s3Live.sw.s11MinDb <= -20}
             statusChips={[
               { label: `x₀ = ${s3.x0Mm.toFixed(2)} mm`, ok: g2Passed },
               {
@@ -1325,26 +905,27 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
               },
               { label: `η_rad = ${(s3Live.q.etaRad * 100).toFixed(1)}%` },
             ]}
-            hintText="把 x₀ 往贴片内部拖到约 10.69 mm（0.371 L）附近，观察 R_in 降到 50 Ω。"
-            passMessage="匹配成功！你同时看到了探针串联电感 +jX_p 如何把 |S₁₁| 最深点轻微拉离标称谐振频率 f₀，也记住了 FR-4 在完美匹配下效率依然只有 43.2%。"
+            hintText="在默认板上，把 x₀ 往贴片内部拖到约 10.69 mm（0.371 L）附近，观察 R_in 降到 50 Ω。"
+            passMessage="扫频中找到了反射足够小的频点。下一步要检查它离目标有多远，以及进入天线的功率有多少能辐射出去。"
             extraAction={{ label: '回到 S3 切换四种馈电方式', onClick: () => scrollToEl('sb-S3') }}
           />
-
-          <h3 style={{ marginTop: 28 }}>阻抗带宽与辐射效率的辨析：为何 FR-4 基板带宽更宽反而伴随效率下降？</h3>
-          <p className="prose">
-            初次仿真 2.45 GHz FR-4 微带贴片时常会注意到一个反直觉现象：VSWR ≤ 2 带宽有 <b className="num">2.59%</b>，换成昂贵的低损耗 PTFE 板（<Formula tex="\varepsilon_r=2.2,\ \tan\delta=0.0009" />）带宽反而缩水到 <b className="num">1.56%</b>！是不是廉价板材性能更好？绝对不是——拆开 <strong>Q 值预算（<Formula tex="1/Q_t = 1/Q_{\mathrm{rad}} + 1/Q_d + 1/Q_c" />）</strong>，你会看到一个客观的真相：FR-4 把 <b className="num">57%</b> 的能量变成了电路板里的热量（效率仅 <b className="num">43.2%</b>），是用发热把 S₁₁ 曲线撑“宽”的！
-          </p>
-
+          <h3>第二块板的谷更宽，信号一定更强吗？</h3>
+          <p className="prose">储存在腔内的能量有三条去路。辐射是我们想要的，另外两条是介质发热和导体发热。三者都会加快储能衰减，降低总 Q。只有拆开 <Formula tex="1/Q_t=1/Q_{\rm rad}+1/Q_d+1/Q_c"/>，才知道带宽是怎样换来的。</p>
+          <DerivationNotes id="D6">
           <DerivationTheater
             spec={CH07_DERIVATIONS.D6}
             onCheckpointPass={() => handlePassDeriv('D6')}
             onSyncSandbox={handleSyncSandbox}
           />
-
-          <div id="sb-S4" style={{ marginTop: 22 }}>
-            <S4QBudgetBench state={s4} onChange={setS4} />
-          </div>
-
+          </DerivationNotes>
+          <p className="prose">按「恢复薄板」，记下 1.6 mm 板的带宽和辐射效率。只把损耗角正切 tanδ 从 0.02 提到 0.04，看看哪一段损耗条变长了。再恢复薄板，改选 3.2 mm 加厚板，这一次尺寸也按 2.45 GHz 重新计算。</p>
+          <S4QBudgetBench state={s4} onChange={setS4}/>
+          <TransferCheck ask="先按谐振处已匹配的模型初筛。要求相对带宽至少 3.5%，辐射效率至少 50%，允许厚到 3.2 mm。哪块值得带回 S3？" correct={2} answers={[
+          ['保留原薄板', '恢复薄板，带宽约 2.59%，效率约 43%。两个指标都差一点。'],
+          ['薄板加大损耗', '带宽到了约 4.01%，效率却降到约 28%。多出来的损耗把一部分能量变成了热。'],
+          ['加厚并重算尺寸', '带宽约 3.74%，效率约 61%。采用后回到 S3，重新找 50 Ω 点。探针加长后的电抗也要算进去。'],
+        ]}/>
+        <DesignLink lab="S4" book={book} trial={t4} next={budget} go={['sb-S3','复查馈点']} />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 12, marginTop: 18 }}>
             {(['M4', 'M5', 'M6', 'M8'] as const).map((id) => (
               <MisconceptionCard
@@ -1361,139 +942,64 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
             completedIds={completedMap}
             onComplete={handleCompleteCheck}
           />
+          <p className="prose p7-next">如果板厚也不能再增加，能不能像八木天线一样，借另一块不接馈线的金属帮忙？下一节还要试另一种组合，让两路正交的场合成圆极化。</p>
         </section>
-
-        {/* ================= 7.5 三大工程难题突破 ================= */}
         <section className="sec" id="sec-7.5">
+          <h2><span className="p7-n">7.5</span> 宽带化、圆极化切角微扰与小型化</h2>
+          <p className="prose">第四章的八木天线借寄生振子重排空间中的场。这里叠一片没有单独馈电的铜片，让两个谐振器交换能量，试着在频率轴上拼出一段宽带。两个反射谷即使隔得很远，中间只要有一处越过门槛，就不能算一整段。</p>
+          <DerivationNotes id="D9">
+          </DerivationNotes>
+          <p className="prose">按「载入对照组」，在 J = 0.020 和 0.025 之间切换。看两个谷之间的峰。若 2.45 GHz 正在两个谷之间，哪一次能让它也通过 VSWR ≤ 2 的要求？</p>
+        <S6BroadbandCoupled linked={!t6.dirty} state={s6} onChange={setS6} f1Ghz={base6.f0Ghz} z0={t6.base.z0Ohm}/>
+          <p className="prose">对照组在 2.45 GHz 的驻波比从 1.50 升到约 2.06。原本约 2.393 到 2.508 GHz 连成一段，增大耦合后，约 2.442 到 2.458 GHz 之间出现缺口。若通信必须经过 2.45 GHz，就把耦合退回前一档。</p>
+        <DesignLink lab="S6" book={book} trial={t6} next={{...t6.base,pair:s6,multi:true}} tip="把这组电路参数带到 7.7，按实际频段检查。" />
+          <h3>两个谐振点还能让电场转起来吗？</h3>
+          <p className="prose">这次只用 7.3 的一块方片。两个模式的场彼此垂直，接收机只收一种旋向。把相差调到 90°，再切换「超前」和「滞后」。形状相同的两条轨迹能互换吗？</p>
           <InquiryLesson id="7.5" />
-          <p className="prose">
-            常规单层矩形微带贴片存在三项固有局限：<strong>阻抗带宽窄（通常为 1%–3%）、常规馈电下仅支持线极化、低频段物理尺寸偏大</strong>。工程上发展出了相应的宽带化、圆极化与小型化技术，但每项性能改善均伴随明确的物理与工艺代价。
-          </p>
-
-          {/* Act 1: Broadbanding */}
-          <h3 style={{ marginTop: 22 }}>第一幕 · 宽带化：引入第二个耦合谐振器</h3>
-          <p className="prose">
-            既然不能靠提高 <Formula tex="\tan\delta" /> 发热来虚胖带宽，真正的宽带化只有两条路：一是<strong>降低辐射 Q</strong>（加厚基片、降低 <Formula tex="\varepsilon_r" />，如泡沫/空气层），二是<strong>引入第二个频率略错开的耦合谐振器</strong>（叠层寄生贴片、共面寄生、U 形槽或 E 形贴片），让史密斯圆图中心长出一个漂亮的“内纽结”，把单谷 <Formula tex="|S_{11}|" /> 展宽成双谷宽带。
-          </p>
-
-          <div id="sb-S6">
-            <S6BroadbandCoupled state={s6} onChange={setS6} />
-          </div>
-
-          {/* Act 2: Circular Polarization */}
-          <h3 style={{ marginTop: 32 }}>第二幕 · 圆极化：微扰简并模与轴比带宽瓶颈</h3>
-          <p className="prose">
-            GNSS 卫星定位（1575.42 MHz RHCP）与卫星通信都要求圆极化，以消除电离层法拉第旋转和终端姿态变化带来的极化失配。利用 7.3 节发现的方形贴片简并模（<Formula tex="\mathrm{TM}_{10}" /> 与 <Formula tex="\mathrm{TM}_{01}" />），只要把一对角切掉约 <Formula tex="1/(2Q)" /> 的面积，两个正交模频率错开 <Formula tex="\Delta = 1/Q" />，在中心频率上就会恰好等幅且相差 <Formula tex="90^\circ" />！
-          </p>
-
+          <p className="prose">刚才两条轨迹的轴比都是 0 dB，转向却相反。怎样在方片上做出这种相差？同样的频率、同样的相位，只会合成一条斜直线。要得到圆，两个场必须等幅，还要相差四分之一周期。轻轻切去一对角，两个模式的谐振频率稍微错开。在它们之间工作，一个已经越过谐振点，一个还没到，相位差就出现了。</p>
+          <DerivationNotes id="D7">
           <DerivationTheater
             spec={CH07_DERIVATIONS.D7}
             onCheckpointPass={() => handlePassDeriv('D7')}
             onSyncSandbox={handleSyncSandbox}
           />
-
-          <div id="sb-S5" style={{ marginTop: 22 }}>
+          </DerivationNotes>
+          <p className="prose">按「复位 Δ=0」，看完整方片的轨迹。保持 Q = 40，从零缓慢增大切角，经过 2.50% 后继续调，轨迹会一直变圆吗？再设为最佳分裂量，拖动频率游标。轴比越过 3 dB 时，游标还在灰色匹配区里吗？</p>
             <S5CircularPolTuner
               state={s5}
               onChange={setS5}
               g3Passed={g3Passed}
               onGateG3Pass={() => markGatePassed('G3')}
             />
-          </div>
-
+          <DesignLink lab="S5" book={book} trial={t5} next={{...t5.base,cp:s5}} tip="保留方片的归一化双模方案，供圆极化任务调用。矩形母板尺寸不变。" />
           <GateCard
             id="G3"
-            title="把方形贴片拧到轴比 AR ≤ 1 dB"
-            task="在上方 S5 仿真实验的「单馈微扰」模式下，调节模式频率分裂 Δ（对应切角面积比 ΔS/S），找到使中心频率处相位差接近 90°、轴比 AR ≤ 1.0 dB 的最优工作点，同时留意下方 3 dB 轴比带宽为何只有阻抗带宽的一半。"
-            passed={g3Passed}
+            title="让方形贴片的中心轴比 AR ≤ 1 dB"
+            task="在「单馈微扰」下调节两模的频率分裂量 Δ，使中心轴比不超过 1 dB。比较两路场幅和相位，记下 3 dB 轴比带宽和估算的阻抗带宽。"
+            passed={g3Passed} currentPassed={s5.feedScheme === 'single' && s5LiveAr.arDb <= 1}
             statusChips={[
-              { label: `Δ = ${s5.splitPct.toFixed(2)}%` },
+              { label: `Δ = ${(s5.feedScheme==='single'?s5.splitPct:0).toFixed(2)}%` },
               {
                 label: `AR(f₀) = ${s5LiveAr.arDb.toFixed(2)} dB`,
-                ok: s5LiveAr.arDb <= 1.0,
+                ok: s5.feedScheme==="single" && s5LiveAr.arDb <= 1.0,
                 warn: s5LiveAr.arDb > 3.0,
               },
               { label: `Δφ = ${s5LiveAr.phaseDiffDeg.toFixed(1)}°`, ok: Math.abs(Math.abs(s5LiveAr.phaseDiffDeg) - 90) < 8 },
             ]}
             hintText={`当前 Q = ${s5.Q}，尝试将 Δ 调到 1/Q ≈ ${(100 / s5.Q).toFixed(2)}% 附近。`}
-            passMessage="完美圆极化！你也直观看到了单馈切角的脆弱之处：3 dB 轴比带宽仅约 0.35/Q，稍微偏频或切角误差都会让椭圆迅速压扁。"
+            passMessage="中心点达标了。单馈、等幅且分裂量接近 1/Q 时，3 dB 轴比相对带宽约为 0.347/Q。Q = 40 时只有约 0.87%，还需与匹配区取交集。"
             extraAction={{ label: '回到 S5 切换双馈 90° 电桥对比', onClick: () => scrollToEl('sb-S5') }}
           />
 
-          <TradeoffTable title="圆极化四种工程实现方案对比" rows={CP_TRADEOFF_ROWS} />
-
-          {/* Act 3: Miniaturization */}
-          <h3 style={{ marginTop: 32 }}>第三幕 · 小型化：高介电陶瓷与中线 λ/4 短路壁</h3>
-          <p className="prose">
-            在 1.575 GHz GNSS 或 900 MHz 蜂窝频段，普通 FR-4 贴片长达 45–80 毫米，难以集成至紧凑型终端设备。除采用高介电常数陶瓷基板（<Formula tex="\varepsilon_r = 20" />）缩短导波波长外，还可利用电磁边界条件的对称性进行结构重构：既然主模 <Formula tex="\mathrm{TM}_{10}" /> 的电场在正中线 <Formula tex="x = L/2" /> 处天然为零，沿中线插一面接地金属短路壁，场分布基本保持不变——<strong>另一半贴片可以直接砍掉！</strong>
-          </p>
-
-          {/* Side-by-side Miniaturization Diagram */}
-          <div className="sb" style={{ margin: '16px 0' }}>
-            <div className="sb-head">
-              <span className="sb-id">小型化对比</span>
-              <span className="sb-title">三种主流缩小路线对比（同频 2.45 GHz 尺度示意）</span>
-              <span className="sp" />
-              <span className="model-badge schematic">示意 · 尺度对比</span>
-            </div>
-            <div style={{ padding: 14 }}>
-              <svg
-                viewBox="0 0 720 155"
-                style={{
-                  width: '100%',
-                  height: 'auto',
-                  display: 'block',
-                  background: 'var(--c-sunk)',
-                  borderRadius: 6,
-                  border: '1px solid var(--c-rule)',
-                }}
-                role="img"
-                aria-label="微带贴片三种小型化方法几何对比：标准FR-4贴片、高介电陶瓷贴片、中线短路壁四分之一波长贴片"
-              >
-                {/* 1. Standard FR-4 */}
-                <g transform="translate(24, 20)">
-                  <text x={95} y={14} textAnchor="middle" fontSize={11.5} fill="var(--c-ink)" fontWeight={600}>
-                    ① 基准 FR-4 (εr=4.4)
-                  </text>
-                  <rect x={28} y={26} width={134} height={82} fill="color-mix(in srgb, var(--c-geom) 20%, var(--c-panel))" stroke="var(--c-ink)" strokeWidth={1.3} />
-                  <line x1={95} y1={26} x2={95} y2={108} stroke="var(--c-ink3)" strokeDasharray="3 3" />
-                  <text x={95} y={70} textAnchor="middle" fontSize={10.5} fill="var(--c-ink2)" fontFamily="var(--f-mono)">28.8 × 37.2 mm</text>
-                  <text x={95} y={124} textAnchor="middle" fontSize={10.5} fill="var(--c-ink3)">两条辐射缝 · λ_d/2</text>
-                </g>
-
-                {/* 2. High-er Ceramic */}
-                <g transform="translate(256, 20)">
-                  <text x={95} y={14} textAnchor="middle" fontSize={11.5} fill="var(--c-ink)" fontWeight={600}>
-                    ② 高介电陶瓷 (εr=10.2)
-                  </text>
-                  <rect x={51} y={40} width={88} height={54} fill="color-mix(in srgb, var(--c-phase) 20%, var(--c-panel))" stroke="var(--c-phase)" strokeWidth={1.4} />
-                  <text x={95} y={71} textAnchor="middle" fontSize={10.5} fill="var(--c-ink)" fontFamily="var(--f-mono)">19.0 × 25.9 mm</text>
-                  <text x={95} y={124} textAnchor="middle" fontSize={10.5} fill="var(--c-ink3)">面积缩至 46% · 带宽跌至 0.71%</text>
-                </g>
-
-                {/* 3. Quarter-wave Shorted Patch -> PIFA */}
-                <g transform="translate(490, 20)">
-                  <text x={95} y={14} textAnchor="middle" fontSize={11.5} fill="var(--c-ink)" fontWeight={600}>
-                    ③ 中线短路壁 (λ_d/4)
-                  </text>
-                  <rect x={42} y={26} width={67} height={82} fill="color-mix(in srgb, var(--c-efield) 18%, var(--c-panel))" stroke="var(--c-ink)" strokeWidth={1.3} />
-                  <rect x={109} y={26} width={67} height={82} fill="none" stroke="var(--c-rule2)" strokeDasharray="4 3" />
-                  <line x1={109} y1={26} x2={109} y2={108} stroke="var(--c-current)" strokeWidth={4} />
-                  <text x={75} y={70} textAnchor="middle" fontSize={10.5} fill="var(--c-ink)" fontFamily="var(--f-mono)">14.4 mm</text>
-                  <text x={142} y={70} textAnchor="middle" fontSize={10} fill="var(--c-ink3)">砍掉一半</text>
-                  <text x={95} y={124} textAnchor="middle" fontSize={10.5} fill="var(--c-ink3)">只剩 1 条辐射缝 → 演化为 PIFA</text>
-                </g>
-              </svg>
-            </div>
-          </div>
-
+          <TransferCheck ask="两正交分量相差 90°，但 B 的场幅比 A 高 2 dB。还能通过中心轴比不超过 1 dB 的要求吗？" correct={1} answers={[
+          ['能，相位差正好', '沿两个轴分别看峰值。相位相差四分之一周，只保证峰值错开，两个半轴仍有长短。'],
+          ['不能，轴比为 2 dB', '这时两个场幅就是椭圆的长、短半轴。切到双馈 90° 电桥，把激励不平衡调到 2 dB，读中心轴比。'],
+          ['不能，轴比为 4 dB', '场幅比转成分贝时已经用了 20 倍常用对数，读到的 2 dB 无需再翻倍。'],
+        ]}/>
+        <TradeoffTable title="圆极化四种工程实现方案对比" rows={CP_TRADEOFF_ROWS} />
+          <h3>如果问题只剩空间，半波还可以折半吗？</h3>
+          <ShortWall />
           <TradeoffTable title="贴片小型化四种工程路线对比" rows={MINI_TRADEOFF_ROWS} />
-
-          <DerivationTheater
-            spec={CH07_DERIVATIONS.D8}
-            onCheckpointPass={() => handlePassDeriv('D8')}
-            onSyncSandbox={handleSyncSandbox}
-          />
 
           <div style={{ marginTop: 20 }}>
             <WhatIfStrip items={CH07_WHAT_IF} onApply={handleSyncSandbox} />
@@ -1512,21 +1018,29 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
             completedIds={completedMap}
             onComplete={handleCompleteCheck}
           />
+          <p className="prose p7-next">短路片接到了地板上。如果把手机里留给天线的净空压缩到 2 mm，还能维持原来的带宽吗？</p>
         </section>
-
-        {/* ================= 7.6 终端与前沿平面天线 ================= */}
         <section className="sec" id="sec-7.6">
           <InquiryLesson id="7.6" />
-          <p className="prose">
-            绕回全章起点——当显性金属缝隙（7.1 节）与平面微带贴片（7.2–7.5 节）汇入真实消费终端与前沿系统，二者更是水乳交融：把 7.5 节的短路壁收窄成一根短路脚，就得到了统治手机二十年的<strong>平面倒 F 天线（PIFA）</strong>；而在当代全面屏旗舰手机中，工程师干脆在 CNC 金属中框上直接切开多道纳米注塑<strong>断缝</strong>，配合多点馈电弹片与接地短路臂构成<strong>多频金属边框倒 F / 缝隙复合天线（IFA）</strong>，在极窄净空内兼顾 5G Sub-6 GHz 多频覆盖与 <span className="num">4×4</span> MIMO 解耦。若把频率再拉高十倍到 28 / 39 / 60 GHz，贴片缩到只有 3 毫米大小，则直接封装在射频芯片外壳上（<strong>AiP 封装天线</strong>）；再把大量亚波长单元铺成可编程相位墙，就诞生了改写传统反射定律的<strong>电磁超表面（Metasurface）</strong>。在下方三合一前沿仿真实验里逐一调试：
-          </p>
-
+          <p className="prose">手机边框上的断口会改变整段金属的电流路径。判断它怎样辐射，先找馈点、回流地与短路片。仅凭一道外观相似的缝，还不能断定它就是 7.1 的波导缝隙。</p>
           <AntennaShowcasePlate antennaId="pifa-terminal" />
-
-          <div id="sb-S7">
+          <DerivationNotes id="D8">
+          <DerivationTheater
+            spec={CH07_DERIVATIONS.D8}
+            onCheckpointPass={() => handlePassDeriv('D8')}
+            onSyncSandbox={handleSyncSandbox}
+          />
+          </DerivationNotes>
+          <p className="prose">按「恢复终端」，把净空从 8 mm 压到 2 mm。金属路径没变，估算的谐振频率与带宽上限，哪一个会动？再恢复 8 mm，只加宽短路脚，沿着辐射臂算一遍有效路径。</p>
             <S7TerminalFrontier state={s7} onChange={setS7} />
-          </div>
-
+          <p className="prose">只压净空时，路径公式仍给出约 2.46 GHz，带宽上限却从约 13.0% 降到 6.9%。若要求 8%，按这个模型应先保留较大净空。它只给了实现的可能，谐振频率经验式也有约 ±15% 的误差，还得装机实测。</p>
+        <p className="prose">切到毫米波封装阵，从 0° 扫到 60°。若允许的扫描损失只有 3 dB，4 × 4 阵读到约 3.61 dB。换 8 × 8 阵，正侧向增益能上升，这笔相对损失会减小吗？再看反射超表面。保持周期 0.25λ，设相位台阶 45°、入射角 0°。把连续相位换成 1-bit，找找 5.12 的两个等高峰。只将入射角改成 10°，它们还关于法线对称吗？</p>
+        <TransferCheck ask="封装阵从正前方扫到 60°，允许相对损失 3 dB。把 4 × 4 换成 8 × 8，能通过吗？" correct={0} answers={[
+          ['仍超限', '单元方向图没有换。两种阵列相对各自正前方都损失约 3.61 dB，需减小扫描角或改变单元方向图。'],
+          ['能，阵元数变为四倍', '阵元增加能提高正前方的增益。这里比较同一副阵列扫描前后的比值，切换阵元数再读扫描损失。'],
+          ['能，大阵列波束更窄', '波束宽度描述峰值附近的角度范围。偏离正前方后，单元本身的响应仍会下降。'],
+        ]}/>
+        <ReferenceLink book={book} kind="terminal" value={{...s7,bits:Number.isFinite(s7.bits)?s7.bits:0}} load={()=>b.terminal&&setS7({...b.terminal,bits:b.terminal.bits||Infinity})}/>
           {/* Engineering Case E4: Smartphone Terminal Hand/Head Loading & SAR Safety */}
           <div style={{ marginTop: 18 }}>
             <EngineeringCaseCard spec={ENGINEERING_CASES.E4} />
@@ -1545,60 +1059,31 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
             completedIds={completedMap}
             onComplete={handleCompleteCheck}
           />
+          <p className="prose p7-next">回到开篇那块 40 mm 的板。一次漂亮的测量，能不能保证从最低信道一直用到最高信道？</p>
         </section>
-
-        {/* ================= 7.W 综合设计实验 ================= */}
         <section className="sec" id="sec-7.W">
-          <InquiryLesson id="7.7" />
-          <p className="prose">
-            现在轮到你坐上射频硬件工程师的工位。选择下方任意一个真实工程任务（<strong>W1 2.4 GHz Wi-Fi 模块</strong> / <strong>W2 GNSS L1 陶瓷圆极化</strong> / <strong>W3 28 GHz 5G AiP 阵列</strong>），完成 6 个节点的因果论证。如果你试图违背物理规律（比如既要极小面积又要宽带、从边缘直馈、或者隐瞒 FR-4 效率），底层物理约束校验器会立刻给出定量反驳；全部自洽后，可一键导出带 SVG 尺寸图的《平面天线设计论证单》。
-          </p>
-
-          <Ch07Workshop
+          <h2><span className="p7-n">7.7</span> 带着自己的板，检查整个 Wi-Fi 频段</h2>
+          <p className="prose">先用本章设计照原样试一次，保留铜片尺寸与馈点。工作频段是 2400–2483.5 MHz，中点 2441.75 MHz，与前面的 2450 MHz 相差 8.25 MHz。最低和最高信道都要落在同一个 VSWR ≤ 2 的连续区间内。</p>
+          <DerivationNotes id="D10">
+          </DerivationNotes>
+          <p className="prose">选 W1，点「按本章原尺寸验收」，记下两端的驻波比。再按目标中心重算，比较两块内嵌馈电的板。最后只给厚板换探针。若只看中心频点，最容易漏掉哪一侧？</p>
+          <div className="wide p7-workshop"><Ch07Workshop book={book}
             challengeScores={progress.challengeScores}
             onRecordChallenge={handleChallengeScore}
-          />
-
-          <LabExportToolbar
-            report={{
-              labId: 'ch07',
-              chapterNum: 7,
-              sectionLabel: '§7.7',
-              labTitle: '矩形微带贴片天线腔模综合与凹槽馈电设计',
-              scenarioName: `${s1.f0Ghz.toFixed(2)} GHz · ε_r = ${s1.epsR.toFixed(2)} · h = ${s1.hMm.toFixed(2)} mm`,
-              objective: '综合确定 TM₁₀ 模微带贴片宽度 W、边缘场延伸 ΔL、谐振长度 L 及 50 Ω 凹槽馈电点 y₀，定量权衡基板介电常数对尺寸与带宽的影响。',
-              formulaTex: 'L = \\frac{c_0}{2f_0\\sqrt{\\varepsilon_{\\mathrm{eff}}}} - 2\\Delta L,\\qquad R_{\\mathrm{in}}(y_0) = R_{\\mathrm{edge}}\\cos^2\\!\\left(\\frac{\\pi y_0}{L}\\right)',
-              parameters: [
-                { name: '目标谐振频率', symbolTex: 'f_0', value: s1.f0Ghz.toFixed(3), unit: 'GHz' },
-                { name: '基板相对介电常数', symbolTex: '\\varepsilon_r', value: s1.epsR.toFixed(2), unit: '—' },
-                { name: '基板厚度', symbolTex: 'h', value: s1.hMm.toFixed(3), unit: 'mm' },
-                { name: '馈电特征阻抗', symbolTex: 'Z_0', value: '50.0', unit: 'Ω' },
-              ],
-              metrics: [
-                { name: '综合参考宽度', symbolTex: 'W', value: s1.manualWMm.toFixed(2), unit: 'mm', status: 'info', note: '随 ε_r 增大而缩小' },
-                { name: '综合参考长度', symbolTex: 'L', value: s1.manualLMm.toFixed(2), unit: 'mm', status: 'pass', note: '计入两端 2ΔL 边缘场延伸' },
-              ],
-              numericParams: {
-                freqGhz: s1.f0Ghz,
-                er: s1.epsR,
-                hMm: s1.hMm,
-                z0: 50,
-              },
-              conclusionNotes: [
-                '矩形微带贴片 TM₁₀ 模由两端相距约半介质波长的辐射缝隙同相辐射，边缘输入电阻高达数百欧姆，须通过凹槽内移或 λ/4 变换器匹配至 50 Ω。',
-                '高介电常数基板能显著缩小贴片物理尺寸，但同时增大腔体储能 Q 值、收窄阻抗带宽并加剧表面波损耗。',
-              ],
-            }}
-          />
+          /></div>
+          <p className="prose">在 W1 的 50 Ω 对照中，薄板内嵌只能覆盖约 2410.4–2473.6 MHz。厚板内嵌扩大到约 2396.6–2487.7 MHz，换探针后下限却升到约 2431.6 MHz。先保留厚板内嵌方案，再检查 40 mm 空间、效率和介电常数偏差。标称低端只余约 3.4 MHz，高端约 4.2 MHz。回到厚板内嵌，点「叠看材料公差」。保持铜片不动，介电常数从 4.40 降到 4.20，合格区间向哪边移？再看 4.60，失守的还是同一端吗？只看标称样品就能决定量产吗？</p>
+        <TransferCheck ask="另一块板从 2405 到 2495 MHz 连续满足 VSWR ≤ 2，区间外均超限。可以验收吗？" correct={1} answers={[
+          ['可以，已有 90 MHz', '目标只宽 83.5 MHz，可是频带的位置也有要求。把这段区间的左端与 2400 MHz 比一比。'],
+          ['不行，低端缺 5 MHz', '2400 到 2405 MHz 尚未覆盖。即使高端多出 11.5 MHz，也无法补上低端的缺口。'],
+          ['不行，高端超出目标', '额外覆盖到 2495 MHz 本身不违反这里的匹配要求。应检查哪一段目标频率尚未覆盖。'],
+        ]}/>
+        <details className="p7-notes"><summary>换一块 3 GHz 板，练习判断该修长度还是移馈点</summary><InquiryLesson id="7.7" /></details>
         </section>
-
         {/* ================= 7.R 本章回顾、一页纸与知识图谱 ================= */}
         <section className="sec" id="sec-7.R">
           <ChapterExperiment id="7.8" />
-          <p className="prose">
-            回顾开篇展示的手机天线剖视结构：主板角落的印刷 IFA、陶瓷 GNSS 切角贴片、边框里的 28 GHz 毫米波 AiP、整块金属中框与底部净空区——每一毫米布局背后，均对应本章推导过的传输线尺寸、<Formula tex="\cos^2" /> 阻抗匹配、Q 值损耗条和 Chu 体积极限。
-          </p>
-
+          <EfficiencyTest />
+          <p className="prose"><button type="button" className="ibtn sm" onClick={()=>scrollToEl("p7-map")}>回看终端示意图</button>　试着给同学指出三处不同的结构。哪处有一圈可耦合的线圈，哪处需要画一面想象的侧壁，哪处必须沿机框追踪电流？再和波导壁上的实缝比一比。</p>
           <div className="wide">
             <Ch07KnowledgeGraph
               masteredSections={masteredSections}
@@ -1606,6 +1091,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
               onSwitchChapter={onSelectChapter}
             />
           </div>
+          <p className="prose p7-next">一块贴片有两条辐射缝，却只有一路馈电。7.5 的两处反射谷也只用了一个端口。第八章把两副天线装进同一台手机，各接一路接收电路。如果两个端口的反射都很小，手机就一定能分开两条消息吗？</p>
         </section>
       </main>
 
@@ -1680,7 +1166,7 @@ export function Chapter07({ theme, onToggleTheme, onSelectChapter }: Chapter07Pr
               <div style={{ padding: 10, borderRadius: 6, background: 'var(--c-sunk)', fontSize: 12, fontFamily: 'var(--f-mono)' }}>
                 <div style={{ color: 'var(--c-ink3)', marginBottom: 4 }}>S8 WR-90 波导纵缝阵快照</div>
                 <div>λ_g = {(s8SlotSnap?.lambdaGMm ?? 0).toFixed(2)} mm · f_c = {(s8SlotSnap?.cutoffFreqGhz ?? 0).toFixed(2)} GHz</div>
-                <div>N = {s8.nSlots} 缝 · 频扫 θ_s = {(s8SlotSnap?.squintDeg ?? 0) >= 0 ? '+' : ''}{(s8SlotSnap?.squintDeg ?? 0).toFixed(2)}°</div>
+                <div>{s8.offsetMm===0?"中线不耦合":<>N = {s8.nSlots} 缝 · 频扫 θ_s = {(s8SlotSnap?.squintDeg ?? 0) >= 0 ? '+' : ''}{(s8SlotSnap?.squintDeg ?? 0).toFixed(2)}°</>}</div>
               </div>
             </div>
           </div>

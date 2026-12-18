@@ -26,7 +26,7 @@ export const CLASSIC_TEXTBOOK_MAPPING: TextbookMappingRow[] = [
   },
   {
     chapter: 2,
-    ourTitle: '电磁辐射基础',
+    ourTitle: '从电流到辐射场',
     balanisRef: 'Ch. 3–4 (Vector Potentials & Infinitesimal Dipole)',
     stutzmanRef: 'Ch. 2 (Antenna Fundamentals)',
     rappaportOrIturRef: 'Harrington Ch. 3 (Duality & Equivalence)',

@@ -19,11 +19,11 @@ import {
   edgePhaseErrorDeg,
   formatDistanceM,
   hertzComplexPower,
-  hertzRadiationResistance,
   farFieldErrorAt,
-  evaluateSmallLoop,
+  solveFarFieldMinR,
 } from '../../kernel/radiation/index.ts';
 import { MathProse } from '../RichText.tsx';
+import { gradeLoop, maxLoopRadius } from './loopComparison.ts';
 import { WorkshopVisualShowcase } from '../WorkshopVisualShowcase.tsx';
 
 export function Ch02Workshop() {
@@ -175,69 +175,56 @@ export function Ch02Workshop() {
   // Challenge graders (Spec §11.3)
   const gradeC1 = () => {
     const r = parseFloat(c1R);
-    if (!Number.isFinite(r) || r <= 0) return;
+    if (!Number.isFinite(r) || r <= 0 || Math.abs(r * 100 - Math.round(r * 100)) > 1e-8) {
+      setC1Res({ score: 0, msg: '测距应大于零，按 0.01λ 一档选取。' });
+      return;
+    }
     const qp = Math.abs(hertzComplexPower(r).qOverP) * 100; // %
     const err = farFieldErrorAt(r, Math.PI / 2);
+    const limits = solveFarFieldMinR(1, 5);
     const ok = qp <= 1.0 && err.ampErrPct <= 1.0 && err.phaseErrDeg <= 5.0;
     if (!ok) {
       setC1Res({
         score: 0,
-        msg: `未达标：r=${r.toFixed(3)}λ 处 |Q|/P=${qp.toFixed(2)}% (需≤1%)、幅度误差=${err.ampErrPct.toFixed(2)}% (需≤1%)、相位误差=${err.phaseErrDeg.toFixed(2)}° (需≤5°)。三者中最严的是相位 5°（1.833λ）。`,
+        msg: `未达标：r=${r.toFixed(3)}λ 处 |Q|/P=${qp.toFixed(2)}% (需≤1%)、幅度误差=${err.ampErrPct.toFixed(2)}% (需≤1%)、相位误差=${err.phaseErrDeg.toFixed(2)}° (需≤5°)。三者中最严的是相位 5°（${limits.rMinPhaseLambda.toFixed(4)}λ）。`,
       });
       return;
     }
-    const score = r <= 1.9 ? 100 : r <= 2.2 ? 80 : 65;
+    const firstStep = Math.ceil(limits.rMinAllLambda * 100) / 100;
+    const score = r <= firstStep ? 100 : r <= 2.2 ? 80 : 65;
     setC1Res({
       score,
-      msg: `已达标（${score} 分）！r=${r.toFixed(3)}λ 处 |Q|/P=${qp.toFixed(3)}%、幅度误差=${err.ampErrPct.toFixed(3)}%、相位误差=${err.phaseErrDeg.toFixed(2)}°（三条门限分别对应 0.739λ / 1.117λ / 1.833λ）。`,
+      msg: `已达标（${score} 分）！r=${r.toFixed(3)}λ 处 |Q|/P=${qp.toFixed(3)}%、幅度误差=${err.ampErrPct.toFixed(3)}%、相位误差=${err.phaseErrDeg.toFixed(3)}°（三条门限分别对应 ${limits.rMinQLambda.toFixed(4)}λ / ${limits.rMinAmpLambda.toFixed(4)}λ / ${limits.rMinPhaseLambda.toFixed(4)}λ）。按 0.01λ 选距，最低一档是 ${firstStep.toFixed(2)}λ。`,
     });
   };
 
   const gradeC2 = () => {
     const L = parseFloat(c2L);
-    if (!Number.isFinite(L) || L <= 0) return;
-    const a1 = fieldZoneBoundaries(0.3, 10e9).farStartM; // 6.00 m
+    if (!Number.isFinite(L) || L <= 0 || Math.abs(L * 10 - Math.round(L * 10)) > 1e-8) {
+      setC2Res({ score: 0, msg: '测距应大于零，按 0.1 m 一档选取。' });
+      return;
+    }
+    const a1 = fieldZoneBoundaries(0.3, 10e9).farStartM; // ≈ 6.0042 m
     const a2 = fieldZoneBoundaries(0.08, 2.45e9).farStartM; // 0.40 m
     const a3 = fieldZoneBoundaries(0.02, 300e6).farStartM; // 1.60 m (1.6*1m!)
     const minL = Math.max(a1, a2, a3);
-    if (L < minL - 0.01) {
+    if (L < minL) {
       setC2Res({
         score: 0,
-        msg: `未达标！三副天线的三判据远场起点分别为 ① ${a1.toFixed(2)} m、② ${a2.toFixed(2)} m、③ ${a3.toFixed(2)} m（注意 ③ 是电小天线，由 1.6λ = 1.60 m 主导）。暗室至少需 ${minL.toFixed(2)} m。`,
+        msg: `三副天线的远场起点约为 ${a1.toFixed(4)} m、${a2.toFixed(4)} m、${a3.toFixed(4)} m。用最长的一项判断。若按 0.1 m 选距，需向上取到 ${(Math.ceil(minL * 10) / 10).toFixed(1)} m。`,
       });
       return;
     }
     const excessRatio = Math.max(0, (L - minL) / minL);
-    const score = L <= 6.6 ? 100 : Math.max(40, Math.round(100 - Math.floor(excessRatio / 0.1) * 10));
+    const firstStep = Math.ceil(minL * 10) / 10;
+    const score = L <= firstStep ? 100 : Math.max(40, 90 - Math.floor(excessRatio / 0.1) * 10);
     setC2Res({
       score,
-      msg: `已达标（${score} 分）！三副天线分别需 ${a1.toFixed(2)} m / ${a2.toFixed(2)} m / ${a3.toFixed(2)} m，你的 ${L.toFixed(2)} m 全部覆盖。`,
+      msg: `已达标（${score} 分）！三副天线分别需 ${a1.toFixed(4)} m / ${a2.toFixed(4)} m / ${a3.toFixed(4)} m，你的 ${L.toFixed(4)} m 全部覆盖。按 0.1 m 选距，最低一档是 ${firstStep.toFixed(1)} m。`,
     });
   };
 
-  const gradeC3 = () => {
-    const a = parseFloat(c3A);
-    const n = Math.round(parseFloat(c3N));
-    if (!Number.isFinite(a) || !Number.isFinite(n) || a <= 0 || n < 1) return;
-    const target = hertzRadiationResistance(0.1, 'uniform'); // 7.8902 Ω
-    if (a > 0.05 + 1e-6) {
-      setC3Res({ score: 0, msg: `超尺寸约束！要求环直径 2a ≤ 0.1λ，即半径 a ≤ 0.05λ（你填了 ${a}λ）。` });
-      return;
-    }
-    const loop = evaluateSmallLoop(a, n);
-    if (loop.rrOhm < target) {
-      setC3Res({
-        score: 0,
-        msg: `辐射电阻不足：a=${a}λ、N=${n} 匝时 R_r = ${loop.rrOhm.toFixed(2)} Ω < ${target.toFixed(2)} Ω（N=2 时为 7.69 Ω 还差一点，试着增加匝数）。`,
-      });
-      return;
-    }
-    const score = n === 3 ? 100 : n === 4 ? 85 : 70;
-    setC3Res({
-      score,
-      msg: `已达标（${score} 分）！a=${a}λ、N=${n} 匝时 R_r = ${loop.rrOhm.toFixed(2)} Ω ≥ ${target.toFixed(2)} Ω（最优解为 a=0.05λ, N=3 匝 → 17.29 Ω）。`,
-    });
-  };
+  const gradeC3 = () => setC3Res(gradeLoop(Number(c3A), Number(c3N)));
 
   return (
     <MathProse>
@@ -480,14 +467,14 @@ export function Ch02Workshop() {
           <div style={{ padding: 12, borderRadius: 6, border: '1px solid var(--c-rule)', background: 'var(--c-sunk)', display: 'grid', gap: 8 }}>
             <div style={{ fontWeight: 700, fontSize: 13 }}>C1 · 干净的远场（LO7 / LO8）</div>
             <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c-ink2)', lineHeight: '20px' }}>
-              对赫兹偶极子，找一个<strong>最小</strong>距离 r/λ，使之同时满足：|Q|/P ≤ 1%、幅度误差 ≤ 1%、相位误差 ≤ 5°。
+              对赫兹偶极子，按 0.01λ 一档选取<strong>最小</strong>距离，使之同时满足：|Q|/P ≤ 1%、幅度误差 ≤ 1%、相位误差 ≤ 5°。
             </p>
             <div className="row" style={{ gap: 6 }}>
               <input
                 type="number"
                 step={0.01}
                 value={c1R}
-                onChange={(e) => setC1R(e.target.value)}
+                onChange={(e) => { setC1R(e.target.value); setC1Res(null); }}
                 style={{ width: 90, height: 30, border: '1px solid var(--c-rule2)', borderRadius: 5, padding: '0 8px', fontFamily: 'var(--f-mono)', background: 'var(--c-panel)' }}
               />
               <span className="num" style={{ fontSize: 12 }}>λ</span>
@@ -502,14 +489,14 @@ export function Ch02Workshop() {
           <div style={{ padding: 12, borderRadius: 6, border: '1px solid var(--c-rule)', background: 'var(--c-sunk)', display: 'grid', gap: 8 }}>
             <div style={{ fontWeight: 700, fontSize: 13 }}>C2 · 给三副天线选一间暗室（LO5）</div>
             <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c-ink2)', lineHeight: '20px' }}>
-              ① 30 cm @10 GHz；② 8 cm @2.45 GHz；③ 2 cm @300 MHz。按三判据选最短暗室测试距离 L（m）：
+              ① 30 cm、10 GHz，② 8 cm、2.45 GHz，③ 2 cm、300 MHz。按三判据选最短暗室测试距离，每档 0.1 m。此处按精确光速换算，① 的波长略小于 S5 的 3 cm。
             </p>
             <div className="row" style={{ gap: 6 }}>
               <input
                 type="number"
                 step={0.1}
                 value={c2L}
-                onChange={(e) => setC2L(e.target.value)}
+                onChange={(e) => { setC2L(e.target.value); setC2Res(null); }}
                 style={{ width: 90, height: 30, border: '1px solid var(--c-rule2)', borderRadius: 5, padding: '0 8px', fontFamily: 'var(--f-mono)', background: 'var(--c-panel)' }}
               />
               <span className="num" style={{ fontSize: 12 }}>m</span>
@@ -524,24 +511,29 @@ export function Ch02Workshop() {
           <div style={{ padding: 12, borderRadius: 6, border: '1px solid var(--c-rule)', background: 'var(--c-sunk)', display: 'grid', gap: 8 }}>
             <div style={{ fontWeight: 700, fontSize: 13 }}>C3 · 小环追振子（LO6）</div>
             <p style={{ margin: 0, fontSize: 12.5, color: 'var(--c-ink2)', lineHeight: '20px' }}>
-              限定环直径 ≤ 0.1λ（a ≤ 0.05λ），选定半径与<strong>最少</strong>匝数 N，使小环 R_r ≥ 7.89 Ω（0.1λ 电振子）。
+              外壳要求直径不超过 0.1λ。A6 还要求<strong>每匝周长</strong>不超过 0.1λ。假设各匝等流同相，求辐射电阻达到 0.1λ 均匀电流元水平（约 7.89 Ω）的最少匝数。先提交初值，看三匝方案能否成立。
             </p>
-            <div className="row" style={{ gap: 6 }}>
-              <label style={{ fontSize: 11.5 }}>a/λ:</label>
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <button type="button" className="ibtn sm" onClick={() => { setC3A('0.05'); setC3N('3'); setC3Res(null); }}>直径 0.1λ 三匝</button>
+              <button type="button" className="ibtn sm" onClick={() => { setC3A(String(maxLoopRadius)); setC3Res(null); }}>每匝周长取 0.1λ</button>
+              {c3A === String(maxLoopRadius) && <span>半径取 0.1λ/(2π)，计算保留全精度</span>}
+            </div>
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <label htmlFor="c3-a" style={{ fontSize: 11.5 }}>a/λ</label>
               <input
-                type="number"
-                step={0.005}
+                id="c3-a" type="number"
+                step="any" min={0}
                 value={c3A}
-                onChange={(e) => setC3A(e.target.value)}
-                style={{ width: 66, height: 30, border: '1px solid var(--c-rule2)', borderRadius: 5, padding: '0 6px', fontFamily: 'var(--f-mono)', background: 'var(--c-panel)' }}
+                onChange={(e) => { setC3A(e.target.value); setC3Res(null); }}
+                style={{ width: 108, height: 30, border: '1px solid var(--c-rule2)', borderRadius: 5, padding: '0 6px', fontFamily: 'var(--f-mono)', background: 'var(--c-panel)' }}
               />
-              <label style={{ fontSize: 11.5 }}>N:</label>
+              <label htmlFor="c3-n" style={{ fontSize: 11.5 }}>匝数 N</label>
               <input
-                type="number"
+                id="c3-n" type="number"
                 step={1}
                 min={1}
                 value={c3N}
-                onChange={(e) => setC3N(e.target.value)}
+                onChange={(e) => { setC3N(e.target.value); setC3Res(null); }}
                 style={{ width: 52, height: 30, border: '1px solid var(--c-rule2)', borderRadius: 5, padding: '0 6px', fontFamily: 'var(--f-mono)', background: 'var(--c-panel)' }}
               />
               <button type="button" className="ibtn sm pri" onClick={gradeC3}>提交 C3</button>

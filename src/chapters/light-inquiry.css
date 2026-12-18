@@ -1,0 +1,147 @@
+/* The same plate may appear in a lesson, an exercise, a dialog or Chapter 5's frame.
+   Scope paper colours to the instruments, leaving photos and hardware drawings alone. */
+:root:not([data-theme="dark"]) {
+  --exercise-ink: #193b55;
+  --exercise-blue: #175f96;
+  --exercise-copper: #a44913;
+  --exercise-wash: #f0f6fa;
+  --exercise-edge: #bdcfdb;
+}
+
+:root:not([data-theme="dark"]) body :is(.inquiry .story-stage, .phasor-inset, .iq-trace, .dv-board, .t1-canvas-shell, .array-path, .series-strip, .grating-records, .aperture-sum svg) {
+  background: var(--exercise-wash);
+  color: var(--exercise-ink);
+  color-scheme: light;
+  & :is(label, .story-control, .disc-transport, .motion-tools, .motion-tools button, .disc-transport button) {
+    color: var(--exercise-ink);
+    border-color: var(--exercise-edge);
+  }
+  & :is(.story-control output, .disc-scale output, .motion-tools button:first-child) { color: var(--exercise-copper); }
+  & :is(.motion-tools, .disc-transport) button:hover { color: var(--exercise-blue); text-decoration: underline; }
+  & input[type="range"] { accent-color: var(--exercise-copper); }
+  & :focus-visible { outline-color: var(--exercise-copper); }
+}
+
+:root:not([data-theme="dark"]) body .inquiry .story-stage .story-control .story-choices button {
+  background: #fff;
+  border-color: #acc3d3;
+  color: var(--exercise-ink);
+  &:hover { background: #deecf6; color: var(--exercise-blue); border-color: currentColor; }
+  &[aria-pressed="true"] { background: var(--exercise-blue); color: #fff; border-color: var(--exercise-blue); }
+}
+:root:not([data-theme="dark"]) body .inquiry .discovery .story-copy .story-choices button[aria-pressed="true"] {
+  background: var(--exercise-blue);
+  border-color: var(--exercise-blue);
+  color: #fff;
+}
+:root:not([data-theme="dark"]) body :is(.iq-trace,.dv-board) {
+  & :is(.iq-trace-scene,.dv-apparatus-flow) { background: var(--c-sheet); }
+  & :is(.iq-trace-scene,.dv-apparatus-flow,.dv-read,.dv-read div + div,.iq-controls button) { border-color: var(--exercise-edge); }
+  & :is(label,button,.iq-scene-tag,.dv-apparatus-head span,.dv-apparatus-flow,.dv-apparatus-flow b,.dv-apparatus-flow i) { color: var(--exercise-ink); }
+  & :is(.dv-read div,.iq-scene-tag strong,.dv-apparatus-head strong) { color: var(--exercise-blue); }
+  & :is(.dv-diff,.dv-read div + div,.dv-bar button[aria-pressed="true"],.iq-controls button[aria-pressed="true"],.iq-value output,label b,.dv-apparatus-flow em) { color: var(--exercise-copper); }
+  & .iq-scene-toggle { background: var(--c-sheet); border-color: #9fb6c8; }
+  & .iq-scene-toggle:hover { border-color: var(--exercise-blue); color: var(--exercise-blue); }
+}
+:root:not([data-theme="dark"]) .t1-canvas-shell {
+  & :is(.t1-canvas-topbar,.t1-canvas-foot,.t1-mini-btn) { color: var(--exercise-ink); background: #fff; border-color: var(--exercise-edge); }
+  & .t1-mini-btn:hover { border-color: currentColor; color: var(--exercise-blue); }
+  & .t1-tone-neutral { color: var(--exercise-ink); }
+  & .t1-tone-boost { color: var(--exercise-blue); }
+  & :is(.t1-tone-focus,.t1-tone-cancel) { color: var(--exercise-copper); }
+  & .t1-tone-blocked { color: #a33144; }
+}
+
+/* SVG plates retain their original presentation attributes for standalone use.
+   Preserve the distinction between live, reference, sum and construction lines. */
+:root:not([data-theme="dark"]) :is(.story-stage,.phasor-inset,.iq-trace,.dv-board,.t1-canvas-shell,.path-proof,.series-proof,.aperture-sum,.grating-experiment) svg {
+  & text:not([fill]):not(g[fill] text) { fill: var(--exercise-ink); }
+  & :is([fill="#e0f4ee"],[fill="#deefeb"],[fill="#def5ed"],[fill="#e7faf5"],[fill="#e6f4f4"],
+      [fill="#d5eaeac7"],[fill="#d5eae4"],[fill="#cfeeee"],[fill="#dff7ecaa"],[fill="#f4f8ee"],
+      [fill="#eefaf6"],[fill="#eefaff"],[fill="#f9f6eb"],[fill="#d8eee8"],[fill="#e6fffb"],
+      [fill="#eef8f5"],[fill="#fff2dd"],[fill="#fff3de"],[fill="#fff4e0"],[fill="#ceece3"]) { fill: var(--exercise-ink); }
+  & :is([stroke="#e0f4ee"],[stroke="#deefeb"],[stroke="#def5ed"],[stroke="#e7faf5"],[stroke="#e6f4f4"],
+      [stroke="#d5eaeac7"],[stroke="#d5eae4"],[stroke="#cfeeee"],[stroke="#dff7ecaa"],[stroke="#f4f8ee"],
+      [stroke="#eefaf6"],[stroke="#eefaff"],[stroke="#f9f6eb"],[stroke="#d8eee8"],[stroke="#e6fffb"],
+      [stroke="#eef8f5"],[stroke="#fff2dd"],[stroke="#fff3de"],[stroke="#fff4e0"],[stroke="#ceece3"],
+      [stroke="white"]) { stroke: var(--exercise-ink); }
+  & :is([fill="#77f2d3"],[fill="#78f1d3"],[fill="#7ddfce"],[fill="#83dacf"],[fill="#85f3dc"],
+      [fill="#81f2d8"],[fill="#8affdf"],[fill="#76f6da"],[fill="#99ffe1"],[fill="#85f5dc"],
+      [fill="#88f4dd"],[fill="#81e6d4"],[fill="#80ead9"],[fill="#8ee7d7"],[fill="#9be7da"],
+      [fill="#87ecdc"],[fill="#96efe0"],[fill="#58d3be"],[fill="#6ef2e1"]) { fill: var(--exercise-blue); }
+  & :is([stroke="#77f2d3"],[stroke="#78f1d3"],[stroke="#7ddfce"],[stroke="#83dacf"],[stroke="#85f3dc"],
+      [stroke="#81f2d8"],[stroke="#8affdf"],[stroke="#76f6da"],[stroke="#99ffe1"],[stroke="#85f5dc"],
+      [stroke="#88f4dd"],[stroke="#81e6d4"],[stroke="#80ead9"],[stroke="#8ee7d7"],[stroke="#9be7da"],
+      [stroke="#87ecdc"],[stroke="#96efe0"],[stroke="#58d3be"],[stroke="#6ef2e1"]) { stroke: var(--exercise-blue); }
+  & :is([fill="#ffcb88"],[fill="#ffca87"],[fill="#ffca86"],[fill="#fff6d6"],[fill="#ffbc8b"],
+      [fill="#ffdf95"],[fill="#ffd18d"],[fill="#ffc27f"],[fill="#ffc37a"],[fill="#ffd194"],
+      [fill="#ffbd7c"],[fill="#fff3b4"],[fill="#fff3c4"],[fill="#ffc178"],[fill="#fffbea"],
+      [fill="#ffcc87"],[fill="#ffbf78"],[fill="#ffbf87"],[fill="#ffc38f"],[fill="#ffbe7e"],
+      [fill="#ffe2ba"],[fill="#ffe4bc"],[fill="#ff9d5c"],[fill="#e69b54"],[fill="#fffcd1a8"],
+      [fill="#fcd99e88"]) { fill: var(--exercise-copper); }
+  & :is([stroke="#ffcb88"],[stroke="#ffca87"],[stroke="#ffca86"],[stroke="#fff6d6"],[stroke="#ffbc8b"],
+      [stroke="#ffdf95"],[stroke="#ffd18d"],[stroke="#ffc27f"],[stroke="#ffc37a"],[stroke="#ffd194"],
+      [stroke="#ffbd7c"],[stroke="#fff3b4"],[stroke="#fff3c4"],[stroke="#ffc178"],[stroke="#fffbea"],
+      [stroke="#ffcc87"],[stroke="#ffbf78"],[stroke="#ffbf87"],[stroke="#ffc38f"],[stroke="#ffbe7e"],
+      [stroke="#ffe2ba"],[stroke="#ffe4bc"],[stroke="#ff9d5c"],[stroke="#e69b54"],[stroke="#fffcd1a8"],
+      [stroke="#fcd99e88"]) { stroke: var(--exercise-copper); }
+  & :is([fill="#a7c5ff"],[fill="#e4f1ff"],[fill="#e1ebfa"],[fill="#d8f7ff"]) { fill: #375784; }
+  & :is([stroke="#a7c5ff"],[stroke="#e4f1ff"],[stroke="#e1ebfa"],[stroke="#d8f7ff"]) { stroke: #375784; }
+  & :is([fill="#c6b5ff"]) { fill: #745597; }
+  & :is([stroke="#c6b5ff"]) { stroke: #745597; }
+  & :is([fill="#ffaca5"],[fill="#f09a7e"],[fill="#f5b7a1"]) { fill: #a33144; }
+  & :is([stroke="#ffaca5"],[stroke="#f09a7e"],[stroke="#f5b7a1"]) { stroke: #a33144; }
+  & :is([fill="#adcfcc"],[fill="#94c0bd"],[fill="#a5c7c5"],[fill="#77bdba"],[fill="#baeadd"],
+      [fill="#a7d8db"],[fill="#97cdc8"],[fill="#c2dfda"],[fill="#bdddd9"],[fill="#98c3cc"],
+      [fill="#87c3c7"],[fill="#c9e7dd"],[fill="#bcded6aa"],[fill="#b9d6d5"],[fill="#bedcd6"],
+      [fill="#c0dfd9"],[fill="#c6e8e2"],[fill="#c2e0db"],[fill="#c7dfde"],[fill="#b7d9d5"],
+      [fill="#cee7e3"],[fill="#c4dad5"],[fill="#9bc9c4"],[fill="#8db4b0"],[fill="#a4c6c1"],
+      [fill="#7ca59f"]) { fill: #48677e; }
+  & :is([stroke="#adcfcc"],[stroke="#94c0bd"],[stroke="#a5c7c5"],[stroke="#77bdba"],[stroke="#baeadd"],
+      [stroke="#a7d8db"],[stroke="#97cdc8"],[stroke="#c2dfda"],[stroke="#bdddd9"],[stroke="#98c3cc"],
+      [stroke="#87c3c7"],[stroke="#c9e7dd"],[stroke="#bcded6aa"],[stroke="#b9d6d5"],[stroke="#bedcd6"],
+      [stroke="#c0dfd9"],[stroke="#c6e8e2"],[stroke="#c2e0db"],[stroke="#c7dfde"],[stroke="#b7d9d5"],
+      [stroke="#cee7e3"],[stroke="#c4dad5"],[stroke="#9bc9c4"],[stroke="#8db4b0"],[stroke="#a4c6c1"],
+      [stroke="#7ca59f"]) { stroke: #48677e; }
+  & :is([fill="#9bceca5e"],[fill="#a0c5bc40"],[fill="#b7e5dd66"],[fill="#acddce44"],[fill="#c7ebde8a"],
+      [fill="#c9e6df42"],[fill="#91bdb97d"],[fill="#c9eee23b"],[fill="#91bdb98c"],[fill="#c9eee232"],
+      [fill="#a8cbc452"],[fill="#c2e0de42"],[fill="#cfefff88"],[fill="#adccc944"],[fill="#b6d6dc6b"],
+      [fill="#b0dfd666"],[fill="#b0dfd644"],[fill="#b0dfd635"],[fill="#add8d460"],[fill="#b9dedb9c"],
+      [fill="#aad1cd55"],[fill="#a9cfc93d"],[fill="#a6d7d457"],[fill="#89c4bf40"],[fill="#8dcfc878"],
+      [fill="#daeee681"],[fill="rgba(155, 206, 200, 0.22)"]) { fill: #a3baca; }
+  & :is([stroke="#9bceca5e"],[stroke="#a0c5bc40"],[stroke="#b7e5dd66"],[stroke="#acddce44"],[stroke="#c7ebde8a"],
+      [stroke="#c9e6df42"],[stroke="#91bdb97d"],[stroke="#c9eee23b"],[stroke="#91bdb98c"],[stroke="#c9eee232"],
+      [stroke="#a8cbc452"],[stroke="#c2e0de42"],[stroke="#cfefff88"],[stroke="#adccc944"],[stroke="#b6d6dc6b"],
+      [stroke="#b0dfd666"],[stroke="#b0dfd644"],[stroke="#b0dfd635"],[stroke="#add8d460"],[stroke="#b9dedb9c"],
+      [stroke="#aad1cd55"],[stroke="#a9cfc93d"],[stroke="#a6d7d457"],[stroke="#89c4bf40"],[stroke="#8dcfc878"],
+      [stroke="#daeee681"],[stroke="rgba(155, 206, 200, 0.22)"]) { stroke: #a3baca; }
+  & :is([fill="#0c3239"],[fill="#0a2c31"],[fill="#0d282c"],[fill="#103338"],[fill="#0d2e34"],
+      [fill="#08252c"],[fill="#112f30"],[fill="#09272d"],[fill="#092f35"],[fill="#14373b"],
+      [fill="#0a2c33"],[fill="#10333b"],[fill="#0d2b30"],[fill="#0a282e"],[fill="#102e32"],
+      [fill="#12383d"],[fill="#0d2f34"],[fill="#13383e"],[fill="#0e3035"],[fill="#11363d"]) { fill: #fff; }
+  & :is([stroke="#0c3239"],[stroke="#0a2c31"],[stroke="#0d282c"],[stroke="#103338"],[stroke="#0d2e34"],
+      [stroke="#08252c"],[stroke="#112f30"],[stroke="#09272d"],[stroke="#092f35"],[stroke="#14373b"],
+      [stroke="#0a2c33"],[stroke="#10333b"],[stroke="#0d2b30"],[stroke="#0a282e"],[stroke="#102e32"],
+      [stroke="#12383d"],[stroke="#0d2f34"],[stroke="#13383e"],[stroke="#0e3035"],[stroke="#11363d"]) { stroke: #fff; }
+  & :is([fill="#092b34"],[fill="#0d3339"],[fill="#133e45"],[fill="#0a3035"],[fill="#134044"],
+      [fill="#14474a"],[fill="#326765"],[fill="#13383d"],[fill="#143c41"],[fill="#174548"],
+      [fill="#12363b"]) { fill: #deebf4; }
+  & :is([stroke="#092b34"],[stroke="#0d3339"],[stroke="#133e45"],[stroke="#0a3035"],[stroke="#134044"],
+      [stroke="#14474a"],[stroke="#326765"],[stroke="#13383d"],[stroke="#143c41"],[stroke="#174548"],
+      [stroke="#12363b"]) { stroke: #deebf4; }
+  & :is([fill="#805b39"],[fill="#674831"]) { fill: #edd3b5; }
+  & :is([stroke="#805b39"],[stroke="#674831"]) { stroke: #edd3b5; }
+  & [stop-color="#7ddfce"] { stop-color: var(--exercise-blue); }
+}
+
+/* The captions use cyan for the active wave and blue for the second series. */
+:root:not([data-theme="dark"]) :is(.story-stage, .phasor-inset) svg {
+  & :is([fill="#77f2d3"],[fill="#76f6da"],[fill="#99ffe1"],[fill="#8affdf"]) { fill: #007473; }
+  & :is([stroke="#77f2d3"],[stroke="#76f6da"],[stroke="#99ffe1"],[stroke="#8affdf"]) { stroke: #007473; }
+}
+
+/* In the reader's optional night mode keep the instrument on the navy page scale. */
+:root[data-theme="dark"] body :is(.inquiry .story-stage,.iq-trace,.dv-board,.phasor-inset,
+  .array-path,.series-strip,.grating-records,.aperture-sum svg,.t1-canvas-shell) {
+  background: #172a3b;
+}

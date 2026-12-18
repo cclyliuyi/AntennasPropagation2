@@ -14,6 +14,22 @@
     display: none;
   }
 }
+
+:root:not([data-theme=dark]) dialog.jr {
+  --jade: #116681;
+  --paper: #173853;
+  --honey: #a44913;
+  --quiet: #465e72;
+  --rule: #bfd0df;
+  color-scheme: light;
+  background: #f2f7fb;
+  & :is(.jr-nav,.jr-header option,.jr-note,.jr-prose) { background: #fffdf9; }
+  & .jr-note { box-shadow: 0 10px 30px #24486b24; }
+  & .jr-modes button[aria-pressed='true'] { background: #e0eff6; }
+  & .jr-scene p { color: var(--paper); }
+  & .jr-stops button:not(:hover):not([aria-current])::after { background: #b6cbd8; }
+  & .jr-nav .jr-next, & .jr-nav .jr-next:hover:not(:disabled) { color: white; }
+}
 @media (max-width: 355px) {
   .edition-cta button {
     padding-inline: 7px;

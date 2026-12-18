@@ -58,13 +58,13 @@ body .field-plate :is(input, button):focus-visible {
   align-items: stretch;
 }
 .field-stage {
-  background: #08252c;
-  color: #dbf4ef;
+  background: #f2f7fb;
+  color: #123955;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  --c-copper: #ffc483;
-  color-scheme: dark;
+  --c-copper: #b54b13;
+  color-scheme: light;
 }
 .field-top,
 .field-transport {
@@ -73,15 +73,15 @@ body .field-plate :is(input, button):focus-visible {
   min-height: 50px;
 }
 .field-top {
-  color: #c2e2df;
-  border-bottom: 1px solid #bdeee627;
+  color: #244866;
+  border-bottom: 1px solid #c9dae6;
 }
 .field-top > span:first-child {
-  color: #ffd19d;
+  color: #9e4213;
   font-family: var(--f-mono, monospace);
 }
 .field-transport {
-  border-top: 1px solid #bdeee627;
+  border-top: 1px solid #c9dae6;
   gap: 8px;
 }
 .field-stage canvas {
@@ -104,7 +104,7 @@ body .field-plate input[type='range'] {
 }
 body .field-transport input[type='range'] {
   flex: 1;
-  accent-color: #9adecf;
+  accent-color: #175f96;
 }
 .field-transport > button:last-child {
   margin-left: auto;
@@ -344,3 +344,8 @@ body .iq-steps .field-dot {
     order: 6;
   }
 }
+
+
+.field-plate .field-stage .field-hint { color:#244866; }
+body .field-plate .field-stage button { background:white; border-color:#b7ccdd; color:#12466e; }
+body .field-plate .field-stage button:hover { background:#dceaf7; }

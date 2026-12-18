@@ -12,15 +12,17 @@ import { Formula } from './Formula.tsx';
 type ViewMode = 'nf' | 'ff';
 
 interface NearFieldFocusingSandboxProps {
+  preset?: NearFieldFocusingParams;
   onResultChange?: (result: NearFieldFocusingResult) => void;
 }
 
 export const NearFieldFocusingSandbox = memo(function NearFieldFocusingSandbox({
-  onResultChange,
+  onResultChange, preset,
 }: NearFieldFocusingSandboxProps) {
   const [params, setParams] = useState<NearFieldFocusingParams>({
     ...DEFAULT_NEAR_FIELD_PARAMS,
   });
+  useEffect(()=>{if(preset)setParams(preset)},[preset]);
   const [mapMode, setMapMode] = useState<ViewMode>('nf');
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const offRef = useRef<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; img: ImageData; w: number; h: number } | null>(null);
@@ -61,10 +63,11 @@ export const NearFieldFocusingSandbox = memo(function NearFieldFocusingSandbox({
         const db = 10 * Math.log10(Math.max(1e-4, g));
         const t = Math.max(0, Math.min(1, (db + 22) / 22));
 
-        // Editorial ink-blue -> teal -> warm amber high-intensity colormap
-        const r = Math.round(14 + t * t * 232);
-        const gr = Math.round(28 + Math.sin(t * Math.PI * 0.85) * 165 + t * 50);
-        const b = Math.round(52 + (1 - t) * 95 + (t > 0.8 ? (t - 0.8) * 180 : 0));
+        // Light paper for weak fields, blue intermediate contours and warm focus.
+        const u = Math.min(1,t/.72), v = Math.max(0,(t-.72)/.28);
+        const r = Math.round(244-198*u+199*v);
+        const gr = Math.round(248-120*u+13*v);
+        const b = Math.round(252-59*u-151*v);
 
         const off = (iy * nx + ix) * 4;
         img.data[off] = Math.min(255, r);
@@ -87,7 +90,7 @@ export const NearFieldFocusingSandbox = memo(function NearFieldFocusingSandbox({
 
     // Draw array aperture bar at x = xMinM
     const apHalf = result.apertureM / 2;
-    ctx.strokeStyle = '#ffffff';
+    ctx.strokeStyle = '#132d41';
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(4, toY(apHalf));
@@ -99,7 +102,7 @@ export const NearFieldFocusingSandbox = memo(function NearFieldFocusingSandbox({
     const fx = toX(result.params.focalRangeM * Math.cos(rad));
     const fy = toY(result.params.focalRangeM * Math.sin(rad));
 
-    ctx.strokeStyle = '#ffffff';
+    ctx.strokeStyle = '#132d41';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(fx, fy, 8, 0, Math.PI * 2);
@@ -115,7 +118,7 @@ export const NearFieldFocusingSandbox = memo(function NearFieldFocusingSandbox({
     if (u2xM <= xMaxM && Math.abs(u2yM) <= yMaxM) {
       const u2x = toX(u2xM);
       const u2y = toY(u2yM);
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.strokeStyle = 'rgba(19,45,65,0.75)';
       ctx.setLineDash([3, 3]);
       ctx.beginPath();
       ctx.arc(u2x, u2y, 6, 0, Math.PI * 2);
@@ -126,7 +129,7 @@ export const NearFieldFocusingSandbox = memo(function NearFieldFocusingSandbox({
     // Draw Fraunhofer R_ff vertical dashed line if inside view
     if (result.fraunhoferDistM <= xMaxM) {
       const rffX = toX(result.fraunhoferDistM);
-      ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+      ctx.strokeStyle = 'rgba(19,45,65,0.65)';
       ctx.setLineDash([5, 4]);
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -248,7 +251,7 @@ export const NearFieldFocusingSandbox = memo(function NearFieldFocusingSandbox({
               className="t2-heatmap-canvas"
             />
             <div className="t2-canvas-caption">
-              <span>x ∈ [{grid.xMinM.toFixed(1)}, {grid.xMaxM.toFixed(1)}] m（白十字：目标焦点 r₀）</span>
+              <span>x ∈ [{grid.xMinM.toFixed(1)}, {grid.xMaxM.toFixed(1)}] m（十字：目标焦点 r₀）</span>
               <span>y ∈ [−{grid.yMaxM.toFixed(1)}, +{grid.yMaxM.toFixed(1)}] m</span>
             </div>
           </div>

@@ -1,0 +1,154 @@
+.gain-lab {
+  container-type: inline-size;
+  box-sizing: border-box;
+  max-width: 46rem;
+  min-width: 0;
+  margin: 22px 0;
+  padding: 15px clamp(12px, 2vw, 22px);
+  border: 1px solid var(--c-binding);
+  border-radius: 8px;
+  background: var(--c-sheet);
+  color: var(--c-ink2);
+  font: 14px/1.6 var(--f-ui);
+  font-variant-numeric: tabular-nums;
+}
+.gain-lab > figcaption {
+  font: 650 17px/1.6 var(--f-edition);
+  text-align: left;
+  color: var(--c-pine);
+  margin: 0;
+}
+.gain-lab > p, .gl-reading {
+  margin: 10px 0;
+  font: 15px/1.85 var(--f-body);
+  text-wrap: pretty;
+  line-break: strict;
+  color: var(--c-ink2);
+}
+.gain-lab > p:last-child { margin-bottom: 0; }
+.gain-lab strong, .gl-dial { color: var(--c-pine); }
+.gl-choices, .gl-dial > span, .gl-legend, .gl-key, .gl-strip-head, .gl-equation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: center;
+}
+.gl-choices { margin: 12px 0; gap: 6px; }
+.gl-choices button {
+  cursor: pointer;
+  padding: 6px 12px;
+  background: transparent;
+  border: 1px solid var(--c-binding);
+  border-radius: 5px;
+  color: var(--c-pine);
+  font: 550 14px/1.5 var(--f-ui);
+}
+.gl-choices button:hover { border-color: currentColor; }
+.gl-choices button[aria-pressed=true] {
+  background: var(--c-pine);
+  color: var(--c-sheet);
+  border-color: var(--c-pine);
+}
+.gain-lab :is(button, input):focus-visible { outline: 2px solid var(--c-copper); outline-offset: 3px; }
+.gain-lab sub { font-size: .78em; line-height: 0; }
+.gl-dials { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.gl-dial { display: block; min-width: 0; }
+.gl-dial > span { justify-content: space-between; }
+.gl-dial input {
+  display: block;
+  width: 100%;
+  margin: 3px 0 0;
+  min-height: 26px;
+  cursor: pointer;
+  accent-color: var(--c-copper);
+}
+.gl-guess > span { margin-right: 6px; }
+.gl-feedback { color: var(--c-copper); }
+.gl-comparison {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(298px, 1fr);
+  gap: 14px;
+  align-items: center;
+  margin: 12px 0;
+}
+.gl-cuts {
+  display: block;
+  width: 100%;
+  max-width: 380px;
+  margin-inline: auto;
+  color: var(--c-ink2);
+  fill: currentColor;
+  font: 14px var(--f-ui);
+}
+.gl-cuts .gl-sv-title { font-weight: 650; fill: var(--c-pine); }
+.gl-comparison table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.gl-comparison :is(th, td) {
+  padding: 4px;
+  border-bottom: 1px solid var(--c-binding);
+  text-align: right;
+  white-space: nowrap;
+}
+.gl-comparison th:first-child { text-align: left; font-weight: 500; white-space: normal; }
+.gl-comparison thead, .gl-comparison .gl-focus { color: var(--c-pine); }
+.gl-comparison .gl-focus { background: color-mix(in srgb, var(--c-pine) 8%, transparent); }
+.gl-line { display: inline-block; width: 24px; border-top: 3px solid var(--c-pine); vertical-align: middle; margin-right: 5px; }
+.gl-line.gl-b { border-top: 3px dashed var(--c-copper); }
+.gl-reading {
+  display: block;
+  padding: 9px 12px;
+  background: color-mix(in srgb, var(--c-pine) 5%, var(--c-sheet));
+  border-left: 2px solid var(--c-pine);
+}
+.gl-legend { border-top: 1px solid var(--c-binding); padding-top: 10px; }
+.gl-legend b, .gl-fraction b { color: var(--c-copper); }
+.gl-key { margin: 4px 0 8px; }
+.gl-key i { display: inline-block; width: 16px; height: 10px; margin-right: 5px; }
+.gl-rad { background: var(--c-pine); }
+.gl-heat {
+  background: repeating-linear-gradient(120deg, var(--c-copper) 0 3px, transparent 3px 5px)
+    color-mix(in srgb, var(--c-copper) 28%, var(--c-sheet));
+}
+.gl-reflect { background: color-mix(in srgb, var(--c-caption) 55%, var(--c-sheet)); }
+.gl-strip { padding: 6px 0; }
+.gl-strip + .gl-strip { border-top: 1px solid var(--c-binding); margin-top: 4px; padding-top: 10px; }
+.gl-strip-head strong { margin-right: auto; }
+.gl-power { position: relative; display: flex; height: 14px; margin: 6px 0 14px; }
+.gl-brace {
+  position: absolute;
+  box-sizing: border-box;
+  top: calc(100% + 3px);
+  left: 0;
+  height: 6px;
+  border: 2px solid var(--c-pine);
+  border-top: 0;
+}
+.gl-equation { color: var(--c-pine); font-size: 15px; }
+.gl-fraction { display: grid; text-align: center; line-height: 1.5; }
+.gl-fraction b { border-bottom: 1px solid var(--c-ink2); }
+.gl-eirp { margin-left: auto; color: var(--c-ink2); font-size: 14px; }
+@container (max-width: 580px) {
+  .gl-comparison, .gl-dials { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .gl-strip-head strong { flex-basis: 100%; }
+  .gl-eirp { flex-basis: 100%; }
+}
+@container (max-width: 400px) {
+  .gl-guess > span { flex-basis: 100%; }
+  .gl-choices button { padding-inline: 8px; flex: 1 0 auto; }
+  .gl-strip-head { gap: 2px 8px; }
+  .gl-equation { gap: 6px 9px; }
+  .gl-comparison table, .gl-strip-head > span { font-size: 13px; }
+  .gl-comparison :is(th, td) { padding-inline: 2px; }
+}
+.gl-compare > div {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto;
+  gap: 12px; align-items: center; margin: 10px 0;
+}
+.gl-compare > div > div { background: var(--c-sunk); }
+.gl-compare i { display: block; height: 12px; background: var(--c-pine); }
+.gl-compare > div:last-child i { background: var(--c-copper); }

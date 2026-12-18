@@ -30,6 +30,20 @@ export interface DynamicWaterfallStep {
   note?: string;
 }
 
+export function downlinkSteps(current: {
+  eirpUsed: number; fsplDb: number; gasDb: number; rainDb: number; rxGainDbi: number; tSysK: number;
+}, flat = false): DynamicWaterfallStep[] {
+  return [
+    { id: 'eirp', label: '卫星 EIRP', value: current.eirpUsed, unit: 'dBW', kind: 'pos', color: 'var(--c-beam)' },
+    { id: 'fspl', label: '自由空间损耗', value: -current.fsplDb, unit: 'dB', kind: 'neg', color: 'var(--c-efield)' },
+    { id: 'gas', label: '晴空气体吸收', value: -current.gasDb, unit: 'dB', kind: 'neg', color: 'var(--c-approx)' },
+    { id: 'rain', label: '雨致载波衰减', value: -current.rainDb, unit: 'dB', kind: 'neg', color: 'var(--c-phase)' },
+    { id: 'gr', label: flat ? '接收增益含扫描' : '抛物面增益', value: current.rxGainDbi, unit: 'dBi', kind: 'pos', color: 'var(--c-ok)' },
+    { id: 'tsys', label: '系统噪声 −10lg T', value: -10 * Math.log10(current.tSysK), unit: 'dBK', kind: 'neg', color: 'var(--c-warn)' },
+    { id: 'kb', label: '−10lg k_B', value: 228.599167, unit: 'dB', kind: 'const', color: 'var(--c-geom)' },
+  ];
+}
+
 interface DynamicLinkBudgetWaterfallProps {
   title?: string;
   steps: DynamicWaterfallStep[];
@@ -75,11 +89,11 @@ export function DynamicLinkBudgetWaterfall({
     marginDb > 3 ? '链路余量充足' : marginDb >= 0 ? '余量吃紧（0–3 dB）' : '低于门限 · 中断';
 
   // Normalize bar visual lengths relative to 230 dB scale so positive and negative steps stay legible
-  const barScale = (val: number) => Math.min(100, Math.max(4, (Math.abs(val) / 230) * 100));
+  const barScale = (val: number) => val === 0 ? 0 : Math.min(100, Math.max(0.6, (Math.abs(val) / 230) * 100));
 
   return (
     <MathProse>
-    <div
+    <div className="atm-waterfall"
       style={{
         background: 'var(--c-paper)',
         border: '1px solid var(--c-rule)',
@@ -119,7 +133,7 @@ export function DynamicLinkBudgetWaterfall({
           const pct = barScale(st.value);
           return (
             <div
-              key={st.id}
+              key={st.id} className="atm-step"
               style={{
                 display: 'grid',
                 gridTemplateColumns: compact ? '104px 1fr 78px' : '124px 1fr 86px',
@@ -128,7 +142,7 @@ export function DynamicLinkBudgetWaterfall({
                 fontSize: 12,
               }}
             >
-              <div style={{ color: 'var(--c-ink2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <div style={{ color: 'var(--c-ink2)', overflowWrap: 'anywhere' }}>
                 {st.label}
               </div>
               <div
@@ -200,7 +214,7 @@ export function DynamicLinkBudgetWaterfall({
       )}
 
       {/* Totals & Margin bar */}
-      <div
+      <div className="atm-totals"
         style={{
           borderTop: '1px solid var(--c-rule)',
           paddingTop: 10,
@@ -211,7 +225,7 @@ export function DynamicLinkBudgetWaterfall({
       >
         <div style={{ background: 'var(--c-sunk)', padding: '7px 9px', borderRadius: 6 }}>
           <div style={{ fontSize: 11, color: 'var(--c-ink3)' }}>
-            C/N₀（各级求和一致 Δ={sumDiff.toFixed(3)} dB）
+            C/N₀{sumDiff > 0.001 && '（需复核）'}
           </div>
           <div className="num" style={{ fontSize: 16, fontWeight: 700, color: 'var(--c-beam)' }}>
             {cn0DbHz.toFixed(2)} <span style={{ fontSize: 11, fontWeight: 500 }}>dBHz</span>

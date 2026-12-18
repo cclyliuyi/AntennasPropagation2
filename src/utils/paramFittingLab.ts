@@ -215,7 +215,7 @@ fprintf('Fitted rain rate R=%.1f mm/h -> 20 GHz gamma=%.3f dB/km (RMSE=%.2f)\\n'
   {
     id: 'two-ray-tower',
     chapter: 9,
-    section: '9.5',
+    section: '9.4',
     title: '路测两径路损曲线辨识：反推 900 MHz 基站发射塔高 h_t',
     instrumentTag: '900 MHz 郊区平坦路面路测 · 接收端 h_r = 2.0 m',
     brief:

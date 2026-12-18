@@ -1,7 +1,7 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Radio, CheckCircle2 } from 'lucide-react';
 import {
-  R_EARTH_KM,
+  R_EARTH_KM, type ChapmanLayerParams, profileNe,
   SeasonId,
   buildDiurnalLayers,
   buildProfileLUT,
@@ -15,7 +15,13 @@ import {
 import type { Ch11BudgetEntry } from './Ch11IonoBudgetDrawer.tsx';
 import { MathProse } from '../RichText.tsx';
 
+import { checkRoute } from './shortwave.ts';
+
 interface S4MufLufWindowProps {
+  globalLayers: ChapmanLayerParams[];
+  globalChiDeg: number;
+  globalSolarChiDeg?: number;
+  followRevision?: number;
   localTimeH: number;
   onChangeTime: (t: number) => void;
   latDeg: number;
@@ -42,12 +48,13 @@ function projectMiniCurved(sKm: number, hKm: number, maxDistKm: number) {
   const xKm = rad * Math.sin(theta);
   const yKm = rad * Math.cos(theta) - R_EARTH_KM;
   const svgX = 220 + (xKm / (span * 0.56)) * 200;
-  const svgY = 164 - (yKm / 1280) * 144;
+  const curvatureDrop = R_EARTH_KM * (1 - Math.cos(span / (2 * R_EARTH_KM)));
+  const svgY = 177 - (yKm + curvatureDrop) * 164 / (1480 + curvatureDrop);
   return { x: svgX, y: svgY };
 }
 
 export const S4MufLufWindow = memo(function S4MufLufWindow({
-  localTimeH,
+  localTimeH, globalLayers, globalChiDeg, globalSolarChiDeg, followRevision,
   onChangeTime,
   latDeg,
   season,
@@ -62,6 +69,16 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
   const [LmaxDb, setLmaxDb] = useState(20);
   const [fdMhz, setFdMhz] = useState(9.0);
   const [fnMhz, setFnMhz] = useState(4.0);
+  const [useShared, setUseShared] = useState(true);
+  const [manualElev, setManualElev] = useState<number | null>(null);
+  const [comparison, remember] = useState('');
+  const lastFollow = useRef(followRevision);
+  useEffect(() => {
+    if (lastFollow.current === followRevision) return;
+    lastFollow.current = followRevision;
+    setUseShared(true);
+    setManualElev(null);
+  }, [followRevision]);
   const [budgetSaved, setBudgetSaved] = useState(false);
 
   // Gate G3 schedule picks for 12h, 18h, 0h, 5h
@@ -70,6 +87,8 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
 
   useEffect(() => {
     if (!externalPreset) return;
+    setUseShared(true);
+    setManualElev(null);
     if (externalPreset.distanceKm !== undefined) setDistanceKm(externalPreset.distanceKm);
     if (externalPreset.workFreqMhz !== undefined) setWorkFreqMhz(externalPreset.workFreqMhz);
     if (externalPreset.localTimeH !== undefined) onChangeTime(externalPreset.localTimeH);
@@ -93,57 +112,47 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
   const windowData = useMemo(() => computeDiurnalWindowSeries(cfg, workFreqMhz, 0.25), [cfg, workFreqMhz]);
   const curPt = useMemo(() => evalDiurnalWindowAt(localTimeH, cfg), [localTimeH, cfg]);
 
-  const curLoss = useMemo(
-    () =>
-      teachingAbsorptionDb({
-        freqMhz: workFreqMhz,
-        chiDeg: curPt.chiDeg,
-        elevDeg: curPt.elevDeg,
-        A0,
-        hops: curPt.hops,
-      }),
-    [workFreqMhz, curPt, A0],
-  );
-
-  // Real RK4 ray trace at current localTimeH & workFreqMhz (Iron Rule #1)
+  // The schedule estimates a whole day. Only the ray check may use a frozen manual profile.
+  const current = useMemo(() => {
+    const model = buildDiurnalLayers({localTimeH, latDeg, season, activity, f2NightHold:true, fdMhz, fnMhz});
+    const shared = useShared && !!globalLayers;
+    const layers = shared ? globalLayers : model.layers;
+    const profileChi = shared ? globalChiDeg : 0;
+    const solarChi = shared ? globalSolarChiDeg ?? curPt.chiDeg : model.chiDeg;
+    const lut = buildProfileLUT(layers, profileChi, 1400, 1);
+    const dLayer = layers.find(l => l.id === 'D');
+    const dStrength = dLayer?.enabled ? Math.min(1, profileNe([dLayer],80,profileChi) / 1e9) : 0;
+    return {lut, solarChi, dStrength};
+  }, [globalLayers, globalChiDeg, globalSolarChiDeg, useShared, localTimeH, latDeg, season, activity, fdMhz, fnMhz, curPt.chiDeg]);
+  const elev = manualElev ?? curPt.elevDeg;
+  const curLoss = teachingAbsorptionDb({
+    freqMhz: workFreqMhz, chiDeg: current.solarChi, elevDeg:elev,
+    A0:current.dStrength > 0 ? A0 : 0, hops:curPt.hops,
+  });
   const liveRay = useMemo(() => {
-    const diurnal = buildDiurnalLayers({
-      localTimeH,
-      latDeg,
-      season,
-      activity,
-      f2NightHold: true,
-      fdMhz,
-      fnMhz,
+    const ray = traceRay(workFreqMhz, elev, current.lut, {
+      hops: Math.min(3, curPt.hops), maxPoints:180, hEscapeKm:650,
+      fineStepKm:0.25, coarseStepKm:2,
     });
-    const lut = buildProfileLUT(diurnal.layers, 0, 1000, 2.0);
-    const ray = traceRay(workFreqMhz, curPt.elevDeg, lut, {
-      hops: Math.min(3, curPt.hops),
-      maxPoints: 110,
-      hEscapeKm: 620,
-      fineStepKm: 0.45,
-      coarseStepKm: 3.5,
-    });
-    const dLayer = diurnal.layers.find((l) => l.id === 'D');
-    return { ray, dStrength: Math.min(1, (dLayer?.Nm ?? 0) / 1e9) };
-  }, [localTimeH, latDeg, season, activity, fdMhz, fnMhz, workFreqMhz, curPt.elevDeg, curPt.hops]);
+    return {ray, dStrength:current.dStrength};
+  }, [current, workFreqMhz, elev, curPt.hops]);
+  const route = checkRoute(liveRay.ray, distanceKm, curLoss.lossDb, LmaxDb);
+  const plotSpan = Math.max(distanceKm, liveRay.ray.groundRangeKm, liveRay.ray.points.at(-1)?.sKm ?? 0);
+  const dipoleInfo = dipoleHeightForElevation(elev,workFreqMhz);
 
-  const dipoleInfo = useMemo(
-    () => dipoleHeightForElevation(curPt.elevDeg, workFreqMhz),
-    [curPt.elevDeg, workFreqMhz],
-  );
-
-  const linkStatus: 'usable' | 'penetrate' | 'absorbed' =
-    workFreqMhz > curPt.mufMhz ? 'penetrate' : workFreqMhz < curPt.lufMhz ? 'absorbed' : 'usable';
+  const linkStatus: 'usable' | 'above' | 'below' =
+    workFreqMhz > curPt.mufMhz ? 'above' : workFreqMhz < curPt.lufMhz ? 'below' : 'usable';
 
   // SVG paths for 24h Frequency Window
   const windowSvg = useMemo(() => {
     const mapX = (t: number) => 46 + (t / 24) * 866;
-    const mapY = (f: number) => 214 - (Math.min(35, f) / 35) * 186;
+    const limit = Math.max(35, Math.ceil(Math.max(...windowData.series.map(p => Math.max(p.mufMhz,p.lufMhz))) / 7) * 7);
+    const ticks = Array.from({length:8}, (_,i) => i*limit/7);
+    const mapY = (f: number) => 214 - (f / limit) * 186;
     const mufPts = windowData.series.map((p) => `${mapX(p.tH).toFixed(1)},${mapY(p.mufMhz).toFixed(1)}`);
     const fotPts = windowData.series.map((p) => `${mapX(p.tH).toFixed(1)},${mapY(p.fotMhz).toFixed(1)}`);
     const lufPts = windowData.series.map((p) => `${mapX(p.tH).toFixed(1)},${mapY(p.lufMhz).toFixed(1)}`);
-    const lufRev = [...lufPts].reverse();
+    const lufRev = windowData.series.map(p => mapX(p.tH).toFixed(1) + ',' + mapY(Math.min(p.mufMhz,p.lufMhz)).toFixed(1)).reverse();
     const fillArea = `M${mufPts.join(' L')} L${lufRev.join(' L')} Z`;
 
     // Out-of-window red shading segments along the working frequency line
@@ -167,7 +176,7 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
       fillArea,
       badRects,
       mapX,
-      mapY,
+      mapY, ticks,
     };
   }, [windowData, workFreqMhz]);
 
@@ -178,11 +187,8 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
       const pt = evalDiurnalWindowAt(t, refCfg);
       const rec = recommendFreqFromList(pt, CANDIDATE_FREQS).recommendedMhz!;
       const pick = g3Picks[t];
-      const inWindow = typeof pick === 'number' && pick >= pt.lufMhz && pick <= pt.mufMhz;
-      const recIdx = CANDIDATE_FREQS.indexOf(rec);
-      const pickIdx = typeof pick === 'number' ? CANDIDATE_FREQS.indexOf(pick) : -99;
-      const nearBest = inWindow && Math.abs(pickIdx - recIdx) <= 1;
-      return { t, pt, rec, pick, inWindow, nearBest };
+      const nearBest = pick === rec;
+      return { t, pt, rec, pick, nearBest };
     });
     const allFilled = details.every((d) => typeof d.pick === 'number');
     const allOk = allFilled && details.every((d) => d.nearBest);
@@ -191,11 +197,10 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
 
   return (
     <MathProse>
-    <div className="sbx" id="sandbox-S4">
+    <div className="sbx sw-lab" id="sandbox-S4">
       <div className="sbx-h">
-        <span className="tag-badge">S4 · MUF / LUF 昼夜选频台</span>
-        <span className="tag-badge warn">示意模型 · 教学吸收模型 (A6)</span>
-        <span className="tag-badge">非偏移吸收 (A5)</span>
+        <span className="tag-badge">S4 · 进入频窗，就能收到吗？</span>
+        <span className="tag-badge">MUF / LUF 昼夜选频</span>
         <span style={{ flex: 1 }} />
         <button
           type="button"
@@ -207,7 +212,7 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
               label: `D 层吸收（${distanceKm} km，${localTimeH.toFixed(1)} h）`,
               lossDb: curLoss.lossDb,
               freqMhz: workFreqMhz,
-              note: `教学吸收模型 A₀=${A0}，χ=${curPt.chiDeg.toFixed(1)}°，sec φ_D=${curLoss.secPhiD.toFixed(2)}，${curPt.hops} 跳`,
+              note: `${useShared ? '共享剖面' : '日变参考'}，教学整跳估计 A₀=${current.dStrength > 0 ? A0 : 0}，χ=${current.solarChi.toFixed(1)}°，sec φ_D=${curLoss.secPhiD.toFixed(2)}，${curPt.hops} 跳。${route.reaches ? '落入目标范围' : '当前射线未抵目标'}。`,
             });
             setBudgetSaved(true);
             setTimeout(() => setBudgetSaved(false), 1800);
@@ -218,7 +223,15 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
         </button>
       </div>
 
-      {/* Controls */}
+      <div className="sw-actions">
+        <strong>先核对落点和吸收，再把白天的读数留到午夜对照。</strong>
+        <button type="button" onClick={() => onChangeTime(12)}>正午</button>
+        <button type="button" onClick={() => onChangeTime(0)}>午夜</button>
+        {[15,7].map(f => <button key={f} type="button" aria-pressed={f===workFreqMhz} onClick={() => setWorkFreqMhz(f)}>{f} MHz</button>)}
+        <button type="button" onClick={() => { setDistanceKm(2000); setWorkFreqMhz(15); setA0(430); setLmaxDb(20);
+          setFdMhz(9); setFnMhz(4); setManualElev(null); setUseShared(true); remember(''); }}>复位本台</button>
+      </div>
+      <div className="sw-note">全天曲线用 300 km 虚高、日夜临频和太阳位置估算，蓝色区间为 LUF 到 MUF。选择时刻会同步全章地方时并启用昼夜变化。</div>
       <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--c-rule)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 10 }}>
         <label className="sl" data-tok="beam">
           <span className="lb">
@@ -246,15 +259,16 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
             <span>吸收指数 A₀ / 上限 L_max</span>
             <b className="num">{A0} / {LmaxDb} dB</b>
           </span>
-          <input type="range" min={150} max={1000} step={20} value={A0} onChange={(e) => setA0(parseInt(e.target.value, 10))} />
+          <input type="range" min={150} max={1000} step={10} value={A0} onChange={(e) => setA0(parseInt(e.target.value, 10))} />
         </label>
       </div>
 
       {/* Top 55%: 24h Frequency Window Chart */}
       <div style={{ padding: '12px 14px 6px' }}>
+        <div className="sw-frame" tabIndex={0}>
         <svg viewBox="0 0 940 242" style={{ width: '100%', height: 'auto', display: 'block', background: 'var(--c-sunk)', borderRadius: 8, border: '1px solid var(--c-rule)' }} role="img" aria-label="24小时短波MUF、FOT、LUF可用频率窗口图">
           {/* Grid */}
-          {[0, 5, 10, 15, 20, 25, 30, 35].map((f) => {
+          {windowSvg.ticks.map((f) => {
             const y = windowSvg.mapY(f);
             return (
               <g key={f}>
@@ -340,16 +354,18 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
           <g fontSize={10.5} fontFamily="var(--f-mono)">
             <text x={56} y={20} fill="var(--c-beam)" fontWeight={600}>━ MUF (镜面模型)</text>
             <text x={182} y={20} fill="var(--c-beam)">╌ FOT (0.85 MUF)</text>
-            <text x={306} y={20} fill="var(--c-warn)" fontWeight={600}>━ LUF (L_max={LmaxDb} dB)</text>
+            <text x={306} y={20} fill="var(--c-warn)" fontWeight={600}>━ LUF (上限 {LmaxDb} dB)</text>
+            <text x={700} y={20} fill="var(--c-ink2)">纵轴 MHz · 横轴 地方时</text>
             <text x={460} y={20} fill="var(--c-ink3)">&lt;2 MHz 受噪声与天线限制</text>
           </g>
         </svg>
 
+        </div>
         {/* Quick frequency chips + manual foF2 floor/ceiling override */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
           <div className="row" style={{ gap: 6 }}>
-            <span style={{ fontSize: 12, color: 'var(--c-ink2)' }}>快速选频：</span>
-            {[1, 5, 7, 10, 14, 15, 18, 21].map((f) => (
+            <span style={{ fontSize: 12, color: 'var(--c-ink2)' }}>其他频点</span>
+            {[1, 5, 10, 14, 18, 21].map((f) => (
               <button
                 key={f}
                 type="button"
@@ -362,40 +378,80 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
           </div>
           <div className="row" style={{ gap: 8, fontSize: 12 }}>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <span>昼 f_d</span>
-              <input type="number" step={0.5} min={5} max={15} value={fdMhz} onChange={(e) => setFdMhz(Math.max(4, parseFloat(e.target.value) || 9))} style={{ width: 52, height: 24, padding: '0 4px', borderRadius: 4, border: '1px solid var(--c-rule2)', fontFamily: 'var(--f-mono)', background: 'var(--c-panel)' }} />
+              <span>昼 f_d (MHz)</span>
+              <input type="number" step={0.5} min={5} max={15} value={fdMhz} onChange={(e) => setFdMhz(Math.min(15, Math.max(5, parseFloat(e.target.value) || 9)))} style={{ width: 52, height: 24, padding: '0 4px', borderRadius: 4, border: '1px solid var(--c-rule2)', fontFamily: 'var(--f-mono)', background: 'var(--c-panel)' }} />
             </label>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <span>夜 f_n</span>
-              <input type="number" step={0.5} min={2} max={8} value={fnMhz} onChange={(e) => setFnMhz(Math.max(2, parseFloat(e.target.value) || 4))} style={{ width: 52, height: 24, padding: '0 4px', borderRadius: 4, border: '1px solid var(--c-rule2)', fontFamily: 'var(--f-mono)', background: 'var(--c-panel)' }} />
+              <span>夜 f_n (MHz)</span>
+              <input type="number" step={0.5} min={2} max={8} value={fnMhz} onChange={(e) => setFnMhz(Math.min(8, Math.max(2, parseFloat(e.target.value) || 4)))} style={{ width: 52, height: 24, padding: '0 4px', borderRadius: 4, border: '1px solid var(--c-rule2)', fontFamily: 'var(--f-mono)', background: 'var(--c-panel)' }} />
             </label>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <span>L_max</span>
-              <input type="number" step={5} min={5} max={60} value={LmaxDb} onChange={(e) => setLmaxDb(Math.max(5, parseFloat(e.target.value) || 20))} style={{ width: 48, height: 24, padding: '0 4px', borderRadius: 4, border: '1px solid var(--c-rule2)', fontFamily: 'var(--f-mono)', background: 'var(--c-panel)' }} />
+              <span>L_max (dB)</span>
+              <input type="number" step={5} min={5} max={60} value={LmaxDb} onChange={(e) => setLmaxDb(Math.min(60, Math.max(5, parseFloat(e.target.value) || 20)))} style={{ width: 48, height: 24, padding: '0 4px', borderRadius: 4, border: '1px solid var(--c-rule2)', fontFamily: 'var(--f-mono)', background: 'var(--c-panel)' }} />
             </label>
           </div>
         </div>
       </div>
 
+      <div className="sw-actions">
+        <strong>用哪一份剖面复核当前射线？</strong>
+        <button type="button" aria-pressed={useShared} onClick={() => setUseShared(true)}>共享剖面</button>
+        <button type="button" aria-pressed={!useShared} onClick={() => setUseShared(false)}>本台日变参考</button>
+      </div>
+      <div className="sw-note">
+        {useShared ? '采用 S1 的分层、太阳角和开关。上图的昼夜临频只改变日变估计。' : '采用上图昼夜临频生成参考剖面，保留 S1 原设计。'}
+        当前垂直临频 {current.lut.foPeakMhz.toFixed(2)} MHz，太阳天顶角 {current.solarChi.toFixed(1)}°。
+      </div>
+      <div className="sw-strips">
+        <div data-issue={linkStatus !== 'usable'}>
+          <strong>{curPt.mufMhz < curPt.lufMhz ? '全天曲线 · 此刻无窗口' : linkStatus === 'usable' ? '落在估算频窗内' : linkStatus === 'above' ? '高于估算 MUF' : '低于估算 LUF'}</strong>
+          LUF {curPt.lufMhz.toFixed(2)}，MUF {curPt.mufMhz.toFixed(2)} MHz，镜面仰角 {curPt.elevDeg.toFixed(2)}°。
+        </div>
+        <div data-issue={!route.reaches}>
+          <strong>{route.missKm === null ? '射线穿透' : '落点 ' + liveRay.ray.groundRangeKm.toFixed(0) + ' km'}</strong>
+          {route.reaches ? '到达目标 ±30 km 范围。' : route.missKm === null ? '没有地面落点，尝试降频。' :
+            (route.missKm > 0 ? '越过' : '距') + '目标 ' + Math.abs(route.missKm).toFixed(0) + ' km，试调仰角。'}
+        </div>
+        <div data-issue={!route.withinLoss}>
+          <strong>整跳吸收估计 {curLoss.lossDb.toFixed(1)} dB</strong>
+          {current.dStrength === 0 ? '当前模型没有活跃的 D 层。' : !liveRay.ray.returned ? '假设完成整跳才适用，当前没有回波。' :
+            (route.withinLoss ? '低于或等于' : '超过') + '吸收上限 ' + LmaxDb + ' dB。'}
+        </div>
+      </div>
+      <div className="sw-actions">
+        <button type="button" onClick={() => remember([
+          useShared ? '共享剖面' : '本台日变参考',
+          '地方时 ' + localTimeH.toFixed(1) + ' h', distanceKm + ' km', workFreqMhz.toFixed(1) + ' MHz',
+          elev.toFixed(1) + '°', route.missKm === null ? '穿透，无落点' :
+            '落点 ' + liveRay.ray.groundRangeKm.toFixed(0) + ' km，吸收 ' + curLoss.lossDb.toFixed(1) + ' dB',
+        ].join(' · '))}>留作对照</button>
+        {comparison && <><output>{comparison}</output><button type="button" onClick={() => remember('')}>清除对照</button></>}
+      </div>
       {/* Bottom 45%: Current-time RK4 Link Profile + Readouts & Gate G3 Schedule */}
       <div className="ch11-s4-bottom" style={{ padding: '8px 14px 14px' }}>
         {/* Left: Real RK4 ray link profile */}
         <div style={{ background: 'var(--c-sunk)', borderRadius: 8, padding: 10, border: '1px solid var(--c-rule)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, fontSize: 12 }}>
-            <strong>当前时刻链路剖面（RK4 真实追踪 · {localTimeH.toFixed(1)} h）</strong>
-            <span className="num" style={{ color: linkStatus === 'usable' ? 'var(--c-ok)' : 'var(--c-warn)', fontWeight: 600 }}>
-              {linkStatus === 'usable' ? '窗口内可通' : linkStatus === 'penetrate' ? '超过 MUF · 穿透' : '低于 LUF · D 层吸收'}
-            </span>
+            <strong>球面追踪 · 目标 {distanceKm} km</strong>
+            <button type="button" className="ibtn" onClick={() => setManualElev(null)}>恢复镜面仰角</button>
+          </div>
+          <label className="sl">
+            <span className="lb">单独调整射线仰角 <strong>{elev.toFixed(2)}°</strong></span>
+            <input aria-label="复核射线仰角" type="range" min={0.2} max={90} step={0.1} value={elev} onChange={e=>setManualElev(+e.target.value)} />
+          </label>
+          <div className="sw-angles">
+            <span>只改仰角</span>
+            {[14.3,12.2,1].map(v => <button type="button" className="ibtn" key={v} aria-pressed={elev===v} onClick={() => setManualElev(v)}>{v.toFixed(1)}°</button>)}
           </div>
           <svg viewBox="0 0 440 198" style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label="当前时刻电离层D层吸收与RK4射线链路剖面">
             {/* D-layer glowing band */}
             {(() => {
-              const span = Math.max(1200, distanceKm * 1.15);
+              const span = Math.max(1200, plotSpan * 1.15);
               const tPts: string[] = [];
               const bPts: string[] = [];
               for (let s = 0; s <= span; s += span / 16) {
-                const pt = projectMiniCurved(s, 92, distanceKm);
-                const pb = projectMiniCurved(s, 58, distanceKm);
+                const pt = projectMiniCurved(s, 92, plotSpan);
+                const pb = projectMiniCurved(s, 58, plotSpan);
                 tPts.push(`${s === 0 ? 'M' : 'L'}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`);
                 bPts.unshift(`L${pb.x.toFixed(1)},${pb.y.toFixed(1)}`);
               }
@@ -403,36 +459,36 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
                 <path
                   d={`${tPts.join(' ')} ${bPts.join(' ')} Z`}
                   fill="var(--c-warn)"
-                  fillOpacity={0.04 + liveRay.dStrength * 0.34}
+                  fillOpacity={liveRay.dStrength * 0.4}
                 />
               );
             })()}
-            {/* F2 band */}
+            {/* Peak layer reference band */}
             {(() => {
-              const span = Math.max(1200, distanceKm * 1.15);
+              const span = Math.max(1200, plotSpan * 1.15);
               const tPts: string[] = [];
               const bPts: string[] = [];
               for (let s = 0; s <= span; s += span / 16) {
-                const pt = projectMiniCurved(s, 390, distanceKm);
-                const pb = projectMiniCurved(s, 220, distanceKm);
+                const pt = projectMiniCurved(s, current.lut.peakHeightKm + 45, plotSpan);
+                const pb = projectMiniCurved(s, current.lut.peakHeightKm - 45, plotSpan);
                 tPts.push(`${s === 0 ? 'M' : 'L'}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`);
                 bPts.unshift(`L${pb.x.toFixed(1)},${pb.y.toFixed(1)}`);
               }
-              return <path d={`${tPts.join(' ')} ${bPts.join(' ')} Z`} fill="var(--c-medium-3)" fillOpacity={0.18} />;
+              return <path d={`${tPts.join(' ')} ${bPts.join(' ')} Z`} fill="var(--c-medium-3)" fillOpacity={current.lut.foPeakMhz > 0 ? 0.24 : 0} />;
             })()}
             {/* Curved ground */}
             {(() => {
-              const span = Math.max(1200, distanceKm * 1.15);
+              const span = Math.max(1200, plotSpan * 1.15);
               const pts: string[] = [];
               for (let s = 0; s <= span; s += span / 18) {
-                const p = projectMiniCurved(s, 0, distanceKm);
+                const p = projectMiniCurved(s, 0, plotSpan);
                 pts.push(`${s === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`);
               }
               return <path d={pts.join(' ')} fill="none" stroke="var(--c-ink2)" strokeWidth={2} />;
             })()}
             {/* Real RK4 Ray */}
             {(() => {
-              const coords = liveRay.ray.points.map((p) => projectMiniCurved(80 + p.sKm, p.hKm, distanceKm));
+              const coords = liveRay.ray.points.map((p) => projectMiniCurved(80 + p.sKm, p.hKm, plotSpan));
               if (coords.length < 2) return null;
               const dStr = coords.map((c, idx) => `${idx === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
               const op = Math.max(0.18, Math.min(1, Math.exp(-curLoss.lossDb / 35)));
@@ -447,10 +503,14 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
                 />
               );
             })()}
+            {liveRay.ray.returned && (() => {
+              const p = projectMiniCurved(80 + liveRay.ray.groundRangeKm, 0, plotSpan);
+              return <circle r="6" cx={p.x} cy={p.y} fill="none" stroke="var(--c-geom)" strokeWidth="2.5"/>;
+            })()}
             {/* TX & Target markers */}
             {(() => {
-              const p0 = projectMiniCurved(80, 0, distanceKm);
-              const p1 = projectMiniCurved(80 + distanceKm, 0, distanceKm);
+              const p0 = projectMiniCurved(80, 0, plotSpan);
+              const p1 = projectMiniCurved(80 + distanceKm, 0, plotSpan);
               return (
                 <g fontSize={10} fontFamily="var(--f-mono)">
                   <circle cx={p0.x} cy={p0.y} r={3.5} fill="var(--c-beam)" />
@@ -461,9 +521,10 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
               );
             })()}
           </svg>
+          <div style={{fontSize:12}}>橙圈为落点，绿点为目标。蓝带标出密度峰附近，橙带标出 D 层。{elev < 3 && '仰角很低，注意下方所需的振子架高，实际还要检查地形遮挡。'}</div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--c-ink2)', marginTop: 4 }}>
-            <span>D 层吸收：<strong className="num" style={{ color: curLoss.lossDb > LmaxDb ? 'var(--c-warn)' : 'var(--c-ink)' }}>{curLoss.lossDb.toFixed(1)} dB</strong>（sec φ_D = {curLoss.secPhiD.toFixed(2)}）</span>
-            <span>发射仰角 <strong className="num">{curPt.elevDeg.toFixed(1)}°</strong> · 振子架高 ≈ <strong className="num">{dipoleInfo.heightInLambda.toFixed(2)}λ</strong> ({dipoleInfo.heightM.toFixed(1)} m)</span>
+            <span>整跳估计 <strong className="num" style={{ color: curLoss.lossDb > LmaxDb ? 'var(--c-warn)' : 'var(--c-ink)' }}>{curLoss.lossDb.toFixed(1)} dB</strong>（sec φ_D = {curLoss.secPhiD.toFixed(2)}）</span>
+            <span>发射仰角 <strong className="num">{elev.toFixed(1)}°</strong> · 振子架高 ≈ <strong className="num">{dipoleInfo.heightInLambda.toFixed(2)}λ</strong> ({dipoleInfo.heightM.toFixed(1)} m)</span>
           </div>
         </div>
 
@@ -483,11 +544,11 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
               </strong>
             </div>
             <div className="readout-box">
-              <span className="rl">{workFreqMhz.toFixed(0)} MHz 全天可通</span>
+              <span className="rl">{workFreqMhz.toFixed(1)} MHz 入窗时段</span>
               <strong className="num" style={{ fontSize: 12 }}>
                 {windowData.usableIntervals.length > 0
                   ? windowData.usableIntervals.map(([a, b]) => `${a.toFixed(1)}–${b.toFixed(1)}h`).join(', ')
-                  : '全天不通'}
+                  : '全天未入窗'}
               </strong>
             </div>
           </div>
@@ -495,18 +556,19 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
           {/* Gate G3 Schedule Builder */}
           <div style={{ padding: 10, borderRadius: 8, background: 'var(--c-sunk)', border: '1px solid var(--c-rule)', display: 'grid', gap: 8 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, fontWeight: 600 }}>
-              <span>交互预测 G3 · 2000 km 昼夜选频表（选 ≤ FOT 的最高可用频点）</span>
+              <span>G3 · 2000 km 固定参考题</span>
               {g3Checked && g3Eval.allOk && (
                 <span className="c-ok" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                   <CheckCircle2 size={13} /> 已通过
                 </span>
               )}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
+            <div style={{fontSize:12}}>按固定春分、北纬 30°、A₀=430、限值 20 dB 的估算窗口，选不超过 FOT 且不低于 LUF 的最高候选频率。上方自由调参不影响本题。</div>
+            <div className="sw-table">
               {g3Eval.details.map((d) => (
                 <div key={d.t} style={{ display: 'grid', gap: 4, fontSize: 11.5 }}>
                   <span className="num" style={{ color: 'var(--c-ink2)' }}>
-                    {String(d.t).padStart(2, '0')}:00 (FOT {d.pt.fotMhz.toFixed(1)})
+                    {String(d.t).padStart(2, '0')}:00<br/>LUF {d.pt.lufMhz.toFixed(1)}<br/>FOT {d.pt.fotMhz.toFixed(2)}
                   </span>
                   <select
                     aria-label={`${d.t}时工作频率`}
@@ -530,6 +592,9 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
                       <option key={f} value={f}>{f} MHz</option>
                     ))}
                   </select>
+                  {g3Checked && !d.nearBest && <span style={{color:'var(--c-warn)'}}>
+                    {Number(d.pick) > d.pt.fotMhz ? '超过 FOT' : Number(d.pick) < d.pt.lufMhz ? '低于 LUF' : '还有更高的候选'}
+                  </span>}
                 </div>
               ))}
             </div>
@@ -548,8 +613,8 @@ export const S4MufLufWindow = memo(function S4MufLufWindow({
               {g3Checked && (
                 <span style={{ fontSize: 11.5, color: g3Eval.allOk ? 'var(--c-ok)' : 'var(--c-warn)' }}>
                   {g3Eval.allOk
-                    ? '完美！白昼用 18/14 MHz 躲 D 层吸收，夜间降到 7/10 MHz 防 F2 穿透。'
-                    : '有频点超窗或偏离 FOT 超过一档（参考：12h→18, 18h→14, 0h→7, 5h→10 MHz）。'}
+                    ? '四个时段均满足选频条件。再用上方射线检查落点。'
+                    : '查看各时段的提示，再选一次。'}
                 </span>
               )}
             </div>

@@ -7,11 +7,18 @@ import { dipoleReading } from '../../kernel/dipolePlate.ts';
 
 const near = (x: number, y: number) => assert.ok(Math.abs(x - y) < 1e-10, x + ' vs ' + y);
 
-test('The opening controls use the same grid and units as their inquiries', () => {
+test('Opening values use the inquiry grid or the exact equal-amplitude station at kr=1', () => {
   for (const [id, x] of Object.entries(openingPositions)) {
     const q = inquiries.get(id)!;
     assert.ok(x >= q.min && x <= q.max);
-    near((x - q.min) / q.step, Math.round((x - q.min) / q.step));
+    if (id === '2.2') {
+      // Rounding this preset to the workbook's 0.01 λ grid breaks exact cancellation.
+      near(2 * Math.PI * x, 1);
+      near(q.evaluate(x), 1);
+      assert.match(openingSummary(id, x), /合成相量的模为 1\.000，相位为 -90\.0°/);
+    } else {
+      near((x - q.min) / q.step, Math.round((x - q.min) / q.step));
+    }
   }
   const right = dipoleReading(90);
   near(100 * right.normal, inquiries.get('1.2')!.evaluate(90));

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { ch04WireMetrics, wireGeometry } from '../../utils/heroStagePhysics.ts';
+import { vehicle } from './vehicle.ts';
+import { ch04WireMetrics, wireGeometry, roofAerial } from '../../utils/heroStagePhysics.ts';
 import { createParametricPatternSurface, type HeroSceneBuilder } from './threeRuntime.ts';
 import {
   TAU, anchor, batch, bead, box, cylinder, fieldGroup, group, hose, ink, legend, pathPoints,
@@ -8,6 +9,7 @@ import {
 
 const H = .38;
 const FLOOR = -1.83;
+const ROAD = -1.02;
 
 function mountingPost(root: THREE.Group, k: FinishKit, x: number, z: number) {
   const base = group(root, x, FLOOR - H, z);
@@ -158,13 +160,61 @@ function helix(root: THREE.Group, k: FinishKit) {
   };
 }
 
+// Keep the station and its polarization fixed in world coordinates. The car
+// turns about the feed so the comparison changes only azimuth, not distance.
+function carAerial(scene: THREE.Scene, k: FinishKit) {
+  const rig = group(scene, 0, ROAD + .01, 0);
+  const turn = group(rig);
+  const car = vehicle(turn, k, 0x365a8a);
+  car.position.x = .52;
+  const base = group(turn, 0, 1.56, 0);
+  cylinder(base, k.graphite, .098, .045, 0, .02, 0, 32, .067);
+  cylinder(base, k.brass, .044, .045, 0, .054, 0);
+  const whip = cylinder(base, k.copper, .018, 1, 0, .52, 0, 16, .012);
+  const tip = bead(base, k.signal, .03, 0, 0, 0);
+  const top = anchor(base, 'whip');
+  anchor(turn, 'roof', -.85, 1.54, .43);
+  const overlay = fieldGroup(rig, 0, 1.62, 0);
+  const blue = ink(0x3a8bec, .86);
+  const plane = ring(overlay, blue, 2.34, .009, 0, .04, 0, 144);
+  for (let n = 0; n < 24; n++) {
+    const t = n * TAU / 24;
+    const x = Math.cos(t), z = Math.sin(t);
+    rod(overlay, plane.material, .008, [x * 2.34, .04, z * 2.34], [x * 2.41, .04, z * 2.41]);
+  }
+  const ray = group(overlay);
+  const copper = ink(0xdf6d22);
+  rod(ray, copper, .013, [.37, 0, 0], [2.52, 0, 0]);
+  cylinder(ray, copper, .067, .19, .30, 0, 0, 20, 0).rotation.z = Math.PI / 2;
+  anchor(ray, 'incoming', 2.35, 0, 0);
+  const pulse = bead(ray, ink(0xffa138), .047, 0, 0, 0);
+  return (elapsed: number, dt: number, param: number, mode: number, light: boolean) => {
+    rig.visible = mode >= 3;
+    scene.userData.movingShadow = false;
+    if (!rig.visible) return;
+    const {heightM, heading} = roofAerial(param, mode);
+    const delta = -heading * Math.PI / 180 - turn.rotation.y;
+    const settling = dt > 0 && Math.abs(delta) > .001;
+    turn.rotation.y += delta * (settling ? 1 - Math.exp(-5.5 * dt) : 1);
+    scene.userData.movingShadow = settling;
+    tip.position.y = top.position.y = heightM + .066;
+    whip.scale.y = heightM;
+    whip.position.y = .066 + heightM / 2;
+    ray.position.y = heightM * .64;
+    pulse.position.x = 2.47 - ((elapsed * .72) % 1) * 2.06;
+    copper.color.setHex(light ? 0xbf4812 : 0xffad61);
+    blue.color.setHex(light ? 0x2669b4 : 0x79bbff);
+  };
+}
+
 export const buildCh04Scene: HeroSceneBuilder = scene => {
   const k = workshop();
-  studioFloor(scene, FLOOR);
+  const shadow = studioFloor(scene, FLOOR);
   const groups = Array.from({length: 3}, () => group(scene, 0, H, 0));
   const updateDipole = dipole(groups[0], k);
   const updateYagi = yagi(groups[1], k);
   const updateHelix = helix(groups[2], k);
+  const updateCar = carAerial(scene, k);
   const fields = fieldGroup(scene, 0, H, 0);
   const lobe = createParametricPatternSurface(116, 88, { opacity: .43, waveSpeed: 2.6 });
   fields.add(lobe.mesh);
@@ -173,6 +223,10 @@ export const buildCh04Scene: HeroSceneBuilder = scene => {
   return {
     update(elapsed, _dt, param, mode, light) {
       groups.forEach((g, i) => { g.visible = mode === i; });
+      shadow.position.y = mode >= 3 ? ROAD : FLOOR;
+      updateCar(elapsed, _dt, param, mode, !!light);
+      lobe.mesh.visible = mode < 3;
+      if (mode >= 3) return;
       if (mode === 0) updateDipole(param, elapsed, !!light);
       const key = mode + ':' + param.toFixed(4);
       if (key !== lastKey) {

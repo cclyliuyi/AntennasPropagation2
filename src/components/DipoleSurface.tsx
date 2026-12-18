@@ -29,6 +29,10 @@ function draw(canvas: HTMLCanvasElement, nodes: Point[][], view: typeof initial)
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   if (!width || !height) return;
+  const dark = canvas.ownerDocument.documentElement.dataset.theme === 'dark';
+  const gridInk = dark ? '#a8c8e162' : '#57779272';
+  const copper = dark ? '#ffbd81' : '#a3460c';
+  const blue = dark ? '#d9ebfa' : '#163f62';
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
@@ -49,10 +53,10 @@ function draw(canvas: HTMLCanvasElement, nodes: Point[][], view: typeof initial)
   }
   ctx.setLineDash([2,4]);
   for (let j = 0; j < 6; ++j) {
-    stroke(Array.from({length:121}, (_,i)=>project(point(i*pi/60,j*pi/6))), '#99d0c536', .8);
+    stroke(Array.from({length:121}, (_,i)=>project(point(i*pi/60,j*pi/6))), gridInk, .8);
   }
   for (let j = 1; j < 6; ++j) {
-    stroke(Array.from({length:121}, (_,i)=>project(point(j*pi/6,i*pi/60))), '#9ddece49', .8);
+    stroke(Array.from({length:121}, (_,i)=>project(point(j*pi/6,i*pi/60))), gridInk, .8);
   }
   ctx.setLineDash([]);
   const grid = nodes.map(row=>row.map(project));
@@ -71,13 +75,13 @@ function draw(canvas: HTMLCanvasElement, nodes: Point[][], view: typeof initial)
     ctx.beginPath();
     for (const [x,y] of corners) ctx.lineTo(x,y);
     ctx.closePath();
-    ctx.fillStyle = 'hsla('+(185-16*light)+', 66%, '+(9+29*light)+'%, .74)';
+    ctx.fillStyle = 'hsla(205, 62%, '+((dark ? 15 : 40)+33*light)+'%, .78)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(155,245,222,'+(.17+.43*light)+')';
+    ctx.strokeStyle = dark ? '#d5edff63' : '#174d773d';
     ctx.lineWidth = .65;
     ctx.stroke();
-    if (i === parallels/2) stroke([corners[0],corners[3]], '#ffbf79', 1.7);
-    if (j % 10 === 0) stroke([corners[0],corners[1]], '#c0fff07a', 1);
+    if (i === parallels/2) stroke([corners[0],corners[3]], copper, 1.7);
+    if (j % 10 === 0) stroke([corners[0],corners[1]], blue+'7a', 1);
   }
   const axes: Point[] = [[1,0,0],[0,1,0],[0,0,1]];
   ctx.font = 'italic 16px Georgia,serif';
@@ -87,11 +91,17 @@ function draw(canvas: HTMLCanvasElement, nodes: Point[][], view: typeof initial)
     const [x,y] = project(axis);
     const d = Math.hypot(x,y);
     if (d < 20) return;
-    const ink = i === 1 ? '#ffc285' : '#bcdbd7';
+    const ink = i === 1 ? copper : blue;
     ctx.setLineDash([3,4]);
     stroke([[0,0,0],[x,y,0]],ink+'9a');
+    const tx = Math.min(width/2-8,Math.max(8-width/2,x*(1+14/d)));
+    const ty = Math.min(height/2-10,Math.max(10-height/2,y*(1+14/d)));
+    ctx.setLineDash([]);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = dark ? '#152638' : '#f8fbfe';
+    ctx.strokeText('xyz'[i], tx, ty);
     ctx.fillStyle = ink;
-    ctx.fillText('xyz'[i], x*(1+14/d), Math.min(height/2-10,Math.max(10-height/2,y*(1+14/d))));
+    ctx.fillText('xyz'[i], tx, ty);
   });
 }
 
@@ -107,7 +117,9 @@ export const DipoleSurface = memo(function DipoleSurface({ gamma }: { gamma: num
     paint();
     const observer = new ResizeObserver(paint);
     observer.observe(el);
-    return ()=>observer.disconnect();
+    const theme = new MutationObserver(paint);
+    theme.observe(el.ownerDocument.documentElement, { attributes:true, attributeFilter:['data-theme'] });
+    return ()=>{observer.disconnect(); theme.disconnect();};
   },[nodes,view]);
   return <div className="dip-surface">
     <canvas ref={canvas} tabIndex={0} role="img"

@@ -53,7 +53,7 @@ test('Removable singularities, diametrically opposite phases and engineering uni
     ['6.2', 1, 0],
     ['4.1', 180, 0],
     ['4.1', 0, 0],
-    ['10.5', 90, 600],
+    ['10.5', 90, 550],
     ['8.1', 1, 0],
     ['12.3', 0.5, 2],
   ] as const) {

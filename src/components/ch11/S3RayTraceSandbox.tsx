@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChapmanLayerParams,
   R_EARTH_KM,
@@ -19,7 +19,9 @@ import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 interface S3RayTraceSandboxProps {
   globalLayers: ChapmanLayerParams[];
   globalChiDeg: number;
+  followRevision?: number;
   externalPreset?: {
+    profileMode?: 'singleF2' | 'global';
     freqMhz?: number;
     probeElevDeg?: number;
     targetKm?: number;
@@ -49,7 +51,7 @@ function projectS3(sKm: number, hKm: number, gamma = 2.0) {
 
 export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
   globalLayers,
-  globalChiDeg,
+  globalChiDeg, followRevision,
   externalPreset,
   onGate2Update,
 }: S3RayTraceSandboxProps) {
@@ -57,11 +59,22 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
   const [probeElevDeg, setProbeElevDeg] = useState(20);
   const [targetKm, setTargetKm] = useState(2000);
   const [hops, setHops] = useState<1 | 2 | 3>(1);
-  const [profileSrc, setProfileSrc] = useState<'singleF2' | 'global'>('singleF2');
+  const [profileSrc, setProfileSrc] = useState<'singleF2' | 'global'>('global');
   const [showMirrorCompare, setShowMirrorCompare] = useState(false);
+
+  const [showFan, setShowFan] = useState(false);
+  const [compareVertical, setCompareVertical] = useState(false);
+  const lastFollow = useRef(followRevision);
+  useEffect(() => {
+    if (lastFollow.current === followRevision) return;
+    lastFollow.current = followRevision;
+    setProfileSrc('global');
+  }, [followRevision]);
 
   useEffect(() => {
     if (!externalPreset) return;
+    if (externalPreset.profileMode) setProfileSrc(externalPreset.profileMode);
+    setHops(1);
     if (externalPreset.freqMhz !== undefined) setFreqMhz(externalPreset.freqMhz);
     if (externalPreset.probeElevDeg !== undefined) setProbeElevDeg(externalPreset.probeElevDeg);
     if (externalPreset.targetKm !== undefined) setTargetKm(externalPreset.targetKm);
@@ -86,14 +99,14 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
 
   const fanRays = useMemo(
     () =>
-      traceRayFan(freqMhz, fanElevs, lut, {
+      showFan ? traceRayFan(freqMhz, fanElevs, lut, {
         hops,
         maxPoints: 110,
         hEscapeKm: 650,
         fineStepKm: 0.4,
         coarseStepKm: 3.0,
-      }),
-    [freqMhz, fanElevs, lut, hops],
+      }) : [],
+    [freqMhz, fanElevs, lut, hops, showFan],
   );
 
   const probeRay = useMemo(
@@ -108,11 +121,29 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
     [freqMhz, probeElevDeg, lut, hops],
   );
 
+  const verticalRay = useMemo(() => traceRay(freqMhz, 90, lut, {hEscapeKm:650}), [freqMhz, lut]);
+  const deltaKm = probeRay.singleHopRangeKm - targetKm;
+  const hit = probeRay.returned && Math.abs(deltaKm) <= 30;
+  const g2Mode = profileSrc === 'singleF2' && targetKm === 2000 && hops === 1;
+  const flatEq = freqMhz * Math.sin(probeElevDeg * Math.PI / 180);
+  const turningIndex = R_EARTH_KM * Math.cos(probeElevDeg * Math.PI / 180) / (R_EARTH_KM + probeRay.apogeeKm);
   const skipInfo = useMemo(() => skipDistance(freqMhz, lut, true), [freqMhz, lut]);
-  const targetSol = useMemo(
-    () => solveTargetElevations(freqMhz, targetKm, lut, skipInfo),
-    [freqMhz, targetKm, lut, skipInfo],
-  );
+  const targetSol = useMemo(() => {
+    // The coarse scan starts at 1°. Include the lowest angle the user can select.
+    const grazing = traceRay(freqMhz, 0.5, lut, {maxPoints: 8, hEscapeKm:650});
+    const solution = solveTargetElevations(freqMhz, targetKm, lut, {
+      ...skipInfo, maxSingleHopKm:Math.max(skipInfo.maxSingleHopKm,grazing.groundRangeKm),
+    });
+    // In a multilayer profile, a jump between layers can look like a root.
+    const verify = (angle:number | null) => {
+      if (angle === null) return null;
+      const ray = traceRay(freqMhz, angle, lut, {maxPoints:8,hEscapeKm:650});
+      return ray.returned && Math.abs(ray.singleHopRangeKm-targetKm) <= 30 ? angle : null;
+    };
+    const lowRayElevDeg = verify(solution.lowRayElevDeg);
+    const highRayElevDeg = verify(solution.highRayElevDeg);
+    return {lowRayElevDeg,highRayElevDeg,reachable:lowRayElevDeg !== null || highRayElevDeg !== null};
+  }, [freqMhz, targetKm, lut, skipInfo]);
 
   const rtMuf = useMemo(() => mufRayTraced(targetKm, lut), [targetKm, lut]);
   const mirrorMuf = useMemo(() => mufMirror(lut.foPeakMhz, targetKm, 300), [lut.foPeakMhz, targetKm]);
@@ -121,7 +152,7 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
   // Notify Gate G2 whenever probe ray updates
   useEffect(() => {
     if (!onGate2Update) return;
-    const hitTarget = probeRay.returned && Math.abs(probeRay.singleHopRangeKm - 2000) <= 30;
+    const hitTarget = g2Mode && hit;
     const passed = hitTarget && freqMhz >= 20.0;
     onGate2Update({
       freqMhz,
@@ -131,7 +162,7 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
       hitTarget,
       passed,
     });
-  }, [freqMhz, probeElevDeg, probeRay, onGate2Update]);
+  }, [freqMhz, probeElevDeg, probeRay, g2Mode, hit, onGate2Update]);
 
   const earthArc = useMemo(() => {
     const pts: string[] = [];
@@ -199,23 +230,32 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
     return pts.length > 1 ? `M${pts.join(' L')}` : '';
   }, [skipInfo]);
 
+  const bands = useMemo(() => {
+    const result = [];
+    for (let h = 50; h < 650; h += 15) {
+      const density = lut.ne[Math.round(h + 7)] ?? 0;
+      if (density > 1e9) result.push({h, path:bandArc(h,h+15), alpha:Math.min(0.42, 0.32 * density / 1e12)});
+    }
+    return result;
+  }, [lut]);
+  const landPt = projectS3(120 + probeRay.singleHopRangeKm, 0);
   const txPt = projectS3(120, 0);
   const tgtPt = projectS3(120 + Math.min(3800, targetKm), 0);
   const mirrorMidPt = projectS3(120 + Math.min(3800, targetKm) / 2, 300);
 
   return (
     <MathProse>
-    <div className="sbx" id="sandbox-S3">
+    <div className="sbx sw-lab" id="sandbox-S3">
       <div className="sbx-h">
-        <span className="tag-badge">S3 · 电离层球面 RK4 射线追踪仿真实验</span>
-        <span className="tag-badge warn">模型剖面 · 纵向夸张 ×2</span>
+        <span className="tag-badge">S3 · 同一频率，换个仰角还能回来吗？</span>
+        <span className="tag-badge warn">球面追踪 · 高度放大</span>
         <span style={{ flex: 1 }} />
         <div className="seg">
           <button type="button" aria-pressed={profileSrc === 'singleF2'} onClick={() => setProfileSrc('singleF2')}>
-            单层 F2 (f_o=8.98)
+            单层 F2（8.98 MHz）
           </button>
           <button type="button" aria-pressed={profileSrc === 'global'} onClick={() => setProfileSrc('global')}>
-            全局昼夜剖面
+            全局剖面
           </button>
         </div>
       </div>
@@ -226,7 +266,18 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
         liveStatus={`短波工作频点 ${freqMhz.toFixed(1)} MHz · 仰角 ${probeElevDeg.toFixed(1)}° · 目标距离 ${targetKm} km`}
       />
 
-      {/* Primary Control Bar */}
+      <div className="sw-actions">
+        <strong>先直上，再降低仰角，比较同频射线。</strong>
+        <button type="button" aria-pressed={freqMhz === 12 && probeElevDeg === 90}
+          onClick={() => { setFreqMhz(12); setProbeElevDeg(90); setCompareVertical(true); }}>12 MHz 直上</button>
+        <button type="button" aria-pressed={probeElevDeg === 30} onClick={() => { setProbeElevDeg(30); setCompareVertical(true); }}>只改到 30°</button>
+        <button type="button" onClick={() => setProbeElevDeg(90)}>只改到 90°</button>
+        <button type="button" onClick={() => { setProfileSrc('singleF2'); setTargetKm(2000); setHops(1); }}>G2 单层 · 2000 km</button>
+        <button type="button" onClick={() => {
+          setFreqMhz(15); setProbeElevDeg(20); setProfileSrc('global'); setTargetKm(2000);
+          setShowMirrorCompare(false); setHops(1); setShowFan(false); setCompareVertical(false);
+        }}>复位</button>
+      </div>
       <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--c-rule)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
         <label className="sl" data-tok="beam">
           <span className="lb">
@@ -241,7 +292,7 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
             <span>探针射线仰角 θ_e</span>
             <b className="num">{probeElevDeg.toFixed(1)}°</b>
           </span>
-          <input type="range" min={1} max={90} step={0.5} value={probeElevDeg} onChange={(e) => setProbeElevDeg(parseFloat(e.target.value))} />
+          <input type="range" min={0.5} max={90} step={0.1} value={probeElevDeg} onChange={(e) => setProbeElevDeg(parseFloat(e.target.value))} />
         </label>
 
         <label className="sl">
@@ -267,8 +318,30 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
         </div>
       </div>
 
+      <div className="sw-actions">
+        <label><input type="checkbox" checked={compareVertical} onChange={e => setCompareVertical(e.target.checked)} /> 保留同频垂直射线</label>
+        <label><input type="checkbox" checked={showFan} onChange={e => setShowFan(e.target.checked)} /> 展开射线扇</label>
+        <span>橙色为当前射线，蓝色深浅随电子密度变化。图中标出第一跳。</span>
+      </div>
+      <div className="sw-strips">
+        <div>
+          <strong>平地等效频率 {flatEq.toFixed(2)} MHz</strong>
+          f sin θₑ 与垂直临频 {lut.foPeakMhz.toFixed(2)} MHz 对照。接近临界时用球面追踪复核。
+        </div>
+        <div data-issue={!probeRay.returned}>
+          <strong>{probeRay.returned ? '在 ' + probeRay.apogeeKm.toFixed(0) + ' km 转向' : '向上穿透'}</strong>
+          {probeRay.returned ? (probeElevDeg === 90 ? '垂直入射，转向处 n = 0。' :
+            '转向处 n ≈ ' + turningIndex.toFixed(3) + '，射线在这里沿当地水平方向前进。') :
+            '没有出现转向点。试着降低仰角，或降低发射频率。'}
+        </div>
+        <div data-issue={!hit}>
+          <strong>{probeRay.returned ? '首跳落在 ' + probeRay.singleHopRangeKm.toFixed(0) + ' km' : '没有地面落点'}</strong>
+          {probeRay.returned ? (hit ? '进入目标 ±30 km 范围。' : (deltaKm > 0 ? '越过目标 ' : '离目标还差 ') + Math.abs(deltaKm).toFixed(0) + ' km。') : '只有折返后才能比较落点。'}
+          {hops > 1 && probeRay.returned && ' 总计 ' + probeRay.groundRangeKm.toFixed(0) + ' km。'}
+        </div>
+      </div>
       {/* Top 62%: Curved-Earth RK4 Ray Fan */}
-      <div style={{ padding: '12px 14px 6px' }}>
+      <div className="sw-frame" tabIndex={0} style={{ padding: '12px 14px 6px' }}>
         <svg viewBox="0 0 960 342" style={{ width: '100%', height: 'auto', display: 'block', background: 'var(--c-sunk)', borderRadius: 8, border: '1px solid var(--c-rule)' }} role="img" aria-label="弯曲地球电离层射线追踪扇形图">
           <defs>
             <pattern id="ch11-s3-skip" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -282,8 +355,16 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
           </defs>
 
           {/* Ionosphere glowing density band */}
-          <path d={bandArc(175, 430)} fill="var(--c-medium-3)" fillOpacity={0.16} />
-          <path d={bandArc(250, 350)} fill="var(--c-medium-3)" fillOpacity={0.18} />
+          {bands.map(b => <path key={b.h} d={b.path} fill="var(--c-medium-3)" fillOpacity={b.alpha} />)}
+          {compareVertical && probeElevDeg < 90 && (
+            <g>
+              <path d={verticalRay.points.map((v,i) => {
+                const p = projectS3(120,v.hKm);
+                return (i ? 'L' : 'M') + p.x + ',' + p.y;
+              }).join(' ')} stroke="var(--c-beam)" strokeWidth="2" strokeDasharray="4 3" fill="none"/>
+              <text x="22" y="31" fontSize="14" fontWeight="600" fill="var(--c-beam)">{verticalRay.returned ? '直上折返' : '直上穿透'}</text>
+            </g>
+          )}
 
           {/* Mirror model comparison overlay (ONLY when explicitly enabled & labeled) */}
           {showMirrorCompare && (
@@ -337,8 +418,8 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
               <path
                 d={dStr}
                 fill="none"
-                stroke={probeRay.returned ? 'var(--c-geom)' : 'var(--c-warn)'}
-                strokeWidth={2.8}
+                stroke="var(--c-geom)"
+                strokeWidth={3.4}
                 strokeDasharray={probeRay.returned ? undefined : '7 4'}
               />
             );
@@ -349,12 +430,12 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
 
           {/* Skip zone hatched on ground (Visual Redline #5) */}
           {skipZoneStrip && <path d={skipZoneStrip} fill="url(#ch11-s3-skip)" stroke="var(--c-warn)" strokeWidth={1} />}
-          {skipInfo.hasSkipZone && Number.isFinite(skipInfo.skipKm) && skipInfo.skipKm < 3700 && (
+          {skipInfo.hasSkipZone && Number.isFinite(skipInfo.skipKm) && skipInfo.skipKm > 650 && skipInfo.skipKm < 3700 && (
             (() => {
-              const pMid = projectS3(120 + skipInfo.skipKm * 0.5, -35);
+              const pMid = projectS3(120 + skipInfo.skipKm * 0.5, -65);
               return (
                 <text x={pMid.x} y={pMid.y + 12} textAnchor="middle" fontSize={11} fontWeight={600} fill="var(--c-warn)">
-                  寂静区 ({Math.round(skipInfo.skipKm)} km)
+                  天波首跳盲区 ({Math.round(skipInfo.skipKm)} km)
                 </text>
               );
             })()
@@ -375,24 +456,32 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
 
           {/* Target Pin */}
           <g transform={`translate(${tgtPt.x.toFixed(1)}, ${tgtPt.y.toFixed(1)})`}>
-            <circle cx={0} cy={0} r={5.5} fill={targetSol.reachable ? 'var(--c-ok)' : 'var(--c-warn)'} stroke="var(--c-panel)" strokeWidth={1.8} />
-            <text x={0} y={-10} textAnchor="middle" fontSize={11} fontWeight={600} fill={targetSol.reachable ? 'var(--c-ok)' : 'var(--c-warn)'} fontFamily="var(--f-mono)">
+            <circle cx={0} cy={0} r={5.5} fill={hit ? 'var(--c-ok)' : 'var(--c-warn)'} stroke="var(--c-panel)" strokeWidth={1.8} />
+            <text x={0} y={-10} textAnchor="middle" fontSize={11} fontWeight={600} fill={hit ? 'var(--c-ok)' : 'var(--c-warn)'} fontFamily="var(--f-mono)">
               目标 {targetKm} km
             </text>
           </g>
 
+          {probeRay.returned && probeRay.singleHopRangeKm < 3880 &&
+            <circle cx={landPt.x} cy={landPt.y} r="7.5" fill="none" stroke="var(--c-geom)" strokeWidth="3" />}
           {/* Peak height label */}
           {(() => {
             const p = projectS3(3560, lut.peakHeightKm);
             return (
               <text x={p.x} y={p.y} textAnchor="end" fontSize={10.5} fill="var(--c-ink2)" fontFamily="var(--f-mono)">
-                F2 峰 {lut.peakHeightKm.toFixed(0)} km (f_o={lut.foPeakMhz.toFixed(2)} MHz)
+                电子密度峰 {lut.peakHeightKm.toFixed(0)} km （临频 {lut.foPeakMhz.toFixed(2)} MHz）
               </text>
             );
           })()}
         </svg>
       </div>
 
+      <div className="sw-result">
+        <strong>{g2Mode ? 'G2 单跳挑战 · 试着让 不低于 20 MHz 的射线落在目标附近。' : '单跳能到达 ' + targetKm + ' km 吗？'}</strong>
+        {hit ? ' 首跳已进目标范围。改变频率，看看同一仰角是否还能抵达。' :
+          targetSol.reachable ? ' 试试下图给出的仰角，把橙色落点移到目标圈。' : ' 当前搜索没有找到单跳解。试试降低频率或改变目标距离。'}
+        {hops > 1 && ' 继续展开的射线按相同剖面逐跳重复，图窗外的落点见上方总距离。'}
+      </div>
       {/* Bottom 38%: Range-vs-Elevation, Apogee-vs-Elevation, & Mirror vs RK4 Reconciliation */}
       <div className="ch11-s3-bottom" style={{ padding: '8px 14px 14px' }}>
         {/* Chart 1: Range vs Elevation */}
@@ -414,7 +503,7 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
             />
             {rangeCurveSvg && <path d={rangeCurveSvg} fill="none" stroke="var(--c-beam)" strokeWidth={2.2} />}
             {/* Skip minimum dot */}
-            {skipInfo.hasSkipZone && Number.isFinite(skipInfo.skipKm) && (
+            {skipInfo.hasSkipZone && skipInfo.skipKm <= 4000 && (
               <circle
                 cx={36 + (skipInfo.skipElevDeg / 90) * 244}
                 cy={148 - (Math.min(4000, skipInfo.skipKm) / 4000) * 124}
@@ -423,7 +512,7 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
               />
             )}
             {/* Probe marker */}
-            {probeRay.returned && (
+            {probeRay.returned && probeRay.singleHopRangeKm <= 4000 && (
               <circle
                 cx={36 + (probeElevDeg / 90) * 244}
                 cy={148 - (Math.min(4000, probeRay.singleHopRangeKm) / 4000) * 124}
@@ -435,28 +524,28 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
             )}
             <text x={32} y={28} textAnchor="end" fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">4000</text>
             <text x={32} y={88} textAnchor="end" fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">2000</text>
-            <text x={158} y={163} textAnchor="middle" fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">仰角 θ_e (0°–90°)</text>
+            <text x={158} y={163} textAnchor="middle" fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">仰角（0°–90°）</text>
           </svg>
         </div>
 
         {/* Chart 2: Apogee vs Elevation */}
         <div style={{ background: 'var(--c-sunk)', borderRadius: 8, padding: 8, border: '1px solid var(--c-rule)' }}>
           <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--c-ink2)', marginBottom: 4 }}>
-            最高反射点 h_apogee(θ_e)
+            转向高度（km）随仰角变化
           </div>
           <svg viewBox="0 0 295 168" style={{ width: '100%', height: 'auto' }}>
             <line x1={36} y1={148} x2={280} y2={148} stroke="var(--c-ink3)" />
             <line x1={36} y1={24} x2={36} y2={148} stroke="var(--c-ink3)" />
             <line
               x1={36}
-              y1={148 - (lut.peakHeightKm / 420) * 124}
+              y1={148 - (Math.min(420, lut.peakHeightKm) / 420) * 124}
               x2={280}
-              y2={148 - (lut.peakHeightKm / 420) * 124}
+              y2={148 - (Math.min(420, lut.peakHeightKm) / 420) * 124}
               stroke="var(--c-warn)"
               strokeDasharray="4 3"
             />
             {apogeeCurveSvg && <path d={apogeeCurveSvg} fill="none" stroke="var(--c-phase)" strokeWidth={2.2} />}
-            {probeRay.returned && (
+            {probeRay.returned && probeRay.apogeeKm <= 420 && (
               <circle
                 cx={36 + (probeElevDeg / 90) * 244}
                 cy={148 - (Math.min(420, probeRay.apogeeKm) / 420) * 124}
@@ -468,15 +557,14 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
             )}
             <text x={32} y={28} textAnchor="end" fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">420</text>
             <text x={32} y={88} textAnchor="end" fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">210</text>
-            <text x={158} y={163} textAnchor="middle" fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">仰角 θ_e (0°–90°)</text>
+            <text x={158} y={163} textAnchor="middle" fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">仰角（0°–90°）</text>
           </svg>
         </div>
 
         {/* Reconciliation & Readout Card (Mirror vs RK4 — Iron Rule #1 & #2) */}
         <div style={{ background: 'var(--c-sunk)', borderRadius: 8, padding: 10, border: '1px solid var(--c-rule)', fontSize: 12, display: 'grid', gap: 5 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <strong>核验卡 · RK4 追踪 vs 镜面模型</strong>
-            <span className="tag-badge">模型剖面</span>
+            <strong>球面射线追踪与镜面估算</strong>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span>探针（{probeElevDeg.toFixed(1)}°）</span>
@@ -494,26 +582,26 @@ export const S3RayTraceSandbox = memo(function S3RayTraceSandbox({
                   ? `${skipInfo.skipKm.toFixed(0)} km`
                   : '全穿透'
                 : '0 km（无寂静区）'}{' '}
-              / {flatSkip.toFixed(0)} km
+              / {lut.foPeakMhz > 0 ? flatSkip.toFixed(0) + ' km' : '无反射层'}
             </strong>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span>{targetKm} km MUF（RK4 / 镜面）</span>
             <strong className="num">
-              <span style={{ color: 'var(--c-beam)' }}>{rtMuf.mufMhz.toFixed(1)}</span> /{' '}
+              <span style={{ color: 'var(--c-beam)' }}>{rtMuf.reachable ? rtMuf.mufMhz.toFixed(1) : '—'}</span> /{' '}
               <span style={{ color: 'var(--c-phase)' }}>{mirrorMuf.mufMhz.toFixed(1)} MHz</span>
             </strong>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span>目标可达（低 / 高射线）</span>
+            <span>候选仰角（低 / 高）</span>
             <strong className="num" style={{ color: targetSol.reachable ? 'var(--c-ok)' : 'var(--c-warn)' }}>
               {targetSol.reachable
                 ? `${targetSol.lowRayElevDeg?.toFixed(1) ?? '—'}° / ${targetSol.highRayElevDeg?.toFixed(1) ?? '—'}°`
-                : '落入寂静区 / 超出单跳'}
+                : '未找到单跳解'}
             </strong>
           </div>
           <div style={{ fontSize: 11, color: 'var(--c-ink3)', borderTop: '1px solid var(--c-rule)', paddingTop: 4 }}>
-            布格守恒漂移 <span className="num">{probeRay.maxBouguerDrift.toExponential(1)}</span>（&lt; 10⁻⁴）；穿透临界角 <span className="num">{skipInfo.critElevDeg.toFixed(1)}°</span>
+            布格守恒漂移 <span className="num">{probeRay.maxBouguerDrift.toExponential(1)}</span>。{skipInfo.hasSkipZone && Number.isFinite(skipInfo.skipKm) && <>折返仰角上限约 <span className="num">{skipInfo.critElevDeg.toFixed(1)}°</span></>}
           </div>
         </div>
       </div>

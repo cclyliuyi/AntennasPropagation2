@@ -22,7 +22,7 @@ export function maxDopplerHz(vKmh: number, freqHz: number): number {
 /**
  * Coherence time T_c (seconds) from max Doppler shift f_m (Hz).
  * - 'geom' (Chapter default): 0.423 / f_m
- * - 'corr05' (strict 0.5 corr): 9 / (16 * pi * f_m) ≈ 0.179 / f_m
+ * - 'corr05' (approximate 0.5 power correlation, |J0| ≈ 0.707): 9 / (16 * pi * f_m) ≈ 0.179 / f_m
  * - 'loose': 1 / f_m
  */
 export function coherenceTimeS(fmHz: number, def: CohTimeDef = 'geom'): number {

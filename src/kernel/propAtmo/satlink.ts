@@ -5,6 +5,7 @@
 
 import { C_LIGHT_M_S, simulatePass, type SimulatedPass } from './satgeom';
 import { totalRainMarginDb, DEFAULT_MEDIUM_TEMP_K } from './skynoise';
+import { standardAtmosphere } from './refractivity';
 import { slantGasEquivalent } from './gas';
 import { scaleRainAttenuationP, slantRainAttenuation, type RainPolarization } from './rain';
 
@@ -23,7 +24,8 @@ export interface SatLinkParams {
   bwMhz: number;          // channel bandwidth (MHz)
   gasMode: 'manual' | 'p676';
   zenithGasDb: number;    // used when gasMode === 'manual' (default 0.10 dB for G-11)
-  rhoGm3?: number;        // used when gasMode === 'p676'
+  rhoGm3?: number;        // reference density at sea level
+  hsKm?: number;          // station altitude for gas and rain paths
   rainMode: PassRainMode;
   fixedRainDb: number;    // fixed rain attenuation when rainMode === 'fixed'
   rainR001?: number;
@@ -176,13 +178,15 @@ export function simulateLinkTimeline(
     dtS: orbit.dtS ?? 1.0,
   });
 
+  const atm = standardAtmosphere(link.hsKm ?? 0, link.rhoGm3 ?? 7.5);
+  // The equivalent-height expression factors into a zenith loss and the slant multiplier.
+  const zenithGas = link.gasMode === 'p676'
+    ? slantGasEquivalent(link.freqGhz, 90, atm.pHpa, atm.tK, atm.rhoGm3).totalDb
+    : link.zenithGasDb;
   const frames: SatLinkFrame[] = pass.samples.map((s) => {
     const safeEl = Math.max(5, s.elDeg);
     const sinEl = Math.sin((safeEl * Math.PI) / 180);
-    const gasDb =
-      link.gasMode === 'p676'
-        ? slantGasEquivalent(link.freqGhz, safeEl, 1013.25, 288.15, link.rhoGm3 ?? 7.5).totalDb
-        : link.zenithGasDb / sinEl;
+    const gasDb = zenithGas / sinEl;
 
     let rainDb = 0;
     if (link.rainMode === 'fixed') {
@@ -193,7 +197,7 @@ export function simulateLinkTimeline(
         r001: link.rainR001 ?? 50,
         elDeg: safeEl,
         latDeg: link.rainLatDeg ?? 31,
-        hsKm: 0,
+        hsKm: link.hsKm ?? 0,
         h0Km: link.rainH0Km ?? 4.5,
         pol: link.rainPol ?? 'C',
         pList: [0.01],
@@ -250,15 +254,22 @@ export function simulateLinkTimeline(
   let cnMinDb = Infinity;
   let minMarginDb = Infinity;
   let maxDopplerKhz = 0;
-  let negativeMarginSteps = 0;
-  const dt = frames.length > 1 ? frames[1].tS - frames[0].tS : 1;
+  // Service boundary samples are inserted between nominal time steps.
+  // Integrate actual intervals and linearly interpolate a threshold crossing.
+  let negativeMarginS = 0;
+  for (let i = 1; i < inServiceFrames.length; i++) {
+    const left = inServiceFrames[i - 1], right = inServiceFrames[i];
+    const dt = right.tS - left.tS;
+    const lo = Math.min(left.marginDb, right.marginDb), hi = Math.max(left.marginDb, right.marginDb);
+    if (hi < 0) negativeMarginS += dt;
+    else if (lo < 0) negativeMarginS += dt * -lo / (hi - lo);
+  }
 
   for (const f of inServiceFrames) {
     if (f.cnDb > cnMaxDb) cnMaxDb = f.cnDb;
     if (f.cnDb < cnMinDb) cnMinDb = f.cnDb;
     if (f.marginDb < minMarginDb) minMarginDb = f.marginDb;
     if (Math.abs(f.dopplerKhz) > maxDopplerKhz) maxDopplerKhz = Math.abs(f.dopplerKhz);
-    if (f.marginDb < 0) negativeMarginSteps++;
   }
 
   if (inServiceFrames.length === 0) {
@@ -275,7 +286,7 @@ export function simulateLinkTimeline(
       cnMaxDb,
       cnMinDb,
       cnSwingDb: cnMaxDb - cnMinDb,
-      negativeMarginS: negativeMarginSteps * dt,
+      negativeMarginS,
       minMarginDb,
       maxDopplerKhz,
     },

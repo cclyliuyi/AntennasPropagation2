@@ -1,8 +1,17 @@
+import { ArrayReading, CompareTaper } from './ch05/ArrayReading.tsx';
+import { DerivationNotes } from './ch05/DerivationNotes.tsx';
+import chapterStyles from './ch05/reading.css?raw';
+import pairStyles from './ch05/pairBridge.css?raw';
+import proofStyles from './ch05/derivationNotes.css?raw';
+import synthesisStyles from './ch05/synthesis.css?raw';
+import paperStyles from './light-inquiry.css?raw';
 import fieldStyles from '../styles/field.css?raw';
 import discoveryStyles from '../styles/discovery.css?raw';
 import openingStyles from '../styles/radiationOpenings.css?raw';
 import arrayStyles from '../styles/arrayOpening.css?raw';
 import gratingStyles from '../styles/gratingOpening.css?raw';
+import chapterMapStyles from '../styles/chapterMap.css?raw';
+import { ChapterQuestionMap } from '../publication/ChapterQuestionMap.tsx';
 import { GratingOpening } from '../components/lesson/GratingOpening.tsx';
 import { ArrayOpening } from '../components/lesson/ArrayOpening.tsx';
 import { findSectionElement, showLessonOpening } from '../utils/sectionAnchorResolver.ts';
@@ -11,7 +20,7 @@ import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx'
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import readingStyles from '../styles/inquiry.css?raw';
 import methodStyles from '../styles/methods.css?raw';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import katex from 'katex';
 import { Bookmark, Moon, Sun } from 'lucide-react';
@@ -120,7 +129,7 @@ const CH05_WHAT_IF_CHECKS = [
   {
     id: 'ch05-wi-2',
     question: '如果相控阵波束从法向 θ₀ = 0° 电扫至 θ₀ = 60°（阵元口径与加权不变），主瓣宽度会发生什么变化？',
-    answer: '有效投影口径按 cos θ₀ 缩减，在 θ₀ = 60° 时 cos 60° = 0.5，主瓣宽度展宽为法向时的 2 倍，同时阵元方向图包络与投影面积下降导致扫描增益跌落至少 3 dB。',
+    answer: '窄波束近似下角宽随 1/cos θ₀ 增大。60° 时估计约为法向的两倍，16 元等幅半波间距线阵的精确值约从 6.36° 变到 12.99°。各向同性单元的这副线阵方向性系数仍为 16，实际扫描增益还取决于单元方向图和损耗。',
   },
 ] as const;
 
@@ -891,6 +900,7 @@ export function Chapter05({
   const [antennaHost, setAntennaHost] = useState<HTMLElement | null>(null);
   const [hero3dHost, setHero3dHost] = useState<HTMLElement | null>(null);
   const [iframeDoc, setIframeDoc] = useState<Document | null>(null);
+  const mapHost = iframeDoc?.getElementById('ch05-question-map-root');
 
   const isBookmarked = bookmarks.includes(5);
   const ch05Bundle = ALL_CHAPTER_REVIEW_BUNDLES[5];
@@ -1056,7 +1066,8 @@ export function Chapter05({
     ensureWorkshopVisualStyles(doc);
     ensureHero3DStyles(doc);
     const css = doc.createElement('style');
-    css.textContent = readingStyles + fieldStyles + methodStyles + openingStyles + arrayStyles + gratingStyles + discoveryStyles;
+    css.textContent = readingStyles + fieldStyles + methodStyles + openingStyles + arrayStyles + gratingStyles + discoveryStyles + paperStyles
+      + chapterStyles + pairStyles + proofStyles + synthesisStyles + chapterMapStyles;
     doc.head.append(css);
     setIframeDoc(doc);
     setHero3dHost(doc.getElementById('ch05-hero3d-root'));
@@ -1173,10 +1184,13 @@ export function Chapter05({
         onLoad={handleFrameLoad}
       />
 
+      {mapHost && createPortal(<ChapterQuestionMap chapter={5} />, mapHost)}
+
       {methodHost &&
         createPortal(
           <>
             <div style={{ marginBottom: 16 }}>
+              <p className="ar-export-caption">下方导出的是“我的阵列”几何参数下的等幅参考计算。逐元编辑、量化与加权的实际结果请在 5.11 主控台留作对照。</p>
               <WorkshopVisualShowcase
                 chapter={5}
                 caseId="W1"
@@ -1193,9 +1207,9 @@ export function Chapter05({
                 labId: 'ch05',
                 chapterNum: 5,
                 sectionLabel: '§5.11',
-                labTitle: '均匀相控阵波束扫描与栅瓣抑制设计',
+                labTitle: '我的阵列 · 等幅参考计算',
                 scenarioName: capsuleText
-                  ? `当前阵列工况：${capsuleText}`
+                  ? `等幅参照所用参数：${capsuleText}`
                   : `${liveCh05Report.nElements} 元（${liveCh05Report.freqGhz.toFixed(1)} GHz）相控阵 ${liveCh05Report.scanDeg.toFixed(0)}° 扫描`,
                 objective: '应用空间采样定理校核无栅瓣阵元间距上限，量化扫描角与加权窗函数对主瓣宽度和副瓣电平的联合影响。',
                 formulaTex: '\\frac{d}{\\lambda} < \\frac{1}{1 + |\\sin\\theta_0|},\\qquad \\mathrm{AF}(u) = \\sum_{n=0}^{N-1} w_n \\mathrm{e}^{\\mathrm{j}2\\pi n (d/\\lambda)(u - u_0)}',
@@ -1288,16 +1302,41 @@ export function Chapter05({
           srsHost
         )}
 
-      {iframeDoc && Array.from(iframeDoc.querySelectorAll<HTMLElement>('[data-inquiry],[data-review]')).map(host =>
-        createPortal(host.dataset.review ? <ChapterExperiment id={host.dataset.review} />
-          : host.dataset.inquiry === '5.3'
-          ? <InquiryLesson id="5.3" opening={ArrayOpening}
-              onTransfer={(psi, obs) => transferArray(psi, obs?.kind === 'array' ? obs.count : 8)} />
-          : host.dataset.inquiry === '5.6'
-          ? <InquiryLesson id="5.6" opening={GratingOpening}
-              onTransfer={(angle, obs) => transferGrating(angle, obs?.kind === 'grating' ? obs.spacing : .5)} />
-          : <InquiryLesson id={host.dataset.inquiry!} />, host, host.dataset.inquiry ?? host.dataset.review)
+      {iframeDoc && Array.from(iframeDoc.querySelectorAll<HTMLElement>('[data-array-proof]')).map(host =>
+        createPortal(<DerivationNotes id={host.dataset.arrayProof!} />, host, host.dataset.arrayProof)
       )}
+      {iframeDoc && Array.from(iframeDoc.querySelectorAll<HTMLElement>('[data-array-reading]')).map(host =>
+        host.dataset.arrayReading === 'taper' ? null :
+          createPortal(<ArrayReading name={host.dataset.arrayReading!} show={showLab}/>, host, host.dataset.arrayReading)
+      )}
+      {iframeDoc && Array.from(iframeDoc.querySelectorAll<HTMLElement>('[data-inquiry],[data-review]')).map(host => {
+        const id = host.dataset.inquiry;
+        if (!id) return createPortal(<ChapterExperiment id={host.dataset.review!} />, host, host.dataset.review);
+        const section = host.closest('section');
+        const notes = section?.querySelector<HTMLElement>('[data-array-notes]');
+        const sampling = section?.querySelector<HTMLElement>('[data-sample-transfer]');
+        const taper = section?.querySelector<HTMLElement>('[data-array-reading="taper"]');
+        const renderReading: ComponentProps<typeof InquiryLesson>['renderReading'] =
+          notes ? (picture, notebook, value, _set, observation) => <>
+            {picture}
+            {createPortal(notebook, notes)}
+            {sampling && createPortal(<div className="ar-buttons">
+              <button type="button" onClick={() => showLab('s5-6', 'SA', {
+                angle: value, s: observation?.kind === 'grating' ? observation.spacing : .5, component: 'real',
+              })}>沿用节首的间距与指向，检查 12 个样本</button>
+            </div>, sampling)}
+            {taper && createPortal(<CompareTaper angle={value} show={showLab}
+              spacing={observation?.kind === 'grating' ? observation.spacing : .5}/>, taper)}
+          </> : undefined;
+        const lesson = id === '5.3'
+          ? <InquiryLesson id="5.3" opening={ArrayOpening} renderReading={renderReading}
+              onTransfer={(psi, obs) => transferArray(psi, obs?.kind === 'array' ? obs.count : 8)}/>
+          : id === '5.6'
+          ? <InquiryLesson id="5.6" opening={GratingOpening} renderReading={renderReading}
+              onTransfer={(angle, obs) => transferGrating(angle, obs?.kind === 'grating' ? obs.spacing : .5)}/>
+          : <InquiryLesson id={id} renderReading={renderReading}/>;
+        return createPortal(lesson, host, id);
+      })}
       {hero3dHost &&
         createPortal(
           <>

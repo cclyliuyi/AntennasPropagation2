@@ -1,0 +1,183 @@
+/* Section 1.6 shares one palette across the opening, the vector diagram and S2. */
+#sec-1\.6 {
+  --wire-paper: #fffcf6;
+  --wire-wash: #f2f7fb;
+  --wire-ink: #183e5c;
+  --wire-blue: #245e8b;
+  --wire-copper: #a44610;
+  --wire-grid: #8fa9bf;
+  --wire-rule: #c7d7e3;
+  --wire-tint: #437fba22;
+  --wire-scheme: light;
+}
+:root[data-theme="dark"] #sec-1\.6 {
+  --wire-paper: #162431;
+  --wire-wash: #1c3042;
+  --wire-ink: #e2eff9;
+  --wire-blue: #a3d4ff;
+  --wire-copper: #ffb37b;
+  --wire-grid: #7496b4;
+  --wire-rule: #415b71;
+  --wire-tint: #72b8fa30;
+  --wire-scheme: dark;
+}
+
+#sec-1\.6 .wire-objects {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px 16px;
+  margin: 16px 0;
+  font: 14px/1.6 var(--f-ui);
+}
+#sec-1\.6 .wire-objects > button {
+  min-width: 0;
+  border: 1px solid var(--c-binding);
+  border-radius: 6px;
+  color: var(--wire-ink);
+  background: var(--wire-paper);
+  cursor: zoom-in;
+  overflow: hidden;
+  padding: 0;
+}
+#sec-1\.6 .wire-objects button:hover { border-color: var(--wire-blue); }
+#sec-1\.6 .wire-objects button img {
+  display: block;
+  width: 100%;
+  height: clamp(106px,16vw,182px);
+  object-fit: contain;
+  background: white;
+}
+#sec-1\.6 .wire-objects button span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 0;
+}
+#sec-1\.6 .wire-objects figcaption { grid-column: 1 / -1; color: var(--c-caption); }
+#sec-1\.6 .wire-objects dialog {
+  margin: auto;
+  border: none;
+  padding: 0;
+  border-radius: 8px;
+  background: white;
+}
+#sec-1\.6 .wire-objects dialog::backdrop { background: #0c192dbc; }
+#sec-1\.6 .wire-objects dialog img { display: block; max-width: 90vw; max-height: 86svh; object-fit: contain; }
+#sec-1\.6 .wire-objects dialog button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 40px;
+  height: 40px;
+  background: var(--wire-paper);
+  color: var(--wire-ink);
+  border: 1px solid var(--wire-grid);
+  border-radius: 50%;
+  cursor: pointer;
+}
+:root[data-theme="dark"] #sec-1\.6 .wire-objects > button img { filter: brightness(.78); }
+
+#sec-1\.6 :is(.story-stage, .dip-instrument, .ch1-projection, #sb-S2 .sb-main) {
+  --gold: var(--wire-copper);
+  background: var(--wire-wash);
+  color: var(--wire-ink);
+}
+#sec-1\.6 .dip-instrument { border: 1px solid var(--wire-rule); }
+#sec-1\.6 .dip-views { background: none; }
+#sec-1\.6 :is(.story-wires,.dip-views) > div + div { border-color: var(--wire-rule); }
+#sec-1\.6 :is(.story-control,.dip-controls) { border-color: var(--wire-rule); background: var(--wire-paper); }
+#sec-1\.6 :is(.story-control label,.dip-tag small,.dip-reset) { color: var(--wire-ink); }
+#sec-1\.6 .story-control output { color: var(--wire-copper); }
+#sec-1\.6 .story-meter { color: var(--wire-blue); }
+#sec-1\.6 .story-meter.alt { color: var(--wire-copper); }
+#sec-1\.6 :is(.story-control,.dip-controls,.dip-match,.ch1-projection) input[type="range"] {
+  accent-color: var(--wire-copper);
+  color-scheme: var(--wire-scheme);
+}
+#sec-1\.6 .wire-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+#sec-1\.6 :is(.wire-presets button,.wire-reset) {
+  border: 1px solid;
+  padding: 5px 10px;
+  min-height: 36px;
+  border-radius: 5px;
+  cursor: pointer;
+  font: 14px/1.4 var(--f-ui);
+}
+#sec-1\.6 :is(.story-control button,.story-choices button,.wire-presets button,.wire-reset,.dip-controls button,.dip-options button,.dip-reset) {
+  color: var(--wire-ink);
+  border-color: var(--wire-grid);
+  background: var(--wire-paper);
+}
+#sec-1\.6 :is(.story-control button,.story-choices button,.wire-presets button,.wire-reset,.dip-controls button,.dip-options button,.dip-reset):is([aria-pressed=true],:hover) {
+  color: var(--wire-ink);
+  border-color: var(--wire-blue);
+  background: var(--wire-tint);
+  text-decoration: none;
+}
+#sec-1\.6 :is(.dip-instrument,.story-stage,.wire-presets,.wire-objects,#sb-S2) :focus-visible {
+  outline: 2px solid var(--wire-copper);
+  outline-offset: -2px;
+}
+#sec-1\.6 .dip-match .dip-energy { background: var(--wire-blue); }
+#sec-1\.6 .ch1-projection { border-color: var(--wire-rule); }
+#sec-1\.6 .ch1-projection .wire-presets { margin-bottom: 10px; }
+
+#sec-1\.6 #sb-S2 { background: var(--wire-paper); container-type: inline-size; }
+#sec-1\.6 #sb-S2 .sb-head { background: var(--wire-paper); }
+#sec-1\.6 #sb-S2 .sb-title { color: var(--wire-ink); }
+#sec-1\.6 #sb-S2 .sb-id {
+  --c-copper: var(--wire-copper);
+  background: transparent;
+  padding: 0;
+  font: 600 15px/1.5 var(--f-mono);
+}
+#sec-1\.6 #sb-S2 .sb-body { grid-template-columns: minmax(0,1fr) 320px; }
+#sec-1\.6 #sb-S2 .sb-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 20px;
+  padding: 18px 8px;
+}
+#sec-1\.6 .wire-plots {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  max-width: 586px;
+  font: 14px/1.5 var(--f-ui);
+  text-align: center;
+}
+#sec-1\.6 .wire-plots > div { flex: 1; min-width: 0; max-width: 310px; }
+#sec-1\.6 .wire-plots svg { display: block; width: 100%; aspect-ratio: 1; max-height: 300px; }
+#sec-1\.6 .wire-plots span { font-size: 13px; }
+#sec-1\.6 .wire-view { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+#sec-1\.6 .wire-view :is(.seg,.seg button) { color: var(--wire-ink); border-color: var(--wire-grid); background: var(--wire-paper); }
+#sec-1\.6 .wire-view .seg button { font: 14px/1.4 var(--f-ui); min-height: 35px; }
+#sec-1\.6 .wire-view .seg button[aria-pressed=true] { background: var(--wire-tint); }
+#sec-1\.6 .wire-view .chk { font-size: 14px; color: var(--wire-ink); margin: 0; }
+#sec-1\.6 .wire-view input { accent-color: var(--wire-blue); }
+#sec-1\.6 #sb-S2 .sb-side { gap: 12px; border: 0; border-left: 1px solid var(--wire-rule); }
+#sec-1\.6 #sb-S2 .wire-presets { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
+#sec-1\.6 #sb-S2 .wire-presets button { padding-inline: 3px; }
+#sec-1\.6 #sb-S2 .sl { --tc: var(--wire-copper); }
+#sec-1\.6 #sb-S2 :is(.sl label,.sl output,.ro .k,.ro .v) { font-size: 14px; color: var(--wire-ink); }
+#sec-1\.6 #sb-S2 :is(.sl output,.ro .v) { color: var(--wire-copper); font-weight: 600; }
+#sec-1\.6 #sb-S2 :is(.ro .s,.sb-foot) { color: var(--c-caption); font-size: 13px; line-height: 1.6; }
+#sec-1\.6 #sb-S2 .wire-feedback { color: var(--wire-ink); font: 15px/1.6 var(--f-ui); }
+@container (max-width: 696px) {
+  #sec-1\.6 #sb-S2 .sb-body { grid-template-columns: minmax(0,1fr); }
+  #sec-1\.6 #sb-S2 .sb-side { border-left: 0; border-top: 1px solid var(--wire-rule); }
+  #sec-1\.6 #sb-S2 .sb-main { gap: 12px; padding-block: 14px; }
+  #sec-1\.6 .wire-plots { max-width: 460px; font-size: 13px; }
+  #sec-1\.6 .wire-plots span { font-size: 12px; }
+}
+@media (max-width: 540px) {
+  #sec-1\.6 .wire-objects { gap: 8px; }
+  #sec-1\.6 .wire-presets button { flex: 1; padding-inline: 4px; font-size: 13px; }
+  #sec-1\.6 .dip-controls > div { flex-wrap: wrap; }
+}

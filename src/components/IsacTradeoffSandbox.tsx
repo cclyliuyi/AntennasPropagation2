@@ -35,7 +35,11 @@ export function IsacTradeoffSandbox({ onResultChange }: IsacTradeoffSandboxProps
     0.5,
     ...result.isacFrontier.map((p) => p.commRateGbps)
   ) * 1.08;
+  // Anchor the vertical scale at 60 m when moving the target away.
+  const referencePrec = Math.max(...result.isacFrontier.map(p=>p.sensingPrecisionInvM))
+    * (result.params.targetRangeM / 60) ** 2;
   const maxPrec = Math.max(
+    referencePrec,
     1,
     ...result.isacFrontier.map((p) => p.sensingPrecisionInvM)
   ) * 1.12;
@@ -71,7 +75,7 @@ export function IsacTradeoffSandbox({ onResultChange }: IsacTradeoffSandboxProps
           <div className="t2-sandbox-kicker">
             6G 前沿主线 · 通感一体化（ISAC）通信速率与雷达测距精度帕累托权衡
           </div>
-          <h3>同一副毫米波阵列：通信香农容量 vs. 雷达回波测距 CRLB</h3>
+          <h3>同一副毫米波阵列，测距精度相同时能传多快？</h3>
         </div>
         <button
           type="button"
@@ -91,7 +95,7 @@ export function IsacTradeoffSandbox({ onResultChange }: IsacTradeoffSandboxProps
             {result.current.commRateGbps.toFixed(2)} Gbps
           </strong>
           <small>
-            通信 SNR <span className="num">{result.current.commSnrDb.toFixed(1)} dB</span> · 较 TDMA 提升{' '}
+            通信 SNR <span className="num">{result.current.commSnrDb.toFixed(1)} dB</span> · 容量较 TDMA 高{' '}
             <span className="num">+{result.rateGainOverTdmaPct.toFixed(1)}%</span>
           </small>
         </div>
@@ -255,9 +259,17 @@ export function IsacTradeoffSandbox({ onResultChange }: IsacTradeoffSandboxProps
             transform={`rotate(-90 16 ${padT + plotH / 2})`}
             className="t2-svg-caption"
           >
-            测距精度倒数 1/σ_R（m⁻¹，越高越准）
+            测距误差下界的倒数 1/σ_R（m⁻¹）
           </text>
         </svg>
+      </div>
+
+      <div className="row" style={{gap:8,flexWrap:'wrap'}} role="group" aria-label="保持通信用户位置，只移动雷达目标">
+        <span>只移雷达目标</span>
+        {[60,120].map(targetRangeM=><button className="ibtn sm" key={targetRangeM} type="button"
+          aria-pressed={result.params.targetRangeM===targetRangeM}
+          onClick={()=>setParams(p=>({...p,targetRangeM}))}>{targetRangeM} m</button>)}
+        <span role="status">测距下界为同条件下 60 m 处的 {((result.params.targetRangeM/60)**2).toFixed(2)} 倍</span>
       </div>
 
       {/* Controls */}
@@ -332,10 +344,12 @@ export function IsacTradeoffSandbox({ onResultChange }: IsacTradeoffSandboxProps
       </div>
 
       <div className="t2-takeaway">
-        <strong>物理权衡洞察：</strong>
-        雷达回波受双程扩散 <Formula tex="1/R_t^4" /> 严苛惩罚（距离翻倍，回波信噪比骤降{' '}
-        <span className="num">12.04 dB</span>），远陡于通信单程 <Formula tex="1/R_c^2" />；
-        而受益于香农对数容量的凹性，全时段共享波形的功率分割前沿始终严格位于正交 TDMA 基线右上方，实现了真正的“一网双能”。
+        <strong>先看两个点为什么一样高。</strong> 本模型保持总时长和总发射能量相同。给通信分配
+        <span className="num"> {Math.round(result.params.powerSplitRho * 100)}% </span>
+        的功率并用满全时段，或用满功率只占同样比例的时间，留给测距的能量相同，测距误差下界也相同。
+        沿水平线从空心点读到实心点，通信容量从 <span className="num">{result.tdmaAtSameSplit.commRateGbps.toFixed(2)}</span> 变为
+        <span className="num"> {result.current.commRateGbps.toFixed(2)} Gbps</span>。差别来自容量随功率的对数关系。这里没有计入两项任务的相互干扰。
+        <p>点 60 m，再点 120 m。两次保持通信用户位置和图的刻度不变。单站雷达回波按 <Formula tex="1/R_t^4" /> 衰减，回波信噪比降低约 12.04 dB。此时两个点沿哪个方向移动？</p>
       </div>
     </div>
   );

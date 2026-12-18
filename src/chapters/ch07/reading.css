@@ -1,0 +1,115 @@
+/* 7.5 先做双谐振，正交分量的图解接在第二问下。 */
+.chapter-seven .discovery[data-discovery="7.5"] > h2 { display:none; }
+.chapter-seven :is(.p7-bench,.p7-figure,.p7-notes,.p7-share){
+  color:var(--c-ink);font: 16px/1.82 var(--f-body); min-width:0;
+  overflow-wrap:anywhere;
+}
+.chapter-seven .p7-figure {margin:22px auto; padding-block:20px; border-block:1px solid var(--c-binding)}
+.chapter-seven .p7-grid {display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center}
+.chapter-seven .p7-figure figcaption{font:600 17px/1.7 var(--f-ui);margin:0 0 16px;color:var(--c-pine);text-align:left}
+.chapter-seven .p7-grid>*{min-width:0}
+.chapter-seven .p7-grid>svg,.chapter-seven .p7-grid>div>svg {width:100%;height:auto;display:block;fill:var(--c-ink);font:13px var(--f-ui);margin:0 auto 12px}
+.chapter-seven .p7-grid img{display:block;width:100%;max-height:290px;object-fit:contain;border-radius:4px;margin-bottom:8px}
+.chapter-seven .p7-figure label{display:block;font:14px/1.6 var(--f-ui)}
+.chapter-seven .p7-figure input[type=range]{display:block;width:100%;margin-block:10px;accent-color:var(--c-copper)}
+.chapter-seven :is(.p7-figure,.p7-share,.p7-bench) p {margin:9px 0 3px}
+.chapter-seven :is(.p7-figure,.p7-share,.p7-bench) small {display:block;color:var(--c-caption);font:14px/1.72 var(--f-ui);margin-top:6px}
+.chapter-seven .p7-next{color:var(--c-pine);border-left:2px solid var(--c-copper);padding-left:16px;margin-top:24px}
+.chapter-seven .p7-n{color:var(--c-copper);font:500 .77em var(--f-mono);padding-right:.33em}
+.chapter-seven .p7-equation {overflow-x:auto;padding:14px 6px;text-align:center;font-size:1.12em;color:var(--c-pine)}
+.chapter-seven .p7-tools{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:9px 0}
+.chapter-seven .p7-tools button{
+  background:var(--c-sheet);color:var(--c-pine);font:500 14px/1.55 var(--f-ui);border:1px solid var(--c-binding);padding:7px 12px;
+  border-radius:5px;cursor:pointer;min-height:36px
+}
+.chapter-seven .p7-tools button:is(:hover:enabled,[aria-pressed=true]),.chapter-seven .p7-share .p7-tools button:first-child:enabled{
+  color:var(--c-copper);border-color:var(--c-copper);background:color-mix(in srgb,var(--c-copper) 7%,var(--c-sheet))}
+.chapter-seven .p7-tools button:disabled{opacity:.6;cursor:default}
+.chapter-seven .p7-share {padding:15px 0;margin:10px auto 26px;border-block:1px solid var(--c-binding);font:15px/1.75 var(--f-ui)}
+.chapter-seven .sb .p7-share,.chapter-seven .p7-bench{padding:14px 18px;margin:0;border-bottom:1px solid var(--c-rule);font:15px/1.75 var(--f-ui)}
+.chapter-seven .p7-notes{margin:16px auto;padding:10px 0;border-bottom:1px solid var(--c-binding)}
+.chapter-seven :is(.p7-figure,.p7-share,.p7-notes) summary{color:var(--c-pine);font:500 15px/1.8 var(--f-ui);cursor:pointer}
+.chapter-seven :is(.sb,.sb .row,.sb-head,.sb .ro,.seg,.sl,.lb,.ctrl,.sb .ctrl>div,.readouts,.sb [style*="grid"]>*) {min-width:0}
+.chapter-seven :is(.sb-head,.sb-head .row,.seg,.ctrl,.sb .lb) {flex-wrap:wrap;white-space:normal}
+.chapter-seven .sb :is(button,.model-badge,.ro .v,.ro .k,.ro .u,.sb-title){white-space:normal;overflow-wrap:anywhere}
+.chapter-seven .sb :is(input,svg){max-width:100%}
+.chapter-seven .sb {scroll-margin-top:80px}
+.chapter-seven .p7-notes .sb {max-width:100%;margin-inline:auto}
+.chapter-seven .p7-notes .cmp {min-width:660px}
+.chapter-seven .sb [style*="grid-template-columns: repeat(auto-fit, minmax(360px"]{grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))!important}
+@media(max-width:990px){
+  .chapter-seven .sb :is(.cols-2,.cols-3,[style*="grid-template-columns: minmax("],[style*="grid-template-columns: 1fr 1fr 1fr"]){grid-template-columns:1fr!important}
+  .chapter-seven .sb .readouts {grid-template-columns:repeat(auto-fit,minmax(min(139px,100%),1fr))!important}
+}
+@media(max-width:680px){
+  .chapter-seven .p7-grid,.chapter-seven .sec [style*="grid-template-columns: repeat(auto-fit"],.chapter-seven .sb [style*="grid-template-columns: 1fr 1fr"]{grid-template-columns:minmax(0,1fr)!important}
+  .chapter-seven .p7-grid {gap:13px}
+  .chapter-seven .sb .sb-head .sp{display:none}
+  .chapter-seven :is(.sb .ibtn,.sb .seg button,.p7-tools button){padding:7px 9px;min-height:36px}
+  .chapter-seven .sb .row {flex-wrap:wrap}
+  .chapter-seven .p7-figure {font-size:15px}
+  .chapter-seven .sb :is(.p7-share,.p7-bench){padding:12px}
+}
+
+
+.chapter-seven .p7-spot,.chapter-seven .p7-ref {font:14px/1.7 var(--f-ui);color:var(--c-caption)}
+.chapter-seven .p7-spot p{margin:.3em 0 .7em}.chapter-seven .p7-ref{margin:8px auto 18px}
+.chapter-seven .p7-spot b{color:var(--c-copper)}
+.chapter-seven .p7-ref small{font-size:14px}
+.chapter-seven .p7-notes{width:100%;min-width:0;max-width:100%}
+.chapter-seven .p7-notes .card-h {white-space:normal;flex-wrap:wrap}
+.chapter-seven .p7-notes .card-b{max-width:100%;overflow-x:auto}
+.chapter-seven .p7-main{scroll-margin-top:82px}
+.chapter-seven .p7-main .twin7{scroll-margin-top:82px}
+.chapter-seven .p7-hardware .p7-grid{max-width:950px;margin-inline:auto}
+.chapter-seven .p7-hardware>p{max-width:680px;margin:15px auto 0}
+.chapter-seven .p7-hardware>figcaption{text-align:center}
+@media(max-width:680px){
+  .chapter-seven :is(.umb-head,.umb-head>div){flex-wrap:wrap;min-width:0}
+  .chapter-seven :is(.urc-grid,.pub-chapmap-volumes,.pub-chapmap-grid){grid-template-columns:minmax(0,1fr)!important;min-width:0}
+  .chapter-seven :is(.urc-grid>div,.pub-chapmap-vol,.pub-chapmap-vol>div){min-width:0;max-width:100%}
+  .chapter-seven .sec > .wide{min-width:0}
+  .chapter-seven .p7-hardware>figcaption{text-align:left}
+}
+
+:root:not([data-theme=dark]) .chapter-seven .sb :is(.seg button[aria-pressed=true],.seg button[aria-selected=true],.sb-id) {
+  color:#214868; background:#dfedf7; border-color:#a3bed2;
+}
+:root:not([data-theme=dark]) .chapter-seven .story-control button[aria-pressed=true] {color:#214868!important;background:#dfedf7!important;border-color:#a3bed2!important}
+@media(max-width:500px){
+  .chapter-seven :is(.umb-head,.umb-mode-seg,.umb-shell,.umb-iso-grid,.urc-shell,.th-legacy){min-width:0;max-width:100%;flex-wrap:wrap!important}
+  .chapter-seven .umb-head > * {min-width:0;overflow-wrap:anywhere;}
+  .chapter-seven .umb-seg-btn{white-space:normal;min-width:0}
+  .chapter-seven .umb-iso-grid{grid-template-columns:minmax(0,1fr)!important}
+}
+
+.chapter-seven #p7-map {scroll-margin-top:86px}
+.chapter-seven .p7-map-dot{cursor:pointer}
+.chapter-seven .p7-map-dot:focus-visible{outline:2px solid var(--c-copper)}
+.chapter-seven #p7-map .p7-tools button {font-size:13.5px;padding:5px 9px}
+
+/* Keep the copper models legible while the plots and controls follow the page. */
+:root[data-theme=dark] .chapter-seven :is(.sb.cpt-lab,.sb.wg-lab) {
+  --c-sunk:inherit; --c-panel:inherit; --c-rule:inherit;
+  --c-ink:inherit; --c-ink2:inherit; --c-ink3:inherit;
+  --wg-line:var(--c-rule);
+  --p7-blue:#8acbf7; --p7-orange:#ffb57c;
+  --p7-rule:#536d80; --p7-line:#d6eaf8; --p7-ellipse:#3c617844;
+  --p7-purple:#d4b4ff; --p7-green:#89d7ad;
+  --p7-disc:var(--c-sunk); --p7-stripe:#334858;
+  color-scheme:dark; color:var(--c-ink); background:var(--c-sheet);
+}
+:root[data-theme=dark] .chapter-seven .cpt-patch svg { --p7-blue:#166590; --p7-orange:#b2461b; }
+:root[data-theme=dark] .chapter-seven .wg-grid svg { fill:var(--c-ink); }
+:root[data-theme=dark] .chapter-seven :is(.wg-lab,.cpt-lab) button:not([aria-expanded]) {
+  color:var(--c-ink); border-color:var(--p7-rule); background:var(--c-sunk);
+}
+:root[data-theme=dark] .chapter-seven :is(.wg-lab,.cpt-lab) :is(.sb-id,button:hover,button[aria-pressed=true]) {
+  background:var(--p7-stripe); color:var(--p7-blue); border-color:var(--p7-blue);
+}
+:root[data-theme=dark] .chapter-seven :is(.wg-lab,.cpt-lab) :is(button,input):focus-visible { outline-color:var(--p7-blue); }
+:root[data-theme=dark] .chapter-seven :is(.wg-result,.cpt-feedback) { background:var(--c-sunk); }
+:root[data-theme=dark] .chapter-seven :is(.wg-note,.cpt-note) { color:var(--c-caption); }
+:root[data-theme=dark] .chapter-seven :is(.wg-probe,.wg-result b) { color:var(--p7-orange); }
+:root[data-theme=dark] .chapter-seven :is(.wg-peak,.cpt-line b,.wg-slider output,.cpt-slider output) { color:var(--p7-blue); }
+:root[data-theme=dark] .chapter-seven :is(.wg-slider,.cpt-slider) input[type=range] { accent-color:var(--p7-blue); }

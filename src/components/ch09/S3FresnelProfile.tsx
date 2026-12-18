@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Layers, Sparkles } from 'lucide-react';
 import {
-  DEFAULT_CUSTOM_POINTS,
-  evaluateProfile,
   minEqualTowerHeightM,
   type DiffractionModelId,
   type TerrainControlPoint,
   type TerrainPresetId,
 } from '../../kernel/propGround/profile.ts';
+import { DesignActions, useRouteDesign } from '../../chapters/ch09/SharedDesign.tsx';
+import { defaults, profileOf, ridgeTrial } from '../../chapters/ch09/design.ts';
 import { TerrainProfile } from './TerrainProfile.tsx';
 import type { GroundBudgetSlot } from './LinkBudgetWaterfall.tsx';
 import { MathProse } from '../RichText.tsx';
@@ -24,12 +24,13 @@ export interface S3ExternalPreset {
   criterionFrac?: number;
   diffractionModel?: DiffractionModelId;
   nonce?: number;
+  customPts?: TerrainControlPoint[];
 }
 
 interface S3FresnelProfileProps {
   externalPreset?: S3ExternalPreset | null;
   onWriteBudget: (slot: GroundBudgetSlot) => void;
-  onGateG2?: (passed: boolean) => void;
+  onGateG2?: (checks: boolean[]) => void;
 }
 
 const TERRAIN_OPTIONS: Array<{ id: TerrainPresetId; label: string }> = [
@@ -46,54 +47,23 @@ export function S3FresnelProfile({
   onWriteBudget,
   onGateG2,
 }: S3FresnelProfileProps) {
-  // Default = Spine Link: 6 GHz, 40 km, midpoint 20 m hill, h1=h2=45 m, k_e=4/3
-  const [preset, setPreset] = useState<TerrainPresetId>('hill_mid_20m');
-  const [freqGhz, setFreqGhz] = useState<number>(6.0);
-  const [dKm, setDKm] = useState<number>(40);
-  const [h1, setH1] = useState<number>(45);
-  const [h2, setH2] = useState<number>(45);
-  const [lockEqual, setLockEqual] = useState<boolean>(true);
-  const [ke, setKe] = useState<number>(4 / 3);
-  const [criterionFrac, setCriterionFrac] = useState<number>(0.6);
-  const [diffractionModel, setDiffractionModel] = useState<DiffractionModelId>('single');
+  const {draft,patch,replace} = useRouteDesign('W1');
+  const {preset,freqGhz,dKm,h1,h2,ke,criterionFrac,diffractionModel,customPts} = draft;
+  const [link,setLockEqual] = useState(h1===h2);
+  const lockEqual = link && h1===h2;
   const [showHigherZones, setShowHigherZones] = useState<boolean>(false);
   const [showExactEllipsoid, setShowExactEllipsoid] = useState<boolean>(false);
-  const [customPts, setCustomPts] = useState<TerrainControlPoint[]>(DEFAULT_CUSTOM_POINTS);
   const [justWritten, setJustWritten] = useState(false);
 
   // Sync external preset (from D2, What-If #2, or Waterfall back-jump)
   useEffect(() => {
     if (!externalPreset) return;
-    if (externalPreset.preset) setPreset(externalPreset.preset);
-    if (typeof externalPreset.freqGhz === 'number') setFreqGhz(externalPreset.freqGhz);
-    if (typeof externalPreset.dKm === 'number') setDKm(externalPreset.dKm);
-    if (typeof externalPreset.h1 === 'number') setH1(externalPreset.h1);
-    if (typeof externalPreset.h2 === 'number') setH2(externalPreset.h2);
-    if (typeof externalPreset.h1 === 'number' && typeof externalPreset.h2 === 'number') {
-      setLockEqual(Math.abs(externalPreset.h1 - externalPreset.h2) < 0.05);
-    }
-    if (typeof externalPreset.ke === 'number') setKe(externalPreset.ke);
-    if (typeof externalPreset.criterionFrac === 'number') setCriterionFrac(externalPreset.criterionFrac);
-    if (externalPreset.diffractionModel) setDiffractionModel(externalPreset.diffractionModel);
-  }, [externalPreset]);
+    const {nonce, ...changes} = externalPreset;
+    patch(Object.fromEntries(Object.entries(changes).filter(([,v])=>v!==undefined)));
+    if (typeof changes.h1==='number' && typeof changes.h2==='number') setLockEqual(changes.h1===changes.h2);
+  }, [externalPreset,patch]);
 
-  const evalData = useMemo(
-    () =>
-      evaluateProfile({
-        preset,
-        dKm,
-        freqHz: freqGhz * 1e9,
-        h1M: h1,
-        h2M: h2,
-        ke,
-        criterionFrac,
-        customPoints: customPts,
-        diffractionModel,
-        computeExactEllipsoid: showExactEllipsoid,
-      }),
-    [preset, dKm, freqGhz, h1, h2, ke, criterionFrac, customPts, diffractionModel, showExactEllipsoid],
-  );
-
+  const evalData = useMemo(()=>profileOf(draft, showExactEllipsoid),[draft,showExactEllipsoid]);
   const minReqH = useMemo(
     () =>
       minEqualTowerHeightM({
@@ -107,27 +77,26 @@ export function S3FresnelProfile({
     [preset, dKm, freqGhz, ke, criterionFrac, customPts],
   );
 
-  // Gate G2: Spine link (hill_mid_20m, 6 GHz, 40 km, ke=4/3) cleared with h in [56.9, 59] m
+  const target = Math.ceil(minReqH*2)/2;
+
+  // G2 accepts the lowest half-metre setting, or a finer passing setting.
   useEffect(() => {
     if (!onGateG2) return;
     const isSpine =
       preset === 'hill_mid_20m' &&
-      Math.abs(freqGhz - 6) < 0.15 &&
-      Math.abs(dKm - 40) < 0.5 &&
+      Math.abs(freqGhz - 6) < .001 &&
+      Math.abs(dKm - 40) < .001 &&
       Number.isFinite(ke) &&
-      Math.abs(ke - 4 / 3) < 0.05;
-    if (isSpine && h1 >= 56.9 && h1 <= 59.5 && h2 >= 56.9 && h2 <= 59.5 && evalData.passCriterion) {
-      onGateG2(true);
-    }
-  }, [preset, freqGhz, dKm, ke, h1, h2, evalData.passCriterion, onGateG2]);
+      Math.abs(ke - 4 / 3) < .005;
+    const clearance = isSpine && Math.abs(criterionFrac-.6)<.001 && evalData.passCriterion;
+    onGateG2([isSpine, clearance, clearance && Math.abs(h1-h2)<.01 && h1 <= target + .001]);
+  }, [preset, freqGhz, dKm, ke, h1, h2, criterionFrac, target, evalData.passCriterion, onGateG2]);
 
   const updateH1 = (next: number) => {
-    setH1(next);
-    if (lockEqual) setH2(next);
+    patch(lockEqual?{h1:next,h2:next}:{h1:next});
   };
   const updateH2 = (next: number) => {
-    setH2(next);
-    if (lockEqual) setH1(next);
+    patch(lockEqual?{h1:next,h2:next}:{h2:next});
   };
 
   // Build Clearance Ratio Strip SVG (x vs h_c(x)/r_1(x))
@@ -180,6 +149,7 @@ export function S3FresnelProfile({
         ke,
         criterionFrac,
         diffractionModel,
+        customPts,
       },
       fsplDb: evalData.fsplDb,
       linkTitle: `${presetLabel} · ${freqGhz.toFixed(1)} GHz · ${dKm} km`,
@@ -193,22 +163,22 @@ export function S3FresnelProfile({
     <div className="sb wide" id="ch09-s3">
       <div className="sb-h">
         <div className="sb-h-l">
-          <span className="sb-tag">S3 · 招牌实验</span>
-          <span className="sb-title">地形剖面与第一菲涅耳椭球：把“看不见的通道”画出来</span>
+          <span className="sb-tag">S3 · 旗舰实验</span>
+          <span className="sb-title">地形剖面与第一菲涅耳椭球</span>
         </div>
         <div className="sb-h-r">
           <button
             type="button"
             className="ibtn sm"
             onClick={() => {
-              const target = Math.ceil(minReqH * 2) / 2;
-              setH1(target);
-              setH2(target);
+              patch({h1:target,h2:target});
+              setLockEqual(true);
             }}
+            disabled={target>150}
             title="自动计算满足当前净空判据的最低等高塔"
           >
             <Sparkles size={13} />
-            最低达标等高塔 ({minReqH.toFixed(1)} m)
+            求最低等高塔
           </button>
           <button
             type="button"
@@ -224,9 +194,15 @@ export function S3FresnelProfile({
       <HardwareSpecimenStrip
         specimen={SANDBOX_HARDWARE.S3FresnelProfile}
         variant="sandbox"
-        liveStatus={`频点 ${freqGhz.toFixed(1)} GHz · 跨距 ${dKm.toFixed(1)} km · 塔高 ${h1.toFixed(0)} m / ${h2.toFixed(0)} m · 最差净空比 ${(evalData.worst.ratio * 100).toFixed(0)}% r₁`}
+        liveStatus={`频点 ${freqGhz.toFixed(1)} GHz · 跨距 ${dKm.toFixed(1)} km · 塔高 ${h1.toFixed(1)} m / ${h2.toFixed(1)} m · 最差净空比 ${(evalData.worst.ratio * 100).toFixed(0)}% r₁`}
       />
 
+      <div className="r9-state" data-no-math="true">
+        <button type="button" className="ibtn sm" onClick={() => {
+          replace(defaults.W1); setLockEqual(true); setShowHigherZones(false); setShowExactEllipsoid(false);
+        }}>复位到 45 m 双塔</button>
+        <span>最差点 {evalData.worst.xKm.toFixed(2)} km · 净空 {evalData.worst.hcM.toFixed(2)} m · 要求 {(criterionFrac * evalData.worst.r1M).toFixed(2)} m</span>
+      </div>
       {/* Terrain presets + model toggles */}
       <div className="sb-ctrl" style={{ borderBottom: '1px solid var(--c-rule)' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, width: '100%', alignItems: 'center' }}>
@@ -235,9 +211,9 @@ export function S3FresnelProfile({
               key={opt.id}
               type="button"
               className={`ibtn sm${preset === opt.id ? ' on' : ''}`}
-              onClick={() => setPreset(opt.id)}
+              onClick={() => patch({preset:opt.id})}
             >
-              {opt.label}
+              {opt.id==='ridge_12km_35m'? (0.3*dKm).toFixed(1)+' km 处 35 m 山脊':opt.label}
             </button>
           ))}
           <span style={{ width: 1, height: 18, background: 'var(--c-rule2)', margin: '0 4px' }} />
@@ -250,7 +226,7 @@ export function S3FresnelProfile({
               key={m.id}
               type="button"
               className={`ibtn sm${diffractionModel === m.id ? ' on' : ''}`}
-              onClick={() => setDiffractionModel(m.id)}
+              onClick={() => patch({diffractionModel:m.id})}
             >
               {m.label}
             </button>
@@ -265,7 +241,7 @@ export function S3FresnelProfile({
             <span>工作频率 f</span>
             <span className="num">{freqGhz >= 1 ? `${freqGhz.toFixed(2)} GHz` : `${(freqGhz * 1000).toFixed(0)} MHz`}</span>
           </div>
-          <input type="range" min={0.1} max={30} step={0.1} value={freqGhz} onChange={(e) => setFreqGhz(Number(e.target.value))} />
+          <input type="range" min={0.1} max={30} step={0.1} aria-label="微波工作频率 GHz" value={freqGhz} onChange={(e) => patch({freqGhz:Number(e.target.value)})} />
         </div>
 
         <div className="ctrl-item">
@@ -273,7 +249,7 @@ export function S3FresnelProfile({
             <span>路径长度 d</span>
             <span className="num">{dKm.toFixed(0)} km</span>
           </div>
-          <input type="range" min={2} max={80} step={1} value={dKm} onChange={(e) => setDKm(Number(e.target.value))} />
+          <input type="range" min={2} max={80} step={1} aria-label="微波路径长度 km" value={dKm} onChange={(e) => patch({dKm:Number(e.target.value)})} />
         </div>
 
         <div className="ctrl-item">
@@ -281,7 +257,7 @@ export function S3FresnelProfile({
             <span>左塔高 h₁ {lockEqual ? '（联动）' : ''}</span>
             <span className="num">{h1.toFixed(1)} m</span>
           </div>
-          <input type="range" min={0} max={150} step={0.5} value={h1} onChange={(e) => updateH1(Number(e.target.value))} />
+          <input type="range" min={0} max={150} step={0.5} aria-label="左塔高度 m" value={h1} onChange={(e) => updateH1(Number(e.target.value))} />
         </div>
 
         <div className="ctrl-item">
@@ -289,11 +265,11 @@ export function S3FresnelProfile({
             <span>右塔高 h₂</span>
             <span className="num">{h2.toFixed(1)} m</span>
           </div>
-          <input type="range" min={0} max={150} step={0.5} value={h2} onChange={(e) => updateH2(Number(e.target.value))} />
+          <input type="range" min={0} max={150} step={0.5} aria-label="右塔高度 m" value={h2} onChange={(e) => updateH2(Number(e.target.value))} />
         </div>
 
         <div className="ctrl-item" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, alignItems: 'center' }}>
-          <button type="button" className={`ibtn sm${lockEqual ? ' on' : ''}`} onClick={() => setLockEqual((v) => !v)}>
+          <button type="button" className={`ibtn sm${lockEqual ? ' on' : ''}`} onClick={() => { if (!lockEqual) patch({h2:h1}); setLockEqual(!lockEqual); }}>
             等高联动
           </button>
           {[
@@ -305,7 +281,7 @@ export function S3FresnelProfile({
               key={k.l}
               type="button"
               className={`ibtn sm${Math.abs(ke - k.v) < 0.03 ? ' on' : ''}`}
-              onClick={() => setKe(k.v)}
+              onClick={() => patch({ke:k.v})}
             >
               {k.l}
             </button>
@@ -313,7 +289,7 @@ export function S3FresnelProfile({
           <button
             type="button"
             className={`ibtn sm${criterionFrac === 0.6 ? ' on' : ''}`}
-            onClick={() => setCriterionFrac(criterionFrac === 0.6 ? 1.0 : 0.6)}
+            onClick={() => patch({criterionFrac:criterionFrac===0.6?1:0.6})}
           >
             判据 {criterionFrac.toFixed(1)} r₁
           </button>
@@ -352,9 +328,7 @@ export function S3FresnelProfile({
                 style={{ width: 68 }}
                 onChange={(e) => {
                   const val = Number(e.target.value);
-                  setCustomPts((prev) =>
-                    prev.map((p, i) => (i === idx + 1 ? { ...p, hM: val } : p)),
-                  );
+                  patch({customPts:customPts.map((p,i)=>i===idx+1?{...p,hM:val}:p)});
                 }}
               />
               <span>{pt.hM}m</span>
@@ -364,10 +338,28 @@ export function S3FresnelProfile({
       )}
 
       <div className="sb-b" style={{ padding: 14 }}>
-        <div style={{ fontSize: 11.5, color: 'var(--c-ink3)', marginBottom: 6 }}>
-          提示：可直接<strong>拖拽左右塔顶蓝点</strong>调整塔高（按住 Shift 以 0.1 m 微调）；红色斜线区域为地形+地球凸起侵入第一菲涅耳区的截面。
+        <div className="ch9-verdict" data-no-math="true">
+          <strong>距左端 {evalData.worst.xKm.toFixed(2)} km 处，{evalData.status==='clear'?'余隙达标':evalData.status==='blocked'?'视线已被挡住':'能通视，净空仍不足'}</strong>
+          <div>视线高 {evalData.worst.losM.toFixed(2)} m，减去地形 {evalData.worst.terrainM.toFixed(2)} m 和地球凸起 {evalData.worst.bulgeM.toFixed(2)} m，
+            还剩 <b>{evalData.worst.hcM.toFixed(2)} m</b>。这里至少需要 {criterionFrac} × {evalData.worst.r1M.toFixed(2)} = <b>{(criterionFrac*evalData.worst.r1M).toFixed(2)} m</b>。
+            {target>150?'最低等高塔超过 150 m，请缩短跨度或调整站址。':lockEqual?
+              h1<target?'等高联动时，视线与两塔上升相同的高度。':h1>target?'按半米取整，两塔各还能降 '+(h1-target).toFixed(1)+' m。':'再降半米试试，哪一条虚线会先碰到山顶？'
+              :'两座塔分开调节。试着只提高离最差点更近的一座，观察另一端。'}
+          </div>
+          <small>拖动蓝色塔顶，按住 Shift 可微调 0.1 m。斜线表示地形与地球凸起进入第一区的部分，虚线标出净空判据。
+          {preset==='custom'?'沿竖直方向拖动橙点来重塑地形。':''}</small>
         </div>
 
+        <details className="r9-tuning">
+          <summary>换成距左端 12 km 的 35 m 山脊。额外 15 m 塔材给哪一端？</summary>
+          <div className="r9-state" data-no-math="true">
+            <span>6 GHz · 40 km · 标准大气。以下三组只改变试调值，已采用方案保留。</span>
+            {(['neither', 'left', 'right'] as const).map((side, i) =>
+              <button type="button" key={side} className="ibtn sm" onClick={() => {
+                replace(ridgeTrial(side)); setLockEqual(side === 'neither'); setShowExactEllipsoid(false);
+              }}>{['两端各 57 m', '左塔加到 72 m', '右塔加到 72 m'][i]}</button>)}
+          </div>
+        </details>
         {/* Main Terrain Profile Instrument */}
         <TerrainProfile
           evalData={evalData}
@@ -377,6 +369,8 @@ export function S3FresnelProfile({
           showHigherZones={showHigherZones}
           showExactEllipsoid={showExactEllipsoid}
           criterionFrac={criterionFrac}
+          customPoints={preset==='custom'?customPts:undefined}
+          onDragPoint={(idx,hM)=>patch({customPts:customPts.map((p,i)=>i===idx?{...p,hM}:p)})}
           onDragH1={updateH1}
           onDragH2={updateH2}
         />
@@ -486,6 +480,7 @@ export function S3FresnelProfile({
           </div>
         </div>
       </div>
+      <DesignActions route="W1" />
     </div>
       </MathProse>
   );

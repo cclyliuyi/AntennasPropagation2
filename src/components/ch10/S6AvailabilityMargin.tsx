@@ -6,9 +6,13 @@ import {
   availabilityFromMargin,
   acmAverageEfficiency,
   outageFromPercent,
+  totalRainMarginDb,
   type AvailabilityLinkSpec,
 } from '../../kernel/propAtmo/index';
+import { DesignBar, useDesign } from '../../chapters/ch10/design';
+import { defaults, downlink, gasLoss, type LinkDesign } from '../../chapters/ch10/designModel';
 import { MathProse } from '../RichText.tsx';
+import { rainBudgetReport } from '../../utils/linkLabReports.ts';
 
 export interface S6ExternalPreset {
   seq: number;
@@ -25,14 +29,7 @@ export interface S6Gate3Status {
   marginDb: number;
   direction: 'downlink' | 'uplink';
   fGhz: number;
-  elDeg?: number;
-  r001?: number;
-  tClearK?: number;
-  targetAvail?: number;
-  reqTotalDb?: number;
-  reqRainDb?: number;
-  reqNoiseDb?: number;
-  achievedAvailPct?: number;
+  report?: ReturnType<typeof rainBudgetReport>;
   onlyAttenuationTrap: boolean;
   passed: boolean;
 }
@@ -41,6 +38,8 @@ interface S6AvailabilityMarginProps {
   externalPreset?: S6ExternalPreset | null;
   onGate3Update?: (status: S6Gate3Status) => void;
   onWriteBudget?: (payload: {
+    gasDb: number;
+    detailGas: string;
     rainDb: number;
     noiseDb: number;
     detailRain: string;
@@ -49,51 +48,86 @@ interface S6AvailabilityMarginProps {
   onOpenProvenance?: () => void;
 }
 
+const exercise: LinkDesign = {...defaults.W1, elDeg:40, proposedMarginDb:3.3, gasMode:'p676'};
+const pct = (n: number) => Number(n.toFixed(5));
+
+function RainCompensation({d, change}: {d: LinkDesign; change:(patch:Partial<LinkDesign>)=>void}) {
+  const attenuation = d.rainDb;
+  const setAttenuation = (rainDb:number) => change({rainDb, rainMode:'fixed'});
+  const [boost, setBoost] = useState<'off'|'carrier'|'all'>('off');
+  const rain = totalRainMarginDb(attenuation,d.tClearK,d.tMediumK);
+  const power = boost === 'off' ? 0 : boost === 'carrier' ? attenuation : rain.totalDb;
+  const carrier = power - attenuation;
+  const values: Array<[string,number]> = [['载波变化',carrier],['噪声变化',rain.gtDegDb],['载噪比变化',carrier-rain.gtDegDb]];
+  return <div className="atm-inset">
+    <strong>先看一场雨 · 下行接收机</strong>
+    <div className="atm-row">
+      <label htmlFor="atm-rain-single">载波衰减 {attenuation.toFixed(1)} dB</label>
+      <input id="atm-rain-single" type="range" min={0} max={40} step={0.1} value={attenuation} onChange={e=>setAttenuation(Number(e.target.value))}/>
+      <button type="button" className="ibtn sm" onClick={()=>{setAttenuation(3);setBoost('off')}}>回到 3 dB 雨衰</button>
+    </div>
+    <div className="atm-row">
+      {([['off','不补偿'],['carrier','只补回载波'],['all','恢复载噪比']] as const).map(([key,label]) =>
+        <button key={key} type="button" aria-pressed={boost===key} className={`ibtn sm${boost===key?' active':''}`} onClick={()=>setBoost(key)}>{label}</button>)}
+      <span>发射功率增加 {power.toFixed(2)} dB</span>
+    </div>
+    <div className="atm-noise" aria-label="相对晴空的变化，向左减小，向右增大">
+      {values.map(([key,n])=><div key={key} style={{display:'contents'}}>
+        <span>{key}</span>
+        <div style={{background:'linear-gradient(90deg,#f2f5f9 49.8%,#647580 49.8% 50.2%,#f2f5f9 50.2%)',paddingBlock:4}}>
+          <i style={{marginLeft:(50+Math.min(0,n)*100/(2*Math.max(10,rain.totalDb)))+'%',width:Math.abs(n)*100/(2*Math.max(10,rain.totalDb))+'%',background:n < 0?'#b65426':'#226ba2'}}/>
+        </div>
+        <b>{n.toFixed(2)} dB</b>
+      </div>)}
+    </div>
+    <div className="atm-readout">中线表示晴空。晴空 {d.tClearK} K，加上雨层贡献的 {(rain.tSysK-d.tClearK).toFixed(1)} K，系统噪温为 {rain.tSysK.toFixed(1)} K。
+      {attenuation===0 ? '没有雨致衰减，也没有额外温升。' : boost==='off' ? '把载波补到中线，下面的载噪比能一起回去吗？' :
+        boost==='carrier' ? '载波恢复了，但噪声仍高出 ' + rain.gtDegDb.toFixed(2) + ' dB。' :
+        '抵消全部损失，需要把发射功率增至原来的 ' + (10 ** (power/10)).toFixed(2) + ' 倍。'}</div>
+    <div className="atm-readout">调节载波衰减同步改变当前方案的固定雨衰，年统计仍按气候资料计算。</div>
+    <strong>再看一年 · 这种衰减会出现多久？</strong>
+    <div className="atm-readout">上面固定一场雨，只比较瞬时功率。下面沿用频段与气候资料，按 365.25 天折算年中断时间，曲线显示 0.001% 至 5% 的年超越概率。低轨按选定仰角作静态对照，不能替代星座覆盖率。</div>
+  </div>;
+}
+
 export function S6AvailabilityMargin({
   externalPreset,
   onGate3Update,
   onWriteBudget,
   onOpenProvenance,
 }: S6AvailabilityMarginProps) {
-  const [fGhz, setFGhz] = useState(12);
-  const [r001, setR001] = useState(50);
-  const [elDeg, setElDeg] = useState(40);
-  const [tClearK, setTClearK] = useState(120);
-  const [tMediumK, setTMediumK] = useState(275);
-  const [direction, setDirection] = useState<'downlink' | 'uplink'>('downlink');
-  const [targetAvail, setTargetAvail] = useState(99.9);
-  const [availableMarginDb, setAvailableMarginDb] = useState(3.3);
+  const shared = useDesign('sat');
+  const [local, setLocal] = useState<LinkDesign | null>(null);
+  const d = local ?? shared.d;
+  function edit(changes: Partial<LinkDesign>) {
+    if (local) setLocal(v => v && ({...v,...changes}));
+    else shared.edit(changes);
+  }
+  const {fGhz, r001, elDeg, tClearK, tMediumK, direction, targetAvailPct: targetAvail, proposedMarginDb: availableMarginDb} = d;
+  const clearMargin = downlink(d,'none').marginDb;
+  const setAvailableMarginDb = (proposedMarginDb: number) => edit({proposedMarginDb});
+  const [practiceRound, setPracticeRound] = useState(0);
+  function resetPractice() {
+    setPracticeRound(v => v + 1);
+    setLocal(exercise);
+    setEnableDiversity(false);
+    setEnableAcm(false);
+  }
   const [enableDiversity, setEnableDiversity] = useState(false);
   const [enableAcm, setEnableAcm] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     if (!externalPreset) return;
-    if (typeof externalPreset.fGhz === 'number') setFGhz(externalPreset.fGhz);
-    if (typeof externalPreset.elDeg === 'number') setElDeg(externalPreset.elDeg);
-    if (typeof externalPreset.r001 === 'number') setR001(externalPreset.r001);
-    if (typeof externalPreset.tClearK === 'number') setTClearK(externalPreset.tClearK);
-    if (externalPreset.direction) setDirection(externalPreset.direction);
-    if (typeof externalPreset.availableMarginDb === 'number') setAvailableMarginDb(externalPreset.availableMarginDb);
-    if (typeof externalPreset.targetAvail === 'number') setTargetAvail(externalPreset.targetAvail);
+    const p = externalPreset;
+    setPracticeRound(v => v + 1);
+    setLocal({...exercise, fGhz:p.fGhz ?? exercise.fGhz, r001:p.r001 ?? exercise.r001,
+      elDeg:p.elDeg ?? exercise.elDeg,tClearK:p.tClearK ?? exercise.tClearK,
+      direction:p.direction ?? exercise.direction, proposedMarginDb:p.availableMarginDb ?? exercise.proposedMarginDb,
+      targetAvailPct:p.targetAvail ?? exercise.targetAvailPct});
   }, [externalPreset]);
 
-  const spec: AvailabilityLinkSpec = useMemo(
-    () => ({
-      fGhz,
-      r001,
-      elDeg,
-      latDeg: 31,
-      hsKm: 0,
-      h0Km: 4.5,
-      pol: 'C',
-      tClearK,
-      tMediumK,
-      direction,
-    }),
-    [fGhz, r001, elDeg, tClearK, tMediumK, direction],
-  );
-
+  const spec: AvailabilityLinkSpec = d;
   // Target exceedance p = 100 - targetAvail (%)
   const targetP = Math.max(0.001, Math.min(5, 100 - targetAvail));
   const targetReq = useMemo(() => marginAtExceedance(spec, targetP), [spec, targetP]);
@@ -115,7 +149,7 @@ export function S6AvailabilityMargin({
 
   // ACM Shannon-gap spectral efficiency
   const acmStats = useMemo(
-    () => (enableAcm ? acmAverageEfficiency(spec, 14 + availableMarginDb * 0.4, 3.0, 0.0) : null),
+    () => (enableAcm ? acmAverageEfficiency(spec, 14 + availableMarginDb * 0.4, 0.0, 3.0) : null),
     [enableAcm, spec, availableMarginDb],
   );
 
@@ -129,29 +163,23 @@ export function S6AvailabilityMargin({
     return marginCurve(spec, pList);
   }, [spec]);
 
-  // Gate G3 live status (Ku 12 GHz, 40°, R_0.01=50, downlink, 99.9% -> margin ∈ [6.7, 7.5] dB)
+  // Gate G3 live status (Ku 12 GHz, 40°, R_0.01=50, downlink, 99.9% -> margin ∈ [6.71016, 7.5] dB)
   useEffect(() => {
     if (!onGate3Update) return;
-    const isKuDownlink = fGhz === 12 && direction === 'downlink';
+    const isKuDownlink = fGhz === 12 && direction === 'downlink' && elDeg === 40 && r001 === 50 && tClearK === 120 &&
+      tMediumK === 275 && targetAvail === 99.9 && d.latDeg === 31 && d.hsKm === 0 && d.h0Km === 4.5 && d.pol === 'C';
     const onlyAttenuationTrap = isKuDownlink && availableMarginDb >= 2.8 && availableMarginDb <= 4.0;
-    const passed = isKuDownlink && availableMarginDb >= 6.7 && availableMarginDb <= 7.5;
+    const passed = isKuDownlink && availableMarginDb >= targetReq.totalMarginDb && availableMarginDb <= 7.5;
     onGate3Update({
       marginDb: availableMarginDb,
       direction,
       fGhz,
-      elDeg,
-      r001,
-      tClearK,
-      targetAvail,
-      reqTotalDb: targetReq.totalMarginDb,
-      reqRainDb: targetReq.apDb,
-      reqNoiseDb: targetReq.gtDegDb,
-      achievedAvailPct: achieved.availabilityPct,
+      report: rainBudgetReport(d, targetReq, achieved.availabilityPct),
       onlyAttenuationTrap,
       passed,
     });
   }, [
-    availableMarginDb,
+    d, availableMarginDb,
     direction,
     fGhz,
     elDeg,
@@ -172,7 +200,7 @@ export function S6AvailabilityMargin({
   const padR = 30;
   const padT = 22;
   const padB = 46;
-  const yMax = Math.max(18, Math.min(60, (curvePts[0]?.totalMarginDb ?? 20) * 1.08));
+  const yMax = Math.max(18, availableMarginDb, (curvePts[0]?.totalMarginDb ?? 20) * 1.08);
 
   const mapX = (p: number) => {
     const frac = (Math.log10(5) - Math.log10(Math.max(0.001, Math.min(5, p)))) / (Math.log10(5) - -3);
@@ -191,7 +219,7 @@ export function S6AvailabilityMargin({
     const rect = e.currentTarget.getBoundingClientRect();
     const ySvg = ((e.clientY - rect.top) / rect.height) * H;
     const frac = Math.max(0, Math.min(1, (H - padB - ySvg) / (H - padT - padB)));
-    setAvailableMarginDb(Number((frac * yMax).toFixed(1)));
+    setAvailableMarginDb(Math.min(5000,Number((frac * yMax).toFixed(1))));
   };
 
   return (
@@ -214,23 +242,23 @@ export function S6AvailabilityMargin({
           <button
             type="button"
             className="ibtn sm"
-            onClick={() => {
-              setFGhz(12);
-              setR001(50);
-              setElDeg(40);
-              setTClearK(120);
-              setTMediumK(275);
-              setDirection('downlink');
-              setTargetAvail(99.9);
-              setAvailableMarginDb(3.3);
-              setEnableDiversity(false);
-              setEnableAcm(false);
-            }}
+            onClick={resetPractice}
           >
-            <RotateCcw size={12} /> 复位
+            <RotateCcw size={12} /> 载入 G3 · 12 GHz 下行
           </button>
         </div>
       </div>
+
+      {local ? <div className="atm-design atm-row">
+        <strong>独立练习 · 保留原来的 {shared.id} 设计</strong>
+        <button type="button" className="ibtn sm" onClick={()=>setLocal(null)}>返回共享设计</button>
+      </div> : <DesignBar scope="sat"/>}
+      <RainCompensation key={local?'G3-'+practiceRound:shared.id} d={d} change={edit}/>
+      {!local && direction === 'downlink' && <div className="atm-inset atm-row">
+        <span>{shared.id==='W2'?'10.4 固定站':'10.5 工作仰角边缘'}的晴空余量为 {clearMargin.toFixed(2)} dB。</span>
+        {clearMargin>0 ? <button className="ibtn sm" type="button" onClick={()=>setAvailableMarginDb(Number(clearMargin.toFixed(3)))}>用这份余量校核全年</button>
+        : <span className="atm-warn">晴空已低于门限。先调整接收增益，再校核降雨。</span>}
+      </div>}
 
       {/* Main 60% Exceedance Curves | 40% Target & Countermeasures */}
       <div
@@ -368,6 +396,23 @@ export function S6AvailabilityMargin({
               所需余量 / 衰减 (dB)
             </text>
           </svg>
+          <div className="atm-inset">
+            <label>设定链路可用雨衰余量　<strong>{availableMarginDb.toFixed(2)} dB</strong>
+              <input type="range" min={0} max={Math.ceil(Math.max(35, targetReq.totalMarginDb*1.15, availableMarginDb))} step={.1}
+                value={availableMarginDb} onChange={e=>setAvailableMarginDb(Number(e.target.value))}/></label>
+            <div className="atm-row">
+              <button type="button" className="ibtn sm" onClick={()=>setAvailableMarginDb(Math.ceil(targetReq.apDb*10)/10)}>只留载波衰减</button>
+              {local && <button type="button" className="ibtn sm" onClick={()=>setAvailableMarginDb(7.5)}>按上限 7.5 dB</button>}
+              <button type="button" className="ibtn sm" onClick={()=>setAvailableMarginDb(Math.ceil(targetReq.totalMarginDb*10)/10)}>按目标向上取整至 0.1 dB</button>
+            </div>
+            <div className="atm-amounts">
+              <div>目标 {targetAvail}% · 需预留<b>{targetReq.totalMarginDb.toFixed(2)} dB</b></div>
+              <div>年允许中断<b>{targetOutage.minutes.toFixed(1)} min</b></div>
+              <div>按余量估计<b>{achieved.p<.001?'≤ 5.3':achieved.p>5?'≥ 26298':achieved.outageMin.toFixed(1)} min</b></div>
+            </div>
+            {local && <div className="atm-readout">G3 最多可留 7.5 dB，{targetReq.totalMarginDb > 7.5 ? `即使用满仍差 ${(targetReq.totalMarginDb - 7.5).toFixed(2)} dB。` : '可在预算内达标。'}{availableMarginDb > 7.5 && '这项设计已超出题设预算。'}</div>}
+            <div className="atm-readout">{availableMarginDb>=targetReq.totalMarginDb ? '达到目标。余量多出 ' + (availableMarginDb-targetReq.totalMarginDb).toFixed(2) : '尚未达标。余量缺口为 ' + (targetReq.totalMarginDb-availableMarginDb).toFixed(2)} dB。{(achieved.p<.001 || achieved.p>5) && '交点超出图示范围，只读界限。'}</div>
+          </div>
         </div>
 
         {/* Right: Controls & Two-Account Breakdown */}
@@ -378,14 +423,14 @@ export function S6AvailabilityMargin({
               <button
                 type="button"
                 className={`ibtn sm${direction === 'downlink' ? ' active' : ''}`}
-                onClick={() => setDirection('downlink')}
+                onClick={() => edit({direction:'downlink'})}
               >
                 下行（含噪声温升）
               </button>
               <button
                 type="button"
                 className={`ibtn sm${direction === 'uplink' ? ' active' : ''}`}
-                onClick={() => setDirection('uplink')}
+                onClick={() => edit({direction:'uplink'})}
               >
                 上行（仅衰减）
               </button>
@@ -397,7 +442,7 @@ export function S6AvailabilityMargin({
                   key={f}
                   type="button"
                   className={`ibtn sm${fGhz === f ? ' active' : ''}`}
-                  onClick={() => setFGhz(f)}
+                  onClick={() => edit({fGhz:f})}
                 >
                   {f} GHz
                 </button>
@@ -408,16 +453,16 @@ export function S6AvailabilityMargin({
           {/* Target Availability presets */}
           <div>
             <div style={{ fontSize: 11.5, color: 'var(--c-ink2)', marginBottom: 4 }}>
-              目标可用度：<strong className="num">{targetAvail}%</strong>（p = {targetP.toFixed(targetP < 0.05 ? 3 : 2)}%，年断{' '}
+              目标可用度：<strong className="num">{pct(targetAvail)}%</strong>（p = {targetP.toFixed(targetP < 0.05 ? 3 : 2)}%，年断{' '}
               {targetOutage.minutes >= 120 ? `${targetOutage.hours.toFixed(2)} h` : `${targetOutage.minutes.toFixed(1)} min`}）
             </div>
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-              {[99, 99.9, 99.95, 99.99].map((av) => (
+              {[99, 99.9, 99.95, 99.99, 99.999].map((av) => (
                 <button
                   key={av}
                   type="button"
                   className={`ibtn sm${Math.abs(targetAvail - av) < 1e-4 ? ' active' : ''}`}
-                  onClick={() => setTargetAvail(av)}
+                  onClick={() => edit({targetAvailPct:av})}
                 >
                   {av}%
                 </button>
@@ -439,7 +484,7 @@ export function S6AvailabilityMargin({
             }}
           >
             <div style={{ fontWeight: 600, color: 'var(--c-ink)' }}>
-              达到 {targetAvail}% 所需的衰减与噪声总余量（{fGhz} GHz, θ_e={elDeg}°, R₀.₀₁={r001} 示意）
+              达到 {pct(targetAvail)}% 所需的衰减与噪声总余量（{fGhz} GHz, θ_e={elDeg}°, R₀.₀₁={r001} 示意）
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span>① 雨致信号衰减 A_p：</span>
@@ -478,8 +523,8 @@ export function S6AvailabilityMargin({
               </div>
               <div style={{ color: 'var(--c-ink2)', marginTop: 3 }}>
                 当前 <strong className="num">{availableMarginDb.toFixed(2)} dB</strong> 余量：
-                仅按衰减算以为能达 <strong className="num">{achievedAttenOnly.availabilityPct.toFixed(3)}%</strong>（年断 {achievedAttenOnly.outageHours.toFixed(1)} h）；
-                计入噪声后真实仅 <strong className="num" style={{ color: 'var(--c-warn)' }}>{achieved.availabilityPct.toFixed(3)}%</strong>（年断{' '}
+                仅按衰减估计为 <strong className="num">{achievedAttenOnly.availabilityPct.toFixed(3)}%</strong>（年断 {achievedAttenOnly.outageHours.toFixed(1)} h）；
+                计入噪声后约为 <strong className="num" style={{ color: 'var(--c-warn)' }}>{achieved.availabilityPct.toFixed(3)}%</strong>（年断{' '}
                 <strong className="num">{achieved.outageHours >= 2 ? `${achieved.outageHours.toFixed(1)} h` : `${achieved.outageMin.toFixed(0)} min`}</strong>）！
               </div>
             </div>
@@ -515,6 +560,7 @@ export function S6AvailabilityMargin({
               style={{ justifyContent: 'center' }}
               onClick={() => {
                 onWriteBudget({
+                  gasDb: gasLoss(d), detailGas: fGhz + ' GHz · ' + elDeg + '° · ' + (d.gasMode==='manual'?'天顶 0.10 dB / sin θₑ':'P.676'),
                   rainDb: targetReq.apDb,
                   noiseDb: targetReq.gtDegDb,
                   detailRain: `A_${targetP.toFixed(targetP < 0.05 ? 3 : 2)}% = ${targetReq.apDb.toFixed(2)} dB (${fGhz} GHz, R₀.₀₁=${r001} 示意, θ_e=${elDeg}°)`,
@@ -538,35 +584,26 @@ export function S6AvailabilityMargin({
       {/* Bottom Sliders */}
       <div className="ctrl-grid" style={{ padding: '12px 16px', borderTop: '1px solid var(--c-rule)' }}>
         <label className="ctrl">
-          <span>
-            设定链路可用雨衰余量 <strong className="num">{availableMarginDb.toFixed(2)} dB</strong>
-          </span>
-          <input
-            type="range"
-            min={0.5}
-            max={35}
-            step={0.1}
-            value={availableMarginDb}
-            onChange={(e) => setAvailableMarginDb(Number(e.target.value))}
-          />
+          <span>等效雨层温度 <strong className="num">{tMediumK} K</strong></span>
+          <input type="range" min={240} max={310} step={1} value={tMediumK} onChange={e=>edit({tMediumK:Number(e.target.value)})}/>
         </label>
         <label className="ctrl">
           <span>
             晴空系统噪声 T_晴 <strong className="num">{tClearK} K</strong>
           </span>
-          <input type="range" min={50} max={400} step={5} value={tClearK} onChange={(e) => setTClearK(Number(e.target.value))} />
+          <input type="range" min={50} max={400} step={5} value={tClearK} onChange={(e) => edit({tClearK:Number(e.target.value)})} />
         </label>
         <label className="ctrl">
           <span>
             雨强 R₀.₀₁ (示意) <strong className="num">{r001} mm/h</strong>
           </span>
-          <input type="range" min={10} max={120} step={5} value={r001} onChange={(e) => setR001(Number(e.target.value))} />
+          <input type="range" min={5} max={150} step={1} value={r001} onChange={(e) => edit({r001:Number(e.target.value)})} />
         </label>
         <label className="ctrl">
           <span>
             仰角 θ_e <strong className="num">{elDeg}°</strong>
           </span>
-          <input type="range" min={10} max={85} step={1} value={elDeg} onChange={(e) => setElDeg(Number(e.target.value))} />
+          <input type="range" min={5} max={!local && shared.id==='W1'?85:90} step={.1} value={elDeg} onChange={(e) => edit({elDeg:Number(e.target.value)})} />
         </label>
       </div>
     </div>

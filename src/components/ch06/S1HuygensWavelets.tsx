@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Play, Pause, AlertTriangle } from 'lucide-react';
 import { MathProse } from '../RichText.tsx';
 import { useElementVisible } from '../../hooks/useElementVisible.ts';
@@ -15,6 +15,8 @@ export interface S1HuygensState {
 }
 
 interface S1HuygensWaveletsProps {
+  resetRef?: Ref<() => void>;
+  theme?: 'light' | 'dark';
   state: S1HuygensState;
   onChange: (next: Partial<S1HuygensState>) => void;
 }
@@ -39,11 +41,19 @@ for (let i = 0; i < TRIG_LUT_N; i++) {
  * Exact 2D cylindrical wave superposition E(x,z,t) = Re{ sum w_n exp(-jkR_n)/sqrt(R_n) exp(j wt) }
  * rendered on a crisp Canvas 2D with instantaneous wave animation and time-averaged dB intensity.
  */
-export const S1HuygensWavelets = memo(function S1HuygensWavelets({ state, onChange }: S1HuygensWaveletsProps) {
+export const S1HuygensWavelets = memo(function S1HuygensWavelets({ state, onChange, theme, resetRef }: S1HuygensWaveletsProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [playing, setPlaying] = useState(true);
   const phaseRef = useRef(0);
+  const [frameReset, setFrameReset] = useState(0);
+  function resetSampling() {
+    setPlaying(false);
+    phaseRef.current = 0;
+    setFrameReset(id => id + 1);
+    onChange({daLambda:4, sources:8, taper:'uniform', steerDeg:0, sQuad:0, view:'instantaneous', showRuler:true, logZ:false});
+  }
+  useImperativeHandle(resetRef, () => resetSampling);
   const isVisible = useElementVisible(rootRef, '180px');
 
   // Persistent zero-allocation scratch buffers across parameter drags
@@ -197,7 +207,7 @@ export const S1HuygensWavelets = memo(function S1HuygensWavelets({ state, onChan
 
       const cosT = Math.cos(phaseRef.current);
       const sinT = Math.sin(phaseRef.current);
-      const isDark = document.documentElement.dataset.theme === 'dark';
+      const isDark = (theme ?? document.documentElement.dataset.theme) === 'dark';
 
       if (state.view === 'instantaneous') {
         const gain = 2.6 / maxAmp;
@@ -218,9 +228,9 @@ export const S1HuygensWavelets = memo(function S1HuygensWavelets({ state, onChan
             }
           } else {
             if (comp >= 0) {
-              data[idx] = (251 - 220 * comp + 0.5) | 0;
-              data[idx + 1] = (250 - 106 * comp + 0.5) | 0;
-              data[idx + 2] = (247 - 118 * comp + 0.5) | 0;
+              data[idx] = (251 - 208 * comp + 0.5) | 0;
+              data[idx + 1] = (250 - 139 * comp + 0.5) | 0;
+              data[idx + 2] = (247 - 81 * comp + 0.5) | 0;
             } else {
               const a = -comp;
               data[idx] = (251 - 34 * a + 0.5) | 0;
@@ -308,7 +318,7 @@ export const S1HuygensWavelets = memo(function S1HuygensWavelets({ state, onChan
           ctx.setLineDash([]);
           ctx.fillStyle = isDark ? '#F0C350' : '#855F04';
           ctx.font = '600 11px "JetBrains Mono", monospace';
-          ctx.fillText(`2Dₐ²/λ = ${ffZ.toFixed(0)}λ (↩ 2.3)`, Math.min(cw - 148, fx + 6), 18);
+          ctx.fillText(`2Dₐ²/λ = ${ffZ.toFixed(0)}λ (↩ 2.6)`, Math.min(cw - 148, fx + 6), 18);
         }
 
         // Divergence lines along steering direction +/- 0.5 * lambda / Da
@@ -332,7 +342,9 @@ export const S1HuygensWavelets = memo(function S1HuygensWavelets({ state, onChan
       ctx.fillRect(10, ch - 26, 338, 18);
       ctx.fillStyle = isDark ? '#A9B0BD' : '#555B68';
       ctx.font = '11px "Inter", sans-serif';
-      ctx.fillText('二维柱面波模型（幅度 ∝ 1/√R，双曲正切压缩映射）', 14, ch - 13);
+      ctx.fillText(state.view === 'instantaneous'
+        ? (isDark ? '青正橙负，深色过零。' : '蓝正橙负，浅色过零。') + '场幅经压缩显示。'
+        : '强度以本图峰值为 0 dB，底色为 −26 dB 及以下。', 14, ch - 13);
 
       ctx.restore();
 
@@ -343,7 +355,7 @@ export const S1HuygensWavelets = memo(function S1HuygensWavelets({ state, onChan
 
     rafId = requestAnimationFrame(drawFrame);
     return () => cancelAnimationFrame(rafId);
-  }, [fieldGrid, playing, isVisible, state.view, state.showRuler, state.daLambda, state.sources, state.steerDeg, state.logZ]);
+  }, [fieldGrid, frameReset, playing, isVisible, state.view, state.showRuler, state.daLambda, state.sources, state.steerDeg, state.logZ, theme]);
 
   const dSpacing = state.sources > 1 ? state.daLambda / state.sources : 0;
   const isSparseGrating = state.sources > 1 && dSpacing > 0.5;
@@ -361,9 +373,11 @@ export const S1HuygensWavelets = memo(function S1HuygensWavelets({ state, onChan
       <div className="sb-head">
         <span className="sb-id">S1</span>
         <span className="sb-title">惠更斯子波合成器</span>
-        <span className="sb-sub">近区光柱 → 远区发散 · 线性偏转 · 二次聚焦</span>
+        <span className="sb-sub">只加密取样，看同一口径的波前是否还在变。</span>
+        <button type="button" className="ibtn sm" onClick={resetSampling}>复位到 4λ · 8 份</button>
+        <button type="button" className="ibtn sm" onClick={()=>onChange({sources:64})}>只分成 64 份</button>
         <span className="sp" />
-        <span className="fwd-tag">↩ 2.3 远场 2Dₐ²/λ</span>
+        <span className="fwd-tag">↩ 2.6 远场 2Dₐ²/λ</span>
         <span className="fwd-tag">↩ 5.5 电扫描</span>
       </div>
 
@@ -379,7 +393,7 @@ export const S1HuygensWavelets = memo(function S1HuygensWavelets({ state, onChan
           flexWrap: 'wrap',
         }}
       >
-        <span style={{ fontSize: 12, color: 'var(--c-ink3)' }}>叙事状态：</span>
+        <span style={{ fontSize: 12, color: 'var(--c-ink3)' }}>独立对照</span>
         <button
           type="button"
           className={`ibtn sm${state.sources === 1 ? ' pri' : ''}`}
@@ -389,7 +403,7 @@ export const S1HuygensWavelets = memo(function S1HuygensWavelets({ state, onChan
         </button>
         <button
           type="button"
-          className={`ibtn sm${state.sources >= 64 && state.steerDeg === 0 && state.sQuad === 0 && state.taper === 'uniform' ? ' pri' : ''}`}
+          className={`ibtn sm${state.sources === 64 && state.daLambda === 6 && state.steerDeg === 0 && state.sQuad === 0 && state.taper === 'uniform' ? ' pri' : ''}`}
           onClick={() => onChange({ sources: 64, daLambda: 6, steerDeg: 0, sQuad: 0, taper: 'uniform', view: 'intensity' })}
         >
           B · 全部同相（光柱与 2D²/λ）
@@ -445,7 +459,7 @@ export const S1HuygensWavelets = memo(function S1HuygensWavelets({ state, onChan
               }}
             >
               <AlertTriangle size={14} />
-              子波源间距 d = {dSpacing.toFixed(2)}λ &gt; 0.5λ，子波源太稀：这其实是一个离散阵列，图中已出现栅瓣（↩ 6.0）。
+              子波源间距 d = {dSpacing.toFixed(2)}λ &gt; 0.5λ，加密取样并对照波前。{state.sQuad!==0 ? '含二次相位，先去掉相位弯曲再检查栅瓣。' : dSpacing*(1+Math.abs(Math.sin(state.steerDeg*Math.PI/180)))>=1 ? '按当前扫描角，阵因子的重复主峰已进入可见区。' : '仍未达到当前扫描角下的栅瓣阈值。'}
             </div>
           )}
 
@@ -622,16 +636,18 @@ export const S1HuygensWavelets = memo(function S1HuygensWavelets({ state, onChan
 
           <div className="ro-list">
             <div className="ro">
-              <span className="k">远场起点 2Dₐ²/λ</span>
+              <span className="k">按连续口径估算的远场距离</span>
               <span className="v">{ffDist.toFixed(1)}<small>λ</small></span>
             </div>
             <div className="ro">
-              <span className="k">远区 −3 dB 理论宽</span>
+              <span className="k">同宽连续口径的半功率宽度</span>
               <span className="v">{hpbwEst.toFixed(2)}<small>°</small></span>
+              <span className="s">仅供同一幅度分布、正向同相照明时对照。二维模型中每个子波的场幅按 1/√R 衰减。</span>
             </div>
             <div className="ro">
               <span className="k">子波源间距</span>
-              <span className="v">{state.sources === 1 ? '单源' : `${dSpacing.toFixed(3)} λ`}</span>
+              <span className="v">{state.sources === 1 ? '单源' : `${dSpacing.toFixed(4)} λ`}</span>
+              {state.sources > 1 && state.taper==='uniform' && <span className="s">每份代表口径的 1/{state.sources}，全部权重之和保持为 1。</span>}
             </div>
           </div>
         </div>

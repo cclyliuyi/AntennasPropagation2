@@ -1,3 +1,4 @@
+import { sectionForActivity } from '../../data/ch01Outline.ts';
 import { OpeningPath } from './OpeningPage.tsx';
 import { discoveryOpenings } from './discovery/Discovery.tsx';
 import { studies } from './discovery/registry.ts';
@@ -81,24 +82,40 @@ export type LessonOpeningProps = {
 export const InquiryLesson = memo(function InquiryLesson({
   id,
   opening: customOpening,
+  workbook = false,
   onTransfer,
+  renderReading,
+  onReadingChange,
   children,
 }: {
   id: string;
   opening?: ComponentType<LessonOpeningProps>;
+  /** The section already has a physical experiment. Open its recorded exercises directly. */
+  workbook?: boolean | ((book: {
+    notebook: ReactNode;
+    note: string;
+    saveNote: (note: string) => void;
+    saved: boolean;
+  }) => ReactNode);
   onTransfer?: LessonOpeningProps['onTransfer'];
+  // In a continuous chapter the illustration and the optional notebook share one reading.
+  renderReading?: (picture: ReactNode, notebook: ReactNode, value: number, setValue: (x: number) => void, observation?: Observation) => ReactNode;
+  onReadingChange?: (value: number) => void;
   children?: (x: number, setX: (value: number) => void) => ReactNode;
 }) {
-  const Opening = customOpening ?? discoveryOpenings.get(id);
+  const Opening = workbook ? undefined : customOpening ?? discoveryOpenings.get(id);
+  const continuous = !!renderReading;
   const q = inquiries.get(id)!;
   const ch = BOOK_CHAPTERS[Number(id.split('.')[0]) - 1];
-  const title = ch.sections.find((s) => s.num === id)?.title ?? q.question;
+  const title = ch.sections.find((s) => s.num === sectionForActivity(id))?.title ?? q.question;
   const specimen = getLessonHardware(id);
   const [step, setStep] = useState(Opening ? -1 : 0);
   const [record, store] = useState(() => readEntry(id));
   const [saved, confirm] = useState(true);
   const [hasFollowingLab, setHasFollowingLab] = useState(false);
+  const [insideSupplement, setInsideSupplement] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  const pictureRef = useRef<HTMLDivElement>(null);
   const pauseForReading = useRef<(() => void) | null>(null);
   const [recall, setRecall] = useState(0);
   const recordRef = useRef(record);
@@ -110,17 +127,20 @@ export const InquiryLesson = memo(function InquiryLesson({
 
   useEffect(() => {
     const root = panel.current;
+    if (continuous) return;
     setHasFollowingLab(Boolean(findFollowingLab(root)));
+    setInsideSupplement(Boolean(root?.closest('details')));
     if (!Opening || !root) return;
     const showOpening = () => setStep(-1);
     root.addEventListener('show-lesson-opening', showOpening);
     return () => root.removeEventListener('show-lesson-opening', showOpening);
-  }, [id, Opening]);
+  }, [id, Opening, continuous]);
 
   const update = (patch: Partial<Entry>) => {
     const next = { ...recordRef.current, ...patch };
     if (plate && patch.position !== undefined && !('mode' in patch)) next.mode = mode;
     recordRef.current = next;
+    if (patch.position !== undefined && patch.position !== record.position) onReadingChange?.(patch.position);
     store(next);
     confirm(writeEntry(id, next));
   };
@@ -134,7 +154,7 @@ export const InquiryLesson = memo(function InquiryLesson({
 
   function go(index: number) {
     setStep(Math.max(Opening ? -1 : 0, Math.min(index, learningStages.length - 1)));
-    const root = panel.current;
+    const root = renderReading && index === -1 ? pictureRef.current : panel.current;
     if (!root) return;
     const top = root.getBoundingClientRect().top;
     if (top < 54 || top > 155) root.scrollIntoView({ block: 'start', behavior: 'instant' });
@@ -159,34 +179,40 @@ export const InquiryLesson = memo(function InquiryLesson({
     }
   }
 
-  return (
-    <div className="wide inquiry" data-lesson={id} data-no-math="true" ref={panel}>
-      {Opening && (
-        <div hidden={step !== -1}>
-          <Opening
-            key={recall}
-            pauseForReading={pauseForReading}
-            position={x}
-            observation={record.observation}
-            setPosition={setX}
-            onTransfer={onTransfer}
-            reference={{
-              reading: record.comparison,
-              keep: () => keepReading(),
-              exchange: () => keepReading(true),
-              clear: () => update({ comparison: undefined }),
-            }}
-          />
-          {customOpening && (
-            <ReadingComparison
-              id={id} position={x} entry={record}
-              onKeep={() => keepReading()} onExchange={() => keepReading(true)}
-              onReturn={() => go(-1)} onClear={() => update({ comparison: undefined })}
-            />
-          )}
-          <OpeningPath id={id} go={go} />
-        </div>
+  const picture = Opening && (
+    <div hidden={!renderReading && step !== -1}>
+      <Opening
+        key={recall}
+        pauseForReading={pauseForReading}
+        position={x}
+        observation={record.observation}
+        setPosition={setX}
+        onTransfer={onTransfer}
+        reference={{
+          reading: record.comparison,
+          keep: () => keepReading(),
+          exchange: () => keepReading(true),
+          clear: () => update({ comparison: undefined }),
+        }}
+      />
+      {customOpening && (
+        <ReadingComparison
+          id={id} position={x} entry={record}
+          onKeep={() => keepReading()} onExchange={() => keepReading(true)}
+          onReturn={() => go(-1)} onClear={() => update({ comparison: undefined })}
+        />
       )}
+      {!renderReading && (insideSupplement ? <OpeningPath id={id} go={go} /> :
+        <details className="reading-extras">
+          <summary>延伸探究与笔记</summary>
+          <OpeningPath id={id} go={go} />
+        </details>
+      )}
+    </div>
+  );
+  const notebook = (
+    <div className="wide inquiry" data-lesson={renderReading ? undefined : id} data-no-math="true" ref={panel}>
+      {renderReading ? step === -1 && <OpeningPath id={id} go={go} /> : picture}
       {Opening && step >= 0 && (
         <button type="button" className="reading-back" onClick={() => go(-1)}>
           <ArrowLeft size={15} />返回图解
@@ -195,14 +221,14 @@ export const InquiryLesson = memo(function InquiryLesson({
       {step >= 0 && <header className="iq-head">
         <div>
           <div className="iq-folio">
-            <b>{id}</b>
+            <b>{sectionForActivity(id)}</b>
             <span />
             <RichText text={title} />
           </div>
           <h2>{q.question}</h2>
         </div>
       </header>}
-      {step >= 0 && <nav className="iq-steps" aria-label={id + ' 学习过程'}>
+      {step >= 0 && <nav className="iq-steps" aria-label={sectionForActivity(id) + ' 学习过程'}>
         {learningStages.map((name, i) => (
           <button
             type="button"
@@ -269,6 +295,8 @@ export const InquiryLesson = memo(function InquiryLesson({
         {step > 0 && chapterTasks[ch.id].section === id && (
           <button type="button" onClick={() => {
             const target = panel.current?.ownerDocument.querySelector<HTMLElement>(`[data-thought-chapter="${ch.id}"]`);
+            const fold = target?.closest('details');
+            if (fold) fold.open = true;
             target?.focus({ preventScroll: true });
             target?.scrollIntoView({ block: 'start', behavior: 'instant' });
           }}>
@@ -287,6 +315,17 @@ export const InquiryLesson = memo(function InquiryLesson({
         </button>
       </div>}
     </div>
+  );
+  if (typeof workbook === 'function') {
+    return workbook({notebook, note: record.note ?? '', saveNote: note => update({note}), saved});
+  }
+  if (!renderReading) return notebook;
+  return renderReading(
+    <div ref={pictureRef} data-lesson={id} className="wide inquiry" data-no-math="true">
+      {picture}
+      {!saved && <p role="status">本次读数暂时无法保存在本机。</p>}
+    </div>,
+    notebook, x, setX, record.observation,
   );
 });
 

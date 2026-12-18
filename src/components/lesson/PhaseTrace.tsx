@@ -3,7 +3,7 @@ import { Pause, Play } from 'lucide-react';
 import { equalRadius, rotatingPair, sidePhasors } from './phasorSum.ts';
 import { useCycle } from './useCycle.ts';
 
-const colors = { radiation: '#79f3d8', sum: '#ffe09d' };
+const colors = { radiation: 'var(--probe-rad)', sum: 'var(--probe-sum)' };
 const names = ['radiation', 'sum'] as const;
 const x0 = 110, y0 = 123, x1 = 250, width = 240;
 const reading = (value: number) => Number(value.toFixed(3)).toFixed(3).replace('-', '−');
@@ -23,23 +23,23 @@ export function PhaseTrace({ r, atEqual }: { r: number; atEqual: () => void }) {
     <div className="story-stage">
       <svg className="moving-field" viewBox="0 0 520 245" role="img"
         aria-label={'辐射项与合成场的实轴投影。合成场落后' + Math.abs(phase).toFixed(1) + '度。'}>
-        <g fill="#e9f0eb" fontSize={16}>
+        <g fill="var(--probe-ink)" fontSize={16}>
           <text x="18" y="26">相量随时间转动</text>
           <text x="248" y="26" fill={colors.radiation}>辐射项 {reading(now.radiation.x)}</text>
           <text x="504" y="26" fill={colors.sum} textAnchor="end">合成场 {reading(now.sum.x)}</text>
           <text x="195" y="145" textAnchor="middle">实轴</text>
           <text x="110" y="227" textAnchor="middle">t = {time.toFixed(3)} T</text>
         </g>
-        <g stroke="#a7c9c6" opacity={.6} fill="none">
+        <g stroke="var(--probe-grid)" fill="none">
           <circle cx={x0} cy={y0} r={scale}/>
           {!equal && <circle cx={x0} cy={y0} r={scale * amplitude} strokeDasharray="3 5"/>}
           <path d="M16 123H210M110 37V209M250 123H490M250 41V205"/>
           <path d="M310 41V205M370 41V205M430 41V205M490 41V205" strokeDasharray="3 5"/>
         </g>
-        <g fill="#dbefec" fontSize="16" textAnchor="middle">
+        <g fill="var(--probe-muted)" fontSize="16" textAnchor="middle">
           {['0','¼ T','½ T','¾ T','T'].map((label,i) => <text key={label} x={x1 + i * width / 4} y="227">{label}</text>)}
         </g>
-        <path d={'M' + (x1 + width * time) + ' 41v164'} stroke="#f5fffe" strokeWidth={1.4} opacity={.6} />
+        <path d={'M' + (x1 + width * time) + ' 41v164'} stroke="var(--probe-ink)" strokeWidth={1.4} opacity={.6} />
         {names.map((name, i) => {
           const { x, y } = now[name];
           const len = scale * Math.hypot(x, y);
@@ -53,7 +53,7 @@ export function PhaseTrace({ r, atEqual }: { r: number; atEqual: () => void }) {
             <path d={'M' + px + ' ' + py + 'V' + y0} strokeDasharray="3 3"/>
             <circle cx={px} cy={y0} r={4} />
             <polyline points={curves[i]} fill="none" strokeWidth={2.6} strokeDasharray={i ? undefined : '6 4'}/>
-            <circle cx={x1 + width * time} cy={y0 - x * scale} r={5} stroke="#10383c" strokeWidth={1.5}/>
+            <circle cx={x1 + width * time} cy={y0 - x * scale} r={5} stroke="var(--probe-paper)" strokeWidth={1.5}/>
           </g>;
         })}
       </svg>

@@ -1,0 +1,65 @@
+.ch05-derivation-notes {
+  margin: 0 0 24px;
+  background: var(--c-panel);
+  border: 1px solid var(--c-rule);
+  border-radius: var(--r-card);
+  color: var(--c-ink);
+  min-width: 0;
+}
+.ch05-derivation-notes > summary {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  cursor: pointer;
+  list-style: none;
+  font: 500 16px/1.65 var(--f-head);
+  scroll-margin: 70px;
+}
+.ch05-derivation-notes > summary::-webkit-details-marker { display: none; }
+.ch05-derivation-notes > summary > span {
+  font: 500 14px/1.6 var(--f-ui);
+  color: var(--c-beam);
+}
+.ch05-derivation-notes > summary::after {
+  content: '';
+  width: 16px;
+  height: 16px;
+  background: var(--c-beam);
+  mask: var(--ic-plus) center / contain no-repeat;
+}
+.ch05-derivation-notes[open] > summary::after { mask-image: var(--ic-minus); }
+.ch05-derivation-notes > summary:hover,
+.ch05-derivation-notes[open] > summary { background: color-mix(in srgb, var(--c-beam) 5%, transparent); }
+.ch05-derivation-notes :is(summary, button):focus-visible { outline: 2px solid var(--c-beam); outline-offset: 2px; }
+.ch05-derivation-content {
+  padding: 0 clamp(12px, 3vw, 28px) 16px;
+  font: 16.5px/1.9 var(--f-body);
+  overflow-wrap: anywhere;
+}
+.ch05-derivation-content h4 { margin: 24px 0 6px; color: var(--c-ink); font: 600 17px/1.6 var(--f-head); }
+.ch05-derivation-content p { margin: 0; }
+.ch05-derivation-content > p:first-child { padding-top: 16px; }
+.ch05-derivation-content .formula-display-fit { margin: 8px 0; max-width: 100%; overflow-x: auto; }
+.ch05-derivation-content .katex-display { margin: 0; padding: 4px 0; min-width: max-content; }
+.ch05-derivation-content .katex-display > .katex { font-size: 1.12em; }
+.ch05-derivation-content .ch05-derivation-check {
+  margin: 24px 0 10px;
+  padding-left: 14px;
+  border-left: 2px solid var(--c-beam);
+}
+.ch05-derivation-content button {
+  display: block;
+  margin-left: auto;
+  min-height: 40px;
+  font: 14px/1.5 var(--f-ui);
+  color: var(--c-beam);
+  cursor: pointer;
+}
+@media (max-width: 520px) {
+  .ch05-derivation-notes > summary { grid-template-columns: 1fr auto; gap: 4px 8px; padding: 11px 14px; }
+  .ch05-derivation-notes > summary > span { grid-column: 1; }
+  .ch05-derivation-notes > summary::after { grid-column: 2; grid-row: 1 / 3; }
+  .ch05-derivation-content { font-size: 16px; }
+}

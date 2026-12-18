@@ -1,0 +1,153 @@
+.pair-bridge {
+  --pb-ink: var(--c-ink, #232d3b);
+  --pb-note: var(--c-ink2, #525f70);
+  --pb-edge: var(--c-rule2, #c8cdd1);
+  --pb-paper: var(--c-panel, #fffefa);
+  --pb-soft: var(--c-paper, #faf8f3);
+  --pb-a: var(--c-beam, #1f5fd6);
+  --pb-b: color-mix(in srgb, var(--c-hfield, #dc7718) 78%, var(--pb-ink));
+  --pb-sum: var(--c-phase, #7148d1);
+  container: pair-bridge / inline-size;
+  box-sizing: border-box;
+  margin: 1.5rem auto;
+  padding: clamp(12px, 2.3vw, 26px);
+  background: var(--pb-paper);
+  color: var(--pb-ink);
+  border: 1px solid var(--pb-edge);
+  border-radius: 9px;
+  font: 14px/1.65 var(--f-ui, "Microsoft YaHei", sans-serif);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.pair-bridge *, .pair-bridge *::after { box-sizing: border-box; }
+.pair-bridge figcaption {
+  font: 650 clamp(18px, 2.5cqi, 23px)/1.45 var(--f-body, "SimSun", serif);
+  color: var(--pb-ink);
+}
+.pair-bridge .pb-intro { margin: 6px 0 14px; color: var(--pb-note); }
+.pair-bridge .pb-actions,
+.pair-bridge .pb-actions [role="group"],
+.pair-bridge .pb-tabs,
+.pair-bridge .pb-transfer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.pair-bridge .pb-actions { gap: 8px 18px; margin-bottom: 14px; }
+.pair-bridge button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pb-ink);
+  padding: 6px 11px;
+  border: 1px solid var(--pb-edge);
+  border-radius: 5px;
+  background: var(--pb-paper);
+  font: 500 14px/1.5 var(--f-ui, "Microsoft YaHei", sans-serif);
+  gap: 5px;
+  cursor: pointer;
+}
+.pair-bridge button:disabled { cursor: default; opacity: .56; }
+.pair-bridge button:enabled:hover { border-color: var(--pb-a); color: var(--pb-a); }
+.pair-bridge button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--pb-a) 8%, var(--pb-paper));
+  border-color: var(--pb-a);
+  color: var(--pb-a);
+}
+.pair-bridge button:focus-visible,
+.pair-bridge input:focus-visible { outline: 2px solid var(--pb-a); outline-offset: 2px; }
+.pair-bridge .pb-reset { margin-left: auto; color: var(--pb-note); border-color: transparent; }
+.pair-bridge .pb-panels, .pair-bridge .pb-stream, .pair-bridge .pb-controls { display: grid; }
+.pair-bridge .pb-panels { grid-template-columns: 2fr 1fr; border-top: 1px solid var(--pb-edge); }
+.pair-bridge .pb-stream { grid-template-columns: 1fr 1fr; min-width: 0; }
+.pair-bridge .pb-pane { min-width: 0; padding: 10px 4px 2px; }
+.pair-bridge .pb-pane + .pb-pane,
+.pair-bridge .pb-stream + .pb-pane { border-left: 1px solid var(--pb-edge); }
+.pair-bridge .pb-heading {
+  min-height: 31px;
+  color: var(--pb-ink);
+  font-weight: 650;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 4px;
+}
+.pair-bridge .pb-heading button { padding: 3px 7px; font-size: 13px; }
+.pair-bridge .pb-pane > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 358px;
+  margin: 0 auto;
+  font-size: 16px;
+  font-family: inherit;
+  fill: var(--pb-ink);
+  text-anchor: middle;
+  user-select: none;
+}
+.pair-bridge .pb-polar { touch-action: none; cursor: crosshair; }
+.pair-bridge .pb-polar:active { cursor: grabbing; }
+.pair-bridge .pb-controls {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--pb-soft);
+  border-block: 1px solid var(--pb-edge);
+}
+.pair-bridge .pb-controls label { display: block; padding: 10px 16px 6px; cursor: pointer; }
+.pair-bridge .pb-controls label + label { border-left: 1px solid var(--pb-edge); }
+.pair-bridge .pb-controls span { display: flex; justify-content: space-between; gap: 8px; }
+.pair-bridge output { font-weight: 700; color: var(--pb-a); }
+.pair-bridge input[type="range"] {
+  display: block;
+  margin: 0;
+  height: 28px;
+  width: 100%;
+  cursor: pointer;
+  accent-color: var(--pb-a);
+}
+.pair-bridge .pb-insight { margin-top: 14px; font-size: 15px; font-weight: 550; }
+.pair-bridge .pb-note,
+.pair-bridge .pb-transfer { color: var(--pb-note); }
+.pair-bridge .pb-note { margin-top: 5px; font-size: 13px; }
+.pair-bridge .pb-transfer { margin-top: 12px; justify-content: space-between; }
+.pair-bridge .pb-transfer button:enabled { color: var(--pb-a); border-color: var(--pb-a); }
+.pair-bridge .pb-transfer button:enabled:hover { color: var(--pb-paper); background: var(--pb-a); }
+.pair-bridge .pb-small { display: none; }
+
+@container pair-bridge (max-width: 785px) {
+  .pair-bridge .pb-actions { gap: 7px 10px; }
+  .pair-bridge .pb-small { display: inline-flex; }
+  .pair-bridge .pb-tabs { display: flex; margin: 5px 0 0; gap: 0; }
+  .pair-bridge .pb-tabs button { flex: 1; border: none; border-bottom: 2px solid transparent; border-radius: 4px 4px 0 0; }
+  .pair-bridge .pb-tabs button[aria-pressed="true"] { border-bottom-color: var(--pb-a); }
+  .pair-bridge .pb-panels, .pair-bridge .pb-stream { display: block; }
+  .pair-bridge .pb-stream[data-active="false"], .pair-bridge .pb-pane[data-active="false"] { display: none; }
+  .pair-bridge .pb-pane + .pb-pane, .pair-bridge .pb-stream + .pb-pane { border-left: none; }
+  .pair-bridge .pb-pane > svg { max-width: 326px; }
+  .pair-bridge .pb-controls label { padding: 6px 8px 0; font-size: 13px; }
+}
+@container pair-bridge (max-width: 560px) {
+  .pair-bridge button { font-size: 13px; padding: 7px 8px; }
+  .pair-bridge .pb-actions [role="group"]:first-child { flex-basis: 100%; }
+  .pair-bridge .pb-actions [role="group"]:first-child button { flex: auto; }
+  .pair-bridge .pb-controls { display: block; padding-block: 4px; }
+  .pair-bridge .pb-controls label {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1.4fr) minmax(74px, 1fr);
+    gap: 10px;
+    padding: 4px 8px;
+  }
+  .pair-bridge .pb-controls label + label { border: none; }
+  .pair-bridge .pb-controls span { gap: 3px; }
+  .pair-bridge .pb-note { line-height: 1.65; }
+  .pair-bridge .pb-transfer button { width: 100%; min-height: 40px; }
+}
+@container pair-bridge (max-width: 305px) {
+  .pair-bridge .pb-actions { gap: 5px; }
+  .pair-bridge button { padding-inline: 5px; }
+  .pair-bridge .pb-controls label { display: block; }
+  .pair-bridge .pb-reset svg { display: none; }
+}

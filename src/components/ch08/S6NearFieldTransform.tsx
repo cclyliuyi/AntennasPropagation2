@@ -1,12 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { Pause, Play, RotateCcw } from 'lucide-react';
 import {
-  NfAutPreset,
+  type NfAutPreset,
+  type NfFfSimulationResult,
   planNearFieldScan,
+  scannedCutDb,
+  scanPhasorTrail,
   simulatePlanarNfFf,
 } from '../../kernel/mimo/index.ts';
+import { useElementVisible } from '../../hooks/useElementVisible.ts';
 import { ReconcileCard } from './ReconcileCard.tsx';
-import { MathProse } from '../RichText.tsx';
+import { scanPlanningAngle } from '../../chapters/ch08/design.ts';
+import './MeasurementLab.css';
 
 export interface S6Preset {
   autPreset?: NfAutPreset;
@@ -15,396 +20,447 @@ export interface S6Preset {
   scanLambda?: number;
   spacingLambda?: number;
   edgeWindow?: boolean;
+  beamDeg?: number;
+  phaseLost?: boolean;
+  planAngleDeg?: number;
   _nonce?: number;
 }
 
 interface S6NearFieldTransformProps {
   preset?: S6Preset | null;
+  onSnapshot?: (p: S6Preset) => void;
 }
 
-export function S6NearFieldTransform({ preset }: S6NearFieldTransformProps) {
-  const [autPreset, setAutPreset] = useState<NfAutPreset>('uniform_sq');
-  const [daLambda, setDaLambda] = useState(6);
-  const [probeDistLambda, setProbeDistLambda] = useState(3);
-  const [scanLambda, setScanLambda] = useState(18);
-  const [spacingLambda, setSpacingLambda] = useState(0.5);
-  const [edgeWindow, setEdgeWindow] = useState(false);
+type Settings = Required<Omit<S6Preset, '_nonce'|'planAngleDeg'>>;
+const INITIAL: Settings = {
+  autPreset: 'uniform_sq', daLambda: 6, probeDistLambda: 3, scanLambda: 18,
+  spacingLambda: 0.5, edgeWindow: false, beamDeg: 0, phaseLost: false,
+};
+const apertures = [
+  ['uniform_sq', '均匀方口径'],
+  ['cosine_sq', '余弦锥削方口径'],
+  ['circ_dish', '圆反射面口径'],
+] as const;
+const fmt = (x: number) => Number(x.toFixed(2));
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
-  // Physical G-12 scanner planner state (1.2 m dish @ 12 GHz)
-  const [planAngleDeg, setPlanAngleDeg] = useState(45);
+function loadSettings(current: Settings, p?: S6Preset | null): Settings {
+  if (!p) return current;
+  return {
+    autPreset: p.autPreset ?? current.autPreset,
+    daLambda: clamp(p.daLambda ?? current.daLambda, 2, 56),
+    probeDistLambda: clamp(p.probeDistLambda ?? current.probeDistLambda, 2, 8),
+    scanLambda: clamp(p.scanLambda ?? current.scanLambda, 4, 88),
+    spacingLambda: clamp(p.spacingLambda ?? current.spacingLambda, 0.25, 1),
+    edgeWindow: p.edgeWindow ?? current.edgeWindow,
+    beamDeg: clamp(p.beamDeg ?? 0, -35, 35),
+    phaseLost: p.phaseLost ?? false,
+  };
+}
 
+export function S6NearFieldTransform({ preset, onSnapshot }: S6NearFieldTransformProps) {
+  const [config, setConfig] = useState(() => loadSettings(INITIAL, preset));
+  const [planAngleDeg, setPlanAngleDeg] = useState<number>(() => scanPlanningAngle(preset));
+  const previous = useRef(preset);
+  const report = useRef(onSnapshot);
   useEffect(() => {
-    if (!preset) return;
-    if (preset.autPreset) setAutPreset(preset.autPreset);
-    if (preset.daLambda !== undefined) setDaLambda(preset.daLambda);
-    if (preset.probeDistLambda !== undefined) setProbeDistLambda(preset.probeDistLambda);
-    if (preset.scanLambda !== undefined) setScanLambda(preset.scanLambda);
-    if (preset.spacingLambda !== undefined) setSpacingLambda(preset.spacingLambda);
-    if (preset.edgeWindow !== undefined) setEdgeWindow(preset.edgeWindow);
+    if (preset && preset !== previous.current) {
+      setConfig((old) => loadSettings(old, preset));
+      if (preset.planAngleDeg != null || preset.autPreset === 'circ_dish') setPlanAngleDeg(scanPlanningAngle(preset));
+    }
+    previous.current = preset;
   }, [preset]);
+  useEffect(() => { report.current = onSnapshot; }, [onSnapshot]);
+  useEffect(() => { report.current?.({...config,planAngleDeg}); }, [config,planAngleDeg]);
 
-  const sim = useMemo(
-    () =>
-      simulatePlanarNfFf({
-        autPreset,
-        daLambda,
-        probeDistLambda,
-        scanLambda,
-        spacingLambda,
-        edgeWindow,
-      }),
-    [autPreset, daLambda, probeDistLambda, scanLambda, spacingLambda, edgeWindow],
-  );
-
-  const g12Plan = useMemo(
-    () =>
-      planNearFieldScan({
-        daM: 1.2,
-        freqGhz: 12,
-        probeDistM: 0.15,
-        targetValidAngleDeg: planAngleDeg,
-        spacingLambda: 0.5,
-      }),
-    [planAngleDeg],
-  );
-
-  const nfffMatches = !sim.aliased && sim.validAngleDeg >= 15 && sim.maxDevInValidAngleDb < 1.2;
+  const update = (patch: S6Preset) => setConfig((old) => ({ ...old, ...patch }));
+  const { autPreset, daLambda, probeDistLambda, scanLambda, spacingLambda, edgeWindow, beamDeg, phaseLost } = config;
+  const sim = useMemo(() => simulatePlanarNfFf(config), [config]);
+  const plan = planNearFieldScan({
+    daM: 1.2, freqGhz: 12, probeDistM: 0.15, targetValidAngleDeg: planAngleDeg, spacingLambda: 0.5,
+  });
+  const applyPlan = () => setConfig({
+    ...INITIAL, autPreset: 'circ_dish', daLambda: 1.2 / plan.lambdaM, probeDistLambda: 0.15 / plan.lambdaM,
+    scanLambda: (plan.pointsPerAxis - 1) * 0.5,
+  });
+  const w3 = Math.abs(daLambda - 1.2 / plan.lambdaM) < 0.05 && autPreset === 'circ_dish';
 
   return (
-    <MathProse>
-    <div className="sb wide" id="sb-s6">
+    <div className="sb wide measure8" id="sb-s6">
       <div className="sb-h">
         <div className="sb-h-l">
           <span className="sb-tag">S6</span>
-          <span className="sb-title">平面近场扫描与 2D FFT 近远场变换器（截断有效角 θ_v · 欠采样混叠）</span>
+          <span className="sb-title">平面近场扫描 · 从每一点的复电场还原远场</span>
         </div>
-        <div className="sb-h-r">
-          <button
-            type="button"
-            className="ibtn sm"
-            style={{ borderColor: 'var(--c-warn)', color: spacingLambda > 0.5 ? '#fff' : 'var(--c-warn)', background: spacingLambda > 0.5 ? 'var(--c-warn)' : 'transparent' }}
-            onClick={() => setSpacingLambda(1.0)}
-          >
-            <AlertTriangle size={12} />
-            Δ = 1.0λ 触发混叠假瓣
-          </button>
-          <button
-            type="button"
-            className="ibtn sm ghost"
-            onClick={() => {
-              setAutPreset('uniform_sq');
-              setDaLambda(6);
-              setProbeDistLambda(3);
-              setScanLambda(18);
-              setSpacingLambda(0.5);
-              setEdgeWindow(false);
-            }}
-          >
-            <RotateCcw size={13} />
-            重置
-          </button>
-        </div>
-      </div>
-
-      {/* Controls */}
-      <div className="sb-ctrl" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-        <span style={{ fontSize: 12, color: 'var(--c-ink2)' }}>口径分布</span>
-        {(
-          [
-            ['uniform_sq', '均匀方口径'],
-            ['cosine_sq', '余弦锥削方口径'],
-            ['circ_dish', '圆抛物面口径'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className={`ibtn sm${autPreset === id ? ' on' : ''}`}
-            onClick={() => setAutPreset(id)}
-          >
-            {label}
-          </button>
-        ))}
-
-        <span style={{ fontSize: 12, color: 'var(--c-ink2)', marginLeft: 8 }}>采样步长 Δ</span>
-        {[0.25, 0.5, 0.75, 1.0].map((sp) => (
-          <button
-            key={sp}
-            type="button"
-            className={`ibtn sm${Math.abs(spacingLambda - sp) < 0.01 ? ' on' : ''}`}
-            onClick={() => setSpacingLambda(sp)}
-          >
-            {sp}λ
-          </button>
-        ))}
-
-        <button
-          type="button"
-          className={`ibtn sm${edgeWindow ? ' on' : ''}`}
-          style={{ marginLeft: 'auto' }}
-          onClick={() => setEdgeWindow((w) => !w)}
-        >
-          边缘余弦窗：{edgeWindow ? '开' : '关'}
+        <button type="button" className="ibtn sm" onClick={() => { setConfig({ ...INITIAL }); setPlanAngleDeg(45); }}>
+          <RotateCcw size={14} /> 重置
         </button>
       </div>
-
-      <div
-        className="sb-ctrl"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(205px, 1fr))',
-          gap: 14,
-          borderTop: 'none',
-          paddingTop: 0,
-        }}
-      >
-        <label className="ctrl-item">
-          <div className="ctrl-top">
-            <span>口径尺寸 D_a / λ</span>
-            <span className="num">{daLambda}λ</span>
-          </div>
-          <input type="range" min={4} max={12} step={1} value={daLambda} onChange={(e) => setDaLambda(Number(e.target.value))} />
-        </label>
-
-        <label className="ctrl-item">
-          <div className="ctrl-top">
-            <span>探头扫描面距离 d / λ</span>
-            <span className="num">{probeDistLambda}λ</span>
-          </div>
-          <input type="range" min={2} max={8} step={0.5} value={probeDistLambda} onChange={(e) => setProbeDistLambda(Number(e.target.value))} />
-        </label>
-
-        <label className="ctrl-item">
-          <div className="ctrl-top">
-            <span>扫描面边长 L / λ（有效角 ±{sim.validAngleDeg.toFixed(1)}°）</span>
-            <span className="num">{scanLambda}λ</span>
-          </div>
-          <input type="range" min={8} max={28} step={1} value={scanLambda} onChange={(e) => setScanLambda(Number(e.target.value))} />
-        </label>
+      <div className="m8-invite">
+        <strong>探头只量幅度，还能找准主瓣吗？</strong>
+        <span>先让主瓣偏向 20°，保持同一批采样点，试着把所有相位都设成零。</span>
+      </div>
+      <div className="m8-choices">
+        <div className="m8-line">
+          <span>预设波束</span>
+          {[0, 20].map((v) => (
+            <button key={v} type="button" className="ibtn sm" aria-pressed={beamDeg === v}
+              onClick={() => update({ beamDeg: v })}>{v ? '斜指 20°' : '正前方'}</button>
+          ))}
+        </div>
+        <div className="m8-line">
+          <span>送入变换</span>
+          <button type="button" className="ibtn sm" aria-pressed={!phaseLost}
+            onClick={() => update({ phaseLost: false })}>保留幅相</button>
+          <button type="button" className="ibtn sm" aria-pressed={phaseLost}
+            onClick={() => update({ phaseLost: true })}>只留幅度</button>
+        </div>
+        <div className="m8-line">
+          <span>步长 Δ</span>
+          {[0.25, 0.5, 0.75, 1].map((v) => (
+            <button key={v} type="button" className="ibtn sm" aria-pressed={spacingLambda === v}
+              onClick={() => update({ spacingLambda: v })}>{v}λ</button>
+          ))}
+        </div>
       </div>
 
-      {/* Main Visualizations */}
-      <div className="sb-b">
-        {sim.aliased && (
-          <div
-            style={{
-              marginBottom: 12,
-              padding: '8px 12px',
-              borderRadius: 8,
-              border: '1px solid var(--c-warn)',
-              background: 'color-mix(in srgb, var(--c-warn) 8%, var(--c-panel))',
-              color: 'var(--c-warn)',
-              fontSize: 12.5,
-              fontWeight: 500,
-            }}
-          >
-            空间欠采样混叠警告：Δ = {spacingLambda}λ &gt; λ/2，平面波谱在可见空间内发生周期折返，远场出现虚假栅瓣！
+      <ScanStage key={[autPreset, daLambda, probeDistLambda, scanLambda, spacingLambda, beamDeg, preset?._nonce].join('/')}
+        sim={sim} config={config} />
+
+      <div className="m8-choices">
+        <div className="m8-line">
+          <span>被测口径</span>
+          {apertures.map(([id, label]) => (
+            <button key={id} type="button" className="ibtn sm" aria-pressed={autPreset === id}
+              onClick={() => update({ autPreset: id })}>{label}</button>
+          ))}
+        </div>
+        <button type="button" className="ibtn sm" aria-pressed={edgeWindow}
+          onClick={() => update({ edgeWindow: !edgeWindow })}>边缘余弦窗 {edgeWindow ? '开' : '关'}</button>
+      </div>
+      <div className="m8-scales">
+        {([
+          ['daLambda', '口径尺寸 D', 2, 56, 0.5],
+          ['probeDistLambda', '探头距离 d', 2, 8, 0.5],
+          ['scanLambda', '扫描框边长 L', 4, 88, 0.5],
+        ] as const).map(([key, label, min, max, step]) => (
+          <label key={key} className="ctrl-item">
+            <span className="ctrl-top">{label}<output>{fmt(config[key])}λ</output></span>
+            <input type="range" min={min} max={max} step={step} value={config[key]}
+              onChange={(e) => update({ [key]: Number(e.target.value) })} />
+          </label>
+        ))}
+      </div>
+      <div className="m8-planner">
+        <div>
+          <b>规划 12 GHz、直径 1.2 m 反射面的扫描</b>
+          <div>探头离口径 0.15 m，步长 λ/2 约 {plan.spacingMm.toFixed(2)} mm。你要测到多大的角度？</div>
+        </div>
+        <div className="m8-line">
+          {[30, 45, 60].map((a) => (
+            <button key={a} type="button" className="ibtn sm" aria-pressed={planAngleDeg === a}
+              onClick={() => setPlanAngleDeg(a)}>±{a}°</button>
+          ))}
+        </div>
+        <div>
+          至少扫 {plan.scanSizeM.toFixed(3)} m，按整步排点需 <b>{plan.pointsPerAxis} × {plan.pointsPerAxis} = {plan.totalPoints.toLocaleString()} 点</b>。
+          <div aria-live="polite">一天最多测 13,000 点，{plan.totalPoints <= 13000 ? '还可测' : '还缺'}
+            {Math.abs(13000 - plan.totalPoints).toLocaleString()} 点。选好角域后再应用，试算期间下图保持原设置。</div>
+        </div>
+        <button type="button" className="ibtn sm" onClick={applyPlan}>用这组参数扫描</button>
+        {w3 && (
+          <div className="m8-aside">
+            图中按 12 GHz 换算，当前跨度 {(sim.scanLambda * plan.lambdaM).toFixed(3)} m，步长 {(spacingLambda * plan.lambdaM * 1000).toFixed(2)} mm。
           </div>
         )}
+      </div>
+      <div className="m8-aside m8-foot">
+        这里用单个切向场分量和理想探头，按角谱法传播。方向图取主切面，分别按各自峰值归一化。实际测量还要校正探头并记录另一极化分量。
+      </div>
+    </div>
+  );
+}
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))',
-            gap: 14,
-          }}
-        >
-          {/* Left: 2D Near-Field Amplitude Heatmap with Scan Truncation Box */}
-          <div style={{ background: 'var(--c-bg2)', border: '1px solid var(--c-rule)', borderRadius: 10, padding: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink)' }}>
-                z = {probeDistLambda}λ 近场幅度平面（蓝框 = L×L 扫描截断）
-              </span>
-              <span className="num" style={{ fontSize: 11, color: 'var(--c-ink3)' }}>
-                {sim.samplePointsPerAxis}×{sim.samplePointsPerAxis} 点
-              </span>
-            </div>
+type Point = { x: number; y: number };
 
-            <svg viewBox="0 0 224 224" style={{ width: '100%', maxWidth: 235, height: 'auto', display: 'block', margin: '0 auto' }}>
-              {/* 32x32 near-field amplitude tiles */}
-              {Array.from({ length: sim.nfMapSize * sim.nfMapSize }, (_, idx) => {
-                const mx = idx % sim.nfMapSize;
-                const my = Math.floor(idx / sim.nfMapSize);
-                const amp = sim.nfAmp[idx];
-                const cell = 224 / sim.nfMapSize;
-                const alpha = Math.pow(amp, 0.7);
-                return (
-                  <rect
-                    key={idx}
-                    x={mx * cell}
-                    y={my * cell}
-                    width={cell + 0.3}
-                    height={cell + 0.3}
-                    fill="var(--c-beam)"
-                    opacity={Math.max(0.03, alpha * 0.92)}
-                  />
-                );
-              })}
-              {/* Aperture outline (Da / 32 lambda) */}
-              {(() => {
-                const apPx = (daLambda / 32) * 224;
-                const scPx = Math.min(222, (scanLambda / 32) * 224);
-                return (
-                  <>
-                    <rect
-                      x={112 - apPx / 2}
-                      y={112 - apPx / 2}
-                      width={apPx}
-                      height={apPx}
-                      fill="none"
-                      stroke="var(--c-panel)"
-                      strokeWidth="1.4"
-                      strokeDasharray="3 2"
-                    />
-                    <rect
-                      x={112 - scPx / 2}
-                      y={112 - scPx / 2}
-                      width={scPx}
-                      height={scPx}
-                      fill="none"
-                      stroke="var(--c-geom)"
-                      strokeWidth="2"
-                    />
-                  </>
-                );
-              })()}
+function ProbeMap({ sim, phase, rows, point, config, onSelect }: {
+  sim: NfFfSimulationResult;
+  phase: boolean;
+  rows: number;
+  point: Point;
+  config: Settings;
+  onSelect: (point: Point) => void;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const n = sim.samplePointsPerAxis;
+  const extent = sim.spacingLambda * n;
+  const name = phase ? '相位' : '幅度';
+  const apPct = config.daLambda / extent * 100;
+  useEffect(() => {
+    const ctx = canvas.current?.getContext('2d');
+    if (!ctx) return;
+    const image = ctx.createImageData(n, n);
+    for (let k = 0; k < n * n; k++) {
+      const amplitude = Math.pow(sim.sampleAmp[k], 0.65);
+      const angle = sim.samplePhaseRad[k];
+      const offset = 4 * k;
+      if (phase) {
+        // Cyclic hue. ±π share an identical color.
+        image.data[offset] = 160 - 78 * Math.cos(angle);
+        image.data[offset + 1] = 159 - 52 * Math.cos(angle + 2.1);
+        image.data[offset + 2] = 150 + 70 * Math.sin(angle + 0.6);
+      } else {
+        image.data[offset] = 246 - amplitude * 221;
+        image.data[offset + 1] = 245 - amplitude * 136;
+        image.data[offset + 2] = 234 - amplitude * 79;
+      }
+      image.data[offset + 3] = 255;
+    }
+    ctx.putImageData(image, 0, 0);
+  }, [sim, phase, n]);
+
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    onSelect({
+      x: clamp(Math.floor((event.clientX - box.left) / box.width * n), 0, n - 1),
+      y: clamp(Math.floor((event.clientY - box.top) / box.height * n), 0, rows - 1),
+    });
+  };
+  const step = (event: KeyboardEvent<HTMLDivElement>) => {
+    const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft');
+    const dy = Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp');
+    if (dx || dy) {
+      event.preventDefault();
+      onSelect({ x: clamp(point.x + dx, 0, n - 1), y: clamp(point.y + dy, 0, rows - 1) });
+    }
+  };
+  const phaseDisabled = phase && sim.phaseLost;
+  return (
+    <div className="m8-map-slot">
+      <div className="m8-map-label">
+        <b>{name}</b>
+        <span>{phaseDisabled ? '已弃用' : phase ? '−180° 至 180°' : '0 至 1'}</span>
+      </div>
+      <div className="m8-map" role="group" tabIndex={0}
+        aria-label={`${name}图，方向键移动探头。正在读第${point.y + 1}行第${point.x + 1}列`}
+        onKeyDown={step} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); move(e); }}
+        onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) move(e); }}>
+        <canvas ref={canvas} width={n} height={n} style={{ opacity: phaseDisabled ? 0.25 : 1 }} />
+        <div className="m8-mask" style={{ top: `${100 * rows / n}%` }} />
+        <div className="m8-outline" style={{ width: `${apPct}%`, borderRadius: config.autPreset === 'circ_dish' ? '50%' : 0 }} />
+        <div className="m8-target" style={{ left: `${(point.x + 0.5) * 100 / n}%`, top: `${(point.y + 0.5) * 100 / n}%` }} />
+      </div>
+      <div className="m8-key" aria-hidden="true">
+        <span>{phase ? '−π' : '弱'}</span><i className={phase ? 'm8-phase' : 'm8-amp'} /><span>{phase ? 'π' : '强'}</span>
+      </div>
+    </div>
+  );
+}
+
+function ScanStage({ sim, config }: { sim: NfFfSimulationResult; config: Settings }) {
+  const stage = useRef<HTMLDivElement>(null);
+  const visible = useElementVisible(stage, '0px');
+  const n = sim.samplePointsPerAxis;
+  const mid = Math.floor(n / 2);
+  const [rows, setRows] = useState(n);
+  const [running, setRunning] = useState(false);
+  const [explain, setExplain] = useState(false);
+  const [point, setPoint] = useState<Point | null>({ x: mid, y: mid });
+  const complete = rows >= n;
+  const probe = point ?? { x: mid, y: rows - 1 };
+  const pos = probe.y * n + probe.x;
+  const amp = sim.sampleAmp[pos];
+  const phi = sim.samplePhaseRad[pos];
+  const er = amp * Math.cos(phi);
+  const ei = amp * Math.sin(phi);
+  const coord = (i: number) => fmt((i - (n - 1) / 2) * sim.spacingLambda);
+  const { phaseLost, beamDeg } = config;
+  const cut = useMemo(() => rows >= n ? sim.transformedFarFieldDb : scannedCutDb(sim, rows), [sim, n, rows]);
+  const peak = sim.anglesDeg[cut.indexOf(Math.max(...cut))];
+  const haveSignal = Math.max(...cut) > -60;
+  const start = () => { setPoint(null); if (complete) setRows(1); setRunning(true); };
+  const moveProbe = (p: Point) => { setRunning(false); setPoint(p); };
+  const seek = (r: number) => { setRunning(false); setPoint(null); setRows(r); };
+  useEffect(() => {
+    if (complete) { setRunning(false); return; }
+    if (!running || !visible) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setRows((r) => Math.min(n, r + 1));
+    }, clamp(5100 / n, 35, 160));
+    return () => window.clearInterval(timer);
+  }, [running, visible, n, complete]);
+
+  const worst = sim.maxDevIndex;
+  const mismatch = phaseLost ? '丢弃相位' : sim.aliased ? '可能混叠'
+    : sim.validAngleDeg <= 0 ? '扫描框过小' : sim.validAngleDeg < Math.abs(beamDeg) ? '主瓣超出有效角'
+    : sim.maxDevInValidAngleDb >= 1.2 ? '偏差较大' : '';
+  const issue = phaseLost
+    ? '把每一点的相位都设成零，各项在正前方同相相加。即使原波束斜指，重建的主瓣也会回到 0°。恢复相位看它能否回到原方向。'
+    : sim.aliased
+      ? '步长超过半波长，平面波谱的副本可能折回可见区。试试斜指 20°、步长 1λ，再把步长改回 0.5λ，观察负角一侧的峰。'
+      : '加大扫描框或缩短探头距离，观察有效角和偏差。边缘窗能减轻硬截断，也可能压低本来有用的边缘场。';
+  return (
+    <div ref={stage} className="m8-stage">
+      <div className="m8-scan-row">
+        <div className="m8-line">
+          <button type="button" className="ibtn sm m8-play" onClick={() => running ? setRunning(false) : start()}>
+            {running ? <Pause size={14} /> : <Play size={14} />}
+            {running ? '暂停' : complete ? '逐行扫描' : '继续扫描'}
+          </button>
+          <button type="button" className="ibtn sm" onClick={() => seek(n)} disabled={complete}>扫完</button>
+        </div>
+        <input aria-label="已扫描行数" type="range" min={1} max={n} step={1} value={rows} onChange={(e) => seek(Number(e.target.value))} />
+        <output>{rows} / {n} 行 · {(rows * n).toLocaleString()} 点</output>
+      </div>
+      <div className="m8-views">
+        <div className="m8-record">
+          <div className="m8-maps">
+            {[false, true].map((phase) => (
+              <ProbeMap key={String(phase)} sim={sim} phase={phase} rows={rows} point={probe} config={config} onSelect={moveProbe} />
+            ))}
+          </div>
+          <div className="m8-probe">
+            <svg viewBox="0 0 84 84" role="img" aria-label="当前测点的复电场相量">
+              <circle cx={42} cy={42} r={37} fill="#fffdf8" stroke="#ced4d2" />
+              <path d="M 2,42 H 82 M 42,2 V 82" stroke="#b8c4c5" />
+              <line x1={42} y1={42} x2={42 + er * 37} y2={42 - ei * 37} stroke="#175f91" strokeWidth={2.4} />
+              <circle cx={42 + er * 37} cy={42 - ei * 37} r={3} fill="#175f91" />
+              {phaseLost && <line x1={42} y1={42} x2={42 + amp * 37} y2={42} stroke="#ad471e" strokeWidth={3} />}
             </svg>
-
-            {/* G-12 Physical Planner Bar */}
-            <div
-              style={{
-                marginTop: 10,
-                padding: '8px 10px',
-                borderRadius: 8,
-                background: 'var(--c-panel)',
-                border: '1px solid var(--c-rule)',
-                fontSize: 11.5,
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <span style={{ fontWeight: 600, color: 'var(--c-ink)' }}>工程扫码盘点（1.2 m 碟 @ 12 GHz, d=0.15 m）</span>
-                <div style={{ display: 'flex', gap: 4 }}>
-                  {[30, 45, 60].map((a) => (
-                    <button
-                      key={a}
-                      type="button"
-                      className={`ibtn sm${planAngleDeg === a ? ' on' : ''}`}
-                      style={{ height: 22, padding: '0 6px', fontSize: 11 }}
-                      onClick={() => setPlanAngleDeg(a)}
-                    >
-                      ±{a}°
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="num" style={{ color: 'var(--c-ink2)' }}>
-                需扫描框 L = <strong>{g12Plan.scanSizeM.toFixed(3)} m</strong> · Δ = {g12Plan.spacingMm.toFixed(2)} mm · 点数{' '}
-                <strong>
-                  {g12Plan.pointsPerAxis}×{g12Plan.pointsPerAxis} = {g12Plan.totalPoints.toLocaleString()}
-                </strong>
-              </div>
+            <div>
+              <div>探头位置 ({coord(probe.x)}λ, {coord(probe.y)}λ)</div>
+              <strong>|E| = {amp.toFixed(3)}　φ = {amp < 1e-6 ? '无定义' : `${(phi * 180 / Math.PI).toFixed(1)}°`}</strong>
+              <div>记录 {er.toFixed(3)} {ei < 0 ? '−' : '+'} j{Math.abs(ei).toFixed(3)}</div>
+              {phaseLost && <div className="m8-warn">变换只用 {amp.toFixed(3)} + j0</div>}
             </div>
           </div>
-
-          {/* Right: 2D FFT Transformed vs Direct Far-Field Cut */}
-          <div style={{ background: 'var(--c-bg2)', border: '1px solid var(--c-rule)', borderRadius: 10, padding: 12, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--c-ink)' }}>
-                  2D FFT 变换远场（实线）vs 口径直接远场（虚线）
-                </span>
-                <span className="num" style={{ fontSize: 11, color: 'var(--c-geom)' }}>
-                  有效角 ±{sim.validAngleDeg.toFixed(1)}°
-                </span>
-              </div>
-
-              <svg viewBox="0 0 380 215" style={{ width: '100%', height: 'auto', display: 'block' }}>
-                {(() => {
-                  const xOf = (deg: number) => 38 + ((deg + 80) / 160) * 328;
-                  const yOf = (db: number) => 16 + ((-Math.max(-55, Math.min(2, db))) / 57) * 174;
-                  const dirPath = sim.anglesDeg
-                    .map((d, i) => `${i === 0 ? 'M' : 'L'}${xOf(d).toFixed(1)},${yOf(sim.directFarFieldDb[i]).toFixed(1)}`)
-                    .join(' ');
-                  const trPath = sim.anglesDeg
-                    .map((d, i) => `${i === 0 ? 'M' : 'L'}${xOf(d).toFixed(1)},${yOf(sim.transformedFarFieldDb[i]).toFixed(1)}`)
-                    .join(' ');
-                  const vClamped = Math.min(80, sim.validAngleDeg);
-                  return (
-                    <>
-                      {/* Shaded gray unreliable zones outside +-validAngle (A6) */}
-                      <rect
-                        x={xOf(-80)}
-                        y="16"
-                        width={Math.max(0, xOf(-vClamped) - xOf(-80))}
-                        height="174"
-                        fill="var(--c-ink3)"
-                        opacity="0.11"
-                      />
-                      <rect
-                        x={xOf(vClamped)}
-                        y="16"
-                        width={Math.max(0, xOf(80) - xOf(vClamped))}
-                        height="174"
-                        fill="var(--c-ink3)"
-                        opacity="0.11"
-                      />
-
-                      {[0, -10, -20, -30, -40, -50].map((db) => (
-                        <g key={db}>
-                          <line x1="38" y1={yOf(db)} x2="366" y2={yOf(db)} stroke="var(--c-rule)" strokeWidth="0.8" />
-                          <text x="33" y={yOf(db) + 3} textAnchor="end" fontSize="9" fill="var(--c-ink3)" fontFamily="var(--font-mono)">
-                            {db}
-                          </text>
-                        </g>
-                      ))}
-                      {[-80, -60, -40, -20, 0, 20, 40, 60, 80].map((deg) => (
-                        <text key={deg} x={xOf(deg)} y="206" textAnchor="middle" fontSize="9" fill="var(--c-ink3)" fontFamily="var(--font-mono)">
-                          {deg}°
-                        </text>
-                      ))}
-
-                      {/* Valid angle vertical lines */}
-                      <line x1={xOf(-vClamped)} y1="16" x2={xOf(-vClamped)} y2="190" stroke="var(--c-geom)" strokeWidth="1.2" strokeDasharray="3 2" />
-                      <line x1={xOf(vClamped)} y1="16" x2={xOf(vClamped)} y2="190" stroke="var(--c-geom)" strokeWidth="1.2" strokeDasharray="3 2" />
-                      <text x={xOf(vClamped) + 4} y="30" fontSize="8.5" fill="var(--c-ink3)" fontFamily="var(--font-sans)">
-                        A6 截断外不可信
-                      </text>
-
-                      <path d={dirPath} fill="none" stroke="var(--c-ink3)" strokeWidth="1.4" strokeDasharray="4 3" />
-                      <path
-                        d={trPath}
-                        fill="none"
-                        stroke={sim.aliased ? 'var(--c-warn)' : 'var(--c-beam)'}
-                        strokeWidth="2.1"
-                      />
-                    </>
-                  );
-                })()}
-              </svg>
-            </div>
-
-            <ReconcileCard
-              title="近远场变换核验（2D FFT 平面波谱 vs 口径直接远场）"
-              leftLabel="近场 2D FFT 变换远场"
-              leftValue={`±${sim.validAngleDeg.toFixed(1)}° 内`}
-              leftSub={`步长 ${spacingLambda}λ · ${sim.samplePointsPerAxis}² 采样`}
-              rightLabel="直接远场基准最大偏差"
-              rightValue={`${sim.maxDevInValidAngleDb.toFixed(2)} dB`}
-              rightSub="统计范围：−30 dB 以上主副瓣"
-              matches={nfffMatches}
-              deltaText={nfffMatches ? '有效角内吻合' : sim.aliased ? '欠采样混叠失真' : '扫描框截断误差大'}
-              mismatchTitle="为什么变换远场与真实远场对不上？"
-              mismatchReason={
-                sim.aliased
-                  ? `采样步长 Δ = ${spacingLambda}λ 超过了奈奎斯特上限 λ/2，高频平面波谱混叠进主波束与副瓣区域，导致方向图严重畸变。`
-                  : `扫描面边长 L = ${scanLambda}λ 相对口径 D_a = ${daLambda}λ 过窄，边缘场强尚未衰减完毕即被硬截断，产生额外旁瓣误差。尝试拉大 L 或开启边缘余弦窗。`
-              }
-              matchNote="满足 Δ ≤ λ/2 且扫描框留出足够裕量时，仅需在 3λ 近处扫描即可用 2D FFT 精确重构远场方向图。"
-            />
+          <div className="m8-aside">拖动探头或用方向键读点。向右为 +x，向下为 +y。虚线是口径投影，实际跨度 {fmt(sim.scanLambda)}λ{sim.scanLambda !== config.scanLambda && '（向上取整步）'}。</div>
+        </div>
+        <div className="m8-plot">
+          <div className="m8-map-label">
+            <b>{complete ? '二维 FFT 远场切面' : '已扫各行的远场预览'}</b>
+            <strong>{haveSignal ? `峰值方向 ${fmt(peak)}°` : '暂无有效信号'}</strong>
+          </div>
+          <div className="m8-line m8-aside">
+            <span className="m8-reference">口径直接计算</span>
+            <span className="m8-estimate">{phaseLost ? '仅幅度变换' : '近场变换'}</span>
+            <span>相对电平 / dB</span>
+          </div>
+          <PatternPlot key={String(phaseLost)} sim={sim} cut={cut} />
+          <div className="m8-aside">{sim.validAngleDeg > 0
+            ? `几何有效角 ±${sim.validAngleDeg.toFixed(1)}°，灰区超出扫描框覆盖范围。`
+            : '扫描框没有覆盖整个口径，请加大 L。'}</div>
+          <div className={mismatch && complete ? 'm8-callout m8-warn' : 'm8-callout'}>
+            {!complete ? '斜线区尚未采样。主切面上，同一列可先相加，再沿横向做 FFT。继续扫描，观察峰值方向和副瓣。'
+              : mismatch ? issue
+              : beamDeg ? '口径各点存在有规律的相位差。试着只保留幅度，看主瓣还指向原来的方向吗？'
+              : '正前方的主瓣可能掩盖相位信息的作用。切到斜指 20°，再比较两种记录方式。'}
           </div>
         </div>
       </div>
+      <details className="m8-sums" onToggle={(e) => setExplain(e.currentTarget.open)}>
+        <summary>FFT 怎样从这些箭头中找出 20°？</summary>
+        {explain && (
+          <div className="m8-sum-row">
+            <div>
+              <b>拿同一张记录，试两个观察方向。</b>
+              <div>先把同一列的电场相加。看向 θ 时，给相邻两列多补 2π(Δ/λ)sin θ 的相位，再把蓝色线段首尾相接。哪组更接近一条直线？</div>
+              <div className="m8-aside">橙线从起点直达终点，读数为合成场幅度与各点加权幅度之和的比值。FFT 同时试许多方向，图上的远场还乘了方向投影因子。</div>
+            </div>
+            {[0, 20].map((angle) => <TrialSum key={angle} angle={angle} sim={sim} rows={rows} />)}
+          </div>
+        )}
+      </details>
+      {complete && worst < 0 && <div className="m8-warn">有效角内缺少可比方向。加大扫描框后再作核验。</div>}
+      {complete && worst >= 0 && (
+        <ReconcileCard
+          title={`可比范围内偏差最大的方向为 ${fmt(sim.anglesDeg[worst])}°`}
+          leftLabel="直接计算的相对电平"
+          leftValue={`${sim.directFarFieldDb[worst].toFixed(2)} dB`}
+          leftSub={`基准峰值方向 ${fmt(sim.anglesDeg[sim.directFarFieldDb.indexOf(0)])}°`}
+          rightLabel="扫描重建的相对电平"
+          rightValue={`${sim.transformedFarFieldDb[worst].toFixed(2)} dB`}
+          rightSub={`重建峰值方向 ${fmt(peak)}°`}
+          matches={sim.maxDevInValidAngleDb < 1.2}
+          deltaText={`${mismatch ? mismatch + ' · ' : ''}最大偏差 ${sim.maxDevInValidAngleDb.toFixed(2)} dB`}
+          matchNote="在几何有效角内，比较基准高于 −30 dB 的方向。本例把最大偏差小于 1.2 dB 作为教学对照目标。"
+          mismatchTitle="偏差怎样计算？"
+          mismatchReason="取几何有效角内基准不低于 −30 dB 的各方向，求两条归一化曲线读数之差的绝对值，再取最大值。峰值方向相近也可能有很大的副瓣偏差。"
+        />
+      )}
     </div>
-      </MathProse>
+  );
+}
+
+function PatternPlot({ sim, cut }: { sim: NfFfSimulationResult; cut: number[] }) {
+  const [close, setClose] = useState(sim.anglesDeg.length > 1000 && !sim.aliased && !sim.phaseLost);
+  const center = sim.anglesDeg[sim.directFarFieldDb.indexOf(0)];
+  const half = close ? 6 : 80;
+  const start = close ? center - half : -80;
+  const x = (deg: number) => 38 + (deg - start) * 346 / (half * 2);
+  const y = (db: number) => 12 - db * 2.8;
+  const path = (data: number[]) => {
+    let d = '';
+    sim.anglesDeg.forEach((angle, i) => {
+      if (angle < start || angle > start + 2 * half) return;
+      d += `${d ? 'L' : 'M'}${x(angle).toFixed(1)},${y(data[i]).toFixed(1)}`;
+    });
+    return d;
+  };
+  const left = clamp(x(-sim.validAngleDeg), 38, 384);
+  const right = clamp(x(sim.validAngleDeg), 38, 384);
+  const idx = sim.maxDevIndex;
+  const worstX = x(sim.anglesDeg[idx]);
+  return (
+    <>
+      <svg viewBox="0 0 410 208" role="img" aria-label="远场主切面曲线，横轴为观察角，纵轴为归一化相对电平">
+        <rect x="38" y="12" width={left - 38} height="168" fill="#e8e9e6" />
+        <rect x={right} y="12" width={384 - right} height="168" fill="#e8e9e6" />
+        {[-60, -50, -40, -30, -20, -10, 0].map((db) => (
+          <g key={db}>
+            <line x1="38" x2="384" y1={y(db)} y2={y(db)} stroke="#d9ddd9" />
+            <text x="32" y={y(db) + 4} textAnchor="end">{db}</text>
+          </g>
+        ))}
+        {Array.from({ length: 5 }, (_, i) => start + half * i / 2).map((angle) => (
+          <g key={angle}>
+            <line x1={x(angle)} x2={x(angle)} y1={12} y2={180} stroke="#d9ddd9" />
+            <text x={x(angle)} y="201" textAnchor="middle">{fmt(angle)}°</text>
+          </g>
+        ))}
+        <path d={path(sim.directFarFieldDb)} fill="none" stroke="#374954" strokeWidth="2.2" strokeDasharray="5 4" />
+        <path d={path(cut)} fill="none" stroke="#b24a1c" strokeWidth="1.8" />
+        {cut === sim.transformedFarFieldDb && idx >= 0 && worstX >= 38 && worstX <= 384 && (
+          <g>
+            <line x1={worstX} x2={worstX} y1={12} y2={180} stroke="#426e75" strokeDasharray="2 3" />
+            <circle cx={worstX} cy={y(sim.directFarFieldDb[idx])} r={3.3} fill="#374954" />
+            <circle cx={worstX} cy={y(cut[idx])} r={2.8} fill="#b24a1c" stroke="white" />
+          </g>
+        )}
+      </svg>
+      <button type="button" className="ibtn sm" aria-pressed={close} onClick={() => setClose((v) => !v)}>
+        {close ? '看完整切面' : '放大基准主瓣'}
+      </button>
+    </>
+  );
+}
+
+function TrialSum({ sim, rows, angle }: { sim: NfFfSimulationResult; rows: number; angle: number }) {
+  const { path, fraction } = scanPhasorTrail(sim, rows, angle);
+  const points = path.map(({ re, im }) => ({ x: 70 + re * 64, y: 70 - im * 64 }));
+  const end = points[points.length - 1];
+  return (
+    <div>
+      <b>看向 {angle}°</b>
+      <svg viewBox="0 0 140 140" role="img" aria-label={`${angle} 度方向逐列相加`}>
+        <circle cx={70} cy={70} r={64} fill="#fffdf8" stroke="#cfd7d5" />
+        <path d="M 6,70 H 134 M 70,6 V 134" stroke="#d5dfdf" />
+        <polyline points={points.map(({ x, y }) => `${x},${y}`).join(' ')} fill="none" stroke="#195f8b" strokeWidth={2.5} />
+        {points.map(({ x, y }, i) => <circle key={i} cx={x} cy={y} r={1.7} fill="#195f8b" />)}
+        <line x1={70} y1={70} x2={end.x} y2={end.y} stroke="#c0501d" strokeWidth={1.7} />
+        <circle cx={end.x} cy={end.y} r={3} fill="#c0501d" />
+      </svg>
+      <output>{(100 * fraction).toFixed(1)}%</output>
+    </div>
   );
 }

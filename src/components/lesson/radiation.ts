@@ -2,7 +2,7 @@ import { readStudy } from './discovery/registry.ts';
 import type { Observation, Reflector } from './observation.ts';
 import { firstScan, samplingSummary } from './sampling.ts';
 import { apertureSummary, firstPair } from './aperture.ts';
-import { phasorSummary } from './phasorSum.ts';
+import { equalRadius, phasorSummary } from './phasorSum.ts';
 import { gratingSummary } from './grating.ts';
 import { arraySummary } from './arrayExperiment.ts';
 import { distanceSummary, initialDistance } from './distance.ts';
@@ -12,7 +12,7 @@ import { rad } from '../field/models.ts';
 // Initial reading before the reader changes the instrument. The A/B exercise
 // keeps its own reference and trial values.
 export const openingPositions: Record<string, number> = {
-  '1.2': 180, '1.3': 90, '1.4': .5, '1.5': initialDistance, '2.2': .2, '5.3': 0, '5.6': 30, '6.2': 0, '8.4': 30,
+  '1.2': 180, '1.3': 90, '1.4': .5, '1.5': initialDistance, '2.2': equalRadius, '5.3': 0, '5.6': 30, '6.2': 0, '8.4': 30,
 };
 
 export function accelerationProjection(angle: number) {

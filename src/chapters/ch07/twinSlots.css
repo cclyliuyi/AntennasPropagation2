@@ -1,0 +1,61 @@
+figure.twin7 {
+  --ts-e:var(--c-efield,#135f5c); --ts-m:var(--c-copper,#ac481d); --ts-n:#37559b;
+  --ts-paper:var(--c-sheet,#fffcf7); --ts-ink:var(--c-ink,#182529); --ts-muted:var(--c-caption,#506263);
+  --ts-rule:var(--c-binding,#dcd8cb); --ts-slab:color-mix(in srgb,var(--ts-e) 7%,var(--ts-paper));
+  container-type:inline-size;
+  margin:20px 0; border-block:1px solid var(--ts-rule); padding:8px clamp(10px,1.6vw,24px) 13px;
+  background:var(--ts-paper); color:var(--ts-ink); font:400 15px/1.7 var(--f-ui,sans-serif);
+  font-variant-numeric:tabular-nums; overflow-wrap:anywhere; min-width:0; max-width:100%;
+}
+[data-theme="dark"] figure.twin7 { --ts-n:#acc7ff; }
+.twin7 :is(.twin7-heading,.twin7-actions,.twin7-control,.twin7-key) { display:flex;align-items:center;gap:9px; }
+.twin7 .twin7-heading { justify-content:space-between;color:var(--ts-muted);font-size:14px; }
+.twin7 .twin7-body { display:grid;gap:12px clamp(20px,4cqw,56px);grid-template-columns:1.22fr 1fr;align-items:center;padding:6px 0; }
+.twin7 .twin7-body > * { min-width:0; }
+.twin7 .twin7-picture { width:100%;max-width:580px;margin:auto; }
+.twin7 .twin7-picture > svg,.twin7 .twin7-copy > svg { display:block;width:100%;height:auto;font:500 17px var(--f-ui,sans-serif);text-anchor:middle; }
+.twin7 .twin7-copy > svg { max-width:350px;margin:2px auto; }
+.twin7 .twin7-sky { touch-action:none;cursor:crosshair;user-select:none; }
+.twin7 .twin7-key { justify-content:center;gap:16px;font-size:14px; }
+.twin7 .twin7-line { margin-top:8px; }
+.twin7 .twin7-copy strong { font:650 clamp(19px,2.3cqw,24px)/1.48 var(--f-edition,serif);color:var(--c-pine,#133f40); }
+.twin7 small,.twin7 figcaption { display:block;color:var(--ts-muted);font:400 14px/1.65 var(--f-ui,sans-serif); }
+.twin7 figcaption { border-top:1px solid var(--ts-rule);margin-top:10px;padding-top:10px; }
+.twin7 .twin7-control { margin-top:8px;font-size:14px; }
+.twin7 .twin7-control span { text-align:right;min-width:4ch; }
+.twin7 .twin7-control input[type=range] { flex:1;min-width:30px;width:100%;height:30px;accent-color:var(--ts-n);cursor:ew-resize;margin:0; }
+.twin7 .twin7-actions { flex-wrap:wrap;margin-top:12px; }
+.twin7 button {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-height:38px;max-width:100%;padding:7px 11px;white-space:nowrap;cursor:pointer;
+  font:550 14px/1.5 var(--f-ui,sans-serif);color:var(--ts-e);background:var(--ts-paper);
+  border:1px solid var(--ts-rule);border-radius:5px;
+}
+.twin7 button > svg { width:15px;height:15px; }
+.twin7 .twin7-heading button { border-color:transparent;color:var(--ts-muted);font-size:13px; }
+.twin7 button.twin7-next,.twin7 button:hover { background:var(--ts-slab);border-color:var(--ts-e); }
+.twin7 button.twin7-next:hover { background:color-mix(in srgb,var(--ts-e) 14%,var(--ts-paper)); }
+.twin7 button.twin7-compare { margin-top:8px;border-style:dashed;color:var(--ts-n); }
+.twin7 button[aria-pressed=true] { color:var(--ts-m);border-color:var(--ts-m);background:color-mix(in srgb,var(--ts-m) 6%,var(--ts-paper)); }
+.twin7 :is(button,input):focus-visible { outline:2px solid var(--ts-n);outline-offset:3px; }
+.twin7 .twin7-calc { margin-top:10px;text-align:center; }
+.twin7 .twin7-calc > div {
+  display:grid;grid-template-columns:.75fr 1fr 1.1fr 1.25fr;align-items:center;
+  border-top:1px solid var(--ts-rule);padding:5px 0;font-size:16px;
+}
+.twin7 .twin7-calc > div:first-child { color:var(--ts-muted);font-size:14px; }
+.twin7 .twin7-calc > div:not(:first-child) b { font-size:18px; }
+.twin7 .twin7-calc small { font-size:13px;color:var(--ts-muted);text-align:left; }
+@container (max-width:690px) {
+  .twin7 .twin7-body { grid-template-columns:minmax(0,1fr); }
+  .twin7 .twin7-picture { max-width:450px; }
+  .twin7 .twin7-guide { border-top:1px solid var(--ts-rule);padding-top:12px; }
+}
+@container (max-width:365px) {
+  .twin7 .twin7-heading { font-size:13px; }
+  .twin7 :is(.twin7-actions,.twin7-control,.twin7-key) { gap:5px; }
+  .twin7 button { font-size:13px;padding:6px;gap:3px; }
+  .twin7 .twin7-calc > div:first-child { font-size:12px; }
+  .twin7 .twin7-calc > div:not(:first-child),.twin7 .twin7-calc > div:not(:first-child) b { font-size:15px; }
+  .twin7 .twin7-picture > svg { font-size:19px; }
+}

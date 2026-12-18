@@ -111,6 +111,9 @@ test('T2.2b Golden Benchmark: ISAC monotonicity, 1/R^4 radar scaling, and Pareto
     rcsM2: 10,
     powerSplitRho: 0.5,
   });
+  assert.equal(base.current.rangingCrlbM, base.tdmaAtSameSplit.rangingCrlbM);
+  assert.equal(doubled.current.commRateGbps,base.current.commRateGbps);
+  assert.equal(doubled.current.rangingCrlbM,4*base.current.rangingCrlbM);
   const snrDropDb = base.current.echoSnrDb - doubled.current.echoSnrDb;
   assert.ok(
     Math.abs(snrDropDb - 12.0412) < 0.01,

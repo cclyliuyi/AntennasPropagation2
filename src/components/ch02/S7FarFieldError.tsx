@@ -9,11 +9,16 @@ interface S7FarFieldErrorProps {
   externalPreset?: Record<string, unknown> | null;
 }
 
+export function transversePhasorErrorPct(rLambda: number) {
+  const x = 1 / (2 * Math.PI * rLambda);
+  return 100 * Math.hypot(x, x * x);
+}
+
 export function S7FarFieldError({ externalPreset }: S7FarFieldErrorProps) {
-  const [thetaDeg, setThetaDeg] = useState(45);
+  const [thetaDeg, setThetaDeg] = useState(90);
   const [tolAmpPct, setTolAmpPct] = useState(1.0);
   const [tolPhaseDeg, setTolPhaseDeg] = useState(5.0);
-  const [rCursor, setRCursor] = useState(1.0);
+  const [rCursor, setRCursor] = useState(3);
   const [finiteLenOn, setFiniteLenOn] = useState(false);
   const [finiteLenLambda, setFiniteLenLambda] = useState(0.2);
   const [triangularOn, setTriangularOn] = useState(false);
@@ -89,6 +94,7 @@ export function S7FarFieldError({ externalPreset }: S7FarFieldErrorProps) {
     };
   }, [thetaDeg, finiteOpt, logMinX, logMaxX]);
 
+  const phasorPct = transversePhasorErrorPct(rCursor);
   const rSlider = (Math.log10(rCursor) - logMinX) / (logMaxX - logMinX);
 
   return (
@@ -96,11 +102,24 @@ export function S7FarFieldError({ externalPreset }: S7FarFieldErrorProps) {
     <div className="sbx" id="sbx-S7">
       <div className="sbx-h">
         <span className="sb-id">S7</span>
-        <span className="sb-t">远场近似误差计（A1 · A3 · A7 误差可视化与容差求解）</span>
+        <span className="sb-t">用横向电场的幅度和相位核对远场近似</span>
         <span style={{ flex: 1 }} />
-        <span className="tag-badge num">综合最小远场 r_min = {solved.rMinAllLambda.toFixed(3)} λ</span>
+        <span className="tag-badge num">三项容差要求 r ≥ {solved.rMinAllLambda.toFixed(3)} λ</span>
       </div>
 
+      <div className="r2-presets" data-no-math="true">
+        <button type="button" className="ibtn sm" onClick={() => {
+          setRCursor(3); setThetaDeg(90); setTolAmpPct(1); setTolPhaseDeg(5);
+          setFiniteLenOn(false); setFiniteLenLambda(.2); setTriangularOn(false);
+        }}>复位到 3λ</button>
+        <button type="button" className="ibtn sm" onClick={() => setTolPhaseDeg(2)}>相位限差 2°</button>
+        <button type="button" className="ibtn sm" onClick={() => setRCursor(4)}>移到 4λ</button>
+        <button type="button" className="ibtn sm" onClick={() => setRCursor(5)}>移到 5λ</button>
+        <span>r = {rCursor.toFixed(2)}λ　幅度误差 {curErr.ampErrPct.toFixed(3)}%　相位误差 {curErr.phaseErrDeg.toFixed(2)}°
+          {curErr.ampErrPct <= tolAmpPct && curErr.phaseErrDeg <= tolPhaseDeg && curErr.qOverPPct <= 1
+            ? '　满足三项要求' : '　仍有超限项'}</span>
+          <span>若单独要求复场误差 ≤ 5%　当前 {phasorPct.toFixed(2)}%　{phasorPct <= 5 ? '可取辐射项' : '需保留其余项'}</span>
+      </div>
       <div className="ch02-s3-grid">
         {/* Left: Log-log error plot */}
         <div style={{ padding: '10px 12px', background: 'var(--c-paper)' }}>
@@ -166,17 +185,18 @@ export function S7FarFieldError({ externalPreset }: S7FarFieldErrorProps) {
 
         {/* Right: Tolerance solver & A1/A7 switches */}
         <div style={{ borderLeft: '1px solid var(--c-rule)', padding: 12, display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--c-panel)', fontSize: 12.5 }}>
-          <div style={{ fontWeight: 600 }}>容差反求最小远场距离</div>
+          <div style={{ fontWeight: 600 }}>由容差估算电流元测距下限</div>
+          <span>取幅度误差曲线的远支，从 0.25λ 起查。另将无功与有功之比限制在 1% 以内。</span>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <label style={{ display: 'grid', gap: 3 }}>
               <span style={{ fontSize: 11.5, color: 'var(--c-ink2)' }}>幅度容差 (%)</span>
               <input
                 type="number"
-                step={0.1}
+                step="any"
                 min={0.01}
                 max={20}
                 value={tolAmpPct}
-                onChange={(e) => setTolAmpPct(Math.max(0.01, parseFloat(e.target.value) || 1))}
+                onChange={(e) => setTolAmpPct(Math.min(20, Math.max(0.01, parseFloat(e.target.value) || 1)))}
                 style={{ height: 30, border: '1px solid var(--c-rule2)', borderRadius: 5, padding: '0 8px', background: 'var(--c-paper)', fontFamily: 'var(--f-mono)' }}
               />
             </label>
@@ -184,11 +204,11 @@ export function S7FarFieldError({ externalPreset }: S7FarFieldErrorProps) {
               <span style={{ fontSize: 11.5, color: 'var(--c-ink2)' }}>相位容差 (°)</span>
               <input
                 type="number"
-                step={0.5}
+                step="any"
                 min={0.1}
                 max={45}
                 value={tolPhaseDeg}
-                onChange={(e) => setTolPhaseDeg(Math.max(0.1, parseFloat(e.target.value) || 5))}
+                onChange={(e) => setTolPhaseDeg(Math.min(45, Math.max(0.1, parseFloat(e.target.value) || 5)))}
                 style={{ height: 30, border: '1px solid var(--c-rule2)', borderRadius: 5, padding: '0 8px', background: 'var(--c-paper)', fontFamily: 'var(--f-mono)' }}
               />
             </label>
@@ -197,8 +217,9 @@ export function S7FarFieldError({ externalPreset }: S7FarFieldErrorProps) {
           <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--c-sunk)', display: 'grid', gap: 4 }} className="num">
             <div>幅度 ≤ {tolAmpPct}% 需 r ≥ <strong style={{ color: 'var(--c-beam)' }}>{solved.rMinAmpLambda.toFixed(3)}λ</strong></div>
             <div>相位 ≤ {tolPhaseDeg}° 需 r ≥ <strong style={{ color: 'var(--c-phase)' }}>{solved.rMinPhaseLambda.toFixed(3)}λ</strong></div>
+            <div>|Q|/P = {curErr.qOverPPct.toPrecision(3)}%　限值 1% 需 r ≥ {solved.rMinQLambda.toFixed(3)}λ</div>
             <div style={{ borderTop: '1px solid var(--c-rule)', paddingTop: 4 }}>
-              两者同满足：r_min = <strong>{solved.rMinAllLambda.toFixed(3)}λ</strong>
+              三项均满足　r ≥ <strong>{solved.rMinAllLambda.toFixed(3)}λ</strong>
             </div>
           </div>
 
@@ -250,7 +271,7 @@ export function S7FarFieldError({ externalPreset }: S7FarFieldErrorProps) {
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <span style={{ fontSize: 11.5, color: 'var(--c-ink3)' }}>观测极角 θ</span>
               <div className="seg">
-                {[30, 45, 60, 85].map((t) => (
+                {[30, 45, 60, 85, 90].map((t) => (
                   <button key={t} type="button" aria-pressed={thetaDeg === t} onClick={() => setThetaDeg(t)}>{t}°</button>
                 ))}
               </div>

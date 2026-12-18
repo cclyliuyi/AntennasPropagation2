@@ -1,4 +1,5 @@
 import { getLessonScene, LESSON_SCENES, type LessonSceneSpec } from './lessonScenes.ts';
+import { sectionForActivity } from '../../data/ch01Outline.ts';
 import { renderWaveScene } from './scenesWave.tsx';
 import { renderSystemScene } from './scenesSystem.tsx';
 
@@ -52,7 +53,7 @@ export function ApparatusScene({
   if (minimal) {
     return (
       <div className="iq-trace-scene">
-        <svg viewBox="0 0 500 222" role="img" aria-label={`§${lessonId} 物理示意：${spec.device}`}>
+        <svg viewBox="0 0 500 222" role="img" aria-label={`§${sectionForActivity(lessonId)} 物理示意：${spec.device}`}>
           {svgContent}
         </svg>
       </div>
@@ -68,7 +69,7 @@ export function ApparatusScene({
       <svg
         viewBox="0 0 500 222"
         role="img"
-        aria-label={`§${lessonId} 物理装置示意：${spec.device}`}
+        aria-label={`§${sectionForActivity(lessonId)} 物理装置示意：${spec.device}`}
       >
         {svgContent}
       </svg>

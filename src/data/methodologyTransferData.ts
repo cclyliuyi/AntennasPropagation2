@@ -183,7 +183,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         chapterCaseTitle: '50 Hz 5000 km 特高压电网 vs 5 GHz 10 cm PCB 走线',
         chapterCaseDetail:
           '50 Hz 特高压输电线因物理长度达 $0.83\\lambda$ 必须按分布参数波动处理，而桌面 1 m 充电线仅 $1.7\\times 10^{-7}\\lambda$ 满足集总电路。',
-        chapterSection: '1.1',
+        chapterSection: '1.7',
         methodId: 'T3',
       },
       {
@@ -196,7 +196,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         chapterCaseTitle: '一维 FDTD 麦克斯韦双向接力推演',
         chapterCaseDetail:
           '电场与磁场在时空网格上半步交错更新（法拉第半步 → 位移电流半步），魔数 $S=1$ 时恰好精确复现真空行波无色散传播。',
-        chapterSection: '1.4',
+        chapterSection: '1.3',
         methodId: 'T3',
       },
     ],
@@ -205,7 +205,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
       sourcePrototype:
         '在《电路分析》中，我们习惯默认同一根导线各处电流瞬时相等、导线间不向外界漏能；只要频率看着“不高”，就套用 KCL/KVL。',
       migrationIntoChapter:
-        '先用 $\\ell/\\lambda$ 比较不同频率下的电尺寸（§1.1）。再把平行双线逐渐张开，观察原本近似抵消的两路辐射怎样随电流分布和方向改变（§1.2）。',
+        '先用 $\\ell/\\lambda$ 比较不同频率下的电尺寸（§1.7）。再把平行双线逐渐张开，观察原本近似抵消的两路辐射怎样随电流分布和方向改变（§1.6）。',
       breakPoint:
         '类比在“开放端口”处断开：闭合回路里的损耗电阻把电能变成焦耳热，而天线的辐射电阻 $R_{\\mathrm{rad}}=73.08\\ \\Omega$ 并不发热，而是把功率以横电磁波送进无穷远自由空间。',
       frontierTransfer:
@@ -223,14 +223,14 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
       ],
       correctIndex: 1,
       explanation:
-        '真空中 10 GHz 波长为 3 cm，进入 $\\varepsilon_{\\mathrm{r}}=4$ 介质后缩短为 $\\lambda_{\\mathrm{d}} = \\lambda_0/\\sqrt{4} = 1.5\\ \\mathrm{cm}$。3 cm 走线的电尺寸已达 $2\\lambda_{\\mathrm{d}} \\gg 0.1\\lambda$，与 §1.1 的 PCB 走线案例完全同构，必须严控传输线匹配与差分对称性。',
+        '真空中 10 GHz 波长为 3 cm，进入 $\\varepsilon_{\\mathrm{r}}=4$ 介质后缩短为 $\\lambda_{\\mathrm{d}} = \\lambda_0/\\sqrt{4} = 1.5\\ \\mathrm{cm}$。3 cm 走线的电尺寸已达 $2\\lambda_{\\mathrm{d}} \\gg 0.1\\lambda$，与 §1.7 的 PCB 走线案例完全同构，必须严控传输线匹配与差分对称性。',
     },
     relatedChapters: [2, 3, 4],
   },
 
   2: {
     chapter: 2,
-    chapterTitle: '电磁辐射基础',
+    chapterTitle: '从电流到辐射场',
     methodIds: ['T1', 'T4', 'T5'],
     guidingQuestion: '电流元在远处产生的场，怎样体现传播延迟与环境的作用？',
     thesis:
@@ -246,7 +246,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         chapterCaseTitle: '推迟磁矢位与格林函数',
         chapterCaseDetail:
           '自由空间中，各源点对磁矢位 $\\mathbf A(\\mathbf r,t)$ 的贡献取决于 $t-R/c$ 时的电流，还要乘以与距离相关的权重。加入导体后，格林函数一般还依赖源点和观测点相对边界的位置。',
-        chapterSection: '2.1',
+        chapterSection: '2.2',
         methodId: 'T1',
       },
       {
@@ -258,7 +258,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         sharedSkeleton: '复功率的实部给出平均有功功率，虚部反映无功交换。把这一区分用于判断电磁场中的能量传递。',
         chapterCaseTitle: '复坡印廷矢量与电偶极子 ↔ 小磁环对偶',
         chapterCaseDetail:
-          '复坡印廷矢量 $\\boldsymbol S=\\frac12\\boldsymbol E\\times\\boldsymbol H^*$ 的实部表示平均能流密度。对包围源的曲面求通量，可考察净输出功率（§2.4）。电偶极子与小磁环的电磁对偶另见 §2.6。',
+          '复坡印廷矢量 $\\boldsymbol S=\\frac12\\boldsymbol E\\times\\boldsymbol H^*$ 的实部表示平均能流密度。对包围源的曲面求通量，可考察净输出功率（§2.4）。电偶极子与小磁环的电磁对偶另见 §2.5。',
         chapterSection: '2.4',
         methodId: 'T5',
       },
@@ -286,7 +286,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
       ],
       correctIndex: 1,
       explanation:
-        '在互易系统中，参考阻抗相同时 $S_{21}=S_{12}$（§2.7）。短电偶极子与同轴小磁环在远场有相同的归一化 $\\sin\\theta$ 方向图，极化相互正交（§2.6）。电磁对偶与傅里叶变换是不同的关系。',
+        '在互易系统中，参考阻抗相同时 $S_{21}=S_{12}$。短电偶极子与同轴小磁环在远场有相同的归一化 $\\sin\\theta$ 方向图，极化相互正交（§2.5）。电磁对偶与傅里叶变换是不同的关系。',
     },
     relatedChapters: [1, 4, 6],
   },
@@ -308,8 +308,8 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
         sharedSkeleton: '对正实参考阻抗，归一化阻抗右半平面映到 $|\\Gamma|\\le 1$。沿均匀无耗线移动时，反射系数在等模圆上旋转。',
         chapterCaseTitle: '天线输入阻抗匹配、史密斯圆图与回波损耗',
         chapterCaseDetail:
-          '将天线复输入阻抗 $Z_{\\mathrm{in}}$ 映射到史密斯圆图上，直观读取失配效率 $1-|\\Gamma|^2$ 并设计串并联匹配元件（§3.4）。',
-        chapterSection: '3.4',
+          '将天线复输入阻抗 $Z_{\\mathrm{in}}$ 映射到史密斯圆图上，直观读取失配效率 $1-|\\Gamma|^2$ 并设计串并联匹配元件（§3.3）。',
+        chapterSection: '3.3',
         methodId: 'T3',
       },
       {
@@ -331,7 +331,7 @@ export const CHAPTER_METHODOLOGIES: Record<ActiveChapter, ChapterMethodologySpec
       sourcePrototype:
         '在《电路与微波》中，源与负载之间只有一段有线馈线，关注共轭匹配与端口回波损耗；在《通信原理》中，接收机前端噪声温度决定最小可检测灵敏度。',
       migrationIntoChapter:
-        '第 3 章把自由空间视作一个巨大的开放二端口网络：端口失配用史密斯圆图处理（§3.4），空间耦合用有效口径 $A_{\\mathrm{e}} = \\frac{\\lambda^2}{4\\pi}G$ 联系发射与接收（§3.5–3.6），并用方向性系数的全空间平均值检查归一化（§3.2）。',
+        '第 3 章把自由空间视作一个巨大的开放二端口网络：端口失配用史密斯圆图处理（§3.3），空间耦合用有效口径 $A_{\\mathrm{e}} = \\frac{\\lambda^2}{4\\pi}G$ 联系发射与接收（§3.5–3.6），并用方向性系数的全空间平均值检查归一化（§3.2）。',
       breakPoint:
         '类比在“开放空间频率依赖”处断开：有线衰减器损耗通常随频率缓变，而固定增益天线的自由空间路径损耗含 $(4\\pi R/\\lambda)^2$——这并非空气吸收随频率变大，而是固定增益对应有效接收面积 $A_{\\mathrm{e}}\\propto \\lambda^2$ 随高频缩小。',
       frontierTransfer:

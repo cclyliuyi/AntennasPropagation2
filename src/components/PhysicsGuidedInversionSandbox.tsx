@@ -60,11 +60,6 @@ const PRESETS: PresetOption[] = [
 ];
 
 const DB_MIN = -45;
-const DB_MAX = 18;
-
-function clampDb(db: number): number {
-  return Math.max(DB_MIN, Math.min(DB_MAX, db));
-}
 
 function buildPolyline(
   pts: Array<{ thetaDeg: number; db: number }>,
@@ -72,21 +67,34 @@ function buildPolyline(
   yScale: (db: number) => number
 ): string {
   return pts
-    .map((p) => `${xScale(p.thetaDeg).toFixed(1)},${yScale(clampDb(p.db)).toFixed(1)}`)
+    .map((p) => `${xScale(p.thetaDeg).toFixed(1)},${yScale(p.db).toFixed(1)}`)
     .join(' ');
 }
 
 interface PhysicsGuidedInversionSandboxProps {
   onResultChange?: (result: ArrayInversionResult) => void;
+  preset?: ArrayInversionParams;
 }
 
 export function PhysicsGuidedInversionSandbox({
-  onResultChange,
+  onResultChange, preset,
 }: PhysicsGuidedInversionSandboxProps) {
-  const [params, setParams] = useState<ArrayInversionParams>({
-    ...DEFAULT_ARRAY_INVERSION_PARAMS,
-  });
-  const [activePreset, setActivePreset] = useState<string>('default');
+  const [params, setParams] = useState<ArrayInversionParams>(preset ?? DEFAULT_ARRAY_INVERSION_PARAMS);
+  const [activePreset, setActivePreset] = useState(preset ? 'custom' : 'default');
+  const [guess, setGuess] = useState<'phys' | 'poly' | null>(null);
+  const [revealed, setRevealed] = useState(false);
+
+  function hideTruth() {
+    setGuess(null);
+    setRevealed(false);
+  }
+
+  useEffect(() => {
+    if (!preset) return;
+    setParams(preset);
+    setActivePreset('custom');
+    hideTruth();
+  }, [preset]);
 
   const result = useMemo(() => runArrayInversionComparison(params), [params]);
 
@@ -98,32 +106,46 @@ export function PhysicsGuidedInversionSandbox({
     key: K,
     value: ArrayInversionParams[K]
   ) => {
+    hideTruth();
     setActivePreset('custom');
     setParams((prev) => ({ ...prev, [key]: value }));
   };
 
   const applyPreset = (p: PresetOption) => {
+    hideTruth();
     setActivePreset(p.id);
     setParams((prev) => ({ ...prev, ...p.patch }));
   };
 
+  // Keep the test direction strictly outside the sampled sector on the 0.5° grid.
+  const limit = result.params.obsHalfAngleDeg;
+  const probeDeg = limit < 60 ? 60 : Math.round(limit + 90) / 2;
+  const probe = result.curve.find(pt => pt.thetaDeg === probeDeg)!;
+  const physError = Math.abs(probe.physDb - probe.trueDb);
+  const polyError = Math.abs(probe.bbDb - probe.trueDb);
+  const winner = Math.abs(physError - polyError) < 0.005 ? null : physError < polyError ? 'phys' : 'poly';
+  const changePct = result.extrapRmseReductionPct;
+
   // SVG plot geometry
   const W = 720;
-  const H = 310;
+  const H = 355;
   const padL = 52;
   const padR = 22;
-  const padT = 22;
+  const padT = 30;
   const padB = 40;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
   const xScale = (deg: number) => padL + ((deg + 90) / 180) * plotW;
+  // Keep even a divergent fit visible, including the default +21.1 dB prediction.
+  const peak = Math.max(result.physicsMetrics.peakDb, result.blackBoxMetrics.peakDb,
+    ...result.samples.map(s => s.measuredDb));
+  const dbMax = Math.max(15, Math.ceil((peak + 1) / 15) * 15);
   const yScale = (db: number) =>
-    padT + ((DB_MAX - db) / (DB_MAX - DB_MIN)) * plotH;
+    padT + ((dbMax - Math.max(DB_MIN, db)) / (dbMax - DB_MIN)) * plotH;
 
   const obsLeftX = xScale(-result.params.obsHalfAngleDeg);
   const obsRightX = xScale(result.params.obsHalfAngleDeg);
-  const yZeroDb = yScale(0);
 
   const truePath = buildPolyline(
     result.curve.map((c) => ({ thetaDeg: c.thetaDeg, db: c.trueDb })),
@@ -141,7 +163,7 @@ export function PhysicsGuidedInversionSandbox({
     yScale
   );
 
-  const yTicks = [15, 0, -15, -30, -45];
+  const yTicks = Array.from({ length: (dbMax - DB_MIN) / 15 + 1 }, (_, i) => dbMax - 15 * i);
   const xTicks = [-90, -60, -30, 0, 30, 60, 90];
 
   const snrDisplay = Number.isFinite(result.params.snrDb)
@@ -159,9 +181,9 @@ export function PhysicsGuidedInversionSandbox({
       <div className="t2-sandbox-head">
         <div>
           <div className="t2-sandbox-kicker">
-            AI 时代物理引导反演实验室 · 8 元 ULA 实测稀疏采样重建
+            物理引导反演 · {result.params.nElements} 元均匀直线阵 · 仿真采样
           </div>
-          <h3>物理先验阵流形反演 vs. 无约束黑箱代理模型</h3>
+          <h3>只测到 ±{limit}°，谁能预测 {probeDeg}° 的场强？</h3>
         </div>
         <button
           type="button"
@@ -176,7 +198,7 @@ export function PhysicsGuidedInversionSandbox({
       <HardwareSpecimenStrip
         specimen={SANDBOX_HARDWARE.PhysicsGuidedInversionSandbox}
         variant="sandbox"
-        liveStatus={`实测采样窗口 ±${result.params.obsHalfAngleDeg}° · 样本数 M = ${result.params.sampleCount} · 物理正则化反演 vs. 无约束黑箱外推`}
+        liveStatus={`仿真采样窗口 ±${limit}° · 样本数 M = ${result.params.sampleCount} · 两种方法使用同一组复电场样本`}
       />
 
       <div className="t2-preset-bar" role="group" aria-label="预设实验工况">
@@ -194,19 +216,19 @@ export function PhysicsGuidedInversionSandbox({
       </div>
 
       {/* Main SVG Pattern Overlay */}
-      <div className="t2-plot-frame">
+      <div className="t2-plot-frame" style={{background: 'var(--c-sheet, var(--c-paper))'}}>
         <div className="t2-plot-legend">
+          {revealed && <span className="t2-leg-item">
+            <i className="t2-sw-true" /> 参考真值 <Formula tex="F_{\mathrm{true}}(\theta)" />
+          </span>}
           <span className="t2-leg-item">
-            <i className="t2-sw-true" /> 真实方向图 <Formula tex="F_{\mathrm{true}}(\theta)" />
+            <i className="t2-sw-phys" /> 阵流形与 Tikhonov 正则化
           </span>
           <span className="t2-leg-item">
-            <i className="t2-sw-phys" /> 物理引导反演（阵流形 + Tikhonov）
+            <i className="t2-sw-bb" /> 多项式拟合
           </span>
           <span className="t2-leg-item">
-            <i className="t2-sw-bb" /> 无约束黑箱多项式拟合
-          </span>
-          <span className="t2-leg-item">
-            <i className="t2-sw-dot" /> 含噪实测样本（<span className="num">M={result.params.sampleCount}</span>）
+            <i className="t2-sw-dot" /> 仿真样本（<span className="num">M={result.params.sampleCount}</span>）
           </span>
         </div>
 
@@ -214,7 +236,7 @@ export function PhysicsGuidedInversionSandbox({
           viewBox={`0 0 ${W} ${H}`}
           className="t2-svg"
           role="img"
-          aria-label="物理引导阵流形反演与无约束黑箱多项式拟合方向图对比"
+          aria-label={`阵流形与多项式外推方向图，测试角 ${probeDeg}°，${revealed ? '显示真值' : '真值尚未揭晓'}`}
         >
           {/* Extrapolation blind zones (left & right shaded) */}
           <rect
@@ -243,32 +265,25 @@ export function PhysicsGuidedInversionSandbox({
           {/* Zone labels */}
           <text
             x={(obsLeftX + obsRightX) / 2}
-            y={padT + 14}
+            y={padT - 11}
             textAnchor="middle"
             className="t2-svg-zone-label is-obs"
           >
-            训练观测内插区（±{result.params.obsHalfAngleDeg}°）
+            观测区 ±{limit}°
           </text>
           {obsLeftX - padL > 68 && (
             <text
               x={(padL + obsLeftX) / 2}
-              y={padT + 14}
+              y={padT - 11}
               textAnchor="middle"
               className="t2-svg-zone-label is-ext"
             >
               盲区外推
             </text>
           )}
-          {padL + plotW - obsRightX > 68 && (
-            <text
-              x={(obsRightX + padL + plotW) / 2}
-              y={padT + 14}
-              textAnchor="middle"
-              className="t2-svg-zone-label is-ext"
-            >
-              盲区外推
-            </text>
-          )}
+          <text x={xScale(probeDeg)} y={padT - 11} textAnchor="middle" fill="var(--c-ink)" fontSize="15">
+            {probeDeg}°
+          </text>
 
           {/* Horizontal grid lines */}
           {yTicks.map((db) => {
@@ -341,44 +356,15 @@ export function PhysicsGuidedInversionSandbox({
             strokeDasharray="4 3"
           />
 
-          {/* +6 dB unphysical threshold reference */}
+          {/* Probe angle lies strictly outside the measured sector. */}
           <line
-            x1={padL}
-            y1={yScale(6)}
-            x2={padL + plotW}
-            y2={yScale(6)}
-            stroke="var(--c-warn)"
-            strokeWidth={0.9}
-            strokeDasharray="2 4"
-            opacity={0.7}
-          />
-          <text
-            x={padL + plotW - 4}
-            y={yScale(6) - 4}
-            textAnchor="end"
-            className="t2-svg-note"
-            fill="var(--c-warn)"
-          >
-            +6 dB 物理越界红线（相对主瓣 0 dB）
-          </text>
-
-          {/* 0 dB label */}
-          <text
-            x={padL + 6}
-            y={yZeroDb - 4}
-            className="t2-svg-note"
-            fill="var(--c-ink3)"
-          >
-            主瓣归一化基准 0 dB
-          </text>
-
-          {/* Curves: True -> Black-box -> Physics-guided */}
-          <polyline
-            fill="none"
-            stroke="var(--c-ink3)"
-            strokeWidth={1.7}
-            strokeDasharray="5 4"
-            points={truePath}
+            x1={xScale(probeDeg)}
+            y1={padT}
+            x2={xScale(probeDeg)}
+            y2={padT + plotH}
+            stroke="var(--c-ink)"
+            strokeWidth={1.2}
+            strokeDasharray="3 3"
           />
           <polyline
             fill="none"
@@ -393,13 +379,27 @@ export function PhysicsGuidedInversionSandbox({
             strokeWidth={2.4}
             points={physPath}
           />
+          <circle cx={xScale(probeDeg)} cy={yScale(probe.physDb)} r={4.5} fill="var(--c-beam)" />
+          <circle cx={xScale(probeDeg)} cy={yScale(probe.bbDb)} r={4.5} fill="var(--c-warn)" />
+          {revealed && <>
+            <polyline
+              data-testid="inversion-reference"
+              fill="none"
+              stroke="var(--c-ink)"
+              strokeWidth={2}
+              strokeDasharray="4 4"
+              points={truePath}
+            />
+            <circle cx={xScale(probeDeg)} cy={yScale(probe.trueDb)} r={7}
+              fill="none" stroke="var(--c-ink)" strokeWidth={2} />
+          </>}
 
           {/* Sample points */}
           {result.samples.map((s, idx) => (
             <circle
               key={idx}
               cx={xScale(s.thetaDeg)}
-              cy={yScale(clampDb(s.measuredDb))}
+              cy={yScale(s.measuredDb)}
               r={3.3}
               fill="var(--c-panel)"
               stroke="var(--c-ink)"
@@ -426,6 +426,36 @@ export function PhysicsGuidedInversionSandbox({
             归一化方向图幅度（dB）
           </text>
         </svg>
+        <small style={{display:'block', color:'var(--c-ink2)'}}>
+          0 dB 对应原阵列主瓣峰值。图中低于 −45 dB 的部分画在下边界。{limit >= 60 && '60° 已进入观测区，测试点移到右侧盲区中央。'}
+        </small>
+        <div style={{ marginBlock: '10px 8px' }}>
+          在 <strong>{probeDeg}°</strong>，阵流形预测 <strong style={{color:'var(--c-beam)'}}>{probe.physDb.toFixed(2)} dB</strong>，
+          多项式预测 <strong style={{color:'var(--c-warn)'}}>{probe.bbDb.toFixed(2)} dB</strong>。
+          {!revealed && '哪一个更接近真值？'}
+        </div>
+        <div className="t2-preset-bar" role="group" aria-label="预测盲区场强">
+          {!revealed && (['phys', 'poly'] as const).map(choice =>
+            <button key={choice} type="button" aria-pressed={guess === choice}
+              className={'t2-preset-btn' + (guess === choice ? ' on' : '')}
+              onClick={() => setGuess(choice)}>
+              {choice === 'phys' ? '阵流形更接近' : '多项式更接近'}
+            </button>)}
+          <button type="button" className="t2-preset-btn on"
+            onClick={() => revealed ? hideTruth() : setRevealed(true)}>
+            {revealed ? '重新盲测' : '揭晓 ' + probeDeg + '°'}
+          </button>
+        </div>
+        <div role="status">
+          {revealed && <div style={{ marginTop: 8 }}>
+            <strong>{probeDeg}° 的真值为 {probe.trueDb.toFixed(2)} dB。</strong>
+            阵流形偏差 {physError.toFixed(2)} dB，多项式偏差 {polyError.toFixed(2)} dB。
+            {winner === null ? '两者在这个角度很接近。'
+              : (guess ? guess === winner ? '你选对了。' : '这次要修正判断。' : '') +
+                (winner === 'phys' ? '阵流形' : '多项式') + '在这个角度更接近真值。'}
+            这个角度的胜负能代表整个盲区吗？再看下表的外推误差。
+          </div>}
+        </div>
       </div>
 
       {/* 4 Controls */}
@@ -482,16 +512,16 @@ export function PhysicsGuidedInversionSandbox({
           </div>
           <input
             type="range"
-            min={-5}
+            min={-10}
             max={0}
             step={0.1}
-            value={Math.max(-5, result.params.log10LambdaReg)}
+            value={result.params.log10LambdaReg}
             onChange={(e) => updateParam('log10LambdaReg', Number(e.target.value))}
           />
         </label>
       </div>
 
-      {/* Physical Conservation Audit Table */}
+      {revealed && <>
       <div className="t2-audit-wrap">
         <table className="t2-audit-table">
           <thead>
@@ -500,7 +530,7 @@ export function PhysicsGuidedInversionSandbox({
               <th>内插 RMSE</th>
               <th>外推 RMSE</th>
               <th>功率比 / 峰值</th>
-              <th>物理守恒校验</th>
+              <th>偏差检查</th>
             </tr>
           </thead>
           <tbody>
@@ -522,18 +552,18 @@ export function PhysicsGuidedInversionSandbox({
               <td>
                 {result.physicsMetrics.hasViolation ? (
                   <span className="t2-audit-status is-warn">
-                    <AlertTriangle size={14} /> <span>正则化偏弱致功率偏差</span>
+                    <AlertTriangle size={14} /> <span>功率比或峰值超出参考范围</span>
                   </span>
                 ) : (
                   <span className="t2-audit-status is-ok">
-                    <CheckCircle2 size={14} /> <span>满足阵流形与功率守恒</span>
+                    <CheckCircle2 size={14} /> <span>在参考范围内</span>
                   </span>
                 )}
               </td>
             </tr>
             <tr>
               <td>
-                <strong>无约束黑箱代理</strong>
+                <strong>多项式拟合</strong>
                 <div className="t2-audit-sub">高阶多项式最小二乘（无先验）</div>
               </td>
               <td className="num">{result.blackBoxMetrics.interpRmse.toFixed(4)}</td>
@@ -557,11 +587,11 @@ export function PhysicsGuidedInversionSandbox({
               <td>
                 {result.blackBoxMetrics.hasViolation ? (
                   <span className="t2-audit-status is-warn">
-                    <AlertTriangle size={14} /> <span>违背功率守恒（盲区发散）</span>
+                    <AlertTriangle size={14} /> <span>功率比或峰值超出参考范围</span>
                   </span>
                 ) : (
                   <span className="t2-audit-status is-ok">
-                    <CheckCircle2 size={14} /> <span>当前宽窗内尚未发散</span>
+                    <CheckCircle2 size={14} /> <span>在参考范围内</span>
                   </span>
                 )}
               </td>
@@ -571,15 +601,15 @@ export function PhysicsGuidedInversionSandbox({
       </div>
 
       <div className="t2-takeaway">
-        <strong>物理审计结论：</strong>
-        在当前工况下，物理引导模型将盲区外推 RMSE 较无约束黑箱降低了{' '}
-        <span className="num">
-          {Math.max(0, result.extrapRmseReductionPct).toFixed(1)}%
-        </span>
-        （阵元复激励相对重构误差{' '}
-        <span className="num">{(result.weightRelError * 100).toFixed(2)}%</span>
-        ）。训练区内拟合误差小绝不代表外推安全——把麦克斯韦空间采样阵流形嵌入求解器，才是 AI 时代电磁计算的可靠性底线。
+        <strong>把整个盲区的复电场逐点比较。</strong>
+        阵流形的外推均方根误差（RMSE）{Math.abs(changePct) < .05
+          ? '与多项式相近'
+          : '比多项式' + (changePct > 0 ? '低 ' : '高 ') + Math.abs(changePct).toFixed(1) + '%'}，
+        阵元复激励的相对误差为 {(result.weightRelError * 100).toFixed(2)}%。
+        <div>功率比按重建与真值的 |F|² 分别对 sin θ 积分后相除。比值超出 0.75～1.25 或峰值超过 +6 dB 时提示复核。
+          这是本例的检查范围。引入阵列几何可以限制外推形状，仍须用独立测量检验预测。</div>
       </div>
+      </>}
     </div>
   );
 }

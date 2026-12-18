@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Pause, Radio } from 'lucide-react';
 import { GateCard } from '../PedagogyCards.tsx';
-import { useElementVisible, usePrefersReducedMotion } from '../../hooks/useElementVisible.ts';
+import { useElementVisible } from '../../hooks/useElementVisible.ts';
 import { MathProse } from '../RichText.tsx';
 
 export interface S1State {
@@ -35,6 +35,28 @@ function wrapDeg180(deg: number): number {
   return d;
 }
 
+// Geometric paths are shared by the clocks, the delay readout and both waveforms.
+// Avoid evaluating a singular point source on top of its own clock.
+export function clockPaths(pt: { x: number; y: number }, separation?: { x: number; y: number }) {
+  const d = (sign: number) => Math.max(.05, Math.hypot(
+    pt.x + sign * (separation?.x ?? 0) / 2, pt.y + sign * (separation?.y ?? 0) / 2,
+  ));
+  return separation ? [d(1), d(-1)] : [d(0)];
+}
+
+const pulsePeak = 0.6;
+
+export function clockPair(radius: number, retardation: boolean) {
+  const other = radius === 1.25 ? 2.25 : radius === 2.25 ? 1.25 : null;
+  if (!other) return null;
+  return {
+    other,
+    delay: retardation ? other : 0,
+    peakHere: pulsePeak + (retardation ? radius : 0),
+    peakOther: pulsePeak + (retardation ? other : 0),
+  };
+}
+
 export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClocksProps) {
   const [sources, setSources] = useState<1 | 2>(1);
   const [source2Pos, setSource2Pos] = useState<{ x: number; y: number }>({ x: 1.0, y: 0 });
@@ -42,28 +64,32 @@ export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClo
   const [showTimeTrace, setShowTimeTrace] = useState(true);
   const [waveform, setWaveform] = useState<'sine' | 'pulse'>('sine');
   const [layout, setLayout] = useState<'polar' | 'grid'>('polar');
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(0.25);
   const [omegaT, setOmegaT] = useState(0); // rad
-  const [selectedId, setSelectedId] = useState('gate-target');
+  const [selectedId, setSelectedId] = useState('p-1-0');
   const [gateMode, setGateMode] = useState(false);
   const [gateHandDeg, setGateHandDeg] = useState(0);
   const [gateTried, setGateTried] = useState(false);
+  const [windowStart, setWindowStart] = useState(0);
   const [draggingS2, setDraggingS2] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   useEffect(() => {
     if (!externalPreset) return;
+    setGateMode(false);
+    setPlaying(false);
+    setOmegaT(0);
     if (typeof externalPreset.sources === 'number') setSources(externalPreset.sources === 2 ? 2 : 1);
     if (typeof externalPreset.retardation === 'boolean') setRetardation(externalPreset.retardation);
     if (typeof externalPreset.showTimeTrace === 'boolean') setShowTimeTrace(externalPreset.showTimeTrace);
   }, [externalPreset]);
 
   const isVisible = useElementVisible(svgRef);
-  const reducedMotion = usePrefersReducedMotion();
+  // These animations start paused. An explicit play request still works with reduced motion.
 
   useEffect(() => {
-    if (!playing || gateMode || !isVisible || reducedMotion) return;
+    if (!playing || gateMode || !isVisible) return;
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
@@ -77,7 +103,7 @@ export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClo
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, speed, gateMode, isVisible, reducedMotion]);
+  }, [playing, speed, gateMode, isVisible]);
 
   const clocks = useMemo<ClockPoint[]>(() => {
     const pts: ClockPoint[] = [];
@@ -122,23 +148,16 @@ export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClo
 
   const evalClock = (pt: ClockPoint, tRad: number) => {
     const k = 2 * Math.PI;
-    const s1x = sources === 2 ? -source2Pos.x * 0.5 : 0;
-    const s1y = sources === 2 ? -source2Pos.y * 0.5 : 0;
-    const r1 = Math.max(0.05, Math.hypot(pt.x - s1x, pt.y - s1y));
-    const phi1 = retardation ? tRad - k * r1 : tRad;
-    let re = Math.cos(phi1) / r1;
-    let im = Math.sin(phi1) / r1;
-    if (sources === 2) {
-      const s2x = source2Pos.x * 0.5;
-      const s2y = source2Pos.y * 0.5;
-      const r2 = Math.max(0.05, Math.hypot(pt.x - s2x, pt.y - s2y));
-      const phi2 = retardation ? tRad - k * r2 : tRad;
-      re += Math.cos(phi2) / r2;
-      im += Math.sin(phi2) / r2;
+    const paths = clockPaths(pt, sources === 2 ? source2Pos : undefined);
+    let re = 0, im = 0;
+    for (const r of paths) {
+      const phi = retardation ? tRad - k * r : tRad;
+      re += Math.cos(phi) / r;
+      im += Math.sin(phi) / r;
     }
     const amp = Math.hypot(re, im);
     const phaseRad = Math.atan2(im, re);
-    return { amp, phaseRad, phaseDeg: (phaseRad * 180) / Math.PI, r1 };
+    return { amp, phaseRad, phaseDeg: (phaseRad * 180) / Math.PI, paths };
   };
 
   const activeT = gateMode ? 0 : omegaT;
@@ -159,37 +178,67 @@ export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClo
     const W = 280;
     const H = 64;
     const N = 120;
-    const R = selectedClock.r;
-    const delay = retardation ? R : 0; // in periods (since R in λ => R/c in T)
+    const paths = clockPaths(selectedClock, sources === 2 ? source2Pos : undefined);
+    const delays = paths.map(r => retardation ? r : 0);
+    const duration = waveform === 'pulse' ? Math.max(4, Math.ceil(Math.max(...delays) + 1.2)) : 3;
     const evalSig = (tCycles: number) => {
       if (waveform === 'sine') return Math.cos(2 * Math.PI * tCycles);
-      // Periodic Gaussian pulse centered at t = 0.6 mod 3
-      const mod = ((tCycles % 3) + 3) % 3;
-      const d = mod - 0.8;
+      // Follow one pulse. Wrapping multiples of T would alias arrival times.
+      const d = tCycles - pulsePeak;
       return Math.exp(-(d * d) / (2 * 0.16 * 0.16));
     };
 
     const srcPts: string[] = [];
     const dstPts: string[] = [];
-    const ampScale = Math.min(1, 0.55 / Math.max(0.45, R));
+    const comparison = sources === 1 ? clockPair(selectedClock.r, retardation) : null;
+    const otherPts: string[] = [];
+    const ampScale = 1 / paths.reduce((total, r) => total + 1/r, 0);
     for (let i = 0; i <= N; i++) {
-      const u = i / N; // 0..3 cycles
-      const tCycles = u * 3;
+      const u = i / N;
+      const tCycles = u * duration;
       const x = u * W;
       const ySrc = H / 2 - evalSig(tCycles) * 22;
-      const yDst = H / 2 - evalSig(tCycles - delay) * 22 * ampScale;
+      const sum = paths.reduce((v, r, j) => v + evalSig(tCycles - delays[j]) / r, 0);
+      const yDst = H / 2 - sum * 22 * ampScale;
+      if (comparison) {
+        const yOther = H / 2 - evalSig(tCycles - comparison.delay) * 22;
+        otherPts.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${yOther.toFixed(1)}`);
+      }
       srcPts.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${ySrc.toFixed(1)}`);
       dstPts.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${yDst.toFixed(1)}`);
     }
-    return { src: srcPts.join(' '), dst: dstPts.join(' '), delay };
-  }, [selectedClock.r, retardation, waveform]);
+    return { src: srcPts.join(' '), dst: dstPts.join(' '), delays, duration, comparison, other: otherPts.join(' ') };
+  }, [selectedClock, retardation, waveform, sources, source2Pos]);
+
+  const pair = timeCurvePaths.comparison;
+  const capture = pair && waveform === 'pulse'
+    ? [pair.peakHere, pair.peakOther].filter(t => t >= windowStart && t <= windowStart + 2).length : 0;
+  const traceX = (t: number) => 280 * t / timeCurvePaths.duration;
+
+  const observe = (id: string) => {
+    setSources(1);
+    setLayout('polar');
+    setRetardation(true);
+    setPlaying(false);
+    setOmegaT(0);
+    setSelectedId(id);
+    setShowTimeTrace(true);
+    setGateMode(false);
+    setGateTried(false);
+  };
+  const enterGate = () => {
+    observe('gate-target');
+    setGateHandDeg(0);
+    setGateMode(true);
+  };
 
   const toWorld = (e: React.PointerEvent<SVGSVGElement>) => {
     const svg = svgRef.current;
     if (!svg) return { x: 1, y: 0 };
-    const rect = svg.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width) * 6.4 - 3.2;
-    const ny = -(((e.clientY - rect.top) / rect.height) * 6.4 - 3.2);
+    const matrix = svg.getScreenCTM();
+    if (!matrix) return { x: 1, y: 0 };
+    const local = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
+    const nx = local.x, ny = -local.y;
     return { x: Math.max(-2.4, Math.min(2.4, nx)), y: Math.max(-2.4, Math.min(2.4, ny)) };
   };
 
@@ -199,17 +248,12 @@ export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClo
       <div className="sbx" id="sbx-S1">
         <div className="sbx-h">
           <span className="sb-id">S1</span>
-          <span className="sb-t">滞后势相位钟阵列 · A(r) = (μ/4π) ∫ J e^(−jkR)/R dV′</span>
+          <span className="sb-t">推迟势的相位钟</span>
           <span style={{ flex: 1 }} />
           <button
             type="button"
             className={`ibtn sm${gateMode ? ' pri' : ''}`}
-            onClick={() => {
-              setGateMode((m) => !m);
-              setSources(1);
-              setRetardation(true);
-              setSelectedId('gate-target');
-            }}
+            onClick={() => gateMode ? setGateMode(false) : enterGate()}
           >
             <Radio size={13} />
             {gateMode ? '退出 G1 对钟模式' : '进入 G1 对钟任务'}
@@ -225,13 +269,24 @@ export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClo
           </button>
         </div>
 
+        <div className="r2-presets" data-no-math="true" role="group" aria-label="源相位固定为零的单源对照">
+          <button type="button" className="ibtn sm" onClick={() => {
+            observe('p-1-0'); setSource2Pos({x: 1, y: 0}); setWindowStart(0); setWaveform('sine'); setSpeed(.25); setGateHandDeg(0);
+          }}>复位到 1λ</button>
+          <button type="button" className="ibtn sm" onClick={() => observe('gate-target')}>1.25λ</button>
+          <button type="button" className="ibtn sm" onClick={() => observe('p-2.25-0')}>2.25λ</button>
+          <span>{gateMode ? '源相位固定为 0°，请拨动指针。' : sources === 1 ?
+            `相对源的相位　${wrapDeg180(retardation ? -360 * selectedClock.r : 0).toFixed(1)}°　·　延迟 ${(retardation ? selectedClock.r : 0).toFixed(2)} T`
+            : '两源同相，移动 S2 时两源关于原点对称。'}</span>
+        </div>
         <div className="ch02-s1-grid">
           {/* Left 70%: SVG Phase Clocks */}
           <div style={{ position: 'relative', background: 'var(--c-paper)', padding: 10 }}>
             <svg
               ref={svgRef}
               viewBox="-3.2 -3.2 6.4 6.4"
-              style={{ width: '100%', height: 420, display: 'block', userSelect: 'none' }}
+              style={{ width: '100%', maxHeight: 420, aspectRatio: '1', display: 'block', userSelect: 'none' }}
+              aria-label="各点在同一时刻的相位，零度向右，逆时针为正"
               onPointerMove={(e) => {
                 if (draggingS2) {
                   const pt = toWorld(e);
@@ -239,6 +294,7 @@ export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClo
                 }
               }}
               onPointerUp={() => setDraggingS2(false)}
+              onPointerCancel={() => setDraggingS2(false)}
             >
               {/* Wavelength guide circles */}
               {[1, 2, 3].map((r) => (
@@ -266,7 +322,7 @@ export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClo
                   <g
                     key={pt.id}
                     style={{ cursor: 'pointer' }}
-                    onClick={() => setSelectedId(pt.id)}
+                    onClick={() => !gateMode && setSelectedId(pt.id)}
                   >
                     <circle
                       cx={pt.x}
@@ -304,7 +360,7 @@ export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClo
                     strokeLinecap="round"
                   />
                   <text x={0.18} y={0.22} fontSize={0.18} fill="var(--c-current)" fontFamily="var(--f-mono)">
-                    I(0°)
+                    I
                   </text>
                 </g>
               ) : (
@@ -314,7 +370,7 @@ export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClo
                     <text x={-source2Pos.x * 0.5 + 0.16} y={source2Pos.y * 0.5 + 0.06} fontSize={0.16} fill="var(--c-current)" fontFamily="var(--f-mono)">S1</text>
                   </g>
                   <g
-                    style={{ cursor: 'grab' }}
+                    style={{ cursor: 'grab', touchAction: 'none' }}
                     onPointerDown={(e) => {
                       e.stopPropagation();
                       e.currentTarget.setPointerCapture(e.pointerId);
@@ -328,8 +384,8 @@ export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClo
               )}
             </svg>
             <div style={{ fontSize: 11.5, color: 'var(--c-ink3)', fontFamily: 'var(--f-mono)', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
-              <span>钟面半径 ∝ |Ã|^0.5（压缩映射）· 零点朝右 · 逆时针为相位超前</span>
-              {sources === 2 && <span style={{ color: 'var(--c-beam)' }}>▶ 第 5 章预告：双源相消处钟面缩成一个点，这就是阵列干涉</span>}
+              <span>钟面大小表示单频幅度，指针朝右为 0°，逆时针为正。</span>
+              {sources === 2 && <span style={{ color: 'var(--c-beam)' }}>两路按 1/R 加权再相加。图中距源不足 0.05λ 按 0.05λ 显示。</span>}
             </div>
           </div>
 
@@ -338,7 +394,7 @@ export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClo
             <div className="row" style={{ gap: 6 }}>
               <div className="seg">
                 <button type="button" aria-pressed={retardation} onClick={() => setRetardation(true)}>滞后开 (光速 c)</button>
-                <button type="button" aria-pressed={!retardation} onClick={() => setRetardation(false)}>关闭滞后 (c→∞)</button>
+                <button type="button" disabled={gateMode} aria-pressed={!retardation} onClick={() => setRetardation(false)}>关闭滞后 (c→∞)</button>
               </div>
             </div>
 
@@ -356,13 +412,15 @@ export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClo
             {/* Selected clock readout */}
             <div style={{ padding: '10px 12px', borderRadius: 6, background: 'var(--c-sunk)', display: 'grid', gap: 4, fontSize: 12.5 }}>
               <div style={{ fontWeight: 600, color: 'var(--c-ink)' }}>
-                选中钟：R = <span className="num">{selectedClock.r.toFixed(2)} λ</span>
+                {sources === 2 ? '两条路径' : '选中钟距源'}　<span className="num">{selVal.paths.map(r => r.toFixed(2)+' λ').join('、')}</span>
               </div>
               <div className="num" style={{ color: 'var(--c-phase)' }}>
-                相位 = {wrapDeg180(selVal.phaseDeg).toFixed(1)}°（−kR = {(-360 * selectedClock.r).toFixed(0)}°）
+                {gateMode ? '当前指针 ' + gateHandDeg + '°' : <>
+                  当前相位 {wrapDeg180(selVal.phaseDeg).toFixed(1)}°　源相位 {wrapDeg180(activeT * 180 / Math.PI).toFixed(1)}°
+                </>}
               </div>
               <div className="num" style={{ color: 'var(--c-ink2)' }}>
-                归一化幅度 |Ã| = {selVal.amp.toFixed(2)} · 延迟 τ = {retardation ? `${selectedClock.r.toFixed(2)} T` : '0 T (瞬时)'}
+                单频幅度 {selVal.amp.toFixed(2)}（以单源 1λ 处为 1）
               </div>
             </div>
 
@@ -396,10 +454,10 @@ export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClo
             )}
 
             {/* Time-domain trace */}
-            {showTimeTrace && (
+            {showTimeTrace && !gateMode && (
               <div style={{ display: 'grid', gap: 6 }}>
                 <div className="row" style={{ justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: 12, fontWeight: 600 }}>时间域对照：i(t) vs A(t)</span>
+                  <span style={{ fontSize: 12, fontWeight: 600 }}>源电流 i(t) 与磁位 A(t)</span>
                   <div className="seg">
                     <button type="button" aria-pressed={waveform === 'sine'} onClick={() => setWaveform('sine')}>正弦</button>
                     <button type="button" aria-pressed={waveform === 'pulse'} onClick={() => setWaveform('pulse')}>高斯脉冲</button>
@@ -412,12 +470,40 @@ export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClo
                     <path d={timeCurvePaths.src} fill="none" stroke="var(--c-current)" strokeWidth={1.8} />
                   </svg>
                   <div style={{ fontSize: 11, color: 'var(--c-phase)', fontFamily: 'var(--f-mono)' }}>
-                    钟处矢量位 A(t) ∝ i(t − R/c)/R（右移 {timeCurvePaths.delay.toFixed(2)} T）
+                    {sources === 1 ? '选中点磁位' : '合成磁位'} · 延迟 {timeCurvePaths.delays.map(d => d.toFixed(2)+' T').join('、')}
+                      <div>横轴共 {timeCurvePaths.duration}T。{pair
+                        ? `实线 ${selectedClock.r}λ，虚线 ${pair.other}λ。两处各按自身峰值归一，只比时间。`
+                        : '纵轴按各路同相时的峰值归一。'}</div>
                   </div>
                   <svg viewBox="0 0 280 64" style={{ width: '100%', height: 54 }}>
                     <line x1={0} y1={32} x2={280} y2={32} stroke="var(--c-rule)" />
-                    <path d={timeCurvePaths.dst} fill="none" stroke="var(--c-phase)" strokeWidth={1.8} />
-                  </svg>
+                      {pair && waveform === 'pulse' && <rect x={traceX(windowStart)} y="1" width={traceX(2)} height="36"
+                        fill="var(--c-beam)" fillOpacity=".12" stroke="var(--c-beam)" strokeWidth=".8"/>}
+                      <path d={timeCurvePaths.dst} fill="none" stroke="var(--c-phase)" strokeWidth={1.8} />
+                      {pair && <path d={timeCurvePaths.other} fill="none" stroke="var(--c-current)" strokeWidth={1.8} strokeDasharray="4 3" />}
+                      {waveform === 'pulse' && Array.from({length: timeCurvePaths.duration + 1}, (_, i) =>
+                        <g key={i}>
+                          <line x1={traceX(i)} x2={traceX(i)} y1="32" y2="39" stroke="var(--c-ink3)" />
+                          <text x={traceX(i)} y="54" fontSize="12" textAnchor={i === 0 ? 'start' : i === timeCurvePaths.duration ? 'end' : 'middle'} fill="var(--c-ink2)">{i}T</text>
+                        </g>)}
+                      {pair && waveform === 'pulse' && <>
+                        <circle cx={traceX(pair.peakHere)} cy="10" r="3" fill="var(--c-phase)" />
+                        <circle cx={traceX(pair.peakOther)} cy="10" r="4" fill="none" stroke="var(--c-current)" strokeWidth="2" />
+                      </>}
+                    </svg>
+                    {pair && <div data-no-math="true" style={{ fontSize: 13, lineHeight: 1.65 }}>
+                      {waveform === 'sine'
+                        ? '两条曲线重合。换成高斯脉冲，移动 2T 的同步记录窗。'
+                        : <>源电流在 {pulsePeak.toFixed(2)}T 达峰。实线峰在 {pair.peakHere.toFixed(2)}T，虚线峰在 {pair.peakOther.toFixed(2)}T。
+                          {retardation ? '两峰相隔 1T。' : '关闭滞后后，两个波峰都与源同时出现。'}</>}
+                      {waveform === 'pulse' && <label className="sl">
+                        <span className="lb">记录窗 {windowStart.toFixed(2)}T 至 {(windowStart + 2).toFixed(2)}T
+                          <b>{capture === 2 ? '两处峰值都能记到' : capture === 1 ? '只记到一处峰值' : '两处峰值都错过'}</b>
+                        </span>
+                        <input type="range" min="0" max="2" step=".05" value={windowStart} aria-label="同步记录窗起点，单位为周期"
+                          onChange={event => setWindowStart(Number(event.target.value))}/>
+                      </label>}
+                    </div>}
                 </div>
               </div>
             )}
@@ -443,18 +529,13 @@ export function S1PhaseClocks({ externalPreset, g1Passed, onG1Pass }: S1PhaseClo
           { label: `当前指针 ${gateHandDeg}°`, ok: g1Passed, warn: gateTried && !g1Passed },
           { label: gateTried ? `角度误差 ${g1Err.toFixed(0)}°` : '待核对', ok: g1Passed, warn: gateTried && !g1Passed },
         ]}
-        hintText="波从源走到 1.25λ 处花了 1.25 个周期（450°）。转满一圈 360° 回到原位，再滞后 90°（顺时针转到 6 点方向，即 −90°）。"
+        hintText="每多走一个波长，指针沿顺时针转一圈。先去掉整圈，再把剩余路程换成角度。"
         passMessage="已达标！因子 e^(−jkR) 表示传播引起的相位滞后：R = 1.25λ 对应 −450° ≡ −90°。"
         extraAction={
           !gateMode
             ? {
                 label: '切到 G1 对钟模式',
-                onClick: () => {
-                  setGateMode(true);
-                  setSources(1);
-                  setRetardation(true);
-                  setSelectedId('gate-target');
-                },
+                onClick: enterGate,
               }
             : undefined
         }

@@ -1,5 +1,14 @@
 import { C0 } from '../constants.ts';
+import { brentRoot } from '../core/special.ts';
 import { uniformArrayFactor } from './line.ts';
+
+export interface SlotWaveguideOptions {
+  /** Signed offset of the untapered slots, measured from the broad-wall centre. */
+  offsetMm?: number;
+  /** Physical spacing in design guide wavelengths. Independent of the operating frequency. */
+  spacingRatio?: number;
+  staggered?: boolean;
+}
 
 export interface SlotWaveguideResult {
   aMm: number;
@@ -13,21 +22,26 @@ export interface SlotWaveguideResult {
   lambdaG0Mm: number;
   spacingMm: number;
   dOverLambda: number;
-  progressivePhaseRad: number; // phase difference between adjacent slots after pi stagger flip
-  squintDeg: number; // main beam squint angle (deg)
-  slotOffsetsMm: number[]; // signed alternating offsets from centerline
+  progressivePhaseRad: number; // lag βd − δ. The n-th excitation has phase −n(βd − δ).
+  squintDeg: number; // principal branch of the array factor
+  peakAnglesDeg: number[]; // all coherent peaks in the visible cut, including grating lobes
+  broadsideField: number; // magnitude divided by the coherent sum
+  broadsideDb: number;
+  hpbwDeg: number | null;
+  firstSllDb: number | null;
+  slotOffsetsMm: number[];
+  weights: number[];
   anglesDeg: number[];
   patternDb: number[];
 }
 
-/**
- * Computes TE10 guide wavelength for rectangular waveguide of broadwall width aMm.
- */
-export function guideWavelengthMm(aMm: number, freqGhz: number): {
-  lambdaMm: number;
-  cutoffFreqGhz: number;
-  lambdaGMm: number;
-} {
+/** Signed TE10 transverse current profile at one axial station. The power factor is even. */
+export function longitudinalSlotCoupling(aMm: number, offsetMm: number) {
+  const field = Math.sin(Math.PI * offsetMm / aMm);
+  return { field, conductanceFactor: field ** 2 };
+}
+
+export function guideWavelengthMm(aMm: number, freqGhz: number) {
   const lambdaMm = (C0 / (freqGhz * 1e9)) * 1e3;
   const cutoffFreqGhz = C0 / (2 * aMm * 1e-3) / 1e9;
   const ratio = lambdaMm / (2 * aMm);
@@ -38,11 +52,13 @@ export function guideWavelengthMm(aMm: number, freqGhz: number): {
   return { lambdaMm, cutoffFreqGhz, lambdaGMm };
 }
 
+const toDeg = 180 / Math.PI;
+const db = (magnitude: number) => 20 * Math.log10(magnitude);
+
 /**
- * Analyzes a staggered broadwall longitudinal waveguide slot array designed for broadside at f0Ghz
- * with spacing d = lambda_g(f0) / 2 and alternating offsets across centerline (contributing pi phase flip).
- * Matches Golden Value G-11 (WR-90 @ 10 GHz: fc=6.557 GHz, lambda_g=39.707 mm, d=19.854 mm;
- * squint @ 9 GHz = -8.85 deg, @ 11 GHz = +6.69 deg).
+ * Axial cut of a prescribed-amplitude travelling-wave array. Ignore reflections, coupling,
+ * element pattern and the frequency dependence of individual slot admittances.
+ * The original five-argument call retains d = λg0/2 and alternating offsets (G-11).
  */
 export function analyzeSlotWaveguide(
   aMm = 22.86,
@@ -50,97 +66,90 @@ export function analyzeSlotWaveguide(
   f0Ghz = 10.0,
   nSlots = 16,
   taper: 'uniform' | 'cosine' = 'uniform',
+  { staggered = true, spacingRatio = 0.5, offsetMm = aMm * Math.asin(0.55) / Math.PI }: SlotWaveguideOptions = {},
 ): SlotWaveguideResult {
   const g0 = guideWavelengthMm(aMm, f0Ghz);
   const g = guideWavelengthMm(aMm, freqGhz);
-
-  const spacingMm = g0.lambdaGMm / 2;
+  if (!Number.isFinite(g0.lambdaGMm) || !Number.isFinite(g.lambdaGMm)) {
+    throw new RangeError('工作频率和设计频率都须高于 TE₁₀ 截止频率。');
+  }
+  if (!(spacingRatio > 0) || !Number.isFinite(spacingRatio) || !Number.isInteger(nSlots) || nSlots < 2) {
+    throw new RangeError('缝阵须有正间距和至少两条纵缝。');
+  }
+  const spacingMm = g0.lambdaGMm * spacingRatio;
   const dOverLambda = spacingMm / g.lambdaMm;
+  const progressivePhaseRad = 2 * Math.PI * spacingMm / g.lambdaGMm - (staggered ? Math.PI : 0);
+  const kd = 2 * Math.PI * dOverLambda;
+  const u0 = progressivePhaseRad / kd;
 
-  // Traveling phase delay along guide is -2*pi*d/lambda_g; alternating offset adds +pi.
-  // Net progressive phase excitation beta = pi - 2*pi*d/lambda_g.
-  // Main beam satisfies: k0 * d * sin(theta_s) + beta = 0
-  // -> (2*pi*d/lambda) * sin(theta_s) = 2*pi*d/lambda_g - pi = pi * (lambda_g0/lambda_g - 1)
-  // -> sin(theta_s) = (lambda / (2*d)) * (2*d/lambda_g - 1) = lambda/lambda_g - lambda/lambda_g0!
-  // Wait: check sign convention with G-11!
-  // At f = 9 GHz (< 10 GHz): lambda_g is LARGER than lambda_g0 -> 2*d/lambda_g < 1 -> lambda/lambda_g - lambda/lambda_g0 < 0!
-  // Check numerical value at 9 GHz, WR-90 (a = 22.86 mm):
-  // lambda(9) = 33.310 mm; lambda_g(9) = 33.310 / sqrt(1 - (33.310/45.72)^2) = 48.672 mm;
-  // lambda_g0(10) = 39.707 mm; d = 19.8535 mm;
-  // sin(theta_s) = (lambda / d) * (d/lambda_g - 0.5) = 33.310 * (1/48.672 - 1/39.707) = 33.310 * (-0.004638) = -0.15449
-  // asin(-0.15449) = -8.887 deg? Wait: let's check G-11: -8.85 deg @ 9 GHz, +6.69 deg @ 11 GHz!
-  // Let's check with exact C0 = 299792458:
-  // lambda(10) = 29.9792458, ratio = 29.9792458/45.72 = 0.655714, sqrt(1-r^2) = 0.755009, lambda_g0 = 39.70713 mm
-  // lambda(9) = 33.310273, ratio = 0.728571, sqrt(1-r^2) = 0.684970, lambda_g(9) = 48.63029 mm
-  // sin(theta) = 33.310273 * (1/48.63029 - 1/39.70713) = 33.310273 * (0.0205633 - 0.0251844) = -0.153930 -> asin = -8.855 deg! EXACT MATCH (-8.85 deg)!
-  // At 11 GHz: lambda(11) = 27.25386, ratio = 0.596104, sqrt(1-r^2) = 0.802907, lambda_g(11) = 33.94398 mm
-  // sin(theta) = 27.25386 * (1/33.94398 - 1/39.70713) = 27.25386 * (0.0294603 - 0.0251844) = +0.116535 -> asin = +6.692 deg! EXACT MATCH (+6.69 deg)!
-  const sinSquint = g.lambdaMm * (1 / g.lambdaGMm - 1 / g0.lambdaGMm);
-  const clampedSin = Math.max(-1, Math.min(1, sinSquint));
-  const squintDeg = (Math.asin(clampedSin) * 180) / Math.PI;
-  const progressivePhaseRad = 2 * Math.PI * (spacingMm / g.lambdaGMm) - Math.PI;
+  // In the axial cut the transverse offsets enter only through their signed excitation.
+  // Keep the previous cosine-on-pedestal taper. Invert the *field* profile, not its square.
+  const scale = longitudinalSlotCoupling(aMm, offsetMm).field;
+  const weights = Array.from({ length: nSlots }, (_, i) =>
+    taper === 'uniform' ? 1 : 0.35 + 0.65 * Math.sin(Math.PI * i / (nSlots - 1)));
+  const slotOffsetsMm = weights.map((w, i) =>
+    (staggered && i % 2 ? -1 : 1) * aMm * Math.asin(scale * w) / Math.PI);
+  const sum = weights.reduce((a, b) => a + b, 0);
 
-  // Slot offsets from centerline: normalized conductance g_n ~ sin^2(pi * x_s / a)
-  // Amplitude w_n ~ sqrt(g_n) ~ sin(pi * x_s / a) -> x_s = (a/pi) * asin(0.65 * w_n)
-  const slotOffsetsMm: number[] = [];
-  const weights: number[] = [];
-  for (let i = 0; i < nSlots; i++) {
-    const pos = nSlots === 1 ? 0 : (i / (nSlots - 1)) - 0.5; // [-0.5, 0.5]
-    const w = taper === 'uniform' ? 1.0 : 0.35 + 0.65 * Math.cos(Math.PI * pos);
-    weights.push(w);
-    const sign = i % 2 === 0 ? 1 : -1;
-    const xs = (aMm / Math.PI) * Math.asin(Math.min(0.85, 0.55 * w));
-    slotOffsetsMm.push(sign * xs);
+  // Both tapers are symmetric. Pairing slots about the phase centre cancels imaginary terms.
+  function field(psi: number) {
+    if (taper === 'uniform') return uniformArrayFactor(nSlots, 1, psi / (2 * Math.PI));
+    let re = 0;
+    for (let n = 0; n < nSlots; n++) re += weights[n] * Math.cos((n - (nSlots - 1) / 2) * psi);
+    return Math.min(1, Math.abs(re) / sum);
   }
 
-  // Pattern on [-90, 90] deg
-  const nPts = 361;
-  const anglesDeg: number[] = [];
-  const patternDb: number[] = [];
-
-  if (taper === 'uniform') {
-    for (let i = 0; i < nPts; i++) {
-      const deg = -90 + (180 * i) / (nPts - 1);
-      anglesDeg.push(deg);
-      const u = Math.sin((deg * Math.PI) / 180);
-      const af = uniformArrayFactor(nSlots, dOverLambda, u - sinSquint);
-      patternDb.push(20 * Math.log10(Math.max(1e-5, af)));
+  const peakAnglesDeg: number[] = [];
+  if (scale !== 0) {
+    // kd sin θ − βd + δ = 2πm. A single marker would hide the two equal same-side beams.
+    const mMin = Math.ceil((-1 - u0) * dOverLambda - 1e-12);
+    const mMax = Math.floor((1 - u0) * dOverLambda + 1e-12);
+    for (let m = mMin; m <= mMax; m++) {
+      const u = u0 + m / dOverLambda;
+      peakAnglesDeg.push(Math.asin(Math.min(1, Math.max(-1, u))) * toDeg);
     }
-  } else {
-    const wSum = weights.reduce((a, b) => a + b, 0);
-    for (let i = 0; i < nPts; i++) {
-      const deg = -90 + (180 * i) / (nPts - 1);
-      anglesDeg.push(deg);
-      const u = Math.sin((deg * Math.PI) / 180);
-      const dPsi = 2 * Math.PI * dOverLambda * (u - sinSquint);
-      let re = 0;
-      let im = 0;
-      for (let n = 0; n < nSlots; n++) {
-        const ang = n * dPsi;
-        re += weights[n] * Math.cos(ang);
-        im += weights[n] * Math.sin(ang);
+  }
+  const anglesDeg = Array.from({ length: 721 }, (_, i) => i / 4 - 90);
+  const patternDb = anglesDeg.map(deg =>
+    db(scale === 0 ? 0 : field(kd * Math.sin(deg / toDeg) - progressivePhaseRad)));
+  // Never label an invisible coherent direction as an endfire maximum.
+  const squintDeg = Math.abs(u0) <= 1 ? Math.asin(u0) * toDeg
+    : peakAnglesDeg[0] ?? anglesDeg[patternDb.indexOf(Math.max(...patternDb))];
+  const broadside = field(-progressivePhaseRad);
+  const broadsideField = scale === 0 || broadside < 1e-14 ? 0 : broadside;
+
+  let hpbwDeg: number | null = null;
+  let firstSllDb: number | null = null;
+  if (peakAnglesDeg.length && Math.abs(u0) <= 1) {
+    // Find the half-power crossings before the first null, in phase space. A crossing
+    // outside |sin θ| ≤ 1 does not appear on the plot, so the width is not reported.
+    const half = brentRoot(psi => field(psi) - Math.SQRT1_2, 0, 2 * Math.PI / nSlots, 1e-10) / kd;
+    if (Math.abs(u0) + half <= 1) hpbwDeg = (Math.asin(u0 + half) - Math.asin(u0 - half)) * toDeg;
+
+    // The first sidelobe sits beyond the first minimum. Search the longer visible side.
+    const step = Math.PI / (nSlots * 100);
+    const limit = Math.min(Math.PI, kd * (1 + Math.abs(u0)));
+    let last = 1;
+    let rising = false;
+    for (let psi = step; psi <= limit; psi += step) {
+      const value = field(psi);
+      if (rising && value < last) {
+        firstSllDb = db(last);
+        break;
       }
-      const af = Math.hypot(re, im) / wSum;
-      patternDb.push(20 * Math.log10(Math.max(1e-5, af)));
+      rising = value > last;
+      last = value;
     }
   }
-
   return {
-    aMm,
-    freqGhz,
-    f0Ghz,
-    nSlots,
+    aMm, freqGhz, f0Ghz, nSlots,
     cutoffFreqGhz: g.cutoffFreqGhz,
     lambdaMm: g.lambdaMm,
     lambda0Mm: g0.lambdaMm,
     lambdaGMm: g.lambdaGMm,
     lambdaG0Mm: g0.lambdaGMm,
-    spacingMm,
-    dOverLambda,
-    progressivePhaseRad,
-    squintDeg,
-    slotOffsetsMm,
-    anglesDeg,
-    patternDb,
+    spacingMm, dOverLambda, progressivePhaseRad, squintDeg, peakAnglesDeg,
+    broadsideField, broadsideDb: db(broadsideField),
+    hpbwDeg, firstSllDb, slotOffsetsMm, weights, anglesDeg, patternDb,
   };
 }

@@ -9,7 +9,8 @@ import {
   fieldLineAngles,
 } from '../kernel/index.ts';
 import { MathProse } from './RichText.tsx';
-import { useElementVisible } from '../hooks/useElementVisible.ts';
+import { useCanvasTheme } from '../chapters/ch01/useCanvasTheme.ts';
+import { useElementVisible, usePrefersReducedMotion } from '../hooks/useElementVisible.ts';
 
 export interface S3State {
   preset: MotionPreset;
@@ -42,11 +43,14 @@ const PRESET_LIST: Array<{ id: MotionPreset; label: string }> = [
   { id: 'manual', label: '手动拖拽' },
 ];
 
-export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, onChange, onGateG3Pulse }: S3AcceleratingChargeProps) {
+export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state: settings, onChange: commit, onGateG3Pulse }: S3AcceleratingChargeProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const isVisible = useElementVisible(rootRef);
+  const theme = useCanvasTheme();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [playing, setPlaying] = useState(true);
+  const reduced = usePrefersReducedMotion();
+  const [playing, setPlaying] = useState(!reduced && settings.preset !== 'stationary');
+  useEffect(() => { if (reduced) setPlaying(false); }, [reduced]);
   const [reverse, setReverse] = useState(false);
   const [speed, setSpeed] = useState(1.0);
   const [draggingProbe, setDraggingProbe] = useState(false);
@@ -55,6 +59,27 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
     { t: -10, x: 0 },
     { t: 0, x: 0 },
   ]);
+
+  // Keep playback local so each animation frame does not re-render the entire chapter.
+  const [time, setTime] = useState(settings.t);
+  // A preset from the text can replace the source and the clock together.
+  // Do not sample the new source at the preceding animation's time.
+  const lastInput = useRef(settings);
+  const resetClock = lastInput.current.t !== settings.t || lastInput.current.preset !== settings.preset;
+  const displayedTime = resetClock ? settings.t : time;
+  useEffect(() => {
+    lastInput.current = settings;
+    if (resetClock) setTime(settings.t);
+  }, [settings, resetClock]);
+  const state = useMemo(() => ({ ...settings, t: displayedTime }), [settings, displayedTime]);
+  const transient = state.preset === 'kick' || state.preset === 'brake' || state.preset === 'pulse';
+  const minTime = transient ? -0.5 : state.preset === 'uniform' ? -4 : 0;
+  const maxTime = transient ? 9.5 : state.preset === 'uniform' ? 8 : 20;
+  const sliderTime = Math.max(minTime, Math.min(maxTime, state.t));
+  function onChange(next: Partial<S3State>) {
+    if (next.t !== undefined) setTime(next.t);
+    commit(next);
+  }
 
   const timeRef = useRef(state.t);
   timeRef.current = state.t;
@@ -72,8 +97,7 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
 
   // Animation loop (dt-clamped, throttled ~30fps so 120Hz/144Hz monitors stay crisp and light)
   useEffect(() => {
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (!playing || !isVisible || reduced) return;
+    if (!playing || !isVisible) return;
     let raf = 0;
     let last = performance.now();
     let lastCommit = last;
@@ -82,16 +106,8 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
       const dt = Math.min(0.04, Math.max(0, (now - last) / 1000)) * speed * (reverse ? -1 : 1);
       last = now;
       let nextT = timeRef.current + dt;
-      if (state.preset === 'kick' || state.preset === 'brake' || state.preset === 'pulse') {
-        if (nextT > 9.5) nextT = -0.5;
-        if (nextT < -1.0) nextT = 9.0;
-      } else if (state.preset === 'uniform') {
-        if (nextT > 8.0) nextT = -4.0;
-        if (nextT < -4.5) nextT = 7.5;
-      } else {
-        if (nextT > 20) nextT = 0;
-        if (nextT < 0) nextT = 20;
-      }
+      if (nextT > maxTime) nextT = minTime;
+      if (nextT < minTime) nextT = maxTime;
       timeRef.current = nextT;
       if (now - lastCommit >= 33) {
         lastCommit = now;
@@ -105,14 +121,14 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
             return prev;
           });
         }
-        onChange({ t: nextT });
+        setTime(nextT);
       }
       raf = requestAnimationFrame(tick);
     };
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, isVisible, reverse, speed, state.preset, onChange]);
+  }, [playing, isVisible, reverse, speed, state.preset, minTime, maxTime]);
 
   // Evaluate exact LW field at probe
   const probeLW = useMemo(
@@ -120,17 +136,10 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
     [traj, state.probeX, state.probeY, state.t]
   );
 
-  // Notify G3 gate whenever probe receives a radiation pulse (|E_theta|/|E_r| >= 0.05) from accelerating charge
+  // A transverse projection of the velocity field must not trigger the pulse task.
   useEffect(() => {
-    if (
-      state.preset !== 'stationary' &&
-      state.preset !== 'uniform' &&
-      probeLW.ratioAbs >= 0.05 &&
-      Math.hypot(probeLW.exAcc, probeLW.eyAcc) > 1e-6
-    ) {
-      onGateG3Pulse?.(probeLW.ratioAbs);
-    }
-  }, [probeLW.ratioAbs, probeLW.exAcc, probeLW.eyAcc, state.preset, onGateG3Pulse]);
+    onGateG3Pulse?.(probeLW.radiationRatioAbs);
+  }, [probeLW.radiationRatioAbs, onGateG3Pulse, settings]);
 
   // World <-> Canvas coordinate helpers (world range: x in [-9, 9], y in [-6, 6] in units of c*T0)
   const WORLD_X = 9.0;
@@ -184,8 +193,8 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
     const xqNow = traj.pos(t);
     const accNow = traj.acc(t);
 
-    // Light-speed wavefront shell r = c*t (for kick/brake/pulse)
-    if (state.showWavefront && (state.preset === 'kick' || state.preset === 'brake' || state.preset === 'pulse') && t > 0) {
+    // A Gaussian pulse has no sharp onset. Only kick/brake have these two boundaries.
+    if (state.showWavefront && (state.preset === 'kick' || state.preset === 'brake') && t > 0) {
       const rOuter = t;
       const rInner = Math.max(0, t - state.tau);
       ctx.save();
@@ -195,7 +204,7 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
       ctx.beginPath();
       ctx.arc(toX(0), toY(0), rOuter * scaleX, 0, Math.PI * 2);
       ctx.stroke();
-      if (rInner > 0.1 && state.preset !== 'pulse') {
+      if (rInner > 0.1) {
         ctx.beginPath();
         ctx.arc(toX(traj.pos(state.tau)), toY(0), rInner * scaleX, 0, Math.PI * 2);
         ctx.stroke();
@@ -241,10 +250,10 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
         }
         ctx.stroke();
       } else {
-        // Segment coloring: highlight kink segments where transverse fraction > 10%
+        // Use the same acceleration-field ratio as the detector.
         for (let i = 1; i < pts.length; i++) {
-          const tr = pts[i].transverseFrac;
-          const isKink = tr > 0.1;
+          const tr = pts[i].radiationRatioAbs;
+          const isKink = tr >= 0.05;
           ctx.strokeStyle = isKink ? cBeam : cEfield;
           ctx.globalAlpha = isKink ? Math.min(1, 0.5 + tr) : 0.28;
           ctx.lineWidth = isKink ? 2.6 : 1.1;
@@ -306,7 +315,7 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
 
-    // Draw draggable detector probe & exact E_r / E_theta vectors
+    // Draw total and radiation field vectors at the same scale.
     const px = toX(state.probeX);
     const py = toY(state.probeY);
     ctx.strokeStyle = cGeom;
@@ -319,42 +328,44 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
     ctx.arc(px, py, 3, 0, Math.PI * 2);
     ctx.fill();
 
-    // Scale vectors cleanly for visual clarity
     const eMag = Math.hypot(probeLW.ex, probeLW.ey);
-    if (eMag > 1e-6) {
-      const vecLen = Math.min(48, Math.max(14, 18 * Math.log10(1 + eMag * 20)));
-      const scale = vecLen / eMag;
-      // Total E vector
-      ctx.strokeStyle = cEfield;
-      ctx.lineWidth = 2.2;
+    const scale = 58 / Math.max(eMag, probeLW.radiationMagnitude, 1e-9);
+    const vector = (x: number, y: number, color: string, dashed: boolean) => {
+      const length = Math.hypot(x, y) * scale;
+      if (length < 0.5) return;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(Math.atan2(-y, x));
+      ctx.lineWidth = dashed ? 3 : 2.3;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      if (dashed) ctx.setLineDash([4, 2]);
+      const head = Math.min(7, length / 2);
       ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.lineTo(px + probeLW.ex * scale, py - probeLW.ey * scale);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(length - head * 0.7, 0);
       ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(length, 0);
+      ctx.lineTo(length - head, head * 0.56);
+      ctx.lineTo(length - head, -head * 0.56);
+      ctx.fill();
+      ctx.restore();
+    };
+    vector(probeLW.ex, probeLW.ey, cEfield, false);
+    vector(probeLW.exAcc, probeLW.eyAcc, cBeam, true);
 
-      // Transverse component E_theta highlight
-      if (Math.abs(probeLW.eTransverse) > 1e-6) {
-        const tx = -probeLW.ny * probeLW.eTransverse;
-        const ty = probeLW.nx * probeLW.eTransverse;
-        ctx.strokeStyle = cBeam;
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.moveTo(px, py);
-        ctx.lineTo(px + tx * scale, py - ty * scale);
-        ctx.stroke();
-      }
-    }
-
-    ctx.font = '11px "Inter", sans-serif';
-    const probeLabel = '探测器 (可拖)';
+    ctx.font = '13px "Inter", sans-serif';
+    const probeLabel = '探针（可拖）';
     const tw = ctx.measureText(probeLabel).width;
+    const textX = px + tw + 22 < W ? px + 14 : px - tw - 14;
     ctx.fillStyle = cPaper;
-    ctx.globalAlpha = 0.86;
-    ctx.fillRect(px + 9, py - 20, tw + 8, 16);
+    ctx.globalAlpha = 0.9;
+    ctx.fillRect(textX - 4, py - 21, tw + 8, 18);
     ctx.globalAlpha = 1;
     ctx.fillStyle = cInk2;
-    ctx.fillText(probeLabel, px + 13, py - 8);
-  }, [traj, state, probeLW]);
+    ctx.fillText(probeLabel, textX, py - 7);
+  }, [traj, state, probeLW, theme]);
 
   const toWorld = (clientX: number, clientY: number) => {
     const rect = canvasRef.current!.getBoundingClientRect();
@@ -407,9 +418,17 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
     }
   };
 
+  function freeze(preset: 'uniform' | 'kick', axis = false) {
+    setPlaying(false);
+    setReverse(false);
+    onChange({ preset, t: 3.3, tau: 0.6, vOverC: 0.05,
+      probeX: axis ? 3 : 0, probeY: axis ? 0 : 3, showWavefront: true, showGhost: true });
+  }
+  const snapshot = state.t === 3.3 && state.vOverC === 0.05 && state.tau === 0.6;
+  const side = snapshot && state.probeX === 0 && state.probeY === 3;
   const thomsonRelErr =
-    probeLW.ratioAbs > 1e-4 && probeLW.thomsonRatioAbs > 1e-4
-      ? (Math.abs(probeLW.ratioAbs - probeLW.thomsonRatioAbs) / probeLW.ratioAbs) * 100
+    probeLW.radiationRatioAbs > 1e-4 && probeLW.thomsonRatioAbs > 1e-4
+      ? (Math.abs(probeLW.radiationRatioAbs - probeLW.thomsonRatioAbs) / probeLW.radiationRatioAbs) * 100
       : null;
 
   return (
@@ -417,19 +436,45 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
     <div className="sb" id="sb-S3" ref={rootRef}>
       <div className="sb-head">
         <span className="sb-id">S3</span>
-        <span className="sb-title">加速电荷场线模拟器</span>
-        <span className="sb-sub">Tsien (1972) 精确滞后场线 + Liénard–Wiechert 实时探针</span>
+        <span className="sb-title">电荷经过探针</span>
+        <span className="sb-sub">两次定格的末速度相同，均为 0.05 c。</span>
+        <button type="button" className="ibtn sm" onClick={()=>{
+          setPlaying(false); setSpeed(1); setReverse(false);
+          onChange({ preset:'stationary', t:2.8, vOverC:.3, tau:.5, lineCount:24, spacing:'equiangular',
+            showWavefront:true, showGhost:true, highlightTransverse:true, showSamples:false, probeX:2.2, probeY:1.6 });
+        }}>复位到静止</button>
         <span className="sp" />
-        <span className="fwd-tag">▶ 第 2 章：从滞后势严格推出</span>
       </div>
 
       <div className="sb-body cols-2">
         <div className="sb-main">
+          <div className="grp ch1-probe" data-no-math="true">
+            <div className="ch1-rad-buttons">
+              <button type="button" aria-pressed={side && state.preset === 'uniform'} onClick={() => freeze('uniform')}>定格匀速经过</button>
+              <button type="button" aria-pressed={side && state.preset === 'kick'} onClick={() => freeze('kick')}>定格加速脉冲</button>
+              <button type="button" aria-pressed={snapshot && state.preset === 'kick' && state.probeX === 3 && state.probeY === 0} onClick={() => freeze('kick', true)}>加速时看轴线</button>
+            </div>
+            <div className="ch1-probe-values">
+              <span>总场大小 |E|<b>{Math.hypot(probeLW.ex, probeLW.ey).toFixed(4)}</b></span>
+              <span>总横向场 |Eθ|<b>{Math.abs(probeLW.eTransverse).toFixed(4)}</b></span>
+              <span>辐射项 |E辐|<b>{probeLW.radiationMagnitude.toFixed(4)}</b></span>
+            </div>
+            <div>
+              {probeLW.R === 0 ? '探针与点电荷重合，请移开探针。' :
+                probeLW.radiationMagnitude > 1e-6 ? '探针正收到辐射。探针处的虚线箭头表示辐射项，实线箭头表示总场。' :
+                state.preset === 'stationary' ? '静止时只有径向场。点「定格匀速经过」，留意中间和右边两列。' :
+                state.preset === 'uniform' ? '匀速直线运动时，总场可以变化，辐射项始终为零。' :
+                state.probeY === 0 ? '探针在运动轴上，横向加速度为零。换回侧面，比较同一时刻的读数。' :
+                '此刻探针没有测到辐射项。试试「定格加速脉冲」。'}
+            </div>
+          </div>
           <canvas
             ref={canvasRef}
-            style={{ width: '100%', height: 'auto', cursor: draggingProbe || draggingCharge ? 'grabbing' : 'crosshair' }}
+            aria-label="运动电荷的电场线。可以拖动探针，也可用下方按钮将探针放到侧面或轴线上。"
+            style={{ width: '100%', height: 'auto', touchAction: 'none', cursor: draggingProbe || draggingCharge ? 'grabbing' : 'crosshair' }}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
+            onPointerCancel={() => { setDraggingProbe(false); setDraggingCharge(false); }}
             onPointerUp={() => {
               setDraggingProbe(false);
               setDraggingCharge(false);
@@ -462,7 +507,7 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
               title="后退一步"
               onClick={() => {
                 setPlaying(false);
-                onChange({ t: Math.max(-1, state.t - 0.15) });
+                onChange({ t: Math.max(minTime, state.t - 0.15) });
               }}
             >
               <SkipBack size={13} />
@@ -473,7 +518,7 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
               title="前进一步"
               onClick={() => {
                 setPlaying(false);
-                onChange({ t: state.t + 0.15 });
+                onChange({ t: Math.min(maxTime, state.t + 0.15) });
               }}
             >
               <SkipForward size={13} />
@@ -498,11 +543,11 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
               <input
                 id="s3-time"
                 type="range"
-                min={-0.5}
-                max={9.5}
+                min={minTime}
+                max={maxTime}
                 step={0.05}
-                value={Math.max(-0.5, Math.min(9.5, state.t))}
-                style={{ ['--p' as string]: `${((Math.max(-0.5, Math.min(9.5, state.t)) + 0.5) / 10) * 100}%` }}
+                value={sliderTime}
+                style={{ ['--p' as string]: `${((sliderTime - minTime) / (maxTime - minTime)) * 100}%` }}
                 onChange={(e) => {
                   setPlaying(false);
                   onChange({ t: parseFloat(e.target.value) });
@@ -510,6 +555,12 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
               />
               <output>{state.t.toFixed(2)} T₀</output>
             </div>
+          </div>
+          <div className="row ch1-position" data-no-math="true">
+            <span>只移动探针</span>
+            <button type="button" className="ibtn sm" onClick={() => onChange({ probeX: 0, probeY: 3 })}>侧面</button>
+            <button type="button" className="ibtn sm" onClick={() => onChange({ probeX: 3, probeY: 0 })}>轴线上</button>
+            <span>接收 {state.t.toFixed(2)} T₀　对应源时刻 {probeLW.tr.toFixed(2)} T₀</span>
           </div>
         </div>
 
@@ -523,6 +574,7 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
                   key={p.id}
                   type="button"
                   className={`ibtn sm${state.preset === p.id ? ' pri' : ''}`}
+                  aria-pressed={state.preset === p.id}
                   onClick={() => {
                     if (p.id === 'manual') {
                       setManualSamples([
@@ -533,10 +585,11 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
                     } else {
                       onChange({
                         preset: p.id,
-                        t: p.id === 'kick' || p.id === 'brake' || p.id === 'pulse' ? 2.0 : state.t,
+                        t: p.id === 'kick' || p.id === 'brake' || p.id === 'pulse' ? 2 : 0,
                       });
                     }
-                    setPlaying(true);
+                    setReverse(false);
+                    setPlaying(!reduced && p.id !== 'stationary');
                   }}
                 >
                   {p.label}
@@ -553,6 +606,7 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
               <label htmlFor="s3-v"><i>v</i>/c</label>
               <input
                 id="s3-v"
+                disabled={state.preset === 'stationary' || state.preset === 'manual'}
                 type="range"
                 min={0.05}
                 max={0.85}
@@ -561,13 +615,14 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
                 style={{ ['--p' as string]: `${((state.vOverC - 0.05) / 0.8) * 100}%` }}
                 onChange={(e) => onChange({ vOverC: parseFloat(e.target.value) })}
               />
-              <output>{state.vOverC.toFixed(2)} c</output>
+              <output>{state.preset === 'stationary' ? '0' : state.preset === 'manual' ? '手动' : state.vOverC.toFixed(2) + ' c'}</output>
             </div>
 
             <div className="sl" data-tok="phase">
-              <label htmlFor="s3-tau"><i>τ</i>加速时长</label>
+              <label htmlFor="s3-tau"><i>τ</i>{state.preset === 'oscillate' || state.preset === 'pulse' ? '时间尺度' : '加速时长'}</label>
               <input
                 id="s3-tau"
+                disabled={!transient && state.preset !== 'oscillate'}
                 type="range"
                 min={0.1}
                 max={3.0}
@@ -576,7 +631,7 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
                 style={{ ['--p' as string]: `${((state.tau - 0.1) / 2.9) * 100}%` }}
                 onChange={(e) => onChange({ tau: parseFloat(e.target.value) })}
               />
-              <output>{state.tau.toFixed(2)} T₀</output>
+              <output>{transient || state.preset === 'oscillate' ? state.tau.toFixed(2) + ' T₀' : '—'}</output>
             </div>
 
             <div className="sl" data-tok="geom">
@@ -634,15 +689,15 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
                 checked={state.highlightTransverse}
                 onChange={(e) => onChange({ highlightTransverse: e.target.checked })}
               />
-              高亮横向辐射扭结（|Eθ|/|E| &gt; 10%）
+              高亮辐射项明显处（|E辐|/|Er| ≥ 5%）
             </label>
             <label className="chk">
               <input
                 type="checkbox"
                 checked={state.showWavefront}
-                onChange={(e) => onChange({ showWavefront: e.target.checked })}
+                onChange={(e) => onChange({ showWavefront: e.target.checked, showGhost: e.target.checked })}
               />
-              显示光速波前圆 (r = ct) 与旧位置
+              猛推与急刹时标出波前和起点
             </label>
             <label className="chk">
               <input
@@ -663,22 +718,23 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
                   ({state.probeX.toFixed(1)}, {state.probeY.toFixed(1)})
                 </span>
                 <span className="s">
-                  θ = {((Math.atan2(Math.abs(probeLW.ny), probeLW.nx) * 180) / Math.PI).toFixed(1)}° · 滞后距离 R = {probeLW.R.toFixed(2)}
+                  θ = {((Math.atan2(Math.abs(probeLW.ny), probeLW.nx) * 180) / Math.PI).toFixed(1)}° · 推迟距离 R = {probeLW.R.toFixed(2)}
+                  <br/>对应源时刻 {probeLW.tr.toFixed(2)} T₀
                 </span>
               </div>
               <div className="ro">
-                <span className="k">径向库仑场 Er</span>
+                <span className="k">总场的径向分量 Er</span>
                 <span className="v c-efield">{probeLW.eRadial.toFixed(4)}</span>
               </div>
               <div className="ro">
-                <span className="k">横向辐射场 Eθ</span>
-                <span className="v c-beam">{probeLW.eTransverse.toFixed(4)}</span>
-              </div>
-              <div className={`ro${probeLW.ratioAbs >= 0.05 ? ' good' : ''}`}>
-                <span className="k">扭结比 |Eθ| / |Er|</span>
+                <span className="k">总横向场比 |Eθ| / |Er|</span>
                 <span className="v">{probeLW.ratioAbs.toFixed(4)}</span>
+              </div>
+              <div className={`ro${probeLW.radiationRatioAbs >= 0.05 ? ' good' : ''}`}>
+                <span className="k">辐射项比 |E辐| / |Er|</span>
+                <span className="v">{probeLW.radiationRatioAbs.toFixed(4)}</span>
                 <span className="s">
-                  Thomson 近似 (A3)：{probeLW.thomsonRatioAbs.toFixed(4)}
+                  低速近似值 {probeLW.thomsonRatioAbs.toFixed(4)}
                   {thomsonRelErr !== null ? `（相对偏差 ${thomsonRelErr.toFixed(1)}%）` : ''}
                 </span>
               </div>
@@ -688,7 +744,7 @@ export const S3AcceleratingCharge = memo(function S3AcceleratingCharge({ state, 
       </div>
 
       <div className="sb-foot">
-        <span>说明：相邻等通量场线之间电通量相等；切向与精确 Liénard–Wiechert 电场一致（误差 &lt; 0.5°）。</span>
+        <span>箭头随总场大小自动缩放，同一时刻共用标尺。探针按李纳–维谢尔场计算。以 T₀ 为时间单位、cT₀ 为长度单位，电场以 |q| / [4πε₀(cT₀)²] 为单位。θ 从水平正向量至电荷发出信号时指向探针的方向。</span>
       </div>
     </div>
       </MathProse>

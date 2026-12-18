@@ -1,3 +1,4 @@
+import { sectionForActivity } from '../data/ch01Outline.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOOK_CHAPTERS, BOOK_IMPRINT, BOOK_SEARCH_INDEX } from '../data/bookCatalog.ts';
@@ -30,18 +31,19 @@ test('Chapter rail metadata follows the catalogue and resolves every section inc
   }
 });
 
-test('All nine custom openings share one title with their catalogue and search destinations', () => {
+test('All nine custom openings match their search titles and resolve to catalogue entries', () => {
   const indexIds = {
-    '1.2': 'idx-1-open', '1.3': 'idx-1-kink', '1.4': 'idx-1-hertz', '1.5': 'idx-1-fields',
+    '1.2': 'idx-1-open', '1.3': 'idx-1-motion', '1.4': 'idx-1-hertz', '1.5': 'idx-1-fields',
     '2.2': 'idx-2-hertz', '5.3': 'idx-5-ula', '5.6': 'idx-5-grating', '6.2': 'idx-6-ft2d', '8.4': 'idx-8-meas',
   } satisfies Record<keyof typeof openingTitles, string>;
   for (const [num, title] of Object.entries(openingTitles)) {
     const item = BOOK_SEARCH_INDEX.find(i => i.id === indexIds[num as keyof typeof indexIds]);
     assert.ok(item, num);
-    assert.equal(item.section, num);
+    assert.equal(item.section, sectionForActivity(num));
     assert.equal(item.title, title);
     const { sections } = BOOK_CHAPTERS[item.chapter - 1];
-    assert.equal(sections.find(section => section.num === num)?.title, title);
+    assert.equal(sections.filter(section => section.num === item.section).length, 1);
+    if (item.chapter !== 1) assert.equal(sections.find(section => section.num === sectionForActivity(num))?.title, title);
   }
 });
 

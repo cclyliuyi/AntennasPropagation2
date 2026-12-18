@@ -56,7 +56,7 @@ export function WireOpening({ position, setPosition }: LessonOpeningProps) {
           <div><span>远场幅度 · 可旋转</span><DipoleSurface gamma={angle} /></div>
         </div>
         <Controls name="张角" x={angle} max={180} unit="°" set={x=>{setGuess(undefined);setPosition(x)}}
-          presets={[[0, '并拢'], [90, '直角'], [180, '拉直']]} />
+          presets={[[180, '拉直'], [90, '直角'], [0, '并拢']]} />
       </div>
       <div className="story-copy">
         <div aria-live="polite">
@@ -74,7 +74,7 @@ export function WireOpening({ position, setPosition }: LessonOpeningProps) {
           <strong className="story-result">{angle === 90 ? '多出的 '+((total-normal)*100).toFixed(1)+' 个百分点从哪来？'
             : angle === 0 ? '两臂上还有电流，远场却消失了。' : '这两条读数同步缩短吗？'}</strong>
           <p>{angle === 90 && guess && '你估计总功率还剩“'+guess+'”。'}{angle === 0 ? '在两臂完全重合的理想极限下，两股电流处处反向，远场相消。真实双线有间距，仍会留下微弱的辐射。'
-            : angle === 90 ? '沿垂直于两臂平面的方向测，强度恰好减半。转一转曲面，有些方向保留得更多。把所有方向的强度加权求和，才能得到总功率。'
+            : angle === 90 ? '比较两条色带的右端。再转动曲面，试着找到沿 y 轴观察时看不见的变化。'
             : '转动右侧曲面，找找收缩最快的方向。再点“直角”，比较两条读数。'}</p>
           <button className="story-repeat" type="button" onClick={() => { setGuess(undefined); setPosition(180); }}>
             <RotateCcw size={14} /> 重新预测
@@ -82,14 +82,7 @@ export function WireOpening({ position, setPosition }: LessonOpeningProps) {
         </div>}
       </div>
     </div>
-    <p className="story-caption">右图半径表示远区场幅。每臂长四分之一波长，馈点电流峰值固定为 1 A，读数以拉直时为基准。辐射效率还要看天线接受的功率，单靠曲面大小无法判断。</p>
-    <details><summary>折成直角，为什么法向强度只剩一半？</summary>
-      <p>沿垂直于两臂平面的方向看，两臂对应位置发出的波走一样远。看左图的电流箭头，它们左右相反，上下同向。折成直角后，每支箭头在竖直方向都只剩原长的 sin 45°。</p>
-      <Formula display tex="\frac{E(90^\circ)}{E(180^\circ)}=\sin45^\circ=\frac{1}{\sqrt{2}}" />
-      <p>远处同一点的辐射强度正比于场幅的平方，平方之后恰好剩一半。换到另一个方向，两臂的波还可能有路程差。用 U 表示每单位立体角的辐射功率，把球面分成许多小块，每一块贡献 U ΔΩ。</p>
-      <Formula display tex="P_{\rm rad}=\int_{4\pi} U(\theta,\varphi)\,d\Omega" />
-      <p>把曲面转一圈，屏幕上看到的是场幅。要得到右边第二项读数，先求各方向的强度，再按上式积分，最后除以拉直时的总功率。</p>
-    </details>
+    <p className="story-caption">左图的箭头表示同一瞬间的电流。右图的曲面半径表示远区场幅，虚线球保留拉直时的最大值。每臂长 0.25λ，馈点电流峰值 1 A。两条色带分别与拉直时的读数比较。</p>
   </Page>;
 }
 
@@ -97,24 +90,27 @@ export function ChargeOpening({ position, setPosition }: LessonOpeningProps) {
   const angle = position;
   const { amplitude, power } = transverse(angle);
   return <Page id="1.3"
-    lead="电子一直在振荡。沿半圆拖动金色探针，能找到一个完全测不到辐射场的方向吗？">
+    lead="电子一直在振荡。沿半圆拖动橙色探针，能找到一个完全测不到辐射场的方向吗？">
     <div className="story-pair">
       <div className="story-stage">
         <ElectronMotion angle={angle} move={setPosition} />
         <Controls name="观测角" x={angle} max={180} unit="°" set={setPosition}
-          presets={[[90, '侧面'], [30, '斜上方'], [0, '正上方'], [150, '斜下方']]} />
+          presets={[[90, '侧面'], [30, '斜上方 30°'], [60, '斜上方 60°'], [0, '正上方'], [150, '斜下方']]} />
       </div>
       <div className="story-copy" aria-live="polite">
         <Meter label="远区电场幅度 · 相对侧面" value={amplitude} />
         <Meter label="相对辐射强度" value={power} alt />
         <strong className="story-result">{angle === 90 ? '先记住侧面的波形。' : angle % 180 === 0 ? '探针读零，电荷还在振动。' :
+          angle === 60 ? '强度剩 75%，超过六成要求 15 个百分点。' :
           angle === 30 || angle === 150 ? '场幅剩一半，强度只剩四分之一。' : '只有横向分量决定远区辐射。'}</strong>
-        <p>{angle === 90 ? '点“斜上方”，看青色波形和侧面的虚线分开。再点“定格分解”，哪支箭头跟着波形一起缩短？'
+        <p>{angle === 90 ? '点“斜上方 30°”，看青色波形和侧面的虚线分开。再点“定格分解”，哪支箭头跟着波形一起缩短？'
           : angle % 180 === 0 ? '电子仍在上下加速，但加速度完全沿视线。青色分量消失，远区辐射场也消失。换到侧面，波形会恢复吗？'
-          : '点“定格分解”，看橙色加速度怎样分成沿视线的紫色分量和垂直视线的青色分量。切换“斜上方”和“斜下方”，分量的方向变了，场幅也变了吗？'}</p>
+          : angle === 30 ? '接收点至少要保留侧面强度的六成。换到 60°，留意两条色带里决定能否通过的是哪一条。'
+          : angle === 60 ? '试着慢慢减小观测角。50° 和 51° 哪个还够用？再看上面的场幅一栏，它也在六成附近吗？'
+          : '点“定格分解”，看橙色加速度怎样分成沿视线的紫色分量和垂直视线的青色分量。切换“斜上方 30°”和“斜下方”，分量的方向变了，场幅也变了吗？'}</p>
       </div>
     </div>
-    <p className="story-caption">电子做低速简谐振荡，位移放大显示。观测角从竖直向上量起。分量百分数比较峰值。青色实线沿观测方向展开，白色虚线保留同一时刻的侧面波形。两者均略去距离衰减。</p>
+    <p className="story-caption">电子做低速简谐振荡，位移放大显示。观测角从竖直向上量起。分量百分数比较峰值。青色实线沿观测方向展开，虚线保留同一时刻的侧面波形。两者均略去距离衰减。</p>
     <details><summary>为什么场幅减半，强度会降到四分之一？</summary>
       <p>取竖直向上为正，设加速度沿竖直轴的有符号分量为 a。沿视线投影得到 a cos θ，垂直视线的分量大小为 |a sin θ|。远处探针只接收后一部分产生的辐射场，还要等它传播过来。</p>
       <Formula display tex="a_\parallel=a\cos\theta,\qquad |a_\perp|=|a\sin\theta|" />
@@ -218,10 +214,10 @@ export function MirrorOpening({ position:x, observation, setPosition }: LessonOp
       </div>
     </div>
     <p className="story-caption">平面波正入射。图右为瞬时值，读数条为稳态幅度，均以对应入射场幅度为 1。虚线为驻波包络，橙点为波节。后续练习采用理想金属板。</p>
-    <details><summary>同样测不到电场，和 1.3 的原因一样吗？</summary>
+    <details><summary>同样测不到电场，和 1.5 的原因一样吗？</summary>
       <p>把电场探针放在距金属板半个波长处，移走金属板，再放回去。读数从零恢复到 1 倍，又回到零。入射波一直都在，反射波回来才使两列波的电场互相抵消。</p>
-      <p>在 1.3，沿电子振动轴看，产生远区辐射的横向加速度本来就为零。要让那支探针重新读到辐射场，你会改变什么？</p>
-      <button className="story-repeat" type="button" onClick={()=>onSelectChapter(1,'1.3')}>回 1.3 移动探针验证 <ArrowRight size={14}/></button>
+      <p>在 1.5，沿电子振动轴看，产生远区辐射的横向加速度本来就为零。要让那支探针重新读到辐射场，你会改变什么？</p>
+      <button className="story-repeat" type="button" onClick={()=>onSelectChapter(1,'1.5')}>回 1.5 移动探针验证 <ArrowRight size={14}/></button>
     </details>
     <details><summary>从反射相位推到波节位置</summary>
       <div className="phasor-inset"><PhaseArrows x={x} magnetic={magnetic} boundary={boundary} move={setPosition}/></div>

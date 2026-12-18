@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Play, Pause, RotateCcw } from 'lucide-react';
 import { dipoleCurrentSample, dipoleMetrics, dipolePattern } from '../../kernel/wire/index.ts';
 import { ModelValidityBadge } from './ModelValidityBadge.tsx';
-import { useElementVisible, usePrefersReducedMotion } from '../../hooks/useElementVisible.ts';
-import { MathProse } from '../RichText.tsx';
+import { useElementVisible } from '../../hooks/useElementVisible.ts';
+import { LabExpand } from './LabExpand.tsx';
 
 export interface S1State {
   L: number;
@@ -18,8 +18,15 @@ interface S1DipoleFissionProps {
   onJumpToLineage?: () => void;
 }
 
+// Both antennas radiate the same total power. At fixed range, flux density is
+// proportional to D(theta), not the radius of the normalized polar plot.
+export function dipoleProbe(m: ReturnType<typeof dipoleMetrics>, thetaDeg: number) {
+  const norm = Math.abs(dipolePattern(m.lLambda, thetaDeg * Math.PI / 180)) / m.maxF;
+  return m.directivity * norm * norm;
+}
+
 const NARRATIVE_STAGES = [
-  { L: 0.1, label: 'A · 0.1λ 短振子', note: '三角电流，sinθ 方向图' },
+  { L: 0.1, label: 'A · 0.1λ 短振子', note: '三角电流，近似 sinθ 方向图' },
   { L: 0.5, label: 'B · 0.5λ 半波', note: 'HPBW 78.1°，D=1.64' },
   { L: 1.0, label: 'C · 1.0λ 全波', note: '两臂同相，HPBW 47.8°' },
   { L: 1.27, label: 'D · 1.27λ 峰值', note: '侧向最大 D=3.30 (5.18 dBi)' },
@@ -40,7 +47,9 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
   const [sweeping, setSweeping] = useState(false);
   const [animPhase, setAnimPhase] = useState(0);
   const [dragging, setDragging] = useState(false);
-  const [ghostSnap, setGhostSnap] = useState<{ label: string; poly: string } | null>(null);
+  const [ghostSnap, setGhostSnap] = useState<number | null>(null);
+  const [probeDeg, setProbeDeg] = useState(90);
+  const dragStart = useRef<{ y: number; length: number } | null>(null);
   const wireSvgRef = useRef<SVGSVGElement>(null);
 
   const animPhaseRef = useRef(0);
@@ -53,7 +62,7 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
   }, [L, sweeping]);
 
   const isVisible = useElementVisible(wireSvgRef);
-  const reducedMotion = usePrefersReducedMotion();
+
 
   // Auto-sweep L from 0.1 to 2.0 in 12s (dt-clamped, throttled ~25fps, pauses offscreen)
   useEffect(() => {
@@ -80,12 +89,12 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
       alive = false;
       cancelAnimationFrame(raf);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sweeping, isVisible]);
+  }, [sweeping, isVisible, onChange]);
 
   // Breathing instantaneous current animation (dt-clamped, throttled ~25fps, pauses offscreen)
   useEffect(() => {
-    if (currentMode !== 'animate' || !isVisible || reducedMotion) return;
+    // Animation starts only after the reader has explicitly requested it.
+    if (currentMode !== 'animate' || !isVisible) return;
     let alive = true;
     let raf = 0;
     let last = performance.now();
@@ -106,14 +115,30 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
       alive = false;
       cancelAnimationFrame(raf);
     };
-  }, [currentMode, isVisible, reducedMotion]);
+  }, [currentMode, isVisible]);
 
   const metrics = useMemo(() => dipoleMetrics(L, 1e-3), [L]);
 
-  // Precompute D(L/lambda) curve for L in [0.1, 2.5] once
+  const refLength = ghostSnap ?? .5;
+  const baseline = useMemo(() => dipoleMetrics(refLength), [refLength]);
+  const targetD = dipoleProbe(metrics, probeDeg);
+  const hertzRef = ghostSnap === null && refOverlay === 'hertz';
+  const referenceD = hertzRef ? 1.5 * Math.sin(probeDeg*Math.PI/180)**2 : dipoleProbe(baseline, probeDeg);
+  const probeRad = probeDeg * Math.PI / 180;
+  const probeValue = Math.sqrt(targetD / metrics.directivity);
+  const probeRadius = 104 * (scale === 'linear' ? probeValue : Math.max(0, 1 + 20 * Math.log10(probeValue) / 30));
+  function setProbeFromSvg(e: PointerEvent<SVGSVGElement>) {
+    const transform = e.currentTarget.getScreenCTM();
+    if (!transform) return;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(transform.inverse());
+    if (Math.hypot(p.x,p.y) > 4) setProbeDeg(Math.round(Math.atan2(Math.abs(p.x),-p.y) * 180 / Math.PI));
+  }
+
+  // Sample the full slider range, including the null at two wavelengths.
   const dCurve = useMemo(() => {
     const pts: Array<{ L: number; D: number; d90: number }> = [];
-    for (let x = 0.1; x <= 2.501; x += 0.04) {
+    for (let i=2; i<=120; i++) {
+      const x = i * .025;
       const m = dipoleMetrics(x, 1e-3);
       pts.push({ L: x, D: m.directivity, d90: m.d90 });
     }
@@ -131,6 +156,7 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
 
     const pts: string[] = [];
     const refPts: string[] = [];
+    const snapPts: string[] = [];
     const maxF = Math.max(1e-9, metrics.maxF);
 
     for (let deg = 0; deg <= 360; deg += 2) {
@@ -139,6 +165,10 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
       const r = mapR(norm);
       pts.push(`${(r * Math.sin(rad)).toFixed(1)},${(-r * Math.cos(rad)).toFixed(1)}`);
 
+      if (ghostSnap !== null) {
+        const rr = mapR(Math.abs(dipolePattern(ghostSnap,rad)) / baseline.maxF);
+        snapPts.push([(rr * Math.sin(rad)).toFixed(1),(-rr * Math.cos(rad)).toFixed(1)].join(','));
+      }
       if (refOverlay !== 'none') {
         const refNorm =
           refOverlay === 'hertz'
@@ -148,12 +178,12 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
         refPts.push(`${(rr * Math.sin(rad)).toFixed(1)},${(-rr * Math.cos(rad)).toFixed(1)}`);
       }
     }
-    return { poly: pts.join(' '), refPoly: refPts.join(' ') };
-  }, [L, metrics.maxF, scale, refOverlay]);
+    return { poly: pts.join(' '), refPoly: refPts.join(' '), snapshot: snapPts.join(' ') };
+  }, [L, metrics.maxF, scale, refOverlay, baseline, ghostSnap]);
 
   // Current envelope bands split into positive (solid) & negative (diagonal-hatched) intervals
   const currentBands = useMemo(() => {
-    const halfPx = Math.max(16, Math.min(118, (L / 2.2) * 114));
+    const halfPx = 12 + L * 36;
     const nSeg = 80;
     const posPolys: string[] = [];
     const negPolys: string[] = [];
@@ -179,7 +209,7 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
       const val = dipoleCurrentSample(L, zNorm);
       const disp = currentMode === 'animate' ? val * cosT : val;
       const y = zNorm * halfPx;
-      const x = Math.abs(disp) * 34;
+      const x = (currentMode === 'animate' ? disp : Math.abs(disp)) * 34;
       const sign = val >= 0 ? 1 : -1;
 
       if (curSign !== 0 && sign !== curSign) {
@@ -192,21 +222,14 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
     }
     flush();
 
-    return { halfPx, posPolys, negPolys, hasAntiphase: L > 1.005 };
+    return { halfPx, posPolys, negPolys, hasAntiphase: L > 1 };
   }, [L, currentMode, animPhase]);
 
-  // Handle direct pointer drag on the wire endpoint
-  const updateLFromPointer = (clientY: number) => {
-    const svg = wireSvgRef.current;
-    if (!svg) return;
-    const rect = svg.getBoundingClientRect();
-    const cy = rect.top + rect.height / 2;
-    const dyPx = Math.abs(clientY - cy);
-    // Reverse halfPx = (L / 2.2) * 114 mapped to SVG height 280
-    const svgDy = (dyPx / rect.height) * 280;
-    const nextL = Math.max(0.05, Math.min(3.0, Math.round(((svgDy / 114) * 2.2) * 200) / 200));
-    onChange({ L: nextL });
-  };
+  // Relative dragging avoids a jump when a student grabs the edge of a handle.
+  function wireY(e: PointerEvent<SVGElement>) {
+    const transform = wireSvgRef.current?.getScreenCTM();
+    return transform ? new DOMPoint(e.clientX,e.clientY).matrixTransform(transform.inverse()).y : 0;
+  }
 
   // 3D wireframe latitude/longitude projection of symmetric dipole pattern (fast, crisp, zero WebGL overhead)
   const pattern3DPaths = useMemo(() => {
@@ -252,20 +275,20 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
   }, [L, metrics.maxF]);
 
   return (
-    <MathProse>
-    <div className="sbx" id="S1">
+    <div className="sbx wb" data-no-math="true" id="S1">
       <div className="sbx-h">
-        <span className="tag">S1</span>
-        <strong>振子电长度扫描与主瓣分裂仿真实验</strong>
+        <span className="tag">S1 · 旗舰</span>
+        <strong>振子电长度扫描与主瓣分裂</strong>
         <span style={{ flex: 1 }} />
         <ModelValidityBadge
           modelValid={metrics.modelValid}
           shapeLabel="对称振子"
           onJumpToLineage={onJumpToLineage}
         />
+        <LabExpand />
       </div>
 
-      <div className="sbx-b" style={{ display: 'grid', gap: 14 }}>
+      <div className="sbx-b" style={{ display: 'grid', gap: 12 }}>
         {/* 5 Narrative stage preset pills */}
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           {NARRATIVE_STAGES.map((st) => (
@@ -286,16 +309,13 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
           <button
             type="button"
             className={`ibtn sm${ghostSnap ? ' pri' : ' ghost'}`}
-            onClick={() =>
-              setGhostSnap((prev) =>
-                prev
-                  ? null
-                  : { label: `L = ${L.toFixed(2)}λ`, poly: polarData.poly },
-              )
-            }
+            onClick={() => {
+              if (ghostSnap === null) onChange({refOverlay:'none'});
+              setGhostSnap(prev => prev === null ? L : null);
+            }}
             title="锁定当前方向图作为虚线参考快照，再拖动滑块进行前后叠加对照"
           >
-            {ghostSnap ? `清除快照 (${ghostSnap.label})` : '锁定参考曲线'}
+            {ghostSnap ? `清除快照 (${ghostSnap.toFixed(3)}λ)` : '锁定参考曲线'}
           </button>
           <button
             type="button"
@@ -310,6 +330,8 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
             className="ibtn sm ghost"
             onClick={() => {
               setSweeping(false);
+              setGhostSnap(null);
+              setProbeDeg(90);
               onChange({ L: 0.5, currentMode: 'envelope', scale: 'linear', refOverlay: 'none' });
             }}
           >
@@ -318,14 +340,7 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
         </div>
 
         {/* 3-column wide stage: Left 22% Draggable Wire + Current | Center 38% E-plane Polar | Right 40% 3D + D(L) */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(160px, 0.9fr) minmax(240px, 1.4fr) minmax(250px, 1.45fr)',
-            gap: 12,
-            alignItems: 'stretch',
-          }}
-        >
+        <div className="wb-plots">
           {/* Left: Vertical draggable wire + current envelope */}
           <div
             style={{
@@ -339,7 +354,7 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
               justifyContent: 'space-between',
             }}
           >
-            <div style={{ fontSize: 11, fontFamily: 'var(--f-mono)', color: 'var(--c-ink2)', width: '100%', display: 'flex', justifyContent: 'space-between' }}>
+            <div className="wb-label">
               <span>导线与电流 I(z)</span>
               <b style={{ color: 'var(--c-geom)' }}>L = {L.toFixed(3)}λ</b>
             </div>
@@ -348,12 +363,16 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
               width={150}
               height={280}
               viewBox="-55 -140 150 280"
-              style={{ touchAction: 'none', cursor: dragging ? 'ns-resize' : 'default', userSelect: 'none' }}
+              style={{ touchAction: 'pan-y', cursor: dragging ? 'ns-resize' : 'default', userSelect: 'none' }}
               onPointerMove={(e) => {
-                if (dragging) updateLFromPointer(e.clientY);
+                const d = dragStart.current;
+                if (!dragging || !d) return;
+                const length = d.length + Math.sign(d.y) * (wireY(e) - d.y) / 36;
+                onChange({ L: Math.max(.05, Math.min(3, Math.round(length * 200) / 200)) });
               }}
               onPointerUp={() => setDragging(false)}
-              onPointerLeave={() => setDragging(false)}
+              onPointerCancel={() => setDragging(false)}
+              onLostPointerCapture={() => setDragging(false)}
             >
               <defs>
                 <pattern id="ch04-antiphase-hatch" width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
@@ -396,12 +415,13 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
 
               {/* Draggable top & bottom handles */}
               <g
-                style={{ cursor: 'ns-resize' }}
+                style={{ cursor: 'ns-resize', touchAction:'none' }}
                 onPointerDown={(e) => {
-                  (e.target as Element).setPointerCapture(e.pointerId);
+                  if (!e.isPrimary || e.button !== 0) return;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  dragStart.current = {y:wireY(e), length:L};
                   setSweeping(false);
                   setDragging(true);
-                  updateLFromPointer(e.clientY);
                 }}
               >
                 <circle cx={0} cy={-currentBands.halfPx} r={8} fill="var(--c-panel)" stroke="var(--c-geom)" strokeWidth={2.2} />
@@ -409,10 +429,11 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
                 <circle cx={0} cy={currentBands.halfPx} r={7} fill="var(--c-panel)" stroke="var(--c-geom)" strokeWidth={2} />
               </g>
             </svg>
-            <div style={{ fontSize: 10.5, color: 'var(--c-ink3)', textAlign: 'center', lineHeight: '15px' }}>
-              实心 = 同相段 · 斜线 = 反相段
-              {currentBands.hasAntiphase && (
-                <div style={{ color: 'var(--c-warn)', fontWeight: 600 }}>已出现反相电流段！</div>
+            <div style={{ fontSize: 12, color: 'var(--c-ink3)', textAlign: 'center', lineHeight: '15px' }}>
+              {currentMode === 'off' ? '下方可重新打开电流图。' :
+                currentMode === 'animate' ? '左负右正，斜线段与实色段反向。' : '实色与斜线区的电流相差半个周期。'}
+              {currentBands.hasAntiphase && currentMode !== 'off' && (
+                <div style={{ color: 'var(--c-warn)', fontWeight: 600 }}>已出现反相段</div>
               )}
             </div>
           </div>
@@ -430,11 +451,15 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
               justifyContent: 'center',
             }}
           >
-            <div style={{ fontSize: 11, fontFamily: 'var(--f-mono)', color: 'var(--c-ink2)', width: '100%', display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+            <div style={{ fontSize: 13, color: 'var(--c-ink2)', gap: 6, flexWrap: 'wrap', width: '100%', display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
               <span>E 面极坐标方向图 ({scale === 'linear' ? '线性场强' : 'dB, 下限 −30'})</span>
-              <span>θ=90° 侧向</span>
+              <span>90° 为水平方向</span>
             </div>
-            <svg width={248} height={248} viewBox="-124 -124 248 248">
+            <svg width={248} height={248} viewBox="-124 -124 248 248" style={{cursor:'crosshair',touchAction:'none'}}
+              aria-label="点选观察方向，θ 从上方轴线量起" role="img"
+              onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);setProbeFromSvg(e)}}
+              onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))setProbeFromSvg(e)}}>
+
               {[0.25, 0.5, 0.75, 1].map((frac) => (
                 <circle
                   key={frac}
@@ -450,7 +475,7 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
               <line x1={0} y1={-112} x2={0} y2={112} stroke="var(--c-rule2)" />
               {/* Axis labels */}
               <text x={4} y={-108} fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">0° (轴向)</text>
-              <text x={82} y={-5} fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">90°</text>
+              <text x={82} y={-8} fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">90°</text>
               <text x={-112} y={-5} fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">270°</text>
               {scale === 'db' && (
                 <>
@@ -470,7 +495,7 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
               {ghostSnap && (
                 <>
                   <polygon
-                    points={ghostSnap.poly}
+                    points={polarData.snapshot}
                     fill="none"
                     stroke="var(--c-phase)"
                     strokeWidth={1.8}
@@ -478,13 +503,13 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
                     opacity={0.85}
                   />
                   <text
-                    x={-110}
-                    y={108}
+                    x={-122}
+                    y={118}
                     fontSize={9}
                     fill="var(--c-phase)"
                     fontFamily="var(--f-mono)"
                   >
-                    虚线快照：{ghostSnap.label}
+                    虚线快照 {ghostSnap.toFixed(3)}λ
                   </text>
                 </>
               )}
@@ -510,7 +535,17 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
                   />
                 );
               })}
+              <g transform={'rotate('+probeDeg+')'}>
+                <line x1="0" x2="0" y1="0" y2="-106" stroke="var(--w-blue)" strokeWidth="1.6"/>
+                <circle r="4.6" cy={-probeRadius} fill="var(--w-blue)" stroke="var(--w-paper)" strokeWidth="1.3"/>
+              </g>
             </svg>
+            <label className="wb-sense">
+              <b>探针 θ = {probeDeg}°</b>
+              <input type="range" aria-label="观察方向 θ" min={0} max={180} value={probeDeg}
+                onChange={e=>setProbeDeg(e.target.valueAsNumber)}/>
+            </label>
+            <div className="wb-small">点图移动蓝色探针，橙色虚线指向主瓣。</div>
           </div>
 
           {/* Right: 3D wireframe lobe (top) + D(L/λ) live curve (bottom) */}
@@ -526,10 +561,10 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
                 alignItems: 'center',
               }}
             >
-              <div style={{ fontSize: 11, fontFamily: 'var(--f-mono)', color: 'var(--c-ink2)', width: '100%' }}>
-                3D 旋转方向图（绕 z 轴全向对称）
+              <div className="wb-label">
+                三维方向图（绕 z 轴对称）
               </div>
-              <svg width={210} height={134} viewBox="-105 -67 210 134">
+              <svg width={235} height={150} viewBox="-105 -67 210 134">
                 <line x1={0} y1={-60} x2={0} y2={60} stroke="var(--c-ink3)" strokeDasharray="3 2" />
                 {pattern3DPaths.meridians.map((pts, i) => (
                   <polyline key={`m${i}`} points={pts} fill="none" stroke="var(--c-beam)" strokeWidth={0.9} opacity={0.48} />
@@ -550,20 +585,20 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
                 padding: '8px 10px',
               }}
             >
-              <div style={{ fontSize: 11, fontFamily: 'var(--f-mono)', color: 'var(--c-ink2)', display: 'flex', justifyContent: 'space-between' }}>
+              <div className="wb-label">
                 <span>方向性曲线 D(L/λ)</span>
-                <span style={{ color: 'var(--c-beam)' }}>峰值 L=1.27λ (3.30)</span>
+                <span style={{ color: 'var(--c-beam)' }}>虚线为侧向读数</span>
               </div>
               <svg width="100%" height={98} viewBox="0 0 260 98">
                 {/* Grid */}
                 <line x1={26} y1={80} x2={252} y2={80} stroke="var(--c-rule2)" />
                 <line x1={26} y1={12} x2={26} y2={80} stroke="var(--c-rule2)" />
-                {[0.5, 1.0, 1.27, 1.5, 2.0].map((tick) => {
-                  const x = 26 + ((tick - 0.1) / 2.4) * 224;
+                {[0.5, 1.0, 1.27, 1.5, 2.0, 2.5, 3].map((tick) => {
+                  const x = 26 + ((tick - .05) / 2.95) * 224;
                   return (
                     <g key={tick}>
                       <line x1={x} y1={12} x2={x} y2={80} stroke="var(--c-rule)" strokeDasharray="2 2" />
-                      <text x={x} y={93} textAnchor="middle" fontSize={8.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">{tick}</text>
+                      <text x={x} y={tick===1.27?14:93} textAnchor="middle" fontSize={9} fill="var(--c-ink3)" fontFamily="var(--f-mono)">{tick}</text>
                     </g>
                   );
                 })}
@@ -571,8 +606,8 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
                 <polyline
                   points={dCurve
                     .map((p) => {
-                      const x = 26 + ((p.L - 0.1) / 2.4) * 224;
-                      const y = 80 - (Math.min(3.5, p.d90) / 3.5) * 66;
+                      const x = 26 + ((p.L - .05) / 2.95) * 224;
+                      const y = 80 - (p.d90 / 4) * 66;
                       return `${x.toFixed(1)},${y.toFixed(1)}`;
                     })
                     .join(' ')}
@@ -585,8 +620,8 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
                 <polyline
                   points={dCurve
                     .map((p) => {
-                      const x = 26 + ((p.L - 0.1) / 2.4) * 224;
-                      const y = 80 - (Math.min(3.5, p.D) / 3.5) * 66;
+                      const x = 26 + ((p.L - .05) / 2.95) * 224;
+                      const y = 80 - (p.D / 4) * 66;
                       return `${x.toFixed(1)},${y.toFixed(1)}`;
                     })
                     .join(' ')}
@@ -595,30 +630,39 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
                   strokeWidth={2}
                 />
                 {/* Current L marker */}
-                {L <= 2.5 && (
-                  <circle
-                    cx={26 + ((Math.max(0.1, L) - 0.1) / 2.4) * 224}
-                    cy={80 - (Math.min(3.5, metrics.directivity) / 3.5) * 66}
-                    r={4.5}
-                    fill="var(--c-current)"
-                    stroke="var(--c-panel)"
-                    strokeWidth={1.5}
-                  />
-                )}
+                <text x="18" y="17" textAnchor="end" fontSize="10" fill="var(--w-muted)">4</text>
+                <text x="18" y="83" textAnchor="end" fontSize="10" fill="var(--w-muted)">0</text>
+                <g transform={'translate('+(26+(L-.05)/2.95*224)+' 0)'}>
+                  <line y1="14" y2="80" stroke="var(--c-current)" strokeOpacity=".65"/>
+                  <circle cy={80 - metrics.directivity / 4 * 66} r={4} fill="var(--c-current)" />
+                  <circle cy={80 - metrics.d90 / 4 * 66} r={3.5} stroke="var(--w-blue)" strokeWidth="1.5" fill="var(--w-paper)" />
+                </g>
               </svg>
             </div>
           </div>
         </div>
 
+        <div className="wb-hint" role="status">
+          同一距离、同样总辐射功率，沿 θ = {probeDeg}° 观察。<b>
+            {referenceD < 1e-9
+              ? targetD < 1e-9 ? '两副都在零点。' : '参考曲线在零点，无法计算比值。'
+              : '此处功率密度是'+(hertzRef ? '理想电流元' : ' '+refLength.toFixed(3)+'λ 振子')+'的 '+(100 * targetD / referenceD).toFixed(1)+'%。'}
+          </b> D({probeDeg}°) = {targetD.toFixed(3)}，参考值 {referenceD.toFixed(3)}。
+          {Math.abs(probeDeg-90)<1 && metrics.d90 < metrics.directivity*.99
+            ? '主瓣已偏离水平方向。把探针移到橙色虚线附近，看看读数。'
+            : ghostSnap !== null ? '两条曲线各按自身峰值归一。改动探针角度，观察功率密度之比。'
+            : '各方向图按自身峰值归一。锁定一条曲线再改杆长，比较两副天线。'}
+        </div>
         {/* Sliders & switches */}
-        <div className="ctrls" style={{ gridTemplateColumns: 'minmax(220px, 1.6fr) auto auto auto', alignItems: 'end', gap: 12 }}>
+        <div className="ctrls" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', alignItems:'center', gap:10 }}>
           <label className="sl" data-tok="geom">
             <span className="lb">
-              <span>振子全长 L / λ（也可直接拖动左图导线端点）</span>
-              <b className="num">{L.toFixed(3)} λ（臂长 l = {(L / 2).toFixed(3)} λ）</b>
+              <span>拖端点或调全长 L</span>
+              <b className="num">{L.toFixed(3)} λ</b>
             </span>
             <input
               type="range"
+              aria-label="振子全长 L"
               min={0.05}
               max={3.0}
               step={0.005}
@@ -646,11 +690,11 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
           </div>
           <div className="seg" role="group" aria-label="叠加参考">
             {([
-              ['none', '无参考'],
-              ['hertz', 'sinθ'],
-              ['halfwave', '0.5λ'],
+              ['none', '不叠加'],
+              ['hertz', '叠加 sinθ'],
+              ['halfwave', '叠加半波'],
             ] as const).map(([val, lbl]) => (
-              <button key={val} type="button" aria-pressed={refOverlay === val} onClick={() => onChange({ refOverlay: val })}>
+              <button key={val} type="button" aria-pressed={ghostSnap === null && refOverlay === val} onClick={() => { setGhostSnap(null); onChange({ refOverlay: val }); }}>
                 {lbl}
               </button>
             ))}
@@ -665,23 +709,23 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
           </div>
           <div className="ro">
             <div className="k">侧向 D(90°)</div>
-            <div className="v num">{metrics.d90.toFixed(3)} <small>({metrics.d90Dbi.toFixed(2)} dBi)</small></div>
+            <div className="v num">{metrics.d90.toFixed(3)} <small>({metrics.d90 < 1e-12 ? '−∞' : metrics.d90Dbi.toFixed(2)} dBi)</small></div>
           </div>
           <div className="ro">
-            <div className="k">主瓣 HPBW</div>
+            <div className="k">主瓣半功率宽度</div>
             <div className="v num">{metrics.hpbwDeg.toFixed(2)}°</div>
           </div>
           <div className="ro">
-            <div className="k">主瓣方向 · 波瓣数</div>
+            <div className="k">主瓣方向（0°–180°）</div>
             <div className="v num">
               {metrics.mainLobeSymmetricDeg.length > 1
                 ? `${metrics.mainLobeSymmetricDeg[0].toFixed(1)}°/${metrics.mainLobeSymmetricDeg[1].toFixed(1)}°`
                 : `${metrics.mainLobeThetaDeg.toFixed(1)}°`}{' '}
-              <small>· {metrics.lobeCount} 瓣</small>
+              <small style={{whiteSpace:'nowrap'}}>· {metrics.lobeCount} 瓣</small>
             </div>
           </div>
           <div className="ro">
-            <div className="k">波腹辐射电阻 R_r</div>
+            <div className="k">波腹辐射电阻 R<sub>r</sub></div>
             <div className="v num">{metrics.rrOhm.toFixed(2)} Ω</div>
           </div>
           <div
@@ -696,7 +740,7 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
             }
           >
             <div className="k" style={!metrics.modelValid ? { color: 'var(--c-warn)', fontWeight: 700 } : undefined}>
-              {metrics.modelValid ? '输入电阻 R_in' : '⚠ 模型在此不可信 (R_in)'}
+              {metrics.modelValid ? '输入电阻' : '⚠ 输入电阻不可信'}
             </div>
             <div className="v num" style={!metrics.modelValid ? { color: 'var(--c-warn)' } : undefined}>
               {metrics.modelValid
@@ -709,6 +753,5 @@ export function S1DipoleFission({ state, onChange, onJumpToLineage }: S1DipoleFi
         </div>
       </div>
     </div>
-      </MathProse>
   );
 }

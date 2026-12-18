@@ -1,0 +1,106 @@
+/* 4.4 uses the same blue for the rear element and copper for the fed element throughout. */
+#s4-4 .ya-atlas, #s4-4 .ya-end {
+  width:100%; max-width:58rem; margin:22px auto 28px; color:var(--w-ink); border-block:1px solid var(--w-line);
+  padding:15px 0; font:15px/1.7 var(--f-ui); container-type:inline-size;
+}
+.ya-twins,.ya-split { display:grid; grid-template-columns:1fr 1fr; gap:18px; min-width:0; }
+.ya-twins > div,.ya-split > div {min-width:0;}
+.ya-choices, .ya-top, .ya-time, .ya-camera {display:flex; gap:6px; align-items:center; flex-wrap:wrap;}
+.ya-top {justify-content:space-between; margin-bottom:11px; min-height:36px;}
+.ya-choices button,.ya-camera button,.ya-time button,.ya-close {
+  padding:5px 11px; line-height:1.5; font-weight:500; font-size:14px; border-radius:5px; cursor:pointer;
+  border:1px solid var(--w-line); color:var(--w-ink); background:var(--w-paper); min-height:34px;
+}
+.ya-choices button:hover,.ya-camera button:hover,.ya-time button:hover,.ya-close:hover {background:var(--w-soft);}
+.ya-choices button[aria-pressed=true] {
+  font-weight:620; color:var(--w-blue); border-color:var(--w-blue); background:var(--w-soft);
+}
+.ya-twins .ya-choices button {padding-inline:9px;}
+.ya-atlas .ya-hardware,.ya-photo { position:relative; width:100%; display:block; padding:0; border:0; background:none; }
+.ya-photo {cursor:zoom-in;}
+.ya-twins :is(.ya-hardware,.ya-photo) {aspect-ratio:4/3;}
+.ya-atlas img,.ya-atlas .ant-scene-svg {display:block; width:100%; height:100%; object-fit:cover; border-radius:6px;}
+.ya-hardware > svg {position:absolute; width:100%; height:100%; inset:0; pointer-events:none;}
+.ya-pin,.ya-atlas .ya-zoom {
+  display:grid; place-items:center; position:absolute; border:none; color:white; border-radius:5px;
+  width:32px; height:32px; padding:0; background:#183246dc; cursor:zoom-in;
+}
+.ya-atlas .ya-zoom {right:10px;top:10px;}
+.ya-atlas .ya-pin {
+  cursor:pointer; border-radius:50%; width:30px; height:30px; transform:translate(-50%,-50%);
+  font:600 15px/1 var(--f-mono); background:#183246; border:2px solid #fff; box-shadow:0 1px 4px #10233544;
+}
+.ya-atlas .ya-pin[aria-pressed=true] {background:#ab430e; outline:4px solid #ffffff82;}
+.ya-atlas .ya-pin:hover {outline:4px solid #fff;}
+.ya-atlas .ya-small {color:var(--w-muted); font-size:13px; margin:7px 0 0;}
+.ya-small a {text-decoration:underline; text-underline-offset:3px;}
+#s4-4 .ya-atlas figcaption {
+  text-align:left; max-width:48rem; color:var(--w-ink); font:16px/1.85 var(--f-body);
+  margin:15px auto 0; text-wrap:pretty;
+}
+.ya-atlas figcaption strong { color:var(--w-orange); margin-right:1em; }
+.ya-atlas dialog {
+  position:fixed; inset:0; margin:auto; width:min(94vw,100vh,62rem); max-height:94dvh; padding:14px;
+  overflow-y:auto; background:var(--w-paper); color:var(--w-ink); border:1px solid var(--w-line); border-radius:10px;
+}
+.ya-atlas dialog::backdrop {background:#0c1924b5;}
+.ya-atlas dialog img,.ya-atlas dialog .ant-scene-svg { height:auto; }
+.ya-atlas dialog .ya-hardware { aspect-ratio:1200/896; }
+.ya-atlas .ya-close {display:inline-flex; align-items:center; padding:4px;}
+.ya-start .wt-controls {margin-top:10px;}
+.ya-arrival .ya-choices {margin:14px 0 0; gap:8px;}
+.ya-split {gap:0; margin-block:16px 10px; border-block:1px solid var(--w-line); padding:14px 0 8px;}
+.ya-split > div {align-self:start;}
+.ya-split svg { display:block; width:100%; text-anchor:middle; font:14px var(--f-ui); font-variant-numeric:tabular-nums; }
+.ya-polar {border-left:1px solid var(--w-line);}
+.ya-time,.ya-camera {flex-wrap:nowrap; padding-inline:8px; gap:10px; color:var(--w-muted); font-size:13px;}
+.ya-time {margin-top:5px;}
+.ya-time button {display:inline-flex; align-items:center; gap:5px; font-size:13px; padding:4px 8px;}
+.ya-time input,.ya-camera input {flex:1; min-width:30px; accent-color:var(--w-blue); cursor:ew-resize; min-height:30px; }
+.ya-arrival .wt-signs span:first-child::before {border-color:var(--w-orange);}
+.ya-arrival .wt-signs span:nth-child(2)::before {border-color:var(--w-blue);}
+.ya-start .wt-note:last-child {font-size:13px; margin-top:5px;}
+#s4-4 .ya-end {
+  display:grid; grid-template-columns: minmax(0,.92fr) minmax(0,1fr); gap:12px 28px; align-items:center;
+  padding:22px 0; max-width:48rem; margin-top:28px;
+}
+#s4-4 .ya-end strong { display:block; font:650 20px/1.55 var(--f-edition); }
+#s4-4 .ya-end p,.ya-end-question { color:var(--w-ink); font:16px/1.85 var(--f-body); margin:8px 0; }
+.ya-end-question {grid-column:1/-1;}
+.ya-end > div > svg {display:block; width:100%; margin-bottom:12px;}
+.ya-end b {white-space:nowrap; color:var(--w-orange);}
+#s4-4 .ya-end .r2-links {display:flex; gap:5px 20px; flex-wrap:wrap;}
+@container (max-width:700px) {
+  .ya-twins {grid-template-columns:1fr; gap:12px;}
+  .ya-top {margin-bottom:8px;}
+}
+@container (max-width:575px) {
+  .ya-split {grid-template-columns:1fr; gap:12px;}
+  .ya-split > div {max-width:355px; width:100%; margin-inline:auto;}
+  .ya-polar {border-left:0; border-top:1px solid var(--w-line); padding-top:10px;}
+  .ya-arrival .ya-choices button {padding-inline:5px;}
+  .ya-arrival .ya-choices {gap:5px;}
+}
+@media(max-width:680px){
+  #s4-4 .ya-end {grid-template-columns:minmax(0,1fr);}
+  .ya-choices button,.ya-camera button,.ya-time button,.ya-close {min-height:40px;}
+  .ya-twins .ya-choices button {padding-inline:7px;}
+}
+@media (max-width:390px) {
+  .ya-twins .ya-choices button,.ya-arrival .ya-choices button {font-size:13px;}
+}
+
+
+.ya-time button,.ya-time span,.ya-camera button {flex-shrink:0; white-space:nowrap;}
+.ya-peaks {display:flex; justify-content:center; align-items:center; gap:6px 10px; margin-block:6px; font-size:13px; color:var(--w-muted);}
+.ya-peaks button {background:none; border:0; border-bottom:1px dotted currentColor; min-height:28px; font-weight:600; padding:0; cursor:pointer;}
+.ya-peaks button:hover {background:var(--w-soft);}
+.ya-time input,.ya-camera input {width:0;}
+.ya-camera input {min-width:0;}
+.ya-end .r2-links button {font-size:14px;}
+.ch04-root .ya-jump {
+  color:var(--w-blue); display:inline-block; font:550 14px/1.6 var(--f-ui);
+  background:transparent; border:0; padding:2px 0; cursor:pointer;
+  text-decoration:underline; text-underline-offset:4px; white-space:nowrap;
+}
+.ch04-root .ya-jump:hover { color:var(--w-orange); }

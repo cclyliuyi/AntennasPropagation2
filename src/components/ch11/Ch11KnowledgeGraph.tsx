@@ -43,7 +43,7 @@ export function Ch11KnowledgeGraph({
       hmCurve.push({ t, hm: f2 ? f2.hm : 320 });
       for (let hi = 0; hi < 16; hi++) {
         const h = 60 + hi * 30;
-        const ne = profileNe(d.layers, h, d.chiDeg);
+        const ne = profileNe(d.layers, h, 0);
         const neLog = ne > 1e7 ? Math.log10(ne) : 7;
         cells.push({ t: ti, h, neLog, dLayer: h <= 95 && d.chiDeg < 88 });
       }
@@ -75,6 +75,9 @@ export function Ch11KnowledgeGraph({
 
   const handleNavigateSection = (sec: string) => {
     const clean = sec.replace(/^§\s*/, '').split('/')[0];
+    if (clean === '11.6') return onJumpToSection('scintillation');
+    if (clean === '11.7') return onJumpToSection('s11-w');
+    if (clean === '11.8') return onJumpToSection('s11-r');
     onJumpToSection(clean.startsWith('s') ? clean : `s${clean.replace('.', '-')}`);
   };
 
@@ -86,7 +89,7 @@ export function Ch11KnowledgeGraph({
           {[
             {
               lane: CH11_LANES[0],
-              oneLiner: '高空自由电子随电场反向晃动，把折射率拉到小于 1；低于临界频率即发生全反射。',
+              oneLiner: '电场驱动自由电子，电子电流与位移电流反向。垂直入射能否遇到截止，取决于剖面的峰值。',
               formula: 'f_p = 8.98 √N_e (Hz)，n = √(1 − f_p²/f²)',
               anchorNum: 'N_e = 10¹² m⁻³ → f_p = 8.98 MHz',
               target: 's11-2',
@@ -150,45 +153,12 @@ export function Ch11KnowledgeGraph({
           ))}
         </div>
 
-        {/* 2. "一层天空，三种身份" + Opening 3 Questions Recap */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12 }}>
-          <div className="card" style={{ margin: 0 }}>
-            <div className="card-h">
-              <span className="tag">对照</span>
-              <span>一层天空，三种身份</span>
-            </div>
-            <div className="card-b" style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, lineHeight: '21px' }}>
-              <div>
-                <strong style={{ color: 'var(--c-phase)' }}>① 对短波（3–30 MHz）是镜子：</strong>
-                斜入射可折返地面，实现数千千米超视距通信；但该反射层的电子密度与虚高随昼夜交替及太阳活动剧烈变化。
-              </div>
-              <div>
-                <strong style={{ color: 'var(--c-beam)' }}>② 对甚高频以上（&gt;100 MHz）是窗户：</strong>
-                电子跟不上高频交变电场，折射率趋近于 1，电波穿窗而出进入太空。
-              </div>
-              <div>
-                <strong style={{ color: 'var(--c-efield)' }}>③ 对 100 MHz–2 GHz 星地信号是带刻度的毛玻璃：</strong>
-                法拉第旋转与群时延都按 1/f² 刻度作用，不规则体则像凹凸毛玻璃带来闪烁。
-              </div>
-            </div>
-          </div>
-
-          <div className="card" style={{ margin: 0 }}>
-            <div className="card-h">
-              <span className="tag">回扣</span>
-              <span>开篇三问的完整答案</span>
-            </div>
-            <div className="card-b" style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13, lineHeight: '21px' }}>
-              <div>
-                <strong>Q1 夜里电台变多：</strong>白天 D 层把低频中短波吸收殆尽，只剩近距地波（↩ 9.5）；入夜后 D 层熄灭、F2 层保留，天波打到千里之外。
-              </div>
-              <div>
-                <strong>Q2 几百千米处反而收不到：</strong>当工作频率高于 foF2，高仰角射线全部穿透，最近的返回射线落在跳距之外——中间便是寂静区。
-              </div>
-              <div>
-                <strong>Q3 卫星透明却要发双频：</strong>群速略慢于光速使 L1 测距偏长数米到二十多米；借 1/f² 比例做双频线性组合可精确消去一阶误差。
-              </div>
-            </div>
+        <div className="card" style={{margin:0}}>
+          <div className="card-h">回到科考队的电台与手表</div>
+          <div className="card-b">
+            <p><strong>短波为什么能回来？</strong> 高处电子密度上升时，相折射率降低。斜射波的竖直波数可以先降到零，再转向地面。要联络基地，还要查落点和沿途吸收。</p>
+            <p><strong>卫星信号为什么能穿过？</strong> 导航频率远高于剖面中的最大等离子体频率，接收机上空的路径没有遇到截止。换成较低的仰角，穿过的电子柱通常更长。</p>
+            <p><strong>手表为什么多测了几米？</strong> 群速度略低于真空光速。若只拉宽单层查普曼剖面，峰值不变，垂直临频不变。沿途电子总量增加，测距码积累的时延却会变大。</p>
           </div>
         </div>
 
@@ -265,7 +235,7 @@ export function Ch11KnowledgeGraph({
               <path d={lufPath} fill="none" stroke="var(--c-warn)" strokeWidth="2.0" />
               <line x1={mL} y1={yF(15)} x2={mW - mR} y2={yF(15)} stroke="var(--c-amp)" strokeWidth="1.8" strokeDasharray="6 3" />
               <text x={xT(13)} y={yF(15) - 5} fontSize="10" fill="var(--c-amp)" fontWeight="600">
-                15 MHz（7.4 h–20.6 h 可通，夜间穿透）
+                15 MHz · 看频窗后还要核验落点
               </text>
             </svg>
           </div>
@@ -349,7 +319,7 @@ export function Ch11KnowledgeGraph({
               <Compass size={14} /> 传播篇进度 · 下一章预告：第 12 章 多径衰落与端到端信道
             </div>
             <p style={{ margin: 0, fontFamily: 'var(--f-body)', fontSize: 16, lineHeight: '26px', color: 'var(--c-ink)' }}>
-              第 9 章地面、第 10 章大气、第 11 章电离层——“三章讲的都是确定的路径。下一章，路径多到数不清，只能用统计来描述。”
+              能否用一段测量记录，估计接下来一分钟有多少次信号会跌破接收门限？
             </p>
           </div>
           <button type="button" className="ibtn" onClick={() => onSelectChapter(12)}>

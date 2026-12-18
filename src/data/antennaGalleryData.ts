@@ -88,8 +88,8 @@ export const ANTENNA_GALLERY_CATALOG: Record<string, AntennaShowcaseEntry> = {
   'ch01-electrical-scale': {
     id: 'ch01-electrical-scale',
     chapter: 1,
-    sectionAnchor: '1.1',
-    sectionRef: '§1.1',
+    sectionAnchor: '1.7',
+    sectionRef: '§1.7',
     family: '基本辐射源',
     nameZh: '跨六个数量级的电磁波长与天线电尺寸实物对照',
     nameEn: 'Multi-Decade Electromagnetic Wavelength & Antenna Electrical Scale Comparison',
@@ -134,8 +134,8 @@ export const ANTENNA_GALLERY_CATALOG: Record<string, AntennaShowcaseEntry> = {
   'dipole-loop': {
     id: 'dipole-loop',
     chapter: 2,
-    sectionAnchor: '2.4',
-    sectionRef: '§2.2 · §2.4',
+    sectionAnchor: '2.5',
+    sectionRef: '§2.3 · §2.5',
     family: '基本辐射源',
     nameZh: '对称电偶极子与屏蔽小磁环',
     nameEn: 'Electric Dipole & Shielded Small Magnetic Loop',
@@ -181,8 +181,8 @@ export const ANTENNA_GALLERY_CATALOG: Record<string, AntennaShowcaseEntry> = {
   'ch03-vna-metrics': {
     id: 'ch03-vna-metrics',
     chapter: 3,
-    sectionAnchor: '3.4',
-    sectionRef: '§3.4',
+    sectionAnchor: '3.3',
+    sectionRef: '§3.3',
     family: '基本辐射源',
     nameZh: '矢量网络分析仪（VNA）实测史密斯圆图与 S₁₁ 回波损耗',
     nameEn: 'Vector Network Analyzer (VNA) Smith Chart & S11 Return-Loss Bench',
@@ -279,40 +279,38 @@ export const ANTENNA_GALLERY_CATALOG: Record<string, AntennaShowcaseEntry> = {
     family: '线天线与宽带阵',
     nameZh: '折合半波振子与八木-宇田定向阵',
     nameEn: 'Folded Half-Wave Dipole & Yagi-Uda Array',
-    readingGuide: '进入下方 S5 八木旗舰设计台拖动每根寄生杆长度，亲眼验证反射器感性滞后与引向器容性超前如何形成端射行波。',
+    readingGuide: '沿黑色馈线找到铜色折合振子。比较两侧金属杆的长度与数目，猜一猜主梁的哪一头应朝向发射塔。',
     plates: [
       {
         role: '实物渲染',
         figureCode: '图 4.C',
-        title: '五单元精准渐变长度铝合金八木-宇田定向阵与紫铜折合有源振子',
-        caption:
-          '沿铝合金方管主梁由后向前严格排布：末端最长的铝质反射器（L > λ/2）、居中经黑色绝缘馈电盒与后走线同轴巴伦馈电的紫铜折合有源振子（阻抗约 292 Ω 变换至 50 Ω），以及前端三根逐级缩短的铝质引向器，清晰体现反射器感性滞后与引向器容性超前的行波端射机理。',
+        title: '五单元八木天线的结构',
+        caption: '从主梁左后端向右前端看，依次是反射器、接馈线的折合振子和三根引向器。馈电盒接在铜色折合振子的中央。',
         kind: 'image',
         imageSrc: '/src/assets/images/yagi_uda_accurate_1796733035132.webp',
         svgId: 'yagi-scene',
-        alt: '五单元铝合金八木-宇田定向天线实物渲染图，后置最长反射器、中置紫铜折合有源振子与前置三根逐级缩短引向器',
+        alt: '五单元八木天线结构渲染图，左侧一根较长的金属杆，中央铜色折合振子接黑色馈电盒，右侧三根短杆',
       },
       {
         role: '应用场景',
         figureCode: '图 4.D',
-        title: '典型应用：高山点对点中继、数字电视接收与业余卫星追踪',
-        caption:
-          '单一馈电端口无需复杂功分馈网，即可沿主梁端射方向形成 10–16 dBi 强定向波束与优异前后比，广泛部署于屋顶广播接收、野外 VHF/UHF 应急中继与低轨卫星地面跟踪站。',
+        title: '山顶中继站与屋顶接收站',
+        caption: '两端都把引向器所在的一端朝向对方。转动主梁改变指向，绕主梁转动横杆则会改变极化方向。',
         kind: 'svg',
         svgId: 'yagi-scene',
-        alt: '高山中继塔点对点通信与屋顶八木天线定向接收应用场景图',
+        alt: '两副八木天线的引向器相对，山顶中继站向屋顶接收站发射',
       },
     ],
     distinctive: {
-      band: 'VHF / UHF（50 MHz – 2.4 GHz）',
-      gain: '9 – 18 dBi（随引向器数增长）',
-      polarization: '线极化（交叉双八木可合成圆极化）',
-      signature: '仅需单端口馈电，依靠寄生单元互耦感性/容性相位梯度自发形成行波端射，是性价比最高的经典高增益线天线。',
+      band: '常见于 VHF 与 UHF 频段',
+      gain: '随阵列尺寸、间距、调谐与效率变化',
+      polarization: '单排平行振子通常为线极化',
+      signature: '只有一根振子接馈线。其余各杆受到邻近振子的场激励，再辐射的场与有源振子的场共同决定主瓣指向。',
       strengths: [
-        '免去复杂馈电网络，结构轻巧抗风载，前后比（F/B）可达 15–25 dB',
-        '采用折合振子可抵消多引向器互耦引起的输入电阻塌陷，改善宽带匹配',
+        '一个馈电端口即可形成定向波束，适合方向固定的接收站。',
+        '改变杆长和间距，可以在正向增益、后向抑制和端口匹配之间取舍。',
       ],
-      tradeoff: '谐振耦合决定相对带宽较窄（通常 5%–10%）；单元超过 15 节后增益增长显著饱和。',
+      tradeoff: '增加引向器会增加主梁长度和风载，增益的变化还取决于全阵电流的幅度与相位，需要逐次比较。',
     },
   },
 
@@ -553,12 +551,12 @@ export const ANTENNA_GALLERY_CATALOG: Record<string, AntennaShowcaseEntry> = {
   'parabolic-dish': {
     id: 'parabolic-dish',
     chapter: 6,
-    sectionAnchor: '6.4',
+    sectionAnchor: '6.5',
     sectionRef: '§6.4 · §6.5',
     family: '相控阵与口径天线',
     nameZh: '抛物面与卡塞格伦双反射面天线',
     nameEn: 'Parabolic & Cassegrain Reflector Antenna',
-    readingGuide: '结合下方 S4 抛物面六环效率链与 6.5 节 S6 双反射面追迹，定量平衡溢漏效率与照射效率的 −11 dB 黄金锥削点。',
+    readingGuide: '先在 6.4 的 S4 配好馈源。到下方 S6 追踪两次反射，检查总光程与副镜遮挡。',
     plates: [
       {
         role: '结构剖视',
@@ -598,12 +596,12 @@ export const ANTENNA_GALLERY_CATALOG: Record<string, AntennaShowcaseEntry> = {
   'offset-parabolic': {
     id: 'offset-parabolic',
     chapter: 6,
-    sectionAnchor: '6.5',
-    sectionRef: '§6.5',
+    sectionAnchor: '6.4',
+    sectionRef: '§6.4 · §6.5',
     family: '相控阵与口径天线',
     nameZh: '偏置抛物面卫星接收天线',
     nameEn: 'Offset Parabolic Reflector Antenna',
-    readingGuide: '在下方 S6 双反射面与偏置光路追迹台中切至“偏置抛物面”，验证截去母抛物面一角如何让遮挡效率 ηb 直接回归 100%。',
+    readingGuide: '在 6.5 的 S6 双反射面与偏置光路追迹台中切至“偏置抛物面”，验证截去母抛物面一角如何让遮挡效率 ηb 直接回归 100%。',
     plates: [
       {
         role: '应用场景',

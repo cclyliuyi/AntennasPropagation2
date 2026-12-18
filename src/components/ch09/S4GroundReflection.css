@@ -1,0 +1,97 @@
+#ch09-s4 {
+  --s4-blue: #226395;
+  --s4-orange: #b34611;
+  container-type: inline-size;
+}
+[data-theme='dark'] #ch09-s4 {
+  --s4-blue: #97cef9;
+  --s4-orange: #ffae78;
+}
+#ch09-s4 .sb-b {
+  --s4-cols: minmax(0, 1.8fr) minmax(220px, 1fr);
+}
+#ch09-s4 .s4-angle,
+#ch09-s4 .s4-trial {
+  font: 400 14px/1.65 var(--f-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-ink);
+  padding: 10px 16px;
+  border-top: 1px solid var(--c-rule);
+  background: var(--c-sheet);
+}
+#ch09-s4 .s4-angle {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.85fr) minmax(245px, 1.8fr);
+  gap: 12px;
+  align-items: center;
+}
+#ch09-s4 :is(.s4-rays, .s4-dial) {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-inline: auto;
+  max-height: 190px;
+  user-select: none;
+}
+#ch09-s4 .s4-grip {
+  cursor: grab;
+  touch-action: none;
+}
+#ch09-s4 .s4-grip:active {
+  cursor: grabbing;
+}
+#ch09-s4 :is(.s4-pols, .s4-vectors, .s4-trial, .s4-trial > div) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+#ch09-s4 .s4-vectors {
+  color: var(--s4-blue);
+  gap: 0 14px;
+  margin-block: 6px;
+  font-weight: 600;
+}
+#ch09-s4 .s4-vectors b {
+  color: var(--s4-orange);
+}
+#ch09-s4 .s4-trial {
+  gap: 9px 16px;
+  color: var(--c-caption);
+  border-bottom: 1px solid var(--c-rule);
+}
+#ch09-s4 .s4-trial span {
+  flex: 1 1 290px;
+}
+#ch09-s4 :is(button, input):disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+#ch09-s4 :is(.s4-pols, .s4-trial) button {
+  min-height: 35px;
+}
+@container (max-width: 695px) {
+  #ch09-s4 .sb-b {
+    --s4-cols: minmax(0, 1fr);
+  }
+  #ch09-s4 .s4-angle {
+    grid-template-columns: minmax(0, 1.78fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  #ch09-s4 .s4-angle > div {
+    grid-column: 1/-1;
+  }
+  #ch09-s4 svg[aria-label='复平面反射系数轨迹图'] {
+    max-width: 280px;
+    margin-inline: auto;
+  }
+}
+@container (max-width: 405px) {
+  #ch09-s4 .s4-angle,
+  #ch09-s4 .s4-trial {
+    padding-inline: 8px;
+  }
+  #ch09-s4 .s4-angle text {
+    font-size: 17px;
+  }
+}

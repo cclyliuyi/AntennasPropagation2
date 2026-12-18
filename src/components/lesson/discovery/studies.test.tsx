@@ -12,7 +12,7 @@ import { openingPositions } from '../radiation.ts';
 import { compareReadings } from '../readingTable.ts';
 import { parseReading, notebook, readingLines, writeEntry, type Reading } from '../record.ts';
 import { readStudy, studies } from './registry.ts';
-import { polarizationAt, positions, stepTo, tabulate, type Positions } from './study.ts';
+import { polarizationAt, positions, stepTo, studyClock, tabulate, type Positions } from './study.ts';
 
 test('Every entry in the contents has exactly one working opening and a reachable next question', () => {
   const sections = BOOK_CHAPTERS.flatMap(ch => ch.sections.map(s => s.num));
@@ -175,4 +175,35 @@ test('The opening and exported notebook distinguish pinned readings from the fix
   const md = notebook();
   for (const part of ['23.58°', '30°', '只改变补偿方式', '公式练习读数（按本节固定条件）']) assert.ok(md.includes(part), part);
   assert.match(md, /\\\|Γ\\\|/);
+});
+
+test('1.7 在不同频率下，单步和动画对应相同的物理时间', () => {
+  for (const mhz of [100, 500, 1000, 2000]) {
+    const { periodMs, step } = studyClock(studies.get('1.1')!, mhz);
+    assert.equal(step * 1000 / mhz, .25);
+    assert.equal(periodMs * step, 637.5);
+  }
+});
+
+test('2.4 中 H 滞后 E 90° 时，八分之一周期流出，八分之三周期流入', () => {
+  const s = studies.get('2.5')!;
+  const picture = (t:number) => renderToStaticMarkup(<svg>
+    {s.picture({x:90, y:0, z:0, t, set:()=>{}, setXY:()=>{}})}
+  </svg>);
+  assert.match(picture(.125), />1 W\/m²</);
+  assert.match(picture(.375), />−1 W\/m²</);
+});
+
+test('10.1 的水平射线和参照线从同一高度起步，临界梯度两侧高度差对称', () => {
+  const s=studies.get('10.1')!;
+  function picture(x: number) {
+    const args = { x, y:0, z:0, t:0, set:()=>{}, setXY:()=>{} };
+    return renderToStaticMarkup(<svg>{s.picture(args)}</svg>);
+  }
+  const level=picture(-157);
+  assert.match(level,/<line (?=[^>]*x1="249")(?=[^>]*x2="475")(?=[^>]*y1="192")(?=[^>]*y2="192")/);
+  assert.match(level,/cx="475" cy="192"/);
+  assert.match(level,/29 km 处离地 40.0 m/);
+  assert.match(picture(-147),/44.2 m/);
+  assert.match(picture(-167),/35.8 m/);
 });

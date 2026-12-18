@@ -220,6 +220,8 @@ export function localSlopeDbPerDec(params: {
   freqHz: number;
   groundId: GroundPresetId;
   pol: PolarizationId;
+  epsR?: number;
+  sigma?: number;
   sigmaHM?: number;
   sphericalCorrection?: boolean;
 }): number | null {
@@ -243,6 +245,8 @@ export function sampleTwoRayCurve(params: {
   freqHz: number;
   groundId: GroundPresetId;
   pol: PolarizationId;
+  epsR?: number;
+  sigma?: number;
   sigmaHM?: number;
   sphericalCorrection?: boolean;
   points?: number;
@@ -268,8 +272,12 @@ export function sampleTwoRayCurve(params: {
     d4Arr[i] = res.d4LawDb;
     // Constructive & destructive envelope bounds
     const g = res.gammaMag;
-    upperEnvDb[i] = res.fsplDb - 20 * Math.log10(1 + g);
-    lowerEnvDb[i] = res.fsplDb - 20 * Math.log10(Math.max(0.03, 1 - g));
+    // Same spreading amplitudes as the exact field, with relative phase
+    // fixed at 0 or pi. A near-range ray may be much longer than d.
+    const directDb = propFsplDb(params.freqHz, res.r1M);
+    const relative = g * res.r1M / res.r2M;
+    upperEnvDb[i] = directDb - 20 * Math.log10(1 + relative);
+    lowerEnvDb[i] = directDb - 20 * Math.log10(Math.max(1e-15, Math.abs(1 - relative)));
   }
 
   return { dM, lossDb, approxLossDb, fsplArr, d4Arr, upperEnvDb, lowerEnvDb };
@@ -284,7 +292,10 @@ export function sampleHeightGain(params: {
   freqHz: number;
   groundId: GroundPresetId;
   pol: PolarizationId;
+  epsR?: number;
+  sigma?: number;
   sigmaHM?: number;
+  sphericalCorrection?: boolean;
   hrMinM?: number;
   hrMaxM?: number;
   points?: number;
@@ -306,6 +317,7 @@ export function sampleHeightGain(params: {
       groundId: params.groundId,
       pol: params.pol,
       sigmaHM: params.sigmaHM,
+      epsR: params.epsR, sigma: params.sigma, sphericalCorrection: params.sphericalCorrection,
     });
     hrArr[i] = hr;
     relGainDb[i] = -res.excessLossDb;

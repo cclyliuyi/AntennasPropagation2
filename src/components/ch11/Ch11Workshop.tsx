@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -11,10 +11,11 @@ import {
 import { CH11_WORKSHOP_CASES, type Ch11WorkshopCase } from '../../data/ch11Data.ts';
 import {
   GNSS_FREQS_MHZ,
+  DEFAULT_NOON_LAYERS,
+  computeVtec,
   SINGLE_F2_LAYER,
   buildProfileLUT,
   dipoleHeightForElevation,
-  evalDiurnalWindowAt,
   evalGnssLink,
   faradayFromTec,
   faradayPlf,
@@ -22,7 +23,6 @@ import {
   minFreqForMaxPlfMhz,
   mufMirror,
   skipDistance,
-  teachingAbsorptionDb,
   tecFromCodeDiff,
   type PolType,
 } from '../../kernel/propIono/index.ts';
@@ -30,11 +30,24 @@ import type { Ch11BudgetEntry } from './Ch11IonoBudgetDrawer.tsx';
 import { MathProse } from '../RichText.tsx';
 import { WorkshopVisualShowcase } from '../WorkshopVisualShowcase.tsx';
 
+import type { ChapmanLayerParams } from '../../kernel/propIono/index.ts';
+import { lossLabel, polarizationRange, spacecraftPaths } from './groundLink.ts';
+import { frequencyWindow } from './frequencyWindow.ts';
+import './groundLink.css';
+
 interface Ch11WorkshopProps {
+  globalVtecTecu: number;
+  globalLayers: ChapmanLayerParams[];
+  globalChiDeg: number;
+  followRevision?: number;
+  sharedPeriod?: 'day'|'night';
   onWriteBudget: (entry: Ch11BudgetEntry) => void;
 }
 
-export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
+export function Ch11Workshop({
+  onWriteBudget, globalLayers = DEFAULT_NOON_LAYERS, globalChiDeg = 0, sharedPeriod = 'day',
+  globalVtecTecu = computeVtec(globalLayers, globalChiDeg).totalTecu, followRevision,
+}: Ch11WorkshopProps) {
   const [activeTab, setActiveTab] = useState<'canvas' | 'challenges'>('canvas');
   const [activeCaseId, setActiveCaseId] = useState<'W1' | 'W2' | 'W3'>('W1');
 
@@ -45,9 +58,21 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
   const [distanceKm, setDistanceKm] = useState(initCase.distanceKm);
   const [orbitKm, setOrbitKm] = useState(550);
   const [stateSource, setStateSource] = useState(initCase.ionoAssumptionSource);
-  const [foF2DayMhz, setFoF2DayMhz] = useState(8.51);
-  const [foF2NightMhz, setFoF2NightMhz] = useState(4.09);
-  const [tecTecu, setTecTecu] = useState(50);
+  const [dayF2, setFoF2DayMhz] = useState(8.51);
+  const [nightF2, setFoF2NightMhz] = useState(4.09);
+  const [manualTec, setManualTec] = useState<number | null>(null);
+  const tecTecu = manualTec ?? globalVtecTecu;
+  const sharedF2 = useMemo(() => buildProfileLUT(globalLayers.filter(l => l.id === 'F2'), globalChiDeg).foPeakMhz, [globalLayers, globalChiDeg]);
+  const [period, setFollowF2] = useState<'auto' | 'day' | 'night' | null>('auto');
+  const followF2 = period === 'auto' ? sharedPeriod : period;
+  const foF2DayMhz = followF2 === 'day' && sharedF2 > 0 ? sharedF2 : dayF2;
+  const foF2NightMhz = followF2 === 'night' && sharedF2 > 0 ? sharedF2 : nightF2;
+  const sharedSource = '共享教学剖面，星地路径按电子密度分段积分';
+  useEffect(() => {
+    setManualTec(null);
+    setFollowF2('auto');
+    if (linkMode === 'through') setStateSource(sharedSource);
+  }, [followRevision, linkMode]);
   const [bLMicroT, setBLMicroT] = useState(40);
   const [satElevDeg, setSatElevDeg] = useState(30);
 
@@ -68,7 +93,8 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
   const loadCase = (c: Ch11WorkshopCase) => {
     setActiveCaseId(c.id);
     setLinkMode(c.mode);
-    setStateSource(c.ionoAssumptionSource);
+    setStateSource(c.mode === 'through' ? sharedSource : c.ionoAssumptionSource);
+    setFollowF2('auto');
     setBackupPlan(c.fallbackPlan);
     if (c.id === 'W1') {
       setDistanceKm(2000);
@@ -87,7 +113,7 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
     } else {
       setOrbitKm(550);
       setSatFreqMhz(435);
-      setTecTecu(50);
+      setManualTec(null);
       setBLMicroT(40);
       setSatElevDeg(30);
       setTxPol('linear');
@@ -101,59 +127,27 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
   // Live kernel computations for the 6 nodes
   const singleLut = useMemo(() => buildProfileLUT(SINGLE_F2_LAYER, 0), []);
 
+  const paths = useMemo(() => spacecraftPaths(globalLayers, globalChiDeg, tecTecu, orbitKm, satElevDeg, satFreqMhz, bLMicroT),
+    [globalLayers, globalChiDeg, tecTecu, orbitKm, satElevDeg, satFreqMhz, bLMicroT]);
+
+  const orbitY = 172 - Math.min(1500, orbitKm) / 1500 * 150;
+  const sharedProfile = useMemo(() => sharedF2 > 0 ? buildProfileLUT(globalLayers, globalChiDeg) : undefined,
+    [globalLayers, globalChiDeg, sharedF2]);
+  const day = useMemo(() => frequencyWindow('白天', foF2DayMhz, dayFreqMhz, distanceKm,
+    followF2 === 'day' ? sharedProfile : undefined), [foF2DayMhz, dayFreqMhz, distanceKm, followF2, sharedProfile]);
+  const night = useMemo(() => frequencyWindow('午夜', foF2NightMhz, nightFreqMhz, distanceKm,
+    followF2 === 'night' ? sharedProfile : undefined), [foF2NightMhz, nightFreqMhz, distanceKm, followF2, sharedProfile]);
+
   const canvasEval = useMemo(() => {
-    const mirrorDay = mufMirror(foF2DayMhz, distanceKm, 300);
-    const mirrorNight = mufMirror(foF2NightMhz, distanceKm, 300);
-    const diurnalNoon = evalDiurnalWindowAt(12, {
-      distanceKm,
-      hVirtKm: 300,
-      latDeg: 30,
-      season: 'equinox',
-      fdMhz: 9,
-      fnMhz: 4,
-      A0: 430,
-      LmaxDb: 20,
-    });
-    const diurnalMidnight = evalDiurnalWindowAt(0, {
-      distanceKm,
-      hVirtKm: 300,
-      latDeg: 30,
-      season: 'equinox',
-      fdMhz: 9,
-      fnMhz: 4,
-      A0: 430,
-      LmaxDb: 20,
-    });
-    const noonLoss = teachingAbsorptionDb({
-      freqMhz: dayFreqMhz,
-      chiDeg: 30,
-      elevDeg: mirrorDay.geom.elevDeg,
-      A0: 430,
-      fHMhz: 1.4,
-    });
-    // RK4 skip distance check on the canonical F2 layer (scaled to foF2DayMhz)
-    const scaledNm = (foF2DayMhz / 8.9787) ** 2 * 1e12;
-    const dayLut =
-      Math.abs(foF2DayMhz - 8.979) < 0.05
-        ? singleLut
-        : buildProfileLUT([{ ...SINGLE_F2_LAYER[3], Nm: scaledNm }], 0);
-    const skipCheck =
-      linkMode === 'reflect' && dayFreqMhz > foF2DayMhz && dayFreqMhz <= 35
-        ? skipDistance(dayFreqMhz, dayLut, false)
-        : null;
+    const mirrorDay = day.mirror;
     const optHeight = dipoleHeightForElevation(mirrorDay.geom.elevDeg, Math.max(2, dayFreqMhz));
 
     // Trans-ionospheric calculations
-    const omegaDeg = faradayFromTec(satFreqMhz, tecTecu, bLMicroT).omegaDeg;
-    const plfNow = faradayPlf(omegaDeg, txPol, rxPol, 0);
-    const omegaLow = faradayFromTec(satFreqMhz, tecTecu * 0.8, bLMicroT).omegaDeg;
-    const omegaHigh = faradayFromTec(satFreqMhz, tecTecu * 1.2, bLMicroT).omegaDeg;
-    const plfWorstLinear = Math.max(
-      faradayPlf(omegaDeg, txPol, rxPol, 0).plfDb,
-      faradayPlf(omegaLow, txPol, rxPol, 0).plfDb,
-      faradayPlf(omegaHigh, txPol, rxPol, 0).plfDb,
-    );
-    const minFreqHalfDb = minFreqForMaxPlfMhz(0.5, tecTecu, bLMicroT).minFreqMhz;
+    const omegaDeg = paths.down.omegaDeg;
+    const plfNow = faradayPlf(omegaDeg, txPol, rxPol);
+    const { maxDb: plfWorstLinear, nullInside } = polarizationRange(omegaDeg, txPol, rxPol);
+    const minFreqHalfDb = minFreqForMaxPlfMhz(0.5, paths.down.stecTecu, bLMicroT).minFreqMhz;
+    // The thin shell is a ground reference only. The orbital receiver sees just the upper column.
     const gnss = evalGnssLink({
       vtecTecu: tecTecu,
       elevDeg: satElevDeg,
@@ -165,25 +159,21 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
 
     return {
       mirrorDay,
-      mirrorNight,
-      diurnalNoon,
-      diurnalMidnight,
-      noonLoss,
-      skipCheck,
+      mirrorNight: night.mirror,
+      diurnalNoon: day,
+      noonLoss: day.loss,
       optHeight,
       omegaDeg,
       plfNow,
       plfWorstLinear,
+      nullInside,
+      paths,
       minFreqHalfDb,
       gnss,
     };
   }, [
-    foF2DayMhz,
-    foF2NightMhz,
-    distanceKm,
-    dayFreqMhz,
-    linkMode,
-    singleLut,
+    day, night, dayFreqMhz,
+    paths,
     satFreqMhz,
     tecTecu,
     bLMicroT,
@@ -196,21 +186,14 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
   const interceptors = useMemo(() => {
     const list: Array<{ id: string; level: 'error' | 'warn'; title: string; body: string }> = [];
 
-    if (linkMode === 'reflect' && (dayFreqMhz > 35 || dayFreqMhz > canvasEval.mirrorDay.mufMhz * 1.15)) {
-      list.push({
-        id: 'node1-skywave-violation',
-        level: 'error',
-        title: 'Node 1 · 物理约束校验（超出天波折射反射频率上限）',
-        body: `你选择了天波反射型，但白天工作频率 ${dayFreqMhz} MHz 远超当前 MUF（${canvasEval.mirrorDay.mufMhz.toFixed(1)} MHz；常规 F2 层天波上限约 30–35 MHz）。高频电磁波会直接穿透电离层射向太空（M3/M4），加大功率也无法弹回！`,
-      });
-    }
+    if (linkMode === 'reflect') list.push(...day.alerts, ...night.alerts);
 
     const src = stateSource.trim();
     if (!src) {
       list.push({
         id: 'node2-missing-source',
         level: 'warn',
-        title: 'Node 2 · 必须注明电离层状态来源（铁律 2）',
+        title: '请注明电离层状态来源',
         body: '请说明 foF2 或 TEC 取值来源（例如：教学模型假设值、实测测高仪、IRI 或 ITU-R P.533）。',
       });
     } else if (/预报|实况|真实今天/.test(src) && !/假设|示意|实测|IRI|ITU|P\.533|测高仪/.test(src)) {
@@ -222,50 +205,12 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
       });
     }
 
-    if (
-      linkMode === 'reflect' &&
-      canvasEval.skipCheck &&
-      Number.isFinite(canvasEval.skipCheck.skipKm) &&
-      distanceKm < canvasEval.skipCheck.skipKm - 15
-    ) {
-      list.push({
-        id: 'node3-m5-skip',
-        level: 'error',
-        title: 'Node 3 · 约束校验 M5：目标接收点位于寂静区内',
-        body: `RK4 射线追踪计算得 ${dayFreqMhz.toFixed(1)} MHz 的跳距为 ${canvasEval.skipCheck.skipKm.toFixed(0)} km。你的目标在 ${distanceKm} km 处，正好落在寂静区以内——天波够不着，地波也早已衰减完！请降低频率使跳距缩回 ${distanceKm} km 以内（或降到 foF2=${foF2DayMhz.toFixed(1)} MHz 以下实现无盲区覆盖）。`,
-      });
-    }
-
-    if (linkMode === 'reflect') {
-      if (nightFreqMhz > dayFreqMhz) {
-        list.push({
-          id: 'node4-m6-order',
-          level: 'error',
-          title: 'Node 4 · 约束校验 M6：夜间工作频率不宜高于日间',
-          body: `你设定夜间频率 ${nightFreqMhz} MHz > 白天 ${dayFreqMhz} MHz。夜间没有太阳电离，F2 层密度减半，MUF 大幅下降（当前午夜 MUF 仅 ${canvasEval.mirrorNight.mufMhz.toFixed(1)} MHz），正确做法是入夜后降频！`,
-        });
-      } else if (nightFreqMhz > canvasEval.mirrorNight.mufMhz) {
-        list.push({
-          id: 'node4-m6-muf',
-          level: 'error',
-          title: 'Node 4 · 约束校验 M6：夜间工作频率超过午夜 MUF',
-          body: `午夜 MUF 只有 ${canvasEval.mirrorNight.mufMhz.toFixed(1)} MHz（FOT 约 ${canvasEval.mirrorNight.fotMhz.toFixed(1)} MHz）。用 ${nightFreqMhz} MHz 会在夜里直接穿出电离层射向太空，请降频至 ${canvasEval.mirrorNight.fotMhz.toFixed(1)} MHz 以下。`,
-        });
-      }
-      if (dayFreqMhz < canvasEval.diurnalNoon.lufMhz) {
-        list.push({
-          id: 'node4-luf',
-          level: 'warn',
-          title: 'Node 4 · 白天频率低于 LUF，D 层吸收过大',
-          body: `正午教学模型 LUF 约 ${canvasEval.diurnalNoon.lufMhz.toFixed(1)} MHz，当前 ${dayFreqMhz} MHz 吸收高达 ${canvasEval.noonLoss.lossDb.toFixed(1)} dB/跳，建议提高白天频点。`,
-        });
-      }
-    } else if (txPol === 'linear' && rxPol === 'linear' && satFreqMhz < 1000 && canvasEval.omegaDeg > 20) {
+    if (linkMode !== 'reflect' && txPol === 'linear' && rxPol === 'linear' && canvasEval.plfWorstLinear > 0.5) {
       list.push({
         id: 'node4-m7-faraday',
-        level: 'error',
-        title: 'Node 4 · 约束校验 M7：低频星地线极化接收易受法拉第旋转深衰落影响',
-        body: `${satFreqMhz} MHz 在 ${tecTecu} TECU 下法拉第旋转达 ${canvasEval.omegaDeg.toFixed(1)}°，TEC 随昼夜起伏 ±20% 时旋转角会扫过 90° 导致完全失配！建议地面站改用圆极化（恒定 3.0 dB）或双端圆极化（0 dB），或将频率升至 ${canvasEval.minFreqHalfDb.toFixed(0)} MHz 以上。`,
+        level: canvasEval.nullInside ? 'error' : 'warn',
+        title: '双端线极化对电子含量变化敏感',
+        body: `下行 STEC 为 ${canvasEval.paths.down.stecTecu.toFixed(2)} TECU，法拉第旋转 ${canvasEval.omegaDeg.toFixed(1)}°。电子含量变化 ±20% 时，${canvasEval.nullInside ? '旋转角经过正交位置，理想接收功率降至零' : '最坏失配为 ' + lossLabel(canvasEval.plfWorstLinear)}。试试只把地面站改用圆极化。`,
       });
     }
 
@@ -274,7 +219,7 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
         list.push({
           id: 'node6-ch4-height-low',
           level: 'warn',
-          title: 'Node 6 · 天线架高与低仰角不匹配（↩ 4.2）',
+          title: 'Node 6 · 天线架高与低仰角不匹配（参见 4.2）',
           body: `${distanceKm} km 远距跳传需要约 ${canvasEval.mirrorDay.geom.elevDeg.toFixed(1)}° 的低仰角，水平半波振子需架高约 ${canvasEval.optHeight.heightInLambda.toFixed(2)}λ（当前仅 ${antHeightLambda.toFixed(2)}λ，波束过于朝天）。`,
         });
       } else if (distanceKm <= 400 && antHeightLambda > 0.45) {
@@ -297,11 +242,7 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
 
     return list;
   }, [
-    linkMode,
-    dayFreqMhz,
-    nightFreqMhz,
-    distanceKm,
-    foF2DayMhz,
+    linkMode, day, night, distanceKm,
     stateSource,
     canvasEval,
     txPol,
@@ -329,11 +270,11 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
         `- 单跳入射角 sec φ₀ = ${canvasEval.mirrorDay.geom.secPhi0.toFixed(3)} ｜ 发射仰角 θ_e = ${canvasEval.mirrorDay.geom.elevDeg.toFixed(1)}°`,
         `- 镜面模型 MUF（白天 / 午夜）：${canvasEval.mirrorDay.mufMhz.toFixed(2)} / ${canvasEval.mirrorNight.mufMhz.toFixed(2)} MHz`,
         `- 推荐最佳工作频率 FOT（0.85 MUF）：${canvasEval.mirrorDay.fotMhz.toFixed(2)} / ${canvasEval.mirrorNight.fotMhz.toFixed(2)} MHz`,
-        canvasEval.skipCheck ? `- 白天工作频率 RK4 跳距：${canvasEval.skipCheck.skipKm.toFixed(0)} km` : '- 白天频率低于 foF2，0 km 起全覆盖无寂静区',
+        `- RK4 最小跳距（白天 / 午夜）　${day.skipLabel} / ${night.skipLabel}`,
         '',
         '## 4. 分时段频率方案与吸收估算',
         `- 白天工作频率：${dayFreqMhz} MHz（正午教学模型 D 层吸收 ≈ ${canvasEval.noonLoss.lossDb.toFixed(1)} dB/跳，LUF ≈ ${canvasEval.diurnalNoon.lufMhz.toFixed(1)} MHz）`,
-        `- 夜间工作频率：${nightFreqMhz} MHz（夜间 D 层消退，吸收 ≈ 0 dB）`,
+        `- 夜间工作频率：${nightFreqMhz} MHz（教学模型午夜 D 层吸收约 ${night.loss.lossDb.toFixed(1)} dB/跳，LUF ≈ ${night.lufMhz.toFixed(1)} MHz）`,
         '',
         '## 5. 天线仰角匹配（↩ 4.2）与扰动备选',
         `- 水平半波振子理论最佳架高 ≈ ${canvasEval.optHeight.heightInLambda.toFixed(2)}λ（拟采用 ${antHeightLambda.toFixed(2)}λ）`,
@@ -350,17 +291,18 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
       `- 类型：穿透型（星地链路） ｜ 轨道高度：${orbitKm} km ｜ 频率：${satFreqMhz} MHz`,
       '',
       '## 2. 电离层状态假设及来源',
-      `- 垂直 TEC = ${tecTecu} TECU ｜ 磁场纵向分量 B_L = ${bLMicroT} μT ｜ 卫星仰角 θ_e = ${satElevDeg}°`,
+      `- 垂直 TEC = ${tecTecu.toFixed(2)} TECU ｜ 磁场纵向分量 B_L = ${bLMicroT} μT ｜ 卫星仰角 θ_e = ${satElevDeg}°`,
       `- 状态来源：${stateSource || '未注明'}`,
       '',
       '## 3. 法拉第旋转与极化方案',
+      `- 地面至 ${orbitKm} km 轨道的 STEC = ${canvasEval.paths.down.stecTecu.toFixed(2)} TECU，模型上界 1500 km`,
       `- 旋转角 Ω = ${canvasEval.omegaDeg.toFixed(2)}°（${(canvasEval.omegaDeg / 360).toFixed(2)} 圈）`,
       `- 极化配置：发 ${txPol} / 收 ${rxPol} → 失配损失 = ${canvasEval.plfNow.plfDb.toFixed(2)} dB`,
-      `- 若坚持双端线极化且要求失配 ≤ 0.5 dB，频率需 ≥ ${canvasEval.minFreqHalfDb.toFixed(0)} MHz`,
+      `- 当前电子含量下，双端线极化满足失配 ≤ 0.5 dB 的高频侧参考界限为 ${canvasEval.minFreqHalfDb.toFixed(0)} MHz`,
       '',
       '## 4. 导航电离层时延与双频校正',
-      `- 薄壳 350 km 映射系数 M(${satElevDeg}°) = ${canvasEval.gnss.mappingFactor.toFixed(3)} → STEC = ${canvasEval.gnss.stecTecu.toFixed(1)} TECU`,
-      `- L1 单频群时延误差 = +${canvasEval.gnss.f1.codeDelayM.toFixed(2)} m（载波相位超前 −${canvasEval.gnss.f1.codeDelayM.toFixed(2)} m）`,
+      `- 地面 GNSS 对照，薄壳 350 km 映射系数 M(${satElevDeg}°) = ${canvasEval.gnss.mappingFactor.toFixed(3)} → STEC = ${canvasEval.gnss.stecTecu.toFixed(1)} TECU`,
+      `- 地面 L1 伪距偏差 +${canvasEval.gnss.f1.codeDelayM.toFixed(2)} m。星载 GNSS 只积算接收机以上至 1500 km 的一段，STEC = ${canvasEval.paths.spacecraft.stecTecu.toFixed(2)} TECU，L1 码偏差 +${canvasEval.paths.spacecraft.codeDelayM.toFixed(2)} m，相位偏差 −${canvasEval.paths.spacecraft.codeDelayM.toFixed(2)} m。未计等离子体层。`,
       `- L1/L2 无电离层组合可消去一阶项，代价是测距噪声放大 ${canvasEval.gnss.combo.noiseAmp.toFixed(2)}×（0.3 m → ${canvasEval.gnss.sigmaIfM.toFixed(2)} m）`,
       '',
       '## 5. 扰动与闪烁备选方案',
@@ -467,14 +409,20 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
 
   const gradeC3 = () => {
     const f = Number(c3Freq);
-    if (!Number.isFinite(f)) return;
+    if (!Number.isFinite(f) || f <= 0) { setC3Result({ score: 0, msg: '请填写大于零的频率。' }); return; }
     const fMin = minFreqForMaxPlfMhz(0.5, 50, 40).minFreqMhz;
     const omega = faradayFromTec(f, 50, 40).omegaDeg;
     const plf = faradayPlf(omega, 'linear', 'linear', 0).plfDb;
-    if (f < 1186) {
+    const worst = omega >= 90 ? '∞ dB（区间内出现正交）' : plf.toFixed(3) + ' dB';
+    if (f < Math.round(fMin)) {
       setC3Result({
         score: 0,
-        msg: `不达标（0 分）：${f.toFixed(0)} MHz 时法拉第旋转达 ${omega.toFixed(1)}°，线极化失配 ${plf.toFixed(2)} dB > 0.5 dB（理论临界 1186 MHz，对应 19.25°）。`,
+        msg: `路径电子含量从 0 增至 50 TECU 时，旋转角从 0° 增至 ${omega.toFixed(1)}°，区间内最坏损失为 ${worst}。即使终点恰好重新对准，中间仍会失配。试着把最大转角压到 19.25° 以内。`,
+      });
+    } else if (f < fMin) {
+      setC3Result({
+        score: 100,
+        msg: `按 MHz 四舍五入结果正确。理论界限 ${fMin.toFixed(2)} MHz，严格满足约束的整数频率应向上取整至 ${Math.ceil(fMin)} MHz。`,
       });
     } else if (f <= 1250) {
       setC3Result({
@@ -516,7 +464,7 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
 
   return (
     <MathProse>
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="ground-link" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Top mode switcher */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -525,14 +473,14 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
             className={`ibtn${activeTab === 'canvas' ? ' active' : ''}`}
             onClick={() => setActiveTab('canvas')}
           >
-            <Wrench size={14} /> 6 节点决策画布（W1–W3）
+            <Wrench size={14} /> 链路设计（W1–W3）
           </button>
           <button
             type="button"
             className={`ibtn${activeTab === 'challenges' ? ' active' : ''}`}
             onClick={() => setActiveTab('challenges')}
           >
-            <Trophy size={14} /> 参数化工程达标设计任务（C1–C4）
+            <Trophy size={14} /> 工程挑战（C1–C4）
           </button>
         </div>
         <span className="tag-badge" style={{ fontSize: 11 }}>
@@ -543,7 +491,7 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
       {activeTab === 'canvas' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {/* Case Presets W1–W3 */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 10 }}>
             {CH11_WORKSHOP_CASES.map((c) => {
               const active = c.id === activeCaseId;
               return (
@@ -586,12 +534,60 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                   ]
                 : [
                     { label: '星地频率', value: `${satFreqMhz} MHz` },
-                    { label: '垂直 TEC', value: `${tecTecu} TECU` },
+                    { label: '垂直 TEC', value: `${tecTecu.toFixed(2)} TECU` },
                     { label: '法拉第旋转', value: `${canvasEval.omegaDeg.toFixed(1)}°` },
                     { label: '卫星仰角', value: `${satElevDeg}°` },
                   ]
             }
           />
+
+          {linkMode === 'through' ? <div className="gl-workshop-note">
+            <strong>同一颗星，两条路径</strong>　先选 350 km，再升到 550 km。固定 50 TECU 只调总量，仍沿用上方全章剖面的形状。
+            <div className="gl-actions">
+              {[350, 550, 1000].map(h => <button type="button" className="ibtn sm" key={h} aria-pressed={orbitKm === h} onClick={() => setOrbitKm(h)}>{h} km</button>)}
+              <button type="button" className="ibtn sm" aria-pressed={manualTec === null} onClick={() => { setManualTec(null); setStateSource(sharedSource); }}>共享剖面</button>
+              <button type="button" className="ibtn sm" aria-pressed={manualTec === 50} onClick={() => { setManualTec(50); setStateSource('教学假设，按剖面形状将 VTEC 调至 50 TECU'); }}>固定 50 TECU</button>
+              <button type="button" className="ibtn sm" aria-pressed={satElevDeg === 30} onClick={() => setSatElevDeg(30)}>两端各取 30°</button>
+            </div>
+            <div className="gl-orbit">
+              <svg viewBox="0 0 294 196" aria-label="立方星将同一电子密度剖面分成轨道以上和以下两部分，示意图仅标高度范围" role="img">
+                <path d="M16 22H278 M16 172H278" fill="none" stroke="#7993a3" strokeDasharray="4 3" />
+                <g fill="#354c62" fontSize={12}>
+                  <text x={18} y={16}>模型顶 1500 km</text>
+                  <text x={18} y={188}>地面</text>
+                  <text x={180} y={16}>导航信号 ↓</text>
+                  <text x={180} y={188}>下行信号 ↓</text>
+                  <text x={18} y={Math.max(37,Math.min(164,orbitY+4))}>{orbitKm} km</text>
+                </g>
+                <rect x={118} width={28} y={22} height={orbitY-22} fill="#4882b6" />
+                <rect x={118} width={28} y={orbitY} height={172-orbitY} fill="#c36730" />
+                <line x1={82} x2={266} y1={orbitY} y2={orbitY} stroke="#41576a" strokeDasharray="2 2" />
+                <circle cx={132} cy={orbitY} r={6} fill="white" stroke="#41576a" strokeWidth={2} />
+                <text x={156} y={Math.min(166,orbitY+14)} fill="#41576a" fontSize={12}>{orbitKm > 1500 ? '已超模型顶' : '立方星'}</text>
+              </svg>
+              <div>
+                <label className="sl">拖动轨道高度 · 200 至 1500 km
+                  <input type="range" min={200} max={1500} step={10} value={Math.max(200,Math.min(1500,orbitKm))}
+                    onChange={e => setOrbitKm(Number(e.target.value))} />
+                </label>
+            <div>地面收下行信号，轨道以下 STEC 为 <b>{paths.down.stecTecu.toFixed(2)} TECU</b>，旋转 {paths.down.omegaDeg.toFixed(1)}°。</div>
+            <div>星上收导航信号，轨道以上 STEC 为 <b>{paths.spacecraft.stecTecu.toFixed(2)} TECU</b>，L1 码偏差 +{paths.spacecraft.codeDelayM.toFixed(2)} m。</div>
+              </div>
+            </div>
+            两个接收机各取当地仰角 {satElevDeg}°，两束波不必共线。剖面只算到 1500 km，更高处的电子未计入。
+            {paths.fallback && ' 共享剖面为空，手动 VTEC 按正午示例分配。'}
+          </div> : <div className="gl-workshop-note">
+            <div className="gl-actions">
+              <span>共享剖面当前 foF₂ 为 {sharedF2.toFixed(2)} MHz。{followF2 && sharedF2>0 ? (followF2==="day" ? "白天采用共享峰值与剖面跳距，夜间采用工坊值。" : "夜间采用共享峰值与剖面跳距，白天采用工坊值。") : "昼夜峰值沿用工坊设定。"}</span>
+              {(['day','night'] as const).map(t => <button type="button" className="ibtn sm" key={t}
+                disabled={sharedF2 <= 0} aria-pressed={followF2 === t}
+                onClick={() => { setFollowF2(t); setStateSource('教学假设，' + (t === 'day' ? '白天' : '夜间') + '峰值跟随共享 F₂，另一时段沿用工坊设置'); }}>
+                {t === 'day' ? '代入白天' : '代入夜间'}
+              </button>)}
+              <button type="button" className="ibtn sm" onClick={() => loadCase(activeCase)}>重载案例</button>
+            </div>
+            {sharedF2 <= 0 && '共享剖面无活动 F₂，使用工坊的昼夜设定。'}
+          </div>}
 
           {/* Physical Limit Interceptors Banner */}
           {interceptors.length > 0 ? (
@@ -641,12 +637,12 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                 fontWeight: 600,
               }}
             >
-              <CheckCircle2 size={15} /> 六个设计节点全部通过电离层物理约束校验（无寂静区覆盖缺失、夜间超 MUF 或极化失配问题）
+              <CheckCircle2 size={15} /> 当前方案通过所列模型检查。请复核预算中的损失与测距误差。
             </div>
           )}
 
           {/* 6-Node Structured Decision Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: 12 }}>
             {/* Node 1 */}
             <div className="card" style={{ margin: 0 }}>
               <div className="card-h">
@@ -692,7 +688,7 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                         min={50}
                         max={12000}
                         value={satFreqMhz}
-                        onChange={(e) => setSatFreqMhz(Number(e.target.value) || 435)}
+                        onChange={(e) => setSatFreqMhz(Math.min(12000,Math.max(1,Number(e.target.value) || 435)))}
                         style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                       />
                     </label>
@@ -703,7 +699,7 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                         min={300}
                         max={36000}
                         value={orbitKm}
-                        onChange={(e) => setOrbitKm(Number(e.target.value) || 550)}
+                        onChange={(e) => setOrbitKm(Math.max(0, Math.min(36000, Number(e.target.value))))}
                         style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                       />
                     </label>
@@ -728,8 +724,8 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                         step={0.1}
                         min={3}
                         max={15}
-                        value={foF2DayMhz}
-                        onChange={(e) => setFoF2DayMhz(Number(e.target.value) || 8.5)}
+                        value={Number(foF2DayMhz.toFixed(2))}
+                        onChange={(e) => { if (followF2 === 'day') { setFollowF2(null); setStateSource('工坊手动设定峰值'); } setFoF2DayMhz(Number(e.target.value) || 8.5); }}
                         style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                       />
                     </label>
@@ -740,8 +736,8 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                         step={0.1}
                         min={2}
                         max={10}
-                        value={foF2NightMhz}
-                        onChange={(e) => setFoF2NightMhz(Number(e.target.value) || 4.1)}
+                        value={Number(foF2NightMhz.toFixed(2))}
+                        onChange={(e) => { if (followF2 === 'night') { setFollowF2(null); setStateSource('工坊手动设定峰值'); } setFoF2NightMhz(Number(e.target.value) || 4.1); }}
                         style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                       />
                     </label>
@@ -752,10 +748,11 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                       垂直 TEC (TECU)
                       <input
                         type="number"
-                        min={5}
-                        max={150}
-                        value={tecTecu}
-                        onChange={(e) => setTecTecu(Number(e.target.value) || 50)}
+                        min={0}
+                        step="any"
+                        max={Math.max(150, tecTecu)}
+                        value={Number(tecTecu.toFixed(2))}
+                        onChange={(e) => { setManualTec(Math.min(150, Math.max(0, Number(e.target.value)))); setStateSource('教学假设，按剖面形状缩放至手动 VTEC'); }}
                         style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                       />
                     </label>
@@ -766,14 +763,14 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                         min={0}
                         max={65}
                         value={bLMicroT}
-                        onChange={(e) => setBLMicroT(Number(e.target.value) || 40)}
+                        onChange={(e) => setBLMicroT(Math.max(0,Math.min(65,Number(e.target.value))))}
                         style={{ width: '100%', marginTop: 3, padding: '4px 6px' }}
                       />
                     </label>
                   </div>
                 )}
                 <label>
-                  电离层数据来源（必填，铁律 2）
+                  电离层数据来源
                   <input
                     type="text"
                     value={stateSource}
@@ -801,15 +798,15 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span>白天 / 午夜 MUF（模型剖面）：</span>
+                      <span>白天 / 午夜 MUF（镜面估计）：</span>
                       <strong className="num" style={{ color: 'var(--c-beam)' }}>
                         {canvasEval.mirrorDay.mufMhz.toFixed(1)} / {canvasEval.mirrorNight.mufMhz.toFixed(1)} MHz
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span>白天频点 RK4 跳距：</span>
-                      <strong className="num" style={{ color: canvasEval.skipCheck && distanceKm < canvasEval.skipCheck.skipKm ? 'var(--c-warn)' : 'var(--c-ok)' }}>
-                        {canvasEval.skipCheck ? `${canvasEval.skipCheck.skipKm.toFixed(0)} km` : '0 km（无寂静区）'}
+                      <span>最小跳距（白天 / 午夜）</span>
+                      <strong className="num" style={{ color: day.misses || night.misses ? 'var(--c-warn)' : 'var(--c-ok)' }}>
+                        {day.skipLabel} / {night.skipLabel}
                       </strong>
                     </div>
                     <button
@@ -838,11 +835,11 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                       />
                     </label>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span>350 km 薄壳映射 M({satElevDeg}°)：</span>
+                      <span>地面薄壳对照 M({satElevDeg}°)：</span>
                       <strong className="num">{canvasEval.gnss.mappingFactor.toFixed(3)}×</strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span>斜路径 STEC：</span>
+                      <span>地面 GNSS 的 STEC</span>
                       <strong className="num">{canvasEval.gnss.stecTecu.toFixed(1)} TECU</strong>
                     </div>
                   </>
@@ -885,12 +882,13 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                         />
                       </label>
                     </div>
+                    <p>白天与午夜各按自己的临界频率选频。夜间临频降低时，原频点可能越过上限。两次都落在频窗内，还要核对跳距、发射仰角和吸收。</p>
                     <button
                       type="button"
                       className="ibtn sm"
                       onClick={() => setNightFreqMhz(18)}
                     >
-                      测试 M6 约束：午夜沿用 18 MHz
+                      试用午夜 18 MHz
                     </button>
                   </>
                 ) : (
@@ -943,7 +941,7 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                       <strong className="num">{canvasEval.diurnalNoon.lufMhz.toFixed(1)} MHz</strong>
                     </div>
                     <div style={{ fontSize: 11.5, color: 'var(--c-ink2)' }}>
-                      夜间 D 层消退，吸收接近 0 dB；频率窗口上下沿同步下移。
+                      午夜 D 层吸收约 {night.loss.lossDb.toFixed(1)} dB/跳，教学模型的下限为 {night.lufMhz.toFixed(1)} MHz。上限由当前临界频率和路径几何决定。
                     </div>
                   </>
                 ) : (
@@ -951,17 +949,17 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span>法拉第失配（TEC ±20% 最坏）：</span>
                       <strong className="num" style={{ color: 'var(--c-phase)' }}>
-                        {canvasEval.plfWorstLinear.toFixed(2)} dB
+                        {lossLabel(canvasEval.plfWorstLinear)}
                       </strong>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span>L1 单频群时延误差：</span>
+                      <span>星载 L1 单星伪距偏差</span>
                       <strong className="num" style={{ color: 'var(--c-amp)' }}>
-                        +{canvasEval.gnss.f1.codeDelayM.toFixed(2)} m
+                        +{paths.spacecraft.codeDelayM.toFixed(2)} m
                       </strong>
                     </div>
                     <div style={{ fontSize: 11.5, color: 'var(--c-ink2)' }}>
-                      双频 L1/L2 可消去一阶误差，噪声放大 {canvasEval.gnss.combo.noiseAmp.toFixed(2)}×。注：低轨 550 km 位于峰上，仅穿过约 68% 电子。
+                      双频 L1/L2 可消去一阶误差，噪声放大 {canvasEval.gnss.combo.noiseAmp.toFixed(2)}×。作为对照，地面接收机按 S6 的 350 km 薄壳模型估计，L1 伪距偏差为 +{canvasEval.gnss.f1.codeDelayM.toFixed(2)} m。
                     </div>
                   </>
                 )}
@@ -1016,7 +1014,7 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
           >
             <div style={{ fontSize: 13, lineHeight: '22px', color: 'var(--c-ink)' }}>
               <strong>案例参考结论（{activeCase.id}）：</strong>
-              {activeCase.referenceSummary}
+              {activeCase.id === 'W3' ? '线发圆收以约 3 dB 恒定损失换取对极化旋转的不敏感。同旋向圆发圆收可避免理想极化失配。星载测距只计轨道以上电子，不能直接使用地面站的 TEC。' : activeCase.referenceSummary}
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <button
@@ -1080,7 +1078,7 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
         </div>
       ) : (
         /* C1–C4 Engineering Challenges */
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap: 14 }}>
           {/* C1 */}
           <div className="card" style={{ margin: 0 }}>
             <div className="card-h">
@@ -1151,7 +1149,7 @@ export function Ch11Workshop({ onWriteBudget }: Ch11WorkshopProps) {
             </div>
             <div className="card-b" style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12.5 }}>
               <p style={{ margin: 0, color: 'var(--c-ink2)', lineHeight: '19px' }}>
-                TEC 最大 50 TECU，B_L = 40 μT；收发均为线极化、按晴空方向对准。要求法拉第旋转造成的失配损失 <strong>≤ 0.5 dB</strong>。求最低可用频率（MHz）：
+                路径 STEC 从 0 变化到 50 TECU，B_L = 40 μT。收发两端的线极化天线在没有旋转时对准后固定。要求整个区间的失配损失 <strong>≤ 0.5 dB</strong>。求最低可用频率（MHz）：
               </p>
               <div style={{ display: 'flex', gap: 6 }}>
                 <input

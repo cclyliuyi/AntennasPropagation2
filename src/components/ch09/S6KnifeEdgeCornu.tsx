@@ -14,6 +14,8 @@ import { fresnelRadiusFromFreqKm } from '../../kernel/propGround/fresnelzone.ts'
 import { renderS6DiffractionMap } from '../../kernel/propGround/fieldmap.ts';
 import { ReconcileCard } from '../ch08/ReconcileCard.tsx';
 import type { GroundBudgetSlot } from './LinkBudgetWaterfall.tsx';
+import { worstEdge } from '../../chapters/ch09/design.ts';
+import { useDesignNavigation, useRouteDesign } from '../../chapters/ch09/SharedDesign.tsx';
 import { MathProse } from '../RichText.tsx';
 
 export interface S6ExternalPreset {
@@ -30,10 +32,16 @@ interface S6KnifeEdgeCornuProps {
 }
 
 export function S6KnifeEdgeCornu({ externalPreset, onWriteBudget }: S6KnifeEdgeCornuProps) {
-  const [freqGhz, setFreqGhz] = useState<number>(3.0);
-  const [d1Km, setD1Km] = useState<number>(5);
-  const [d2Km, setD2Km] = useState<number>(5);
-  const [hExcM, setHExcM] = useState<number>(0); // h > 0 blocks LoS; h = 0 grazing; h < 0 lit clearance
+  // A trial changes an equivalent thin edge only. There is no unique inverse
+  // mapping from that edge to a mountain profile with multiple summits.
+  const {draft} = useRouteDesign('W1');
+  const {edgeRequest, openRoute} = useDesignNavigation();
+  const source = useMemo(()=>worstEdge(draft),[draft]);
+  const [trial,setTrial] = useState<typeof source>();
+  const {freqGhz,d1Km,d2Km,hExcM} = trial ?? source;
+  const change = (patch:Partial<typeof source>)=>setTrial(prev=>({...prev??source,...patch}));
+  const setHExcM = (hExcM:number)=>change({hExcM});
+  useEffect(()=>{if(edgeRequest)setTrial(undefined)},[edgeRequest]);
   const [mapMode, setMapMode] = useState<'amplitude' | 'instantaneous'>('amplitude');
   const [showFresnelPrimer, setShowFresnelPrimer] = useState<boolean>(false);
   const [justWritten, setJustWritten] = useState<boolean>(false);
@@ -55,10 +63,8 @@ export function S6KnifeEdgeCornu({ externalPreset, onWriteBudget }: S6KnifeEdgeC
 
   useEffect(() => {
     if (!externalPreset) return;
-    if (typeof externalPreset.freqGhz === 'number') setFreqGhz(externalPreset.freqGhz);
-    if (typeof externalPreset.d1Km === 'number') setD1Km(externalPreset.d1Km);
-    if (typeof externalPreset.d2Km === 'number') setD2Km(externalPreset.d2Km);
-    if (typeof externalPreset.hExcM === 'number') setHExcM(externalPreset.hExcM);
+    const {nonce,...params} = externalPreset;
+    change(Object.fromEntries(Object.entries(params).filter(([,v])=>v!==undefined)));
   }, [externalPreset]);
 
   const freqHz = freqGhz * 1e9;
@@ -66,31 +72,38 @@ export function S6KnifeEdgeCornu({ externalPreset, onWriteBudget }: S6KnifeEdgeC
   const nu = useMemo(() => nuFromFreqKm(hExcM, d1Km, d2Km, freqHz), [hExcM, d1Km, d2Km, freqHz]);
   const F = useMemo(() => diffractionF(nu), [nu]);
   const jExact = useMemo(() => knifeEdgeLossDb(nu), [nu]);
+  const sourceLoss = knifeEdgeLossDb(nuFromFreqKm(source.hExcM, source.d1Km, source.d2Km, source.freqGhz * 1e9));
   const jItu = useMemo(() => knifeEdgeItuDb(nu), [nu]);
   const jAsym = useMemo(() => knifeEdgeAsymptoticDb(nu), [nu]);
   const cs = useMemo(() => propFresnelCS(nu), [nu]);
   const fsplDb = useMemo(() => propFsplDb(freqHz, (d1Km + d2Km) * 1000), [freqHz, d1Km, d2Km]);
 
+  const [visible,setVisible] = useState(false);
+  useEffect(()=>{
+    if (!canvasRef.current || typeof IntersectionObserver==='undefined') return setVisible(true);
+    const observer=new IntersectionObserver(([item])=>setVisible(item.isIntersecting),{rootMargin:'120px'});
+    observer.observe(canvasRef.current);
+    return ()=>observer.disconnect();
+  },[]);
   // Draw 2D knife-edge diffraction wavefield map
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!visible || !canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    // Place knife-edge at y=0, and shift Rx vertically to yRx = -hExcM * (d1+d2)/d1?
-    // Even simpler: keep Tx at y=0, Rx at y=0, and set knife-edge top at y = hExcM (clamped in map [-80, 80])
+    // Outside the fixed vertical window the knife tip is off-screen.
     renderS6DiffractionMap(ctx, {
       width: canvas.width,
       height: canvas.height,
       d1Km,
       d2Km,
       freqHz,
-      obstacleHM: Math.max(-75, Math.min(75, hExcM)),
+      obstacleHM: hExcM,
       mode: mapMode,
       phaseRad: 0.4,
       darkTheme,
     });
-  }, [d1Km, d2Km, freqHz, hExcM, mapMode, darkTheme]);
+  }, [d1Km, d2Km, freqHz, hExcM, mapMode, darkTheme, visible]);
 
   // Cornu spiral static geometry
   const spiral = useMemo(() => cornuSpiralPoints(4.2, 420), []);
@@ -150,19 +163,18 @@ export function S6KnifeEdgeCornu({ externalPreset, onWriteBudget }: S6KnifeEdgeC
   const mH = 220;
   const edgeX = (d1Km / (d1Km + d2Km)) * mW;
   const yMap = (yM: number) => ((110 - yM) / 220) * mH;
-  const obsClamped = Math.max(-75, Math.min(75, hExcM));
-  const obsTopY = yMap(obsClamped);
+  const obsTopY = yMap(hExcM);
   const losY = yMap(0);
 
   // Geometric shadow boundary line from Tx (0, 0) through edge top (edgeX, obsTopY) to right edge
-  const shadowRightY = losY + ((obsTopY - losY) * mW) / Math.max(10, edgeX);
+  const shadowRightY = losY + ((obsTopY - losY) * mW) / Math.max(0.001,edgeX);
 
   const handleMapDrag = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!draggingRx.current || !dragSvgRef.current) return;
     const rect = dragSvgRef.current.getBoundingClientRect();
     const sy = ((e.clientY - rect.top) / rect.height) * mH;
     const yM = 110 - (sy / mH) * 220;
-    setHExcM(Math.max(-60, Math.min(60, Math.round(yM * 2) / 2)));
+    setHExcM(Math.max(-105, Math.min(105, Math.round(yM*2)/2)));
   };
 
   const diffExactItu = Math.abs(jExact - jItu);
@@ -175,10 +187,10 @@ export function S6KnifeEdgeCornu({ externalPreset, onWriteBudget }: S6KnifeEdgeC
       modelName: '单刃形菲涅耳精确积分',
       sourceSandbox: 'S6',
       sourceAnchor: '#ch09-s6',
-      snapshotSummary: `${freqGhz.toFixed(1)} GHz · d=${d1Km}+${d2Km} km · h=${hExcM.toFixed(1)} m → ν=${nu.toFixed(2)}, J=${jExact.toFixed(2)} dB`,
+      snapshotSummary: `${freqGhz.toFixed(1)} GHz · d=${d1Km.toFixed(3)}+${d2Km.toFixed(3)} km · h=${hExcM.toFixed(1)} m → ν=${nu.toFixed(2)}, J=${jExact.toFixed(2)} dB`,
       snapshotParams: { freqGhz, d1Km, d2Km, hExcM },
       fsplDb,
-      linkTitle: `单刃形绕射链路 · ${freqGhz.toFixed(1)} GHz · ${d1Km + d2Km} km`,
+      linkTitle: `单刃形绕射链路 · ${freqGhz.toFixed(1)} GHz · ${(d1Km + d2Km).toFixed(2)} km`,
     });
     setJustWritten(true);
     setTimeout(() => setJustWritten(false), 1800);
@@ -218,20 +230,33 @@ export function S6KnifeEdgeCornu({ externalPreset, onWriteBudget }: S6KnifeEdgeC
         </div>
       </div>
 
+      <div className="ch9-keep" data-no-math="true">
+        <div><b>{trial?'单刃试调':'跟随 S3 的最差净空点'}</b>
+          <span>S3 · 距左端 {source.d1Km.toFixed(3)} km，余隙 {(-source.hExcM).toFixed(2)} m，对应刃高 {source.hExcM.toFixed(2)} m。</span>
+          <small>{trial?'调节刀刃不改变原始地形。9.7 按 S3 的整条剖面验收。':'这里将该点等效成一片薄刃，单独观察它的贡献。'}
+            {draft.diffractionModel!=='single'?'整条剖面用了其他绕射模型，结果可以不同。':''}两处损耗只取一项。</small>
+        </div>
+        <div className="ch9-buttons">
+          <button type="button" className="ibtn sm" onClick={()=>setTrial(undefined)} disabled={!trial}>从 S3 取最差点</button>
+          <button type="button" className="ibtn sm" onClick={()=>setTrial({freqGhz:3,d1Km:5,d2Km:5,hExcM:0})}>3 GHz · 中点擦线</button>
+          <button type="button" className="ibtn sm" onClick={()=>openRoute('W1')}>去 9.7 验收原剖面</button>
+        </div>
+      </div>
       {/* Quick ν anchors */}
       <div className="sb-ctrl" style={{ borderBottom: '1px solid var(--c-rule)' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, width: '100%' }}>
           {[
             { label: '净空 0.6 r₁ (ν=−0.85)', h: -0.6 * r1M },
-            { label: '恰擦视线 h=0 (ν=0 ⇒ 6.02 dB)', h: 0 },
-            { label: '挡住 +1 r₁ (ν=+1.41 ⇒ 16.4 dB)', h: r1M },
-            { label: '深阴影 ν=+3 (22.5 dB)', h: (3 / Math.SQRT2) * r1M },
+            { label: '恰擦视线 h=0 (ν=0)', h: 0 },
+            { label: 'ν=+1', h:r1M/Math.SQRT2 },
+            { label: '挡住 +1 r₁ (ν=+1.41)', h: r1M },
+            { label: '深阴影 ν=+3', h: (3 / Math.SQRT2) * r1M },
           ].map((p) => (
             <button
               key={p.label}
               type="button"
               className="ibtn sm"
-              onClick={() => setHExcM(Math.round(p.h * 2) / 2)}
+              onClick={() => setHExcM(p.h)}
             >
               {p.label}
             </button>
@@ -245,7 +270,7 @@ export function S6KnifeEdgeCornu({ externalPreset, onWriteBudget }: S6KnifeEdgeC
             <span>刃顶高出视线 h（正=遮挡）</span>
             <span className="num">{hExcM >= 0 ? '+' : ''}{hExcM.toFixed(1)} m（ν={nu.toFixed(2)}）</span>
           </div>
-          <input type="range" min={-50} max={50} step={0.5} value={hExcM} onChange={(e) => setHExcM(Number(e.target.value))} />
+          <input type="range" aria-label="刀刃相对视线高度 m" min={Math.min(-105,Math.floor(hExcM))} max={Math.max(105,Math.ceil(hExcM))} step={0.1} value={hExcM} onChange={(e) => setHExcM(Number(e.target.value))} />
         </div>
 
         <div className="ctrl-item">
@@ -253,26 +278,32 @@ export function S6KnifeEdgeCornu({ externalPreset, onWriteBudget }: S6KnifeEdgeC
             <span>工作频率 f</span>
             <span className="num">{freqGhz.toFixed(2)} GHz</span>
           </div>
-          <input type="range" min={0.3} max={18} step={0.1} value={freqGhz} onChange={(e) => setFreqGhz(Number(e.target.value))} />
+          <input type="range" aria-label="单刃工作频率 GHz" min={0.1} max={30} step={0.05} value={freqGhz} onChange={(e) => change({freqGhz:Number(e.target.value)})} />
         </div>
 
         <div className="ctrl-item">
           <div className="ctrl-top">
             <span>d₁ / d₂</span>
-            <span className="num">{d1Km} km / {d2Km} km</span>
+            <span className="num">{d1Km.toFixed(3)} km / {d2Km.toFixed(3)} km</span>
           </div>
           <div style={{ display: 'flex', gap: 6 }}>
-            <input type="range" min={1} max={20} step={1} value={d1Km} onChange={(e) => setD1Km(Number(e.target.value))} />
-            <input type="range" min={1} max={20} step={1} value={d2Km} onChange={(e) => setD2Km(Number(e.target.value))} />
+            <input type="range" aria-label="发射端到刀刃距离 km" min={0.01} max={80} step={0.01} value={d1Km} onChange={(e) => change({d1Km:Number(e.target.value)})} />
+            <input type="range" aria-label="接收端到刀刃距离 km" min={0.01} max={80} step={0.01} value={d2Km} onChange={(e) => change({d2Km:Number(e.target.value)})} />
           </div>
         </div>
       </div>
 
       <div className="sb-b" style={{ padding: 14 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(220px, 0.85fr) minmax(0, 1.35fr)', gap: 12, alignItems: 'start' }}>
+        <div className="ch9-verdict" data-no-math="true">
+          相对无遮挡时，场幅为 <b>{(100*F.mag).toFixed(1)}%</b>，功率为 <b>{(100*F.mag**2).toFixed(1)}%</b>，对应绕射损耗 <b>{jExact.toFixed(2)} dB</b>。
+          {trial && <div>S3 原位置按同一单刃模型为 {sourceLoss.toFixed(2)} dB。试调后损耗{jExact >= sourceLoss ? '增加' : '减少'} {Math.abs(jExact-sourceLoss).toFixed(2)} dB。</div>}
+          {Math.abs(hExcM)<1e-6?'刃顶正好在视线上。比较实线与虚线的弦长，再把比值平方。':
+            F.mag>1?'此处遮去了一些与合成场反相的贡献，所以功率可以超过无遮挡时的读数。':'把科努螺线上的实线弦长除以虚线弦长，就得到场幅比。'}
+        </div>
+        <div className="ch9-edge-trio">
           {/* Panel 1: 2D Diffraction Field Map */}
           <div style={{ position: 'relative', borderRadius: 6, overflow: 'hidden', border: '1px solid var(--c-rule)' }}>
-            <canvas ref={canvasRef} width={420} height={220} style={{ width: '100%', height: 'auto', display: 'block' }} />
+            <canvas role="img" aria-label={mapMode === 'amplitude' ? '竖直薄刃前后的相对场幅分布' : '竖直薄刃前后的瞬时场分布'} className={mapMode==='amplitude'&&!darkTheme?'ch9-edge-amp':''} ref={canvasRef} width={420} height={220} style={{ width: '100%', height: 'auto', display: 'block' }} />
             <svg
               ref={dragSvgRef}
               viewBox={`0 0 ${mW} ${mH}`}
@@ -316,7 +347,7 @@ export function S6KnifeEdgeCornu({ externalPreset, onWriteBudget }: S6KnifeEdgeC
               />
 
               <text x="8" y="16" fontSize="10" fontFamily="var(--f-mono)" fontWeight="600" fill="var(--c-ink)">
-                拖刃顶调 h（阴影区非纯黑，有绕射渗入）
+                {Math.abs(hExcM)>105?'刃顶在图外，请用高度滑块调回':'拖动刃顶，观察阴影区内还有多少场'}
               </text>
             </svg>
           </div>
@@ -383,14 +414,15 @@ export function S6KnifeEdgeCornu({ externalPreset, onWriteBudget }: S6KnifeEdgeC
             <path d={jPaths.exact} fill="none" stroke="var(--c-phase)" strokeWidth="2.1" />
 
             {/* Current operating dot */}
-            <circle
-              cx={xNu(Math.max(-2.5, Math.min(4.5, nu)))}
+            {nu>=-2.5 && nu<=4.5 && <circle
+              cx={xNu(nu)}
               cy={yJ(jExact)}
               r="5"
               fill="var(--c-phase)"
               stroke="var(--c-panel)"
               strokeWidth="1.8"
-            />
+            />}
+            {(nu< -2.5||nu>4.5) && <text x={jPadL+8} y={jPadT+38} fill="var(--c-ink)" fontSize="11">当前 ν 超出图示范围</text>}
 
             <text
               x={jW - jPadR - 4}
@@ -406,7 +438,7 @@ export function S6KnifeEdgeCornu({ externalPreset, onWriteBudget }: S6KnifeEdgeC
         </div>
 
         {/* Reconcile Card: Exact Integral vs ITU-R P.526 */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.3fr) minmax(0, 1fr)', gap: 12, marginTop: 12 }}>
+        <div className="ch9-edge-detail">
           <ReconcileCard
             title="精确菲涅耳积分 vs ITU-R P.526 工程近似"
             leftLabel="精确菲涅耳积分 J(ν)"
@@ -417,9 +449,9 @@ export function S6KnifeEdgeCornu({ externalPreset, onWriteBudget }: S6KnifeEdgeC
             rightSub={nu > 1 ? `深阴影渐近 ${jAsym.toFixed(2)} dB` : '仅适用于 ν > −0.78'}
             matches={ituMatches}
             deltaText={nu <= -0.78 ? '亮区截断' : `Δ = ${diffExactItu.toFixed(2)} dB`}
-            matchNote="在阴影区及擦边区（ν > −0.78），ITU-R P.526 单行公式与精确菲涅耳积分误差在 0.3 dB 以内。"
-            mismatchTitle="为什么亮区对不上？"
-            mismatchReason="ITU-R P.526 在 ν ≤ −0.78 时直接截断为 0 dB，忽略了亮区第一、二菲涅耳区交替暴露造成的约 ±1 dB 起伏（例如 ν = −1.22 时亮区有 +1.37 dB 增益）。"
+            matchNote="本点的两种计算相差不超过 0.35 dB。"
+            mismatchTitle="为什么近似结果会偏离？"
+            mismatchReason="工程近似平滑了完整积分中的明暗起伏。当 ν ≤ −0.78 时，本实验按 0 dB 计。拖动刀刃到视线以下，比较实线与虚线。 "
           />
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -436,7 +468,7 @@ export function S6KnifeEdgeCornu({ externalPreset, onWriteBudget }: S6KnifeEdgeC
             <button
               type="button"
               className="ibtn sm"
-              style={{ justifyContent: 'space-between', padding: '0 10px', height: 32 }}
+              style={{ justifyContent: 'space-between', padding: '5px 10px', minHeight: 32 }}
               onClick={() => setShowFresnelPrimer((v) => !v)}
             >
               <span>菲涅耳积分一分钟（科努螺线怎么读？）</span>

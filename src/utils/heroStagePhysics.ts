@@ -1,3 +1,5 @@
+import { designPatch } from '../kernel/patch/tlmodel.ts';
+import { dipoleMetrics } from '../kernel/wire/dipole.ts';
 /**
  * Pure physics, geometry, and philosophical thesis kernel for the 13 interactive
  * Three.js "Science × Art × Philosophy" opening stages (Book Cover + Chapters 1–12).
@@ -213,18 +215,19 @@ export function ch04WireMetrics(param: number, mode: number) {
   }
   // Mode 0: Center-fed wire dipole of electrical length L/lambda in [0.2, 1.5]
   const lLam = Math.max(0.2, Math.min(1.5, param));
-  const rrOhm =
-    lLam < 0.65
-      ? 73.08 * Math.pow(lLam / 0.5, 2.2)
-      : 73.08 + 125 * Math.pow(Math.sin(Math.PI * (lLam - 0.5)), 2);
-  const gainDbi = lLam <= 1.25 ? 1.76 + 0.39 * Math.min(1, lLam / 0.5) + Math.max(0, (lLam - 0.5) * 2.1) : 2.9;
+  const model = dipoleMetrics(lLam);
   return {
-    family: Math.abs(lLam - 0.5) < 1e-6 ? '半波振子 (λ/2)' : `对称线振子 (L = ${lLam.toFixed(2)}λ)`,
-    rrOhm,
-    gainDbi,
-    waveState: '正弦驻波 · 全向环面',
-    extraLabel: Math.abs(lLam - 0.5) < 1e-6 ? '73.08 Ω · 2.15 dBi' : `电长度 ${lLam.toFixed(2)}λ`,
+    family: Math.abs(lLam - 0.5) < 1e-6 ? '半波振子 (λ/2)' : `对称振子 (L = ${lLam.toFixed(2)}λ)`,
+    rrOhm: model.rrOhm,
+    gainDbi: model.directivityDbi,
+    waveState: '正弦驻波 · 轴向零点',
+    extraLabel: '竖直切面观察主瓣',
   };
+}
+
+export function roofAerial(heightM: number, mode: number) {
+  const wavelength = C0_EXACT / 100e6;
+  return { wavelength, heightM, fraction: heightM / wavelength, heading: mode === 4 ? 90 : 0 };
 }
 
 /** Ch05: 8x8 planar phased array steering & grating-lobe threshold. */
@@ -256,17 +259,14 @@ export function ch07MicrostripMetrics(explodePct: number, subMode: number) {
   const subName = subMode === 0 ? 'FR-4 (εr = 4.4)' : subMode === 1 ? 'Rogers RT5880 (εr = 2.2)' : '氧化铝陶瓷 (εr = 9.8)';
   const f0 = 2.45e9;
   const hMm = 1.6;
-  const wM = (C0_EXACT / (2 * f0)) * Math.sqrt(2 / (epsR + 1));
-  const epsEff = (epsR + 1) / 2 + ((epsR - 1) / 2) * Math.pow(1 + (12 * (hMm / 1000)) / wM, -0.5);
-  const lEffM = C0_EXACT / (2 * f0 * Math.sqrt(epsEff));
-  const lMm = Math.max(8, lEffM * 1000 - 1.4);
+  const {WMm,LMm,epsEff}=designPatch(f0,epsR,hMm);
   return {
     explode: Math.max(0, Math.min(1, explodePct / 100)),
     epsR,
     epsEff,
     subName,
-    patchLengthMm: lMm,
-    patchWidthMm: wM * 1000,
+    patchLengthMm: LMm,
+    patchWidthMm: WMm,
     shrinkRatio: 1 / Math.sqrt(epsEff),
   };
 }
@@ -327,26 +327,34 @@ export function ch10AtmoMetrics(rainRateMmH: number, bandMode: number) {
   return { ...b, rainRate: R, gammaR, rainAttenDb, totalAtmoDb, linkStatus };
 }
 
-/** Ch11: Ionospheric HF skywave secant law MUF & skip distance. */
-export function ch11IonoMetrics(fOverFc: number, layerMode: number) {
-  // Daytime F2 fc = 8.5 MHz, hm = 300 km; Nighttime F2 fc = 4.8 MHz, hm = 350 km
-  const fcMhz = layerMode === 0 ? 8.5 : 4.8;
-  const hmKm = layerMode === 0 ? 300 : 350;
-  const ratio = Math.max(0.8, Math.min(3.4, fOverFc));
-  const freqMhz = fcMhz * ratio;
+/** Ch11: modes 0/1 hold f/fc; 2/3 keep the transmitter tuned to a fixed MHz. */
+export function ch11IonoMetrics(param: number, layerMode: number) {
+  const night = layerMode % 2 === 1;
+  const fcMhz = night ? 4.8 : 8.5;
+  const hmKm = night ? 350 : 300;
+  const ratio = layerMode >= 2 ? param / fcMhz : param;
+  const freqMhz = layerMode >= 2 ? param : fcMhz * ratio;
   // Critical elevation angle above which ray escapes into space: sin(el_max) = fc / f
   const escapesAtVertical = ratio > 1;
   const maxRefractElevDeg = escapesAtVertical
     ? (Math.asin(Math.min(1, 1 / ratio)) * 180) / Math.PI
     : 90;
-  // Flat/curved approximate skip distance when f > fc
+  // Plane mirror at an illustrative height. The main S3 lab integrates the ray.
   const skipKm = escapesAtVertical
-    ? 2 * hmKm * Math.sqrt(Math.max(0, ratio * ratio - 1)) * 0.92
+    ? 2 * hmKm * Math.sqrt(Math.max(0, ratio * ratio - 1))
     : 0;
-  // Standard 2000 km MUF factor ≈ 3.05 * fc
-  const muf2000Mhz = fcMhz * 3.05;
-  return { fcMhz, hmKm, freqMhz, ratio, maxRefractElevDeg, skipKm, muf2000Mhz };
+  const muf2000Mhz = fcMhz * Math.hypot(1, 1000 / hmKm);
+  return { night, fcMhz, hmKm, freqMhz, ratio, maxRefractElevDeg, skipKm, muf2000Mhz };
 }
+
+export const CH11_RATIO_CONTROL = {
+  philosophy: '此时锁住频率比。切换昼夜，留意电台也跟着换了频率。点「7 MHz 锁频」再试一次。',
+  paramLabel: '频率比 f / f_c',
+  paramMin: 0.85,
+  paramMax: 3.2,
+  paramStep: 0.05,
+  paramFormat: (v: number) => `f/f_c = ${v.toFixed(2)}`,
+};
 
 /** Ch12: Urban multipath Rayleigh fading vs RIS coherent phase reconstruction. */
 export function ch12ChannelMetrics(speedKmh: number, risEnabled: number) {
@@ -386,7 +394,7 @@ export const HERO_STAGE_SPECS: Record<HeroStageId, HeroStageSpec> = {
     id: 'ch01',
     plateCode: '实验 01 · 电尺寸',
     title: '频率、波长与天线的电尺寸',
-    philosophy: '把频率调高十倍，观察自由空间中的四分之一波长如何变化。',
+    philosophy: '频率变为原来的 24 倍，四分之一波长会缩短到多少？',
     formulaTex: String.raw`\lambda_0=c/f \qquad \ell=\lambda_0/4`,
     paramLabel: '工作频率 f',
     paramMin: Math.log10(20e3),
@@ -434,7 +442,7 @@ export const HERO_STAGE_SPECS: Record<HeroStageId, HeroStageSpec> = {
     id: 'ch03',
     plateCode: '实验 03 · 方向与极化',
     title: '三维方向图与电磁波极化螺旋',
-    philosophy: '端视时调相位差，观察电场端点轨迹。回到 3D 视角，比较波束宽度。',
+    philosophy: '先切换波束，看哪些方向能被覆盖。再从端面观察两个等幅分量怎样合成电场。',
     formulaTex: String.raw`\mathrm{AR}=\cot(\delta/2)\qquad D=4\pi U_\mathrm{max}/P_\mathrm{rad}`,
     paramLabel: '正交相位差 δ',
     paramMin: 0,
@@ -443,7 +451,7 @@ export const HERO_STAGE_SPECS: Record<HeroStageId, HeroStageSpec> = {
     defaultParam: 90,
     defaultMode: 1,
     paramFormat: (v) => `${Math.round(v)}°`,
-    modeLabels: ['宽波束', '定向波束', '高增益笔形'],
+    modeLabels: ['宽波束', '定向波束', '窄波束'],
     presets: [
       { id: 'lp', label: '线极化 0°', param: 0 },
       { id: 'ep', label: '椭圆极化 45°', param: 45 },
@@ -460,29 +468,29 @@ export const HERO_STAGE_SPECS: Record<HeroStageId, HeroStageSpec> = {
   ch04: {
     id: 'ch04',
     plateCode: '实验 04 · 线天线',
-    title: '线天线谱系：对称振子、八木-宇田与轴向螺旋',
-    philosophy: '切换三种结构，观察同一波长下导线的形状与电流分布。',
-    formulaTex: String.raw`I(z)=I_0\sin[k(h-|z|)]`,
-    modeFormulas: [String.raw`I(z)=I_0\sin[k(h-|z|)]`, String.raw`kd=2\pi d/\lambda`, String.raw`C\approx\lambda\qquad S\approx\lambda/4`],
-    paramLabel: '几何调谐参数',
+    title: '汽车转过 90°，竖杆还朝着原来的方向吗？',
+    philosophy: '保持电台方位不变，比较转弯前后。橙色箭头表示来波，蓝环表示理想竖杆在水平面内的等响应方向。',
+    formulaTex: String.raw`\lambda=c/f`,
+    modeFormulas: ['I(z)=I_m\\sin[k(L/2-|z|)]', 'kd=2\\pi d/\\lambda', 'C\\approx\\lambda,\\ S\\approx\\lambda/4'],
+    paramLabel: '外露杆长 / cm',
     paramMin: 0.2,
     paramMax: 1.25,
     paramStep: 0.05,
-    defaultParam: 0.5,
-    defaultMode: 0,
+    defaultParam: 0.75,
+    defaultMode: 3,
     paramFormat: (v, mode) =>
-      mode === 0
+      mode >= 3 ? Math.round(v * 1000) / 10 + ' cm' : mode === 0
         ? `L = ${v.toFixed(2)}λ`
         : mode === 1
           ? `d = ${wireGeometry(v).spacing.toFixed(2)}λ`
           : `N = ${wireGeometry(v).turns} 匝`,
-    modeLabels: ['对称振子', '五元八木', '轴向螺旋'],
+    modeLabels: ['对称振子', '五元八木', '轴向螺旋', '车头朝向电台', '转弯 90°'],
     presets: [
       { id: 'half', label: 'λ/2 半波振子', param: 0.5, mode: 0 },
       { id: 'yagi', label: '八木定向阵', param: 0.65, mode: 1 },
       { id: 'helix', label: '轴向圆极化螺旋', param: 0.7, mode: 2 },
     ],
-    cameraPos: [2.66, 1.63, 6.04],
+    cameraPos: [3.12, 2.08, 6.26],
     cameraTarget: [0, 0.04, 0],
     views: { top: { label: '俯视', eye: [0, 9.32, 1.67] } },
   },
@@ -627,21 +635,22 @@ export const HERO_STAGE_SPECS: Record<HeroStageId, HeroStageSpec> = {
   ch11: {
     id: 'ch11',
     plateCode: '实验 11 · 电离层',
-    title: '电离层等离子体折射、跃距盲区与穿透极限',
-    philosophy: '把工作频率调到临界频率附近，比较白天与夜间的传播路径。',
+    title: '同一台短波电台，入夜后还能收到垂直回波吗？',
+    philosophy: '保持 7 MHz，点「夜间」。竖直向上发出的脉冲还能回到电台吗？再找一条能返回的斜射路径。',
     formulaTex: String.raw`\mathrm{MUF}=f_\mathrm{c}\sec\varphi_0\qquad n=\sqrt{1-(f_\mathrm{p}/f)^2}`,
-    paramLabel: '频率比 f / f_c',
-    paramMin: 0.85,
-    paramMax: 3.2,
-    paramStep: 0.05,
-    defaultParam: 1.85,
-    defaultMode: 0,
-    paramFormat: (v) => `f/f_c = ${v.toFixed(2)}`,
-    modeLabels: ['白天 300 km', '夜间 350 km'],
+    paramLabel: '发射频率',
+    paramMin: 4,
+    paramMax: 15,
+    paramStep: 0.1,
+    defaultParam: 7,
+    defaultMode: 2,
+    paramFormat: (v) => `${v.toFixed(1)} MHz`,
+    modeLabels: ['白天 300 km', '夜间 350 km', '白天 300 km', '夜间 350 km'],
     presets: [
-      { id: 'nvis', label: '0.90 垂直返回', param: 0.9, mode: 0 },
-      { id: 'hf', label: '1.85 观察跃距', param: 1.85, mode: 0 },
-      { id: 'pierce', label: '3.05 高仰角穿透', param: 3.05, mode: 1 },
+      { id: 'fixed', label: '7 MHz 锁频', param: 7, mode: 2 },
+      { id: 'nvis', label: '比值 0.90 · 垂直返回', param: 0.9, mode: 0 },
+      { id: 'hf', label: '比值 1.85 · 跃距', param: 1.85, mode: 0 },
+      { id: 'pierce', label: '比值 3.05 · 穿透', param: 3.05, mode: 1 },
     ],
     cameraPos: [0.221, 1.772, 9.997],
     cameraTarget: [0, 0.617, 0],
@@ -660,8 +669,8 @@ export const HERO_STAGE_SPECS: Record<HeroStageId, HeroStageSpec> = {
     paramMin: 3,
     paramMax: 120,
     paramStep: 1,
-    defaultParam: 36,
-    defaultMode: 1,
+    defaultParam: 30,
+    defaultMode: 0,
     paramFormat: (v) => `${Math.round(v)} km/h`,
     modeLabels: ['多径传播', '开启 RIS 超表面'],
     presets: [
@@ -727,11 +736,22 @@ export function computeHeroStageReadouts(
       };
     }
     case 'ch04': {
+      if (mode >= 3) {
+        const h = roofAerial(param, mode);
+        return {
+          readouts: [
+            { label: '电台频率', value: '100', unit: 'MHz', accent: 'gold' },
+            { label: '自由空间波长', value: h.wavelength.toFixed(2), unit: 'm', accent: 'cyan' },
+            { label: '杆长 / 波长', value: h.fraction.toFixed(3), accent: 'emerald' },
+          ],
+          statusLine: '转角 ' + h.heading + '° · 理想水平面方向图，未计车身散射',
+        };
+      }
       const m = ch04WireMetrics(param, mode);
       return {
         readouts: [
-          { label: '辐射电阻 R_r', value: `${m.rrOhm.toFixed(1)}`, unit: 'Ω', accent: 'gold' },
-          { label: '方向性增益 D', value: `${m.gainDbi.toFixed(2)}`, unit: 'dBi', accent: 'cyan' },
+          { label: mode === 0 ? '波腹辐射电阻' : '电阻示意值', value: m.rrOhm.toFixed(1), unit: 'Ω', accent: 'gold' },
+          { label: mode === 0 ? '方向性系数 D' : '方向性估计', value: `${m.gainDbi.toFixed(2)}`, unit: 'dBi', accent: 'cyan' },
           { label: '激励波态', value: m.waveState.split(' · ')[0], accent: 'emerald' },
         ],
         statusLine: `${m.family} · ${m.extraLabel}`,
@@ -817,13 +837,15 @@ export function computeHeroStageReadouts(
       return {
         readouts: [
           { label: '工作频率 f', value: `${m.freqMhz.toFixed(1)}`, unit: 'MHz', accent: 'gold' },
-          { label: '跃距 D_skip', value: m.skipKm < 1 ? '无盲区' : `${Math.round(m.skipKm)} km`, accent: 'cyan' },
-          { label: '可折射最大仰角', value: `${m.maxRefractElevDeg.toFixed(0)}°`, accent: 'emerald' },
+          { label: '垂直临界频率 f_c', value: m.fcMhz.toFixed(1), unit: 'MHz', accent: 'cyan' },
+          { label: '跃距 · 平面估计', value: `${Math.round(m.skipKm)}`, unit: 'km', accent: 'emerald' },
         ],
         statusLine:
-          m.ratio <= 1
-            ? '工作频率不超过临界频率，垂直入射也能返回'
-            : `仰角超过约 ${m.maxRefractElevDeg.toFixed(0)}° 时，射线穿过 F₂ 层`,
+          m.ratio === 1
+            ? '正处于垂直临界点，微小变化就能改变回波'
+            : m.ratio < 1
+              ? '频率低于垂直临界频率，仰角达到 90° 也能折回'
+              : `垂直波穿透，仰角低于约 ${m.maxRefractElevDeg.toFixed(1)}° 的斜射波仍可折回`,
       };
     }
     case 'ch12': {
@@ -832,7 +854,7 @@ export function computeHeroStageReadouts(
         readouts: [
           { label: '最大多普勒 f_d', value: `${m.fdHz.toFixed(1)}`, unit: 'Hz', accent: 'cyan' },
           { label: '相干时间 T_c', value: `${m.coherenceMs.toFixed(1)}`, unit: 'ms', accent: 'violet' },
-          { label: 'RIS 增益示例', value: m.isRis ? `+${m.snrGainDb.toFixed(1)}` : '0.0', unit: 'dB', accent: m.isRis ? 'gold' : 'amber' },
+          { label: 'RIS 假设增益', value: m.isRis ? `+${m.snrGainDb.toFixed(1)}` : '0.0', unit: 'dB', accent: m.isRis ? 'gold' : 'amber' },
         ],
         statusLine: m.isRis
           ? `RIS 开启 · 青色反射路径绕过遮挡建筑`

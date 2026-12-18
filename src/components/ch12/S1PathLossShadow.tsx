@@ -1,3 +1,5 @@
+import { coverageCheck } from '../../chapters/ch12/insights.ts';
+import { useStreet } from '../../chapters/ch12/StreetContext.tsx';
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
 import {
@@ -51,6 +53,7 @@ export function S1PathLossShadow({
   onGateG1Pass,
   onWriteShadowMargin,
 }: S1PathLossShadowProps) {
+  const {street, update}=useStreet();
   const [freqMhz, setFreqMhz] = useState<number>(900);
   const [hbM, setHbM] = useState<number>(30);
   const [hmM, setHmM] = useState<number>(1.5);
@@ -97,11 +100,29 @@ export function S1PathLossShadow({
     marginMode === 'target' ? shadowMarginDb(effectiveSigma, edgeTargetPct / 100) : manualMarginDb;
   const actualEdgePct = edgeCoverageProb(effectiveSigma, activeMarginDb) * 100;
 
-  // Gate G1 check: sigma_s ~ 8 dB and shadow margin in [10.0, 11.0] dB (90% edge coverage)
-  const g1Passed = Math.abs(effectiveSigma - 8) <= 0.1 && activeMarginDb >= 10.0 && activeMarginDb <= 11.0;
-  useEffect(() => {
-    if (g1Passed) onGateG1Pass?.();
-  }, [g1Passed, onGateG1Pass]);
+  const [sawOutside, setSawOutside]=useState(false);
+  function resetLocal() {
+    setFreqMhz(900);
+    setHbM(30);
+    setHmM(1.5);
+    setModels(['fspl', 'hata_urban', 'hata_suburban', 'hata_open']);
+    setCustomNL(3.5);
+    setCursorM(1000);
+    setSigmaS(8);
+    setUseModelSigma(false);
+    setManualMarginDb(0);
+    setEdgeTargetPct(90);
+    setMarginMode('manual');
+    setMaplDb(140);
+    setShowScatter(true);
+    setScatterCount(240);
+    setSeed(12);
+    setWroteFlash(false);
+    setSawOutside(false);
+  }
+  useEffect(()=>{
+    if (models.includes('hata_urban') && freqMhz === 3500) setSawOutside(true);
+  },[freqMhz,models]);
 
   const dMin = 20;
   const dMax = 10000;
@@ -204,17 +225,18 @@ export function S1PathLossShadow({
     return { pts, bandPath: `${bandTop.join(' ')} ${bandBot.join(' ')} Z`, sampleMeanDb, sampleStdDb, counts, maxCount, binRange };
   }, [seed, scatterCount, effectiveSigma, primaryModel, freqHz, hbM, hmM, customNL]);
 
+  const los = curves.find(c => c.modelId === 'tr38901_uma_los')?.atCursor;
+  const nlos = curves.find(c => c.modelId === 'tr38901_uma_nlos')?.atCursor;
   const primaryEval = curves.find((c) => c.modelId === primaryModel) ?? curves[0];
   const areaCovPct = areaCoverageFromMargin(effectiveSigma, Math.max(1.5, primaryEval?.nL ?? 3.5), activeMarginDb) * 100;
-  const radiusNoMargin = cellRadiusM(
-    { model: primaryModel, freqHz, hbM, hmM, customLog: { L0Db: evaluatePathLoss({ model: 'fspl', freqHz, distM: 1 }).lossDb, d0M: 1, nL: customNL } },
-    maplDb,
-    0,
-  );
-  const radiusWithMargin = cellRadiusM(
-    { model: primaryModel, freqHz, hbM, hmM, customLog: { L0Db: evaluatePathLoss({ model: 'fspl', freqHz, distM: 1 }).lossDb, d0M: 1, nL: customNL } },
-    maplDb,
-    activeMarginDb,
+  const radiusInput = {
+    model: primaryModel, freqHz, hbM, hmM,
+    customLog: { L0Db: evaluatePathLoss({ model: 'fspl', freqHz, distM: 1 }).lossDb, d0M: 1, nL: customNL },
+  };
+  const radiusNoMargin = cellRadiusM(radiusInput, maplDb, 0);
+  const radiusWithMargin = cellRadiusM(radiusInput, maplDb, activeMarginDb);
+  const extrapolated = [radiusNoMargin, radiusWithMargin].some(
+    (distM) => !evaluatePathLoss({ ...radiusInput, distM }).inRange,
   );
 
   const toggleModel = (id: PathLossModelId) => {
@@ -227,6 +249,16 @@ export function S1PathLossShadow({
   };
 
   const outOfRangeModels = curves.filter((c) => !c.atCursor.inRange);
+  const g1Hint = coverageCheck(street, {
+    sawOutside, models, freqMhz, distanceM: cursorM, showScatter,
+    inRange: outOfRangeModels.length === 0,
+    sigmaDb: effectiveSigma,
+    targetPct: marginMode === 'target' ? edgeTargetPct : null,
+  });
+
+  useEffect(() => {
+    setWroteFlash(false);
+  }, [models, freqMhz, cursorM, showScatter, effectiveSigma, marginMode, edgeTargetPct, activeMarginDb, g1Hint]);
 
   return (
     <MathProse>
@@ -234,7 +266,7 @@ export function S1PathLossShadow({
       <div className="sbx-head">
         <div>
           <div className="sbx-kicker">S1 · 路径损耗模型对比台与对数正态阴影</div>
-          <div className="sbx-title">Hata / COST-231 / 3GPP 38.901 适用区间、实测散点与覆盖率核算</div>
+          <div className="sbx-title">要让更多边缘地点收到信号，小区半径得缩短多少？</div>
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
           <span className="sbx-badge">散点 {scatterCount} 点 · 种子 #{seed}</span>
@@ -245,6 +277,8 @@ export function S1PathLossShadow({
             type="button"
             className="btn btn-sm btn-primary"
             onClick={() => {
+              if (!g1Hint) onGateG1Pass?.();
+              update({shadowDb:activeMarginDb,edgeCoveragePct:marginMode==='target'?edgeTargetPct:undefined});
               onWriteShadowMargin?.(
                 activeMarginDb,
                 `阴影余量（边缘覆盖 ${actualEdgePct.toFixed(1)}%, σ_s=${effectiveSigma} dB）`,
@@ -259,6 +293,38 @@ export function S1PathLossShadow({
         </div>
       </div>
 
+      <div className="st12-row st12-apply">
+        <button type="button" onClick={()=>{setFreqMhz(street.freqGhz*1000);setCursorM(street.distanceM);setModels(['fspl','tr38901_uma_los','tr38901_uma_nlos']);setSeed(street.seed)}}>读取街道距离与载频</button>
+        <button type="button" onClick={() => {
+          setModels(['fspl', 'hata_urban']);
+          setHbM(30);
+          setHmM(1.5);
+          setFreqMhz(3500);
+          setCursorM(1000);
+        }}>Hata 城区 · 3.5 GHz</button>
+        {[90, 99].map((pct) => (
+          <button type="button" key={pct}
+            aria-pressed={!useModelSigma && sigmaS === 8 && marginMode === 'target' && edgeTargetPct === pct}
+            onClick={() => {
+              setUseModelSigma(false);
+              setSigmaS(8);
+              setMarginMode('target');
+              setEdgeTargetPct(pct);
+            }}>σ = 8 dB · 边缘 {pct}%</button>
+        ))}
+        <button type="button" onClick={resetLocal}>复位本台</button>
+        <button type="button" onClick={()=>update({freqGhz:freqMhz/1000,distanceM:cursorM})}>把距离和载频用于街道</button>
+        <small>街道 {street.distanceM} m · {street.freqGhz} GHz。复位只改本台。写入瀑布图时，街道同步采用当前阴影余量和边缘目标。</small>
+        {los?.inRange && nlos?.inRange && <small>
+          游标 {cursorM} m · {freqMhz / 1000} GHz。城市宏小区中值损耗，视距 {los.lossDb.toFixed(2)} dB，
+          非视距 {nlos.lossDb.toFixed(2)} dB，相差 <b>{Math.abs(nlos.lossDb - los.lossDb).toFixed(2)} dB</b>。
+          当前另留阴影余量 {activeMarginDb.toFixed(2)} dB。
+        </small>}
+        <small role="status">
+          G1　{outOfRangeModels.length > 0 && '模型越界，写入的只是统计余量，不能据此确定站距。'}
+          {g1Hint ?? (wroteFlash ? '已在适用范围内核对并写入余量。' : '测点与余量符合题设，点“阴影余量写入瀑布图”。')}
+        </small>
+      </div>
       {/* Model toggle strip */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '10px 14px', borderBottom: '1px solid var(--c-line)', background: 'var(--c-surface-2)' }}>
         {SELECTABLE_MODELS.map((id) => {
@@ -268,6 +334,7 @@ export function S1PathLossShadow({
               key={id}
               type="button"
               onClick={() => toggleModel(id)}
+              aria-pressed={active}
               className={`btn btn-sm ${active ? 'btn-primary' : ''}`}
               style={{ fontSize: '0.75rem' }}
             >
@@ -555,14 +622,14 @@ export function S1PathLossShadow({
                 className={`btn btn-sm ${marginMode === 'manual' ? 'btn-primary' : ''}`}
                 onClick={() => setMarginMode('manual')}
               >
-                手动调节阴影余量（交互预测 G1）
+                手动调节阴影余量
               </button>
               <button
                 type="button"
                 className={`btn btn-sm ${marginMode === 'target' ? 'btn-primary' : ''}`}
                 onClick={() => setMarginMode('target')}
               >
-                按边缘目标反算
+                按边缘目标反算（G1）
               </button>
             </div>
 
@@ -636,7 +703,11 @@ export function S1PathLossShadow({
             </div>
 
             <div style={{ fontSize: '0.72rem', color: 'var(--c-ink-3)', lineHeight: 1.45 }}>
-              相关阴影（d_corr = 50 m）：10 m 外相关系数 <strong>{shadowAutocorr(10, 50).toFixed(3)}</strong>，50 m 为 {shadowAutocorr(50, 50).toFixed(3)}——走几步绕不开阴影。
+              以 {PATHLOSS_MODEL_META[primaryModel].label} 计算半径，面积覆盖率按游标处的损耗指数近似。
+              {extrapolated && <strong style={{ color: 'var(--c-warn)' }}> 至少一个半径已超出模型适用范围，不能据此定站距。</strong>}
+              <br />
+              若阴影相关距离为 50 m，相距 10 m 的两点相关系数为 <strong>{shadowAutocorr(10, 50).toFixed(3)}</strong>，
+              相距 50 m 才降到 {shadowAutocorr(50, 50).toFixed(3)}。走几步往往绕不开阴影。
             </div>
           </div>
 

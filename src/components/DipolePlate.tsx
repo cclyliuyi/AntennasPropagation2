@@ -1,5 +1,6 @@
 import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ArrowDown, Move, Pause, Play } from 'lucide-react';
+import { ArrowUp, Move, Pause, Play } from 'lucide-react';
+import { scrollToChapterTarget } from '../chapters/scrollToChapterTarget.ts';
 import { dipoleReading, reflectedFraction } from '../kernel/dipolePlate.ts';
 import { useElementVisible, usePrefersReducedMotion } from '../hooks/useElementVisible.ts';
 import { DipoleSurface } from './DipoleSurface.tsx';
@@ -19,37 +20,37 @@ export function CurrentSketch({gamma}:{gamma:number}) {
       </linearGradient>
     </defs>
     <g transform="translate(166 158)">
-      {[68,130].map(r=><circle key={r} r={r} stroke="#a1d1c735" fill="none" strokeDasharray="2 4"/>)}
-      {Array.from({length:72},(_,i)=><path key={i} transform={`rotate(${i*5})`} d={`M137 0 h${i%6?3:8}`} stroke="#abd5ca66"/>)}
-      <path d="M0 -150V150 M-143 0H202" stroke="#b1dbd460" strokeDasharray="3 5"/>
-      <g fill="#b7d5d1" fontFamily="Georgia" fontSize="17" fontStyle="italic">
-        <text x="10" y="-140">z</text><text x="205" y="5">x</text>
+      {[68,130].map(r=><circle key={r} r={r} stroke="var(--wire-grid)" fill="none" strokeDasharray="2 4"/>)}
+      {Array.from({length:72},(_,i)=><path key={i} transform={`rotate(${i*5})`} d={`M137 0 h${i%6?3:8}`} stroke="var(--wire-grid)"/>)}
+      <path d="M0 -150V150 M-143 0H202" stroke="var(--wire-grid)" strokeDasharray="3 5"/>
+      <g fill="var(--wire-ink)" fontFamily="Georgia" fontSize="20" fontStyle="italic">
+        <text x="10" y="-140">z</text><text x="199" y="5">x</text>
       </g>
-      <path d="M-102 -5H-3 M-102 5H-3" stroke="#a7c8c4" strokeWidth="2"/>
-      <circle cx="-114" r="13" stroke="#aac8c4" fill="#113338"/>
-      <path d="M-122 0q4 -10 8 0t8 0" stroke="#d6e9e7" fill="none"/>
-      {gamma>0 && <path d={`M0 0L${dx} ${-dy}A66 66 0 0 1 ${dx} ${dy}Z`} fill="#76ceb325" stroke="#97edd6" strokeWidth="1.1"/>}
+      <path d="M-102 -5H-3 M-102 5H-3" stroke="var(--wire-blue)" strokeWidth="2"/>
+      <circle cx="-114" r="13" stroke="var(--wire-blue)" fill="var(--wire-paper)"/>
+      <path d="M-122 0q4 -10 8 0t8 0" stroke="var(--wire-ink)" fill="none"/>
+      {gamma>0 && <path d={`M0 0L${dx} ${-dy}A66 66 0 0 1 ${dx} ${dy}Z`} fill="var(--wire-tint)" stroke="var(--wire-blue)" strokeWidth="1.1"/>}
       {[-1,1].map(sign=><g key={sign} transform={`translate(0 ${sign*3}) rotate(${sign*gamma/2})`}>
         <rect x="3" y="-3" rx="3" width="127" height="6" fill={`url(#${metal})`}/>
-        <circle cx="130" r="3.2" fill="#ffe3b9"/>
+        <circle cx="130" r="3.2" fill="var(--wire-copper)"/>
         {[22,51,80,108].map(t=><g key={t} transform={`translate(${t} ${sign*13}) scale(${-sign*Math.cos(t*Math.PI/260)} 1)`}>
-          <path d="M-11 0H10 M4 -4L11 0L4 4" stroke="#ffd298" strokeWidth="2.6" fill="none" strokeLinecap="round"/>
+          <path d="M-11 0H10 M4 -4L11 0L4 4" stroke="var(--wire-copper)" strokeWidth="2.6" fill="none" strokeLinecap="round"/>
         </g>)}
       </g>)}
-      <circle r="6" stroke="#ffd196" strokeWidth="2" fill="#133438"/>
-      {gamma>29 && <text x="43" y="7" fill="#b0f6e4" fontSize="23" fontFamily="Georgia" fontStyle="italic">γ</text>}
-      <text x="-67" y="31" textAnchor="middle" fill="#adcbc6" fontSize="13">馈线</text>
+      <circle r="6" stroke="var(--wire-copper)" strokeWidth="2" fill="var(--wire-paper)"/>
+      {gamma>29 && <text x="43" y="7" fill="var(--wire-ink)" fontSize="23" fontFamily="Georgia" fontStyle="italic">γ</text>}
+      <text x="-67" y="31" textAnchor="middle" fill="var(--wire-ink)" fontSize="17">馈线</text>
     </g>
   </svg>;
 }
 
 const stops = [
-  { angle: 0, label: '并拢', title: '两根线都有电流，为什么远方一片寂静？',
-    text: '在两臂重合的数学极限下，两股电流等大反向，到观察点的路程也相同。它们激发的远场处处相消。真实双线有间距，远处仍可能测到微弱的场。' },
-  { angle: 90, label: '直角', title: '一个方向，能代表整个空间吗？',
-    text: '沿垂直于两臂所在平面的 y 轴观察，两臂的水平分量相消，竖直分量相加。场幅是拉直时的 0.707 倍，辐射强度恰好减半。换个方向，相位差也会变。把所有方向加起来，总辐射功率还剩 54.8%。' },
   { angle: 180, label: '拉直', title: '沿着导线一进一出，在空间里却同向。',
     text: '从馈点看，电流沿下臂流入、上臂流出。从空间看，这一瞬间两支箭头都指向上方。垂直于振子的各个方向辐射最强，沿振子轴线却测不到远场。' },
+  { angle: 90, label: '直角', title: '一个方向，能代表整个空间吗？',
+    text: '沿垂直于两臂所在平面的 y 轴观察，两臂的水平分量相消，竖直分量相加。场幅是拉直时的 0.707 倍，辐射强度恰好减半。换个方向，相位差也会变。把所有方向加起来，总辐射功率还剩 54.8%。' },
+  { angle: 0, label: '并拢', title: '两根线都有电流，为什么远方一片寂静？',
+    text: '在两臂重合的数学极限下，两股电流等大反向，到观察点的路程也相同。它们激发的远场处处相消。真实双线有间距，远处仍可能测到微弱的场。' },
 ];
 
 function CompareCurves() {
@@ -101,7 +102,7 @@ function CompareCurves() {
         <span>0{i+1}　/　{s.label}　{s.angle}°</span>
         <h4>{s.title}</h4>
         <p>{s.text}</p>
-        {i===2 && <button type="button" className="dip-story-link" onClick={()=>document.getElementById('hertz-notes')?.scrollIntoView({block:'start'})}>延伸实验　/　赫兹如何寻找驻波？ ↓</button>}
+        {i===2 && <button type="button" className="dip-story-link" onClick={()=>scrollToChapterTarget('hertz-notes')}>延伸实验　/　赫兹如何寻找驻波？</button>}
         {i===1 && <Formula tex="U_y(\gamma)/U_y(180^\circ)=\sin^2(\gamma/2)"/>}
       </article>)}
     </div>
@@ -129,8 +130,8 @@ export const DipolePlate = memo(function DipolePlate({initialAngle,onAngle,onTra
     const tick = (now:number)=>{
       elapsed.current = Math.max(0, now-started);
       const t = Math.min(1,elapsed.current/6000);
-      setGamma(Math.round(90*(1-Math.cos(Math.PI*t))));
-      if (t===1) { elapsed.current=0; setPlaying(false);onAngle(180); }
+      setGamma(Math.round(90*(1+Math.cos(Math.PI*t))));
+      if (t===1) { elapsed.current=0; setPlaying(false);onAngle(0); }
       else frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -157,7 +158,7 @@ export const DipolePlate = memo(function DipolePlate({initialAngle,onAngle,onTra
         <input id="dip-angle" type="range" min="0" max="180" value={gamma} aria-valuetext={gamma+'°'} onChange={e=>select(+e.target.value)}/>
         <div>
           {stops.map(s=><button key={s.angle} type="button" aria-pressed={s.angle===gamma} onClick={()=>select(s.angle)}>{s.label}</button>)}
-          {!reduced && <button type="button" className="dip-play" aria-label={playing?'暂停张开':'演示从并拢到拉直'} onClick={()=>setPlaying(!playing)}>{playing?<Pause size={15}/>:<Play size={15}/>} {playing?'暂停':'演示'}</button>}
+          {!reduced && <button type="button" className="dip-play" aria-label={playing?'暂停合拢':'演示从拉直到并拢'} onClick={()=>setPlaying(!playing)}>{playing?<Pause size={15}/>:<Play size={15}/>} {playing?'暂停':'演示'}</button>}
         </div>
       </div>
     </div>
@@ -166,7 +167,7 @@ export const DipolePlate = memo(function DipolePlate({initialAngle,onAngle,onTra
       <div>总辐射功率 <b>{pct(metrics.total)}</b></div>
       <div>辐射电阻 <b>{metrics.rRadOhm.toFixed(2)} Ω</b></div>
     </div>
-    <div className="dip-legend">图 1.2　橙色箭头表示同一瞬间的电流，曲面半径表示远场幅度，金线标出 x–y 切面。虚线球面取拉直时的最大幅度，两个百分数各以拉直时的读数为基准。<button type="button" onClick={()=>{ setPlaying(false); onTransfer(gamma); }}>带入进阶实验 <ArrowDown size={14}/></button></div>
+    <div className="dip-legend">橙色箭头表示同一瞬间的电流，曲面半径表示远场幅度，橙线标出 x–y 切面。虚线球面取拉直时的最大幅度，两个百分数各以拉直时的读数为基准。<button type="button" onClick={()=>{ setPlaying(false); onTransfer(gamma); }}>带入 S2 实验 <ArrowUp size={14}/></button></div>
     <CompareCurves/>
   </div>;
 });

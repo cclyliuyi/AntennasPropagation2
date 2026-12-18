@@ -437,8 +437,8 @@ export function BookFrontMatter({
                 <span>从第一章开始</span>
                 一根导线，如何让远方听见这里？<ArrowRight size={16} />
               </button>
-              <button type="button" onClick={() => onSelectChapter(1, '1.4')}>
-                <span>回到墙边</span>
+              <button type="button" onClick={() => onSelectChapter(1, '1.3')}>
+                <span>回到墙边 · 1.3 选读</span>
                 电场为零的地方，磁场也为零吗？<ArrowRight size={16} />
               </button>
               <button type="button" onClick={() => scrollToSection('field-atlas')}>

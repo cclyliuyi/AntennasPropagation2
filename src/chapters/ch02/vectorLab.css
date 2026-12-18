@@ -1,0 +1,147 @@
+/* A field diagram in the same measure and inks as the surrounding text. */
+.vector-lab {
+  container-type: inline-size;
+  color: var(--c-pine);
+  border-block: 1px solid var(--c-binding);
+  font: 15px/1.7 var(--f-ui);
+  font-variant-numeric: tabular-nums;
+  margin: 22px 0;
+  padding-block: 15px;
+  max-width: 880px;
+  min-width: 0;
+  break-inside: avoid;
+}
+.vector-lab figcaption, .vl-row, .vl-play, .vl-sample, .vl-result, .vl-radius span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.vector-lab figcaption {
+  justify-content: space-between;
+  gap: 5px 12px;
+  margin-bottom: 12px;
+}
+.vector-lab figcaption strong { font: 650 17px/1.65 var(--f-edition); color: var(--c-pine); }
+.vector-lab figcaption .katex { font-size: 1.08em; }
+.vector-lab button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 11px;
+  min-height: 35px;
+  cursor: pointer;
+  border-radius: 5px;
+  border: 1px solid var(--c-binding);
+  background: var(--c-sheet);
+  color: var(--c-pine);
+  font: 500 14px/1.5 var(--f-ui);
+}
+.vector-lab button:hover { border-color: var(--c-pine); }
+.vector-lab button[aria-pressed="true"] {
+  color: var(--c-sheet);
+  background: var(--c-pine);
+  border-color: var(--c-pine);
+}
+.vector-lab :focus-visible { outline: 2px solid var(--c-copper); outline-offset: 3px; }
+.vl-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 12px clamp(16px, 3cqi, 28px);
+  align-items: center;
+  margin-block: 16px;
+}
+.vl-plot {
+  max-width: 398px;
+  margin: auto;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--c-pine) 4%, var(--c-sheet));
+}
+.vl-plot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font: 550 15px var(--f-ui);
+}
+.vl-sample, .vl-result, .vl-radius span { justify-content: space-between; }
+.vl-sample {
+  border-top: 1px solid var(--c-binding);
+  padding: 8px 12px;
+  color: var(--c-caption);
+  font-size: 14px;
+}
+.vl-sample b, .vl-radius b { font: 600 15px/1.5 var(--f-mono); color: var(--c-copper); }
+.vl-play {
+  display: grid;
+  grid-template-columns: 114px minmax(0, 1fr);
+  gap: 12px;
+  margin: 9px auto 0;
+  max-width: 398px;
+}
+.vl-grid small {
+  display: block;
+  margin: 6px auto 0;
+  max-width: 398px;
+  font: 13px/1.6 var(--f-ui);
+  color: var(--c-caption);
+}
+.vector-lab input[type="range"] {
+  width: 100%;
+  height: 24px;
+  accent-color: var(--c-copper);
+  margin: 0;
+  display: block;
+  cursor: pointer;
+}
+.vl-console { display: grid; gap: 13px; min-width: 0; }
+.vl-console button { flex: 1 0 auto; }
+.vl-plane button { font-family: var(--f-mono); padding-inline: 6px; }
+.vl-radius { display: block; font-size: 14px; }
+.vl-meter {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  justify-content: space-between;
+  gap: 4px;
+  border-block: 1px solid var(--c-binding);
+  padding: 10px 0;
+  font: 13px/1.7 var(--f-ui);
+  color: var(--c-caption);
+}
+.vl-meter b {
+  display: block;
+  color: var(--c-pine);
+  font: 600 17px/1.65 var(--f-mono);
+}
+.vl-meter span:last-child b { color: var(--c-copper); }
+.vl-result {
+  background: color-mix(in srgb, var(--c-pine) 5%, var(--c-sheet));
+  padding: 10px 12px;
+  border-radius: 4px;
+  font-size: 14px;
+}
+.vl-result b { font: 650 16px var(--f-mono); }
+.vector-lab p {
+  font: 14px/1.85 var(--f-ui);
+  color: var(--c-caption);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.vector-lab p.vl-note {
+  font: 16px/1.86 var(--f-edition);
+  color: var(--c-pine);
+  margin: 0 0 10px;
+}
+.vector-lab .vl-note strong { color: var(--c-copper); }
+.vector-lab > details { font-size: 14px; padding: 0; margin: 0; }
+.vector-lab summary { cursor: pointer; color: var(--c-pine); font-weight: 550; padding-block: 4px; }
+.vector-lab > details p { margin-top: 8px; }
+@container (max-width: 640px) {
+  .vl-grid { grid-template-columns: minmax(0, 1fr); gap: 15px; }
+  .vl-console { gap: 10px; }
+  .vector-lab button { min-height: 40px; }
+  .vector-lab > .vl-row button { padding-inline: 8px; }
+}
+@media print {
+  .vector-lab :is(.vl-play, .vl-radius, button[aria-pressed="false"], button:not([aria-pressed])) { display: none; }
+}

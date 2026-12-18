@@ -17,17 +17,23 @@ import { PDP_PRESETS, computeDelayStats, normalCpUs } from '../../kernel/channel
 import { shadowMarginDb } from '../../kernel/channel/shadow';
 import { evaluateRisLink } from '../../kernel/channel/ris';
 import { MathProse } from '../RichText.tsx';
+import { budgetVerdict, planLabel } from './capstone.ts';
 import { WorkshopVisualShowcase } from '../WorkshopVisualShowcase.tsx';
 
-export function Ch12Workshop() {
+export function Ch12Workshop({incomingPlan}: {incomingPlan?: E2EConfig | null}) {
+  const [adoptedPlan, setAdoptedPlan] = useState<E2EConfig | null>(null);
+  const imported = adoptedPlan !== null;
+  const adoptedLatest = imported && adoptedPlan === incomingPlan;
   const [selectedCase, setSelectedCase] = useState<'W1' | 'W2' | 'W3'>('W1');
   const [cfg, setCfg] = useState<E2EConfig>(() => ({ ...E2E_PRESETS.w1_mmwave_nlos }));
   const [apertureSideCm, setApertureSideCm] = useState(12);
   const [unnamedOtherLossDb, setUnnamedOtherLossDb] = useState(0);
   const [scsKhz, setScsKhz] = useState<15 | 30 | 60 | 120>(60);
-  const [tradeoffNote, setTradeoffNote] = useState(
-    'W1 街角非视距方案对比：若坚持 28 GHz 覆盖 200 m，可将基站扩至 16×16 且终端扩至 8 元（+9 dB 恢复至 1.1 Gbps），或在街角部署 ≥1024 元 RIS，或以 3.5 GHz 宏基站承担非视距区域的广域覆盖。',
-  );
+  const [notes, setNotes] = useState<Record<string,string>>({});
+  const noteKey = imported ? 'S8' : selectedCase;
+  const tradeoffNote = notes[noteKey] ?? '';
+  const setTradeoffNote = (value:string) => setNotes(prev => ({...prev, [noteKey]:value}));
+  const [copyFailed,setCopyFailed] = useState(false);
   const [copied, setCopied] = useState(false);
 
   // Challenge C1–C4 interactive kernel graders (Spec §11.3)
@@ -46,24 +52,32 @@ export function Ch12Workshop() {
   const [c4Result, setC4Result] = useState<{ score: number; msg: string } | null>(null);
 
   const loadCase = (c: Ch12WorkshopCase) => {
+    setAdoptedPlan(null);
     setSelectedCase(c.id);
     setCfg({ ...E2E_PRESETS[c.presetId] });
     setUnnamedOtherLossDb(0);
     if (c.id === 'W1') {
       setApertureSideCm(12);
       setScsKhz(120);
-      setTradeoffNote(c.tradeoffHint);
     } else if (c.id === 'W2') {
       setApertureSideCm(45);
       setScsKhz(120);
-      setTradeoffNote(c.tradeoffHint);
     } else {
       setApertureSideCm(350);
       setScsKhz(15);
-      setTradeoffNote(c.tradeoffHint);
     }
   };
 
+  const loadImportedPlan = () => {
+    if (!incomingPlan) return;
+    const which = incomingPlan.isSatellite ? 'W3' : (incomingPlan.speedKmh >= 200 ? 'W2' : 'W1');
+    setAdoptedPlan(incomingPlan);
+    setSelectedCase(which);
+    setCfg(incomingPlan);
+    setUnnamedOtherLossDb(0);
+    setApertureSideCm(which === 'W3' ? 350 : which === 'W2' ? 45 : 12);
+    setScsKhz(which === 'W3' ? 15 : 120);
+  };
   const e2e = useMemo(() => runE2ELink(cfg), [cfg]);
 
   // Automated Physics Interceptors (Spec §10.7.2)
@@ -91,11 +105,11 @@ export function Ch12Workshop() {
     // 2. Physical aperture gain upper bound G <= 4*pi*A / lambda^2
     const apArea = Math.pow(apertureSideCm / 100, 2);
     const maxPhysGainDbi = apertureGainDbi(apArea, cfg.freqGhz * 1e9, 1.0).gainDbi;
-    if (e2e.txAntGainDbi > maxPhysGainDbi + 1.5) {
+    if (e2e.txAntGainDbi > maxPhysGainDbi + 0.001) {
       alerts.push({
         id: 'int-ap',
-        title: '约束校验 ②（超出物理口径增益上限）',
-        detail: `发射天线声称增益 ${e2e.txAntGainDbi.toFixed(1)} dBi 超过了 ${apertureSideCm}×${apertureSideCm} cm 口径在 ${cfg.freqGhz} GHz 的物理上限 4πA/λ² = ${maxPhysGainDbi.toFixed(1)} dBi（↩ 第 3 / 6 章）。`,
+        title: '约束校验 ②（均匀口径估算不足）',
+        detail: `发射天线声称增益 ${e2e.txAntGainDbi.toFixed(1)} dBi 超过了 ${apertureSideCm}×${apertureSideCm} cm 口径在 ${cfg.freqGhz} GHz 的理想口径估计 4πA/λ² = ${maxPhysGainDbi.toFixed(1)} dBi（↩ 第 3 / 6 章）。`,
         severity: 'error',
       });
     }
@@ -126,11 +140,11 @@ export function Ch12Workshop() {
     }
 
     // 5. mmWave NLOS trying to punch through a whole street without mitigation
-    if (cfg.freqGhz >= 24 && cfg.pathLossModel.includes('nlos') && !e2e.feasible) {
+    if (cfg.freqGhz >= 24 && cfg.pathLossModel.includes('nlos') && !e2e.feasible && !alerts.some(a => a.id === 'int-m1')) {
       alerts.push({
         id: 'int-mmwave',
         title: '约束校验 ⑤（毫米波单站强行覆盖非视距街区）',
-        detail: `${cfg.freqGhz} GHz 非视距在 ${cfg.distM} m 处边缘 SNR 跌至 ${e2e.snrEdgeDb.toFixed(1)} dB（不通）。毫米波靠增大阵列、缩短站距、街角加 RIS 或回落至 Sub-6 GHz 频段保障覆盖，不能硬靠单站非视距覆盖。`,
+        detail: `${cfg.freqGhz} GHz 非视距在 ${cfg.distM} m 处边缘信噪比为 ${e2e.snrEdgeDb.toFixed(1)} dB，${budgetVerdict(e2e)}。在站址和终端允许的范围内，试着改变阵元数、站距或载频。`,
         severity: 'warn',
       });
     }
@@ -140,8 +154,9 @@ export function Ch12Workshop() {
 
   const buildReportMarkdown = () => {
     return [
-      `# 《无线链路端到端设计报告》 — ${cfg.name}`,
-      `> 《天线与电波传播》第 12 章 Capstone 综合设计实验输出`,
+      `# 《无线链路端到端设计报告》 — ${noteKey}`,
+      `- 当前方案　${planLabel(cfg)}`,
+      `> 《天线与电波传播》第 12 章综合设计实验输出`,
       '',
       '## 1. 设计场景与指标（节点 1–3）',
       `- 频段与距离：${cfg.freqGhz} GHz，有效距离 ${e2e.effectiveDistM >= 1000 ? `${(e2e.effectiveDistM / 1000).toFixed(2)} km` : `${e2e.effectiveDistM.toFixed(0)} m`}，速度 ${cfg.speedKmh} km/h`,
@@ -159,17 +174,21 @@ export function Ch12Workshop() {
       '',
       '## 3. 结论、瓶颈与工程权衡（节点 7）',
       `- 中值接收功率：${e2e.prMedianDbm.toFixed(2)} dBm | 边缘接收功率：${e2e.prEdgeDbm.toFixed(2)} dBm | 热噪声基底：${e2e.noiseDbm.toFixed(2)} dBm`,
-      `- 边缘 SNR：${e2e.snrEdgeDb.toFixed(2)} dB | 边缘香农速率上限：${(e2e.rateEdgeBps / 1e6).toFixed(1)} Mbps | 判定：${e2e.feasible ? '✔ 可行' : '✘ 需补救'}`,
+      `- 边缘 SNR：${e2e.snrEdgeDb.toFixed(2)} dB | 边缘香农速率上限：${(e2e.rateEdgeBps / 1e6).toFixed(1)} Mbps | 判定：${e2e.feasible && !interceptors.length ? '满足预算和约束' : '需调整或复核'}`,
       `- 前三大瓶颈：${e2e.weakest.map((w) => `${w.label}(−${w.lossDb.toFixed(1)} dB)`).join('、')}`,
       `- 物理核查告警数：${interceptors.length} 条`,
+      ...interceptors.map(a => '- ' + a.title + '。' + a.detail),
       `- 工程权衡记录：${tradeoffNote}`,
     ].join('\n');
   };
 
-  const handleCopyReport = () => {
-    navigator.clipboard?.writeText(buildReportMarkdown()).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+  const handleCopyReport = async () => {
+    try {
+      await navigator.clipboard.writeText(buildReportMarkdown());
+      setCopied(true);
+      setCopyFailed(false);
+      setTimeout(() => setCopied(false), 1800);
+    } catch { setCopyFailed(true); }
   };
 
   const handleDownloadReport = () => {
@@ -177,7 +196,7 @@ export function Ch12Workshop() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `ch12-capstone-${selectedCase.toLowerCase()}.md`;
+    a.download = `ch12-capstone-${noteKey.toLowerCase()}.md`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -250,7 +269,7 @@ export function Ch12Workshop() {
       notes.push('SCS 30 kHz ✔（CP 2.34 μs > 1.5 μs 且 30 kHz ≪ 388 kHz）');
     } else if (c2Scs === '15') {
       score += 20;
-      notes.push('15 kHz 可行（CP 4.69 μs），但 30 kHz 兼顾更低时延与足够 CP 是 5G 首选');
+      notes.push('15 kHz 可行（CP 4.69 μs），但 30 kHz 在满足 CP 条件下可进一步缩短时隙');
     } else {
       notes.push(`${c2Scs} kHz 的常规 CP 仅 ${normalCpUs(Number(c2Scs)).cpUs.toFixed(2)} μs < 1.5 μs 最大时延，会引发码间干扰！`);
     }
@@ -304,7 +323,7 @@ export function Ch12Workshop() {
     const nReq = Math.ceil(risFull.blockedBreakEvenN);
     const nIdeal = Math.ceil(risIdeal.blockedBreakEvenN);
     const nextSq = Math.ceil(Math.sqrt(nReq));
-    if (val >= nReq - 10 && val <= Math.max(nextSq * nextSq + 80, 600)) {
+    if (val === nReq || val === nextSq * nextSq) {
       setC4Result({
         score: 100,
         msg: `满分 (100/100)！计入 3 dB 实现损耗与 0.91 dB 的 2-bit 量化损耗后，至少需 ${nReq} 单元（最近方阵 ${nextSq}×${nextSq} = ${nextSq * nextSq} 单元）。`,
@@ -327,15 +346,27 @@ export function Ch12Workshop() {
     <section id="s12-w" className="sec-block" style={{ marginTop: 40 }}>
       <div className="sec-eyebrow">
         <span className="sec-num">12.W</span>
-        <span className="lane-pill" style={{ background: 'var(--c-phase)' }}>全书毕业综合设计实验</span>
+
         <span style={{ color: 'var(--c-ink-3)', fontSize: '0.8rem' }}>8 节点端到端设计流程 · 物理约束校验 · 练习 C1–C4</span>
       </div>
-      <h2 className="sec-title">综合设计实验：端到端无线链路毕业设计（W1–W3）与挑战题 C1–C4</h2>
+      <h2 className="sec-title">把方案交给下一组同学，他们能复现吗？</h2>
 
+      <p className="last12-note">从三道任务中选一道，记录原方案的瓶颈，再改一项参数。交付时写清为此多用了多少阵元、频谱或站点。切换任务会重置参数，保留各自的笔记。</p>
+      {incomingPlan && <div className="last12-heading">
+        <div role="status">
+              <strong>{adoptedLatest ? '已采用 S8 方案' : 'S8 方案待采用'}</strong>
+              <div>{planLabel(incomingPlan)}</div>
+              {cfg !== incomingPlan && <div>{adoptedLatest ? '工坊调整后' : '工坊仍按原方案计算'}　{planLabel(cfg)}</div>}
+              <small>采用会替换工坊参数。工坊调整不回写 S8 和全书瀑布图。</small>
+            </div>
+        <button type="button" className="chip-btn" aria-pressed={adoptedLatest} onClick={loadImportedPlan}>
+          {adoptedLatest ? '重载 S8 方案' : '采用 S8 方案'}
+        </button>
+      </div>}
       {/* W1–W3 Case Selector */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 12, marginBottom: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: 12, marginBottom: 16 }}>
         {CH12_WORKSHOP_CASES.map((c) => {
-          const active = selectedCase === c.id;
+          const active = !imported && selectedCase === c.id;
           return (
             <button
               key={c.id}
@@ -377,6 +408,7 @@ export function Ch12Workshop() {
         })}
       </div>
 
+      {imported ? <p className="last12-note">正在复核来自 S8 的预算。口径边长与子载波间隔是工坊另设的约束，请按安装条件调整。当前方案不计入上方街道探针的瞬时起伏。</p> :
       <div style={{ marginBottom: 16 }}>
         <WorkshopVisualShowcase
           chapter={12}
@@ -388,7 +420,7 @@ export function Ch12Workshop() {
             { label: '边缘 SNR', value: `${e2e.snrEdgeDb >= 0 ? '+' : ''}${e2e.snrEdgeDb.toFixed(1)} dB` },
           ]}
         />
-      </div>
+      </div>}
 
       {/* Automated Physics Interceptors Banner */}
       <div className="card" style={{ padding: '12px 14px', marginBottom: 16 }}>
@@ -440,8 +472,8 @@ export function Ch12Workshop() {
               <span>① 载频 = <strong>{cfg.freqGhz} GHz</strong></span>
               <input
                 type="range"
-                min={0.9}
-                max={30}
+                min={Math.min(0.5,cfg.freqGhz)}
+                max={Math.max(40,cfg.freqGhz)}
                 step={0.1}
                 value={cfg.freqGhz}
                 onChange={(e) => setCfg((p) => ({ ...p, freqGhz: Number(e.target.value) }))}
@@ -452,7 +484,7 @@ export function Ch12Workshop() {
               <input
                 type="range"
                 min={0}
-                max={350}
+                max={Math.max(350, cfg.speedKmh)}
                 step={5}
                 value={cfg.speedKmh}
                 onChange={(e) => setCfg((p) => ({ ...p, speedKmh: Number(e.target.value) }))}
@@ -464,15 +496,16 @@ export function Ch12Workshop() {
             <label className="ctrl-label">
               <span>② 路径损耗模型</span>
               <select
-                value={cfg.pathLossModel}
-                onChange={(e) =>
-                  setCfg((p) => ({
-                    ...p,
-                    isSatellite: e.target.value === 'fspl' && selectedCase === 'W3',
-                    envMode: e.target.value === 'fspl' && selectedCase === 'W3' ? 'satellite' : 'empirical',
-                    pathLossModel: e.target.value as PathLossModelId,
-                  }))
-                }
+                value={cfg.envMode === 'knife_edge' ? 'knife_edge' : cfg.pathLossModel}
+                disabled={cfg.isSatellite}
+                onChange={e => {
+                  const model = e.target.value as PathLossModelId;
+                  setCfg(p => ({
+                    ...p, envMode: 'empirical', pathLossModel: model,
+                    hbM: model.includes('uma') ? 25 : model.includes('umi') ? 10 : 30,
+                    hmM: selectedCase === 'W2' ? 3 : 1.5,
+                  }));
+                }}
                 style={{ padding: '4px 6px', borderRadius: 6, border: '1px solid var(--c-line)', background: 'var(--c-surface)', color: 'var(--c-ink)' }}
               >
                 <option value="tr38901_umi_los">3GPP UMi 视距</option>
@@ -480,7 +513,9 @@ export function Ch12Workshop() {
                 <option value="tr38901_uma_los">3GPP UMa 视距</option>
                 <option value="tr38901_uma_nlos">3GPP UMa 非视距</option>
                 <option value="hata_urban">Okumura-Hata 城区（测试越界约束校验）</option>
-                <option value="fspl">自由空间 FSPL（星地）</option>
+                <option value="cost231_metro">COST-231 城区</option>
+                {cfg.envMode === 'knife_edge' && <option value="knife_edge">单刀刃绕射</option>}
+                <option value="fspl">自由空间 FSPL</option>
               </select>
             </label>
             <label className="ctrl-label">
@@ -504,7 +539,7 @@ export function Ch12Workshop() {
                 onChange={(e) => setCfg((p) => ({ ...p, txElements: Number(e.target.value) }))}
                 style={{ padding: '4px 6px', borderRadius: 6, border: '1px solid var(--c-line)', background: 'var(--c-surface)', color: 'var(--c-ink)' }}
               >
-                {[1, 8, 16, 64, 256, 1000].map((n) => (
+                {[1, 4, 8, 16, 32, 64, 128, 256, 1000].map((n) => (
                   <option key={n} value={n}>{n} 元</option>
                 ))}
               </select>
@@ -524,6 +559,21 @@ export function Ch12Workshop() {
             </label>
           </div>
 
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            <label className="ctrl-label">
+              接收阵元数 {cfg.rxElements}
+              <select value={cfg.rxElements} onChange={e=>setCfg({...cfg,rxElements:+e.target.value})}>
+                {[1,2,4,8,16].map(n=><option key={n} value={n}>{n} 元</option>)}
+              </select>
+            </label>
+            {cfg.isSatellite ?
+              <label className="ctrl-label">卫星仰角 {cfg.elevDeg}°
+                <input type="range" min={10} max={90} value={cfg.elevDeg} onChange={e=>setCfg({...cfg,elevDeg:+e.target.value})}/>
+              </label> :
+              <label className="ctrl-label">水平距离 {cfg.distM} m
+                <input type="range" min={10} max={Math.max(1500,cfg.distM)} value={cfg.distM} onChange={e=>setCfg({...cfg,distM:+e.target.value})}/>
+              </label>}
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <label className="ctrl-label">
               <span>④ 室内穿墙损耗 = <strong>{cfg.indoorPenLossDb} dB</strong></span>
@@ -556,14 +606,14 @@ export function Ch12Workshop() {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
             <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--c-surface-2)' }}>
-              <div style={{ fontSize: '0.69rem', color: 'var(--c-ink-3)' }}>边缘 SNR</div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '1rem', color: e2e.feasible ? 'var(--c-ok)' : 'var(--c-warn)' }}>
+              <div style={{ fontSize: '0.69rem', color: 'var(--c-ink-3)' }}>边缘 SNR · 门限 {cfg.targetSnrDb} dB</div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '1rem', color: e2e.snrEdgeDb >= cfg.targetSnrDb ? 'var(--c-ok)' : 'var(--c-warn)' }}>
                 {e2e.snrEdgeDb >= 0 ? '+' : ''}
                 {e2e.snrEdgeDb.toFixed(2)} dB
               </div>
             </div>
             <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--c-surface-2)' }}>
-              <div style={{ fontSize: '0.69rem', color: 'var(--c-ink-3)' }}>边缘速率上限</div>
+              <div style={{ fontSize: '0.69rem', color: 'var(--c-ink-3)' }}>边缘速率上限 · 目标 {cfg.targetRateMbps} Mbit/s</div>
               <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '1rem', color: 'var(--c-beam)' }}>
                 {e2e.rateEdgeBps >= 1e9 ? `${(e2e.rateEdgeBps / 1e9).toFixed(2)} Gbps` : `${(e2e.rateEdgeBps / 1e6).toFixed(1)} Mbps`}
               </div>
@@ -580,6 +630,7 @@ export function Ch12Workshop() {
             <span>⑦ 工程权衡与补救论证笔记</span>
             <textarea
               rows={3}
+              placeholder="哪一项改善了多少？需要付出什么代价？现场还要测什么？"
               value={tradeoffNote}
               onChange={(e) => setTradeoffNote(e.target.value)}
               style={{
@@ -596,6 +647,11 @@ export function Ch12Workshop() {
             />
           </label>
 
+          {!imported && <details>
+            <summary>对照可能的工程取舍</summary>
+            <p>{CH12_WORKSHOP_CASES.find(c => c.id === selectedCase)?.tradeoffHint}</p>
+          </details>}
+          {copyFailed && <small>浏览器未允许自动复制，可下载同一份报告。</small>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-sm btn-primary" onClick={handleCopyReport}>
               {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? '已复制设计报告' : '⑧ 复制 Markdown 设计报告'}
@@ -610,7 +666,7 @@ export function Ch12Workshop() {
       {/* Kernel-Backed Challenge Graders C1–C4 */}
       <div className="card" style={{ padding: '16px 18px' }}>
         <h3 style={{ margin: '0 0 12px', fontSize: '1.02rem' }}>本章参数化计算练习（C1–C4 · 实时自动判分与分步诊断）</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: 14 }}>
           {/* C1 */}
           <div style={{ padding: '12px', borderRadius: 8, border: '1px solid var(--c-line)', background: 'var(--c-surface-2)' }}>
             <div style={{ fontWeight: 700, fontSize: '0.84rem', marginBottom: 4 }}>C1 · 3.5 GHz 城区小区半径核算（12.1）</div>
@@ -640,7 +696,7 @@ export function Ch12Workshop() {
           <div style={{ padding: '12px', borderRadius: 8, border: '1px solid var(--c-line)', background: 'var(--c-surface-2)' }}>
             <div style={{ fontWeight: 700, fontSize: '0.84rem', marginBottom: 4 }}>C2 · 三径信道时延与 OFDM 选型（12.3）</div>
             <p style={{ margin: '0 0 8px', fontSize: '0.78rem', color: 'var(--c-ink-2)', lineHeight: 1.5 }}>
-              三径功率时延谱：(0 ns, 0 dB)、(500 ns, −3 dB)、(1500 ns, −6 dB)。求 σ_τ (ns)、B_c (kHz, 0.5定义) 与推荐 5G 子载波间隔。
+              三径功率时延谱：(0 ns, 0 dB)、(500 ns, −3 dB)、(1500 ns, −6 dB)。求 σ_τ (ns)、B_c (kHz, 0.5定义) 。要求常规 CP 覆盖最大相对时延，从可行档位中选择时隙最短的一档。
             </p>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               <input
@@ -704,9 +760,9 @@ export function Ch12Workshop() {
 
           {/* C4 */}
           <div style={{ padding: '12px', borderRadius: 8, border: '1px solid var(--c-line)', background: 'var(--c-surface-2)' }}>
-            <div style={{ fontWeight: 700, fontSize: '0.84rem', marginBottom: 4 }}>C4 · 28 GHz 街角 RIS 单元数核算（12.5）</div>
+            <div style={{ fontWeight: 700, fontSize: '0.84rem', marginBottom: 4 }}>C4 · 28 GHz 街角 RIS 单元数核算（12.6）</div>
             <p style={{ margin: '0 0 8px', fontSize: '0.78rem', color: 'var(--c-ink-2)', lineHeight: 1.5 }}>
-              d₁=20 m, d₂=50 m，直射被挡 25 dB，RIS 实现损耗 3 dB、2-bit 量化（0.91 dB）。要追平被挡直射，至少需多少半波长单元？
+              d₁=20 m, d₂=50 m，直射被挡 25 dB，RIS 实现损耗 3 dB、2-bit 量化（0.91 dB）。要追平被挡直射，至少需多少半波长单元？也接受最小完整方阵的单元数。
             </p>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <input

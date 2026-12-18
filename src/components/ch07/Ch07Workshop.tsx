@@ -1,3 +1,7 @@
+import { BandRuler } from '../../chapters/ch07/BandRuler.tsx';
+import { DesignLink, useTrial, type Book } from '../../chapters/ch07/SharedDesign.tsx';
+import { auditBand, auditMaterialTolerance, resize, type Board } from '../../chapters/ch07/design.ts';
+import { LabExportToolbar } from '../LabExportToolbar.tsx';
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -35,90 +39,86 @@ import { MathProse } from '../RichText.tsx';
 import { WorkshopVisualShowcase } from '../WorkshopVisualShowcase.tsx';
 
 interface Ch07WorkshopProps {
+  book:Book;
   challengeScores: Record<string, number>;
   onRecordChallenge: (id: 'C1' | 'C2' | 'C3' | 'C4', score: number) => void;
 }
 
-export function Ch07Workshop({ challengeScores, onRecordChallenge }: Ch07WorkshopProps) {
+export function Ch07Workshop({ book, challengeScores, onRecordChallenge }: Ch07WorkshopProps) {
   const [topTab, setTopTab] = useState<'canvas' | 'challenges'>('canvas');
 
   // ==================== PART A: 6-Node Structured Design Canvas ====================
-  const [caseId, setCaseId] = useState<'W1' | 'W2' | 'W3'>('W1');
-  const [f0Ghz, setF0Ghz] = useState<number>(2.44175);
-  const [reqFbwPct, setReqFbwPct] = useState<number>(3.42);
-  const [pol, setPol] = useState<'LP' | 'RHCP'>('LP');
-  const [maxAreaMm, setMaxAreaMm] = useState<number>(40);
-  const [substrateId, setSubstrateId] = useState<string>('fr4');
-  const [epsR, setEpsR] = useState<number>(4.4);
-  const [hMm, setHMm] = useState<number>(1.6);
-  const [tand, setTand] = useState<number>(0.02);
-  const [feedType, setFeedType] = useState<StackupFeedKind>('probe');
-  const [x0Frac, setX0Frac] = useState<number>(0.371); // x0 / L
-  const [useMultiRes, setUseMultiRes] = useState<boolean>(false);
-  const [useDualHybridCp, setUseDualHybridCp] = useState<boolean>(false);
-  const [effConfirmed, setEffConfirmed] = useState<boolean>(false);
-  const [designerNote, setDesignerNote] = useState<string>(
-    '已对比 FR-4 1.6 mm（效率 43%、带宽不足）与 3.2 mm / 叠层低损耗方案；量产需考虑介电常数公差。',
-  );
-  const [copiedReport, setCopiedReport] = useState<boolean>(false);
+  const [board, edit, trial] = useTrial(book.current,book.current);
+  const job=board.job??{id:'W1',center:2.44175,width:3.42,pol:'LP',space:40};
+  const {id:caseId,center:f0Ghz,width:reqFbwPct,pol,space:maxAreaMm}=job;
+  const { substrateId,epsR,hMm,tand,feedType,x0Mm,cp,multi:useMultiRes }=board;
+  const useDualHybridCp=cp.feedScheme==='dual-hybrid';
+  const x0Frac=x0Mm/board.LMm;
+  const [confirmedBoard,confirm]=useState<string>();
+  const efficiencyKey=JSON.stringify([board.WMm,board.LMm,epsR,hMm,tand,board.sigma]);
+  const effConfirmed=confirmedBoard===efficiencyKey;
+  const setEffConfirmed=(ok:boolean)=>confirm(ok?efficiencyKey:undefined);
+  const [designerNote,setDesignerNote]=useState('');
+  const [copiedReport,setCopiedReport]=useState(false);
+  const change=(values:Partial<Board>)=>{edit({...board,...values});setEffConfirmed(false)};
+  const redraft=(values:Parameters<typeof resize>[1])=>{edit(resize(board,{f0Ghz,...values}));setEffConfirmed(false)};
+  const setReqFbwPct=(width:number)=>change({job:{...job,width}});
+  const setPol=(pol:'LP'|'RHCP')=>change({job:{...job,pol}});
+  const setMaxAreaMm=(space:number)=>change({job:{...job,space}});
+  const setF0Ghz=(center:number)=>{edit({...resize(board,{f0Ghz:center}),job:{...job,center}});setEffConfirmed(false)};
+  const setFeedType=(value:StackupFeedKind)=>change({feedType:value});
+  const setHMm=(hMm:number)=>redraft({hMm});
+  const setTand=(tand:number)=>change({tand});
+  const setX0Frac=(v:number)=>change({x0Mm:board.LMm*v});
+  const setUseMultiRes=(multi:boolean)=>change({multi});
+  const setUseDualHybridCp=(dual:boolean)=>change({cp:{...cp,feedScheme:dual?'dual-hybrid':'single'}});
+  const loadCase=(c:WorkshopCaseSpec)=>{
 
-  const loadCase = (c: WorkshopCaseSpec) => {
-    setCaseId(c.id);
-    setF0Ghz(c.f0Ghz);
-    setReqFbwPct(c.reqFbwPct);
-    setPol(c.pol);
-    setMaxAreaMm(c.maxAreaMm);
-    setSubstrateId(c.defaultSubId);
-    setEpsR(c.defaultEpsR);
-    setHMm(c.defaultHMm);
-    setTand(c.defaultTand);
-    setFeedType(c.id === 'W3' ? 'aperture' : 'probe');
-    setX0Frac(0.371);
-    setUseMultiRes(c.id === 'W3');
-    setUseDualHybridCp(false);
+    const a=resize(board,{f0Ghz:c.f0Ghz,epsR:c.defaultEpsR,hMm:c.defaultHMm,tand:c.defaultTand,substrateId:c.defaultSubId,sigma:COPPER_SIGMA});
+    edit({...a,job:{id:c.id,center:c.f0Ghz,width:c.reqFbwPct,pol:c.pol,space:c.maxAreaMm},x0Mm:0.371*a.LMm,feedType:c.id==='W3'?'aperture':'probe',multi:c.id==='W3',rpMm:0.65});
     setEffConfirmed(false);
   };
-
   const activeCase = CH07_WORKSHOP_CASES.find((c) => c.id === caseId) ?? CH07_WORKSHOP_CASES[0];
   const f0Hz = f0Ghz * 1e9;
   const lambda0Mm = (C0 / f0Hz) * 1e3;
-
-  // Live deterministic physics evaluation for all 6 nodes
-  const design = useMemo(() => designPatch(f0Hz, epsR, hMm), [f0Hz, epsR, hMm]);
-  const qBudget = useMemo(
-    () => computeQBudget(f0Hz, epsR, hMm, tand, COPPER_SIGMA),
-    [f0Hz, epsR, hMm, tand],
-  );
-  const slotR = useMemo(
-    () => patchEdgeResistance(design.WMm, design.LMm, design.lambda0Mm),
-    [design.WMm, design.LMm, design.lambda0Mm],
-  );
-
-  const x0Mm = x0Frac * design.LMm;
-  const x0OptMm = feedPointForR(slotR.rEdgeOhm, design.LMm, 50);
-  const rinAtX0 = rinCos2(slotR.rEdgeOhm, x0Mm, design.LMm);
-  const xpOhm = feedType === 'probe' ? probeReactance(hMm, 0.65, epsR, f0Hz).xpOhm : 0;
-
-  // Effective bandwidth accounting for multi-resonator stacked/coupled upgrade (2.7x typical)
-  const effectiveFbwPct = useMultiRes ? qBudget.fbwPct * 2.7 : qBudget.fbwPct;
-  const arBwRes = useMemo(
-    () =>
-      cpArBandwidth({
-        Q: qBudget.qT,
-        splitFrac: 1 / Math.max(qBudget.qT, 1),
-        feedScheme: useDualHybridCp ? 'dual-hybrid' : 'single',
-      }),
-    [qBudget.qT, useDualHybridCp],
-  );
-  const arBwPct = useDualHybridCp ? effectiveFbwPct * 0.9 : arBwRes.arBwPct;
-  const arBwMhz = (arBwPct / 100) * f0Ghz * 1000;
-
+  const previous=trial.dirty?book.current:book.previous;
+  const priorBand=useMemo(()=>previous?auditBand(previous,f0Ghz,reqFbwPct):undefined,[previous,f0Ghz,reqFbwPct]);
+  const guide=book.current.guide, terminal=book.current.terminal;
+  const guideNote=guide?'波导对照 · '+guide.nSlots+' 缝，'+guide.freqGhz.toFixed(2)+' GHz，偏置 '+(guide.offsetMm??4)+' mm，缝距 '+(guide.spacingRatio??.5)+' λg₀。':'';
+  const terminalNote=terminal?'终端对照 · 净空 '+terminal.clearanceMm+' mm，封装阵 '+terminal.aipN+' × '+terminal.aipN+'，'+terminal.aipBandGhz+' GHz，扫描 '+terminal.aipScanDeg+'°。':'';
+  const band=useMemo(()=>auditBand(board,f0Ghz,reqFbwPct),[board,f0Ghz,reqFbwPct]);
+  const { d:design,slot:slotR,rin:rinAtX0,xp:xpOhm,q:qBudget,coupled }=band.r;
+  const x0OptMm=feedPointForR(slotR.rEdgeOhm,design.LMm,board.z0Ohm);
+  const effectiveFbwPct=band.fbw;
+  const intervals=band.segments.map(g=>(g.fLowGhz*1000).toFixed(1)+'–'+(g.fHighGhz*1000).toFixed(1)+' MHz').join('、')||'无合格区间';
+  const matchedExample=(thickness:number,feedType:'inset'|'probe')=>{
+    const c=CH07_WORKSHOP_CASES[0];
+    const a=resize(board,{f0Ghz:c.f0Ghz,epsR:4.4,hMm:thickness,tand:.02,substrateId:'fr4',sigma:COPPER_SIGMA});
+    const r=patchEdgeResistance(a.WMm,a.LMm,C0/c.f0Ghz/1e6);
+    const x0Mm=feedPointForR(r.rEdgeOhm,a.LMm,50);
+    edit({...a,x0Mm,feedType,rpMm:.65,z0Ohm:50,multi:false,job:{id:'W1',center:c.f0Ghz,width:c.reqFbwPct,pol:c.pol,space:c.maxAreaMm}});
+    setEffConfirmed(false);
+  };
+  const arBwRes=useMemo(()=>cpArBandwidth({Q:cp.Q,splitFrac:cp.splitPct/100,feedScheme:cp.feedScheme,imbalanceDb:cp.imbalanceDb,sense:cp.sense}),[cp]);
+  const arBwPct=arBwRes.arBwPct;
+  const arBwMhz=arBwPct*10*design.f0Ghz;
+  const model=useMultiRes?'S6 双谐振等效电路':'S3 单谐振馈电模型';
+  const coverage=(band.covered?'覆盖':'未覆盖')+'目标频段';
+  const testBand=(band.low*1000).toFixed(1)+'–'+(band.high*1000).toFixed(1)+' MHz';
+  const edgeVSWR=band.left.vswr.toFixed(2)+' / '+band.mid.vswr.toFixed(2)+' / '+band.right.vswr.toFixed(2);
+  const cpRisk=cp.sense!=='RHCP'||arBwRes.fLowNorm===null||arBwRes.fHighNorm===null||
+    arBwRes.fLowNorm*design.f0Ghz>band.low||arBwRes.fHighNorm*design.f0Ghz<band.high;
   // Tolerance audit: FR-4 ±0.2 or standard ±0.05 permittivity drift
   const epsTol = substrateId === 'fr4' ? 0.2 : epsR >= 10 ? 0.4 : 0.05;
-  const fLowDrift = analyzePatch(design.WMm, design.LMm, epsR + epsTol, hMm).f0Ghz;
-  const fHighDrift = analyzePatch(design.WMm, design.LMm, Math.max(1.05, epsR - epsTol), hMm).f0Ghz;
-  const driftPct = ((fHighDrift - fLowDrift) / (2 * f0Ghz)) * 100;
-  const driftMhz = ((fHighDrift - fLowDrift) / 2) * 1000;
+  const tolerance=useMemo(()=>auditMaterialTolerance(board,band,epsTol),[board,band,epsTol]);
+  const {marginsMHz,limits}=tolerance;
+  const marginNote=marginsMHz
+    ? '标称合格区间在目标低频端外还余 '+marginsMHz.low.toFixed(1)+' MHz，高频端外还余 '+marginsMHz.high.toFixed(1)+' MHz。'
+    : '标称样品尚未连续覆盖目标频段，先检查带边和段内缺口。';
+  const limitNotes=limits.map(({epsR,shiftMHz,result})=>
+    'εr = '+epsR.toFixed(2)+'，谐振偏移 '+(shiftMHz>0?'+':'')+shiftMHz.toFixed(1)+' MHz，'+result+'。');
+  const toleranceNote=tolerance.risk ? '标称样品合格，但材料偏差可能让频段失守。'
+    : band.covered ? '两个公差端点都覆盖目标。量产前还要核查其他偏差和实测结果。' : '';
 
   // W3 4×4 AiP check
   const aipW3 = useMemo(
@@ -127,9 +127,9 @@ export function Ch07Workshop({ challengeScores, onRecordChallenge }: Ch07Worksho
   );
 
   // Physics Interceptors (Deterministic Rules!)
-  const areaExceeded = Math.max(design.WMm, design.LMm) > maxAreaMm;
+  const areaExceeded = Math.max(design.WMm, design.LMm,aipW3?.apertureSideMm??0) > maxAreaMm;
   const reqEpsForArea = useMemo(() => {
-    if (!areaExceeded) return null;
+    if (!areaExceeded || Math.max(design.WMm,design.LMm)<=maxAreaMm) return null;
     const targetL = Math.max(5, maxAreaMm * 0.85);
     const epsNeed = requiredEpsRForLength(f0Hz, targetL, hMm);
     const qNeed = computeQBudget(f0Hz, Math.min(40, epsNeed), hMm, Math.min(tand, 0.002), COPPER_SIGMA);
@@ -138,18 +138,18 @@ export function Ch07Workshop({ challengeScores, onRecordChallenge }: Ch07Worksho
     return { targetL, epsNeed, qNeed, kaBox, chuPct };
   }, [areaExceeded, maxAreaMm, f0Hz, hMm, tand, lambda0Mm]);
 
-  const edgeFeedViolation = (feedType === 'probe' || feedType === 'inset') && x0Frac < 0.08;
-  const thinModelViolated = qBudget.hOverLambda0 > 0.05;
+  const edgeFeedViolation = !useMultiRes&&!coupled&&x0Frac < 0.08&&band.mid.vswr>2;
+  const thinModelViolated = !design.modelValid;
   const surfaceWaveWarn = qBudget.hOverLambda0 > 0.03;
-  const bwShortfall = effectiveFbwPct < reqFbwPct;
-  const cpShortfall = pol === 'RHCP' && arBwPct < reqFbwPct;
+  const bwShortfall=!band.covered;
+  const cpShortfall=pol==='RHCP'&&cpRisk;
   const lowEffWarn = qBudget.etaRad < 0.55;
 
   const blockersCount =
     (thinModelViolated ? 1 : 0) +
     (areaExceeded ? 1 : 0) +
     (edgeFeedViolation ? 1 : 0) +
-    (bwShortfall ? 1 : 0) +
+    (bwShortfall || tolerance.risk ? 1 : 0) +
     (cpShortfall ? 1 : 0) +
     (!effConfirmed ? 1 : 0);
 
@@ -166,13 +166,13 @@ export function Ch07Workshop({ challengeScores, onRecordChallenge }: Ch07Worksho
     return `# 平面天线设计论证单（第 7 章综合设计实验 7.W）
 
 ## 1. 任务与指标（${activeCase.title}）
-- 中心频率：${f0Ghz.toFixed(3)} GHz（自由空间波长 λ₀ = ${lambda0Mm.toFixed(2)} mm）
+- 中心频率：${f0Ghz.toFixed(5)} GHz（自由空间波长 λ₀ = ${lambda0Mm.toFixed(2)} mm）
 - 目标相对带宽：${reqFbwPct.toFixed(2)}% | 极化：${pol} | 最大可用尺寸：${maxAreaMm} × ${maxAreaMm} mm
 
 ## 2. 基片与厚度选型
 - 介电常数 εr = ${epsR.toFixed(2)}，损耗角正切 tanδ = ${tand}，厚度 h = ${hMm.toFixed(2)} mm（h/λ₀ = ${qBudget.hOverLambda0.toFixed(4)}）
 - 注：${SUBSTRATE_DISCLAIMER}
-- 模型适用性：${thinModelViolated ? '⚠️ 超出薄基片单层界限 (h/λ₀ > 0.05)' : surfaceWaveWarn ? '⚠️ 注意表面波损耗 (h/λ₀ > 0.03)' : '✅ 满足薄基片传输线/腔模有效区间'}
+- 模型适用性：${thinModelViolated ? '⚠️ 超出薄基片传输线模型的适用范围' : surfaceWaveWarn ? '⚠️ 注意表面波损耗 (h/λ₀ > 0.03)' : '✅ 满足薄基片传输线/腔模有效区间'}
 
 ## 3. 贴片物理尺寸（毫米主单位）
 - 宽度 W = ${design.WMm.toFixed(2)} mm（${(design.WMm / lambda0Mm).toFixed(3)} λ₀）
@@ -181,17 +181,22 @@ export function Ch07Workshop({ challengeScores, onRecordChallenge }: Ch07Worksho
 
 ## 4. 馈电与 50 Ω 匹配
 - 馈电架构：${feedType} | 边缘输入电阻 R_edge = ${slotR.rEdgeOhm.toFixed(1)} Ω
-- 选定馈电内嵌：x₀ = ${x0Mm.toFixed(2)} mm（推荐 50 Ω 点：${x0OptMm.toFixed(2)} mm）→ R_in = ${rinAtX0.toFixed(1)} Ω
+- ${coupled?'耦合比 '+board.couplingRatio.toFixed(3):'馈点 x₀ = '+x0Mm.toFixed(2)+' mm'}，R_in = ${rinAtX0.toFixed(1)} Ω，贴片谐振 ${design.f0Ghz.toFixed(5)} GHz
 ${feedType === 'probe' ? `- 探针串联电抗 X_p = +${xpOhm.toFixed(1)} Ω\n` : ''}
 
-## 5. Q 值预算、带宽与效率核验（铁律：带宽与效率并列）
+## 5. Q 值预算、带宽与效率核验
 - Q_rad = ${qBudget.qRad.toFixed(1)} | Q_d = ${qBudget.qD.toFixed(1)} | Q_c = ${qBudget.qC.toFixed(0)} | Q_t = ${qBudget.qT.toFixed(1)}
-- 阻抗相对带宽（VSWR ≤ 2）：${effectiveFbwPct.toFixed(2)}%${useMultiRes ? '（含叠层/耦合双谐振 2.7× 展宽）' : ''}（指标 ${reqFbwPct.toFixed(2)}%）
+- ${model}，VSWR ≤ 2 最大连续带宽 ${effectiveFbwPct.toFixed(2)}%，合格区间 ${intervals}
+- ${coverage} ${testBand}，低端 / 中心 / 高端 VSWR 为 ${edgeVSWR}
+- ${useMultiRes?'电路假设 R₁ / R₂ = '+board.pair.r1+' / '+board.pair.r2+' Ω，Q₁ / Q₂ = '+board.pair.q1+' / '+board.pair.q2+'，J = '+board.pair.J+' S，f₂/f₁ = '+board.pair.f2Ratio+'。馈电和效率仅作母板参考。':'含当前馈电的反射曲线。'}
 - **辐射效率 η_rad = ${(qBudget.etaRad * 100).toFixed(1)}%（${qBudget.etaRadDb.toFixed(2)} dB）**
 ${pol === 'RHCP' ? `- 3 dB 轴比带宽：${arBwPct.toFixed(2)}%（${arBwMhz.toFixed(1)} MHz，${useDualHybridCp ? '双馈 90° 电桥' : '单馈微扰切角'}）\n` : ''}
 
 ## 6. 公差风险与工程审校结论
-- 若 εr 波动 ±${epsTol}，谐振频偏约 ±${driftPct.toFixed(2)}%（±${driftMhz.toFixed(1)} MHz）
+- ${marginNote}
+- 固定铜片和馈电参数，对介电常数的两个公差端点重扫 VSWR。${limitNotes.join('')}${toleranceNote}
+- ${pol==='RHCP'?'圆极化方案 '+cp.sense+'，Q = '+cp.Q+'，Δ = '+cp.splitPct+'%，'+(cpShortfall?'未通过目标频带校验':'轴比模型通过'):'线极化'}。${blockersCount?'仍有 '+blockersCount+' 项需核对':'教学模型初筛通过'}，尚需实测。
+${guideNote} ${terminalNote}
 - 设计师备注：${designerNote}
 
 ## 7. 俯视与侧视叠层尺寸图（SVG）
@@ -307,7 +312,7 @@ ${svg}
             onClick={() => setTopTab('canvas')}
           >
             <Wrench size={14} style={{ display: 'inline', verticalAlign: -2, marginRight: 5 }} />
-            6 节点设计论证画布（W1 / W2 / W3）
+            综合设计（W1 / W2 / W3）
           </button>
           <button
             type="button"
@@ -326,7 +331,7 @@ ${svg}
         <div className="sb" style={{ margin: 0 }}>
           <div className="sb-head">
             <span className="sb-id">7.W 综合设计实验</span>
-            <span className="sb-title">微带天线工程选型与论证：六节点设计流程与物理约束校验</span>
+            <span className="sb-title">微带天线工程选型与论证：尺寸、馈点和频段验收</span>
             <span className="sp" />
             <div className="row" style={{ gap: 6 }}>
               <button type="button" className="ibtn sm" onClick={handleCopyReport}>
@@ -339,6 +344,46 @@ ${svg}
             </div>
           </div>
 
+          <div className="p7-bench">
+            <b>{model} · {coverage} {testBand}</b>
+            <p>贴片谐振 {design.f0Ghz.toFixed(5)} GHz　低端 / 中心 / 高端 VSWR　{edgeVSWR}</p>
+            <p>最大连续带宽 {effectiveFbwPct.toFixed(2)}%　·　母板辐射效率 {qBudget.etaRadPct.toFixed(1)}%</p>
+            <small>{useMultiRes?'当前按 S6 的 R、Q、J 扫频。改变馈点只影响单谐振母板，不会自动拟合双谐振电路。':'先按现有尺寸扫频，点下方任务才会换成该任务的基准板。改频率、厚度或介电常数时重新计算尺寸。'}</small>
+            <div className="p7-tools">
+              <button type="button" onClick={()=>{trial.load();setEffConfirmed(false)}}>按本章原尺寸验收</button>
+              <button type="button" onClick={()=>redraft({})}>按目标中心重算</button>
+              <button type="button" onClick={()=>setUseMultiRes(!useMultiRes)}>{useMultiRes?'对照单谐振母板':'用 S6 参数扫频'}</button>
+            </div>
+          </div>
+          <BandRuler key={caseId} band={band} previous={priorBand} limits={limits}/>
+          {caseId==='W2'&&<div className="p7-bench">
+            <b>圆极化还要通过第二次验收</b>
+            <p>S5 旋向 {cp.sense} · Q = {cp.Q} · {useDualHybridCp?'双馈电桥':'单馈分裂 '+cp.splitPct.toFixed(2)+'%'} · 轴比带宽 {arBwMhz.toFixed(2)} MHz</p>
+            <small>用矩形母板估算阻抗，用方片双模模型另验轴比和旋向。做成方片后，两项都需要重新测量。</small>
+            <div className="p7-tools">
+              <button type="button" onClick={()=>{const Q=Math.round(qBudget.qT);change({cp:{...cp,Q,splitPct:100/Q,feedScheme:'single',sense:'RHCP',imbalanceDb:0,geomStyle:'corner',fCursorNorm:1}})}}>按母板 Q 试算右旋切角</button>
+            </div>
+          </div>}
+          {caseId==='W3'&&<div className="p7-bench">
+            <b>28 GHz 封装阵 · 先核带宽，再核口径</b>
+            <p>单元的双谐振参数是设计假设，需用实际结构验证。切换到下面的扫描结果，复核阵列尺寸和扫描损失。</p>
+            <div className="p7-tools">
+              <button type="button" onClick={()=>change({multi:false,feedType:'inset',x0Mm:x0OptMm})}>单层内嵌对照</button>
+              <button type="button" onClick={()=>change({multi:true,pair:{...board.pair,r1:100,r2:50,q1:15,q2:15,f2Ratio:1,J:.02}})}>试算双谐振 · Q = 15</button>
+            </div>
+          </div>}
+          {caseId==='W1'&&<div className="p7-bench">
+            <b>W1 对照 · 重新定尺寸，均取 50 Ω 电阻点</b>
+            <div className="p7-tools">
+              <button type="button" onClick={()=>matchedExample(1.6,'inset')}>薄板内嵌 · 1.6 mm</button>
+              <button type="button" onClick={()=>matchedExample(3.2,'inset')}>厚板内嵌 · 3.2 mm</button>
+              <button type="button" onClick={()=>matchedExample(3.2,'probe')}>厚板换探针</button>
+            </div>
+            <small>先比较前两种板的带边，再对照后两种馈电的低频端。试调时，频段尺保留已采用的设计作对照。</small>
+          </div>}
+          {(guide||terminal)&&<details className="p7-notes"><summary>随设计保存的波导与终端实验</summary><p>{guideNote} {terminalNote}</p>
+            <p>不同结构的读数单独比较，不参与贴片的带宽核验。</p></details>}
+          <DesignLink lab="7.7" book={book} trial={trial} next={board} go={['sb-S1','返回尺寸台']} />
           {/* 3 Official Case Presets */}
           <div
             style={{
@@ -404,7 +449,7 @@ ${svg}
               <label className="sl" data-tok="phase">
                 <span className="lb">
                   <span>中心频率 f₀</span>
-                  <b className="num">{f0Ghz.toFixed(3)} GHz（λ₀ = {lambda0Mm.toFixed(1)} mm）</b>
+                  <b className="num">{f0Ghz.toFixed(5)} GHz（λ₀ = {lambda0Mm.toFixed(1)} mm）</b>
                 </span>
                 <input
                   type="range"
@@ -412,7 +457,7 @@ ${svg}
                   max={29}
                   step={0.05}
                   value={f0Ghz}
-                  onChange={(e) => setF0Ghz(parseFloat(e.target.value))}
+                  onChange={(e) => {setF0Ghz(+e.target.value)}}
                 />
               </label>
               <label className="sl" data-tok="beam" style={{ marginTop: 6 }}>
@@ -474,10 +519,7 @@ ${svg}
                     type="button"
                     className={`ibtn sm ${substrateId === s.id ? 'pri' : ''}`}
                     onClick={() => {
-                      setSubstrateId(s.id);
-                      setEpsR(s.epsR);
-                      setHMm(s.defaultHMm);
-                      setTand(s.tand);
+                      redraft({substrateId:s.id,epsR:s.epsR,hMm:s.defaultHMm,tand:s.tand});
                     }}
                   >
                     {s.shortName}
@@ -496,8 +538,7 @@ ${svg}
                   step={0.1}
                   value={epsR}
                   onChange={(e) => {
-                    setSubstrateId('custom');
-                    setEpsR(parseFloat(e.target.value));
+                    redraft({substrateId:'custom',epsR:+e.target.value});
                   }}
                 />
               </label>
@@ -618,6 +659,9 @@ ${svg}
                   </button>
                 ))}
               </div>
+              {coupled?<label className="sl">耦合比 {board.couplingRatio.toFixed(3)}
+                <input type="range" min={0.1} max={1} step={0.001} value={board.couplingRatio} onChange={e=>change({couplingRatio:+e.target.value})}/>
+              </label>:<>
               <label className="sl" data-tok="current">
                 <span className="lb">
                   <span>馈电内嵌位置 x₀</span>
@@ -634,6 +678,7 @@ ${svg}
                   onChange={(e) => setX0Frac(parseFloat(e.target.value))}
                 />
               </label>
+              </>}
               <div className="readouts" style={{ gridTemplateColumns: 'repeat(3, 1fr)', marginTop: 8 }}>
                 <div className="ro" data-tok="beam">
                   <span className="k">边缘 R_edge</span>
@@ -645,16 +690,16 @@ ${svg}
                 </div>
                 <div className="ro" data-tok="reactive">
                   <span className="k">探针 X_p</span>
-                  <span className="v">{feedType === 'probe' ? `+${xpOhm.toFixed(1)} Ω` : '非直触'}</span>
+                  <span className="v">{feedType === 'probe' ? `+${xpOhm.toFixed(1)} Ω` : '无探针'}</span>
                 </div>
               </div>
               <button
                 type="button"
                 className="ibtn sm"
                 style={{ marginTop: 8 }}
-                onClick={() => setX0Frac(x0OptMm / Math.max(design.LMm, 1e-6))}
+                onClick={()=>coupled?change({couplingRatio:Math.min(1,Math.sqrt(board.z0Ohm/slotR.rEdgeOhm))}):setX0Frac(x0OptMm/design.LMm)}
               >
-                自动对齐 50 Ω 匹配点（x₀ = {x0OptMm.toFixed(2)} mm）
+                调整{coupled?'耦合比':'馈点'}使电阻接近 50 Ω
               </button>
 
               {edgeFeedViolation && (
@@ -681,7 +726,7 @@ ${svg}
             {/* NODE 5: Bandwidth, Efficiency & AR Reconciliation */}
             <div style={{ padding: 12, borderRadius: 6, border: '1px solid var(--c-rule)', background: 'var(--c-panel)' }}>
               <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink)', marginBottom: 8 }}>
-                ⑤ 带宽、辐射效率与轴比核验（铁律 #3）
+                ⑤ 带宽、辐射效率与轴比核验
               </div>
               <QBudgetBar q={qBudget} compact />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
@@ -691,7 +736,7 @@ ${svg}
                     checked={useMultiRes}
                     onChange={(e) => setUseMultiRes(e.target.checked)}
                   />
-                  启用叠层 / 耦合双谐振宽带化（约 2.7× 展宽 → {effectiveFbwPct.toFixed(2)}%）
+                  用 S6 的双谐振电路核验（J = {board.pair.J.toFixed(3)} S）
                 </label>
                 {pol === 'RHCP' && (
                   <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer' }}>
@@ -700,7 +745,7 @@ ${svg}
                       checked={useDualHybridCp}
                       onChange={(e) => setUseDualHybridCp(e.target.checked)}
                     />
-                    改用双馈 90° 电桥圆极化（3 dB AR 带宽 {arBwPct.toFixed(2)}% ≈ {arBwMhz.toFixed(1)} MHz）
+                    双馈 90° 电桥 · 当前 {cp.sense}，Q = {cp.Q}，Δ = {cp.splitPct.toFixed(2)}%（3 dB AR 带宽 {arBwPct.toFixed(2)}% ≈ {arBwMhz.toFixed(1)} MHz）
                   </label>
                 )}
                 <label
@@ -730,17 +775,17 @@ ${svg}
               </div>
               {bwShortfall && (
                 <div style={{ marginTop: 6, fontSize: 11.5, color: 'var(--c-warn)' }}>
-                  ⚠️ 阻抗带宽缺口：当前 {effectiveFbwPct.toFixed(2)}% &lt; 需求 {reqFbwPct.toFixed(2)}%。可加厚基片、降 εr 或勾选叠层双谐振。
+                  {testBand} 没有落在同一连续区间内。回看频率位置、馈点和两个谷之间的峰。
                 </div>
               )}
               {cpShortfall && (
                 <div style={{ marginTop: 6, fontSize: 11.5, color: 'var(--c-warn)' }}>
-                  ⚠️ 圆极化轴比带宽不足：当前 3 dB AR 带宽 {arBwPct.toFixed(2)}%（{arBwMhz.toFixed(1)} MHz）&lt; 需求 {reqFbwPct.toFixed(2)}%，建议切换双馈 90° 电桥。
+                  检查 S5 的旋向与轴比区间。当前 {cp.sense}，3 dB 轴比带宽 {arBwPct.toFixed(2)}%，需在目标频带内保持右旋。
                 </div>
               )}
               {!effConfirmed && (
                 <div style={{ marginTop: 6, fontSize: 11.5, color: 'var(--c-warn)' }}>
-                  ⚠️ M8 核验提示：未勾选“效率同时报告确认”，不得仅凭 S₁₁ 阻抗带宽指标提交设计方案。
+                  ⚠️ 核对效率后再确认，低反射也可能伴随高损耗。
                 </div>
               )}
             </div>
@@ -761,18 +806,16 @@ ${svg}
                 }}
               >
                 <div>
-                  <strong>介电常数漂移校核（εr ± {epsTol}）：</strong>
-                  谐振频率将漂移 <b className="num">±{driftPct.toFixed(2)}%（±{driftMhz.toFixed(1)} MHz）</b>
-                  {driftPct * 2 > effectiveFbwPct && (
-                    <span style={{ color: 'var(--c-warn)', marginLeft: 4 }}>
-                      — 批次频偏已逼近或超过整条带宽！
-                    </span>
-                  )}
+                  <strong>介电常数漂移校核（εr ± {epsTol}）</strong>
+                  <div>{marginNote}</div>
+                  <div>固定铜片尺寸和馈电参数，分别重扫 VSWR。{useMultiRes && '双谐振模型只移动参考频率，保持电路参数与频率比不变。'}</div>
+                  {limitNotes.map(note=><div key={note}>{note}</div>)}
+                  {toleranceNote && <strong style={{color:tolerance.risk?'var(--c-warn)':'inherit'}}>{toleranceNote}</strong>}
                 </div>
                 {aipW3 && (
                   <div style={{ marginTop: 4 }}>
                     <strong>W3 4×4 AiP 阵列核算：</strong>
-                    口径 {aipW3.apertureSideMm.toFixed(1)} mm 见方，理论方向性上限 <b>{aipW3.apertureLimitDbi.toFixed(2)} dBi</b>，扫描 60° 增益变化{' '}
+                    口径 {aipW3.apertureSideMm.toFixed(1)} mm 见方{aipW3.apertureSideMm>maxAreaMm?"，超过可用边长":""}，理论方向性上限 <b>{aipW3.apertureLimitDbi.toFixed(2)} dBi</b>，扫描 60° 增益变化{' '}
                     <b>{aipW3.scanLossDb.toFixed(2)} dB</b>，须防厚板 TM₀ 表面波扫描盲点。
                   </div>
                 )}
@@ -813,7 +856,7 @@ ${svg}
                 {blockersCount === 0 ? (
                   <>
                     <CheckCircle2 size={14} style={{ display: 'inline', verticalAlign: -2, marginRight: 4, color: 'var(--c-ok)' }} />
-                    <strong>方案论证校验通过！</strong> 全部 6 项物理与工程硬约束已自洽，可导出论证单。
+                    <strong>教学模型的初步校验通过。</strong> 加工前仍需复核公差、馈电网络与实测方向图。
                   </>
                 ) : (
                   <>
@@ -823,6 +866,24 @@ ${svg}
               </div>
             </div>
           </div>
+          <LabExportToolbar report={{
+            labId:'ch07',chapterNum:7,sectionLabel:'§7.7',labTitle:'贴片尺寸、馈电与连续带宽校验',
+            scenarioName:activeCase.title+' · '+testBand,objective:'检验同一个连续区间能否覆盖整个工作频带，同时报告母板效率。',
+            formulaTex:'L_e=L+2\\Delta L,\\qquad \\mathrm{VSWR}=(1+|\\Gamma|)/(1-|\\Gamma|)',
+            parameters:[
+              {name:'验收中心',symbolTex:'f_c',value:f0Ghz.toFixed(5),unit:'GHz'},
+              {name:'介电常数',symbolTex:'\\varepsilon_r',value:epsR.toFixed(2),unit:'—'},
+              {name:'板厚',symbolTex:'h',value:hMm.toFixed(3),unit:'mm'},
+              {name:'端口阻抗',symbolTex:'Z_0',value:board.z0Ohm.toFixed(1),unit:'Ω'},
+              {name:'贴片宽度',symbolTex:'W',value:design.WMm.toFixed(2),unit:'mm'},
+              {name:'贴片长度',symbolTex:'L',value:design.LMm.toFixed(2),unit:'mm'},
+            ],metrics:[
+              {name:'贴片谐振',symbolTex:'f_r',value:design.f0Ghz.toFixed(5),unit:'GHz',status:'info',note:model},
+              {name:'最大连续相对带宽',symbolTex:'B',value:effectiveFbwPct.toFixed(2),unit:'%',status:band.covered?'pass':'info',note:coverage},
+              {name:'母板辐射效率',symbolTex:'\\eta',value:qBudget.etaRadPct.toFixed(1),unit:'%',status:'info',note:'单片 Q 预算'},
+            ],numericParams:{freqGhz:f0Ghz,er:epsR,hMm,z0:board.z0Ohm,WMm:board.WMm,LMm:board.LMm},
+            conclusionNotes:[coverage+' '+testBand+'。合格区间 '+intervals+'。','低端 / 中心 / 高端 VSWR 为 '+edgeVSWR+'。',guideNote,terminalNote,designerNote].filter(Boolean)
+          }}/>
         </div>
       ) : (
         /* ==================== PART B: 4 Engineering Challenges (C1 ~ C4) ==================== */

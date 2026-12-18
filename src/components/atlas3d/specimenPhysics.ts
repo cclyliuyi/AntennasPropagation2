@@ -1,7 +1,7 @@
 /**
  * Pure far-field 3D radiation pattern physics and cinematic camera choreography
  * for flagship Antenna Atlas 3D specimens:
- * - dipole-loop    (Ch02 §2.4: Symmetric Electric Dipole & Shielded Small Magnetic Loop)
+ * - dipole-loop    (Ch02 §2.5: Symmetric Electric Dipole & Shielded Small Magnetic Loop)
  * - yagi-dipole    (Ch04 §4.4: Folded Half-Wave Dipole & 6-Element Yagi-Uda Array)
  * - helical-axial  (Ch04 §4.5: Axial-Mode Circularly Polarized Helical Antenna)
  * - parabolic-dish (Ch06 §6.4: Parabolic & Cassegrain Dual-Reflector Antenna)
@@ -70,7 +70,7 @@ const CORE_SPECIMEN_3D_CONFIGS: Record<
     id: 'dipole-loop',
     nameZh: '对称电偶极子与屏蔽小磁环',
     nameEn: 'Half-Wave Electric Dipole & Shielded Magnetic Loop',
-    chapterRef: '第 2 章 · §2.4',
+    chapterRef: '第 2 章 · §2.5',
     frequencyLabel: 'HF / VHF · 30–300 MHz',
     gainLabel: '偶极子 2.15 dBi · 磁环 1.76 dBi',
     polarizationLabel: '竖直 E 场 vs 环面 H 场对偶',

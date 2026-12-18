@@ -1,3 +1,5 @@
+import { asTrials, initialBoard } from '../../chapters/ch07/design.ts';
+import { analyzePatch } from '../../kernel/patch/index.ts';
 import { useMemo } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import {
@@ -13,6 +15,7 @@ import { QBudgetBar } from './QBudgetBar.tsx';
 import { MathProse } from '../RichText.tsx';
 
 export interface S4State {
+  WMm?: number; LMm?: number;
   f0Ghz: number;
   substrateId: string;
   epsR: number;
@@ -35,10 +38,11 @@ interface S4QBudgetBenchProps {
  * - Amber surface-wave warning when h/λ₀ > 0.03 + TE1 cutoff frequency readout
  */
 export function S4QBudgetBench({ state, onChange }: S4QBudgetBenchProps) {
-  const f0Hz = state.f0Ghz * 1e9;
+  const active=useMemo(()=>state.WMm&&state.LMm?analyzePatch(state.WMm,state.LMm,state.epsR,state.hMm):undefined,[state.WMm,state.LMm,state.epsR,state.hMm]);
+  const f0Hz = active?.f0Hz ?? state.f0Ghz * 1e9;
   const q = useMemo(
-    () => computeQBudget(f0Hz, state.epsR, state.hMm, state.tand, state.sigma),
-    [f0Hz, state.epsR, state.hMm, state.tand, state.sigma],
+    () => computeQBudget(f0Hz, state.epsR, state.hMm, state.tand, state.sigma, active),
+    [f0Hz, state.epsR, state.hMm, state.tand, state.sigma, active],
   );
 
   const hSweep = useMemo(
@@ -93,23 +97,26 @@ export function S4QBudgetBench({ state, onChange }: S4QBudgetBenchProps) {
 
       {/* Top: Signature Q-Budget Loss Bar */}
       <div style={{ padding: '14px 16px 10px', borderBottom: '1px solid var(--c-rule)' }}>
-        <QBudgetBar q={q} maxInvQ={0.08} />
+        <div className="p7-bench">当前 {q.WMm.toFixed(2)} × {q.LMm.toFixed(2)} mm · {q.f0Ghz.toFixed(4)} GHz。调损耗保留板形，改频率、介电常数或厚度会按目标重新计算尺寸。下方扫描曲线均按各点重新设计。</div>
+      <QBudgetBar q={q} maxInvQ={0.08} />
       </div>
 
       {/* Substrate quick presets */}
       <div className="ctrl" style={{ borderBottom: '1px solid var(--c-rule)', background: 'var(--c-sunk)' }}>
-        <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--c-ink2)' }}>快速对照板材：</span>
+        <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--c-ink2)' }}>快速对照板材</span>
+        <button type="button" className="ibtn sm" onClick={() => onChange(asTrials(initialBoard).S4)}>恢复薄板</button>
+        <button type="button" className="ibtn sm" onClick={() => onChange({ ...state, tand: 0.04 })}>只把 tanδ 改为 0.04</button>
         <div className="seg">
           <button
             type="button"
-            aria-pressed={state.substrateId === 'fr4' && Math.abs(state.hMm - 1.6) < 0.1}
+            aria-pressed={state.substrateId === 'fr4' && state.tand === 0.02 && Math.abs(state.hMm - 1.6) < 0.1}
             onClick={() => onChange({ ...state, substrateId: 'fr4', epsR: 4.4, hMm: 1.6, tand: 0.02 })}
           >
             FR-4 (1.6 mm)
           </button>
           <button
             type="button"
-            aria-pressed={state.substrateId === 'fr4' && Math.abs(state.hMm - 3.2) < 0.1}
+            aria-pressed={state.substrateId === 'fr4' && state.tand === 0.02 && Math.abs(state.hMm - 3.2) < 0.1}
             onClick={() => onChange({ ...state, substrateId: 'fr4', epsR: 4.4, hMm: 3.2, tand: 0.02 })}
           >
             FR-4 加厚 (3.2 mm)

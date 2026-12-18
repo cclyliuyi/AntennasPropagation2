@@ -40,10 +40,20 @@ export function cavityEz(
   return Math.cos(u) * Math.cos(v);
 }
 
+// Keep the rectangular transmission-line reference for G-05. A square patch
+// has no preferred length axis. Extend both dimensions there so that a
+// quarter-turn exchanges the two modes in the pattern as well as the spectrum.
+export function cavityFootprint(WMm: number, LMm: number, epsR: number, hMm: number) {
+  const epsEff = effectivePermittivity(WMm, hMm, epsR);
+  const LeMm = LMm + 2 * fringingExtensionMm(WMm, hMm, epsEff);
+  const square = WMm === LMm;
+  return { epsEff, LeMm, WeMm: square ? LeMm : WMm, square };
+}
+
 /**
  * Ideal magnetic-wall and fringing-corrected resonant frequencies f_mn (GHz) (G-05).
  * Ideal: c / (2 sqrt(epsR)) * sqrt((m/L)^2 + (n/W)^2)
- * Corrected: c / (2 sqrt(epsEff)) * sqrt((m/Le)^2 + (n/W)^2)
+ * Corrected: c / (2 sqrt(epsEff)) * sqrt((m/Le)^2 + (n/We)^2)
  * where epsEff = epsEff(W, h, epsR) and Le = L + 2*dL(W, h, epsEff).
  */
 export function cavityModeFrequency(
@@ -54,16 +64,14 @@ export function cavityModeFrequency(
   epsR: number,
   hMm: number,
 ): CavityModeInfo {
-  const epsEff = effectivePermittivity(WMm, hMm, epsR);
-  const dLMm = fringingExtensionMm(WMm, hMm, epsEff);
-  const LeMm = LMm + 2 * dLMm;
+  const { epsEff, LeMm, WeMm } = cavityFootprint(WMm, LMm, epsR, hMm);
 
   const fIdealHz =
     (C0 / (2 * Math.sqrt(epsR))) *
     Math.hypot(m / (LMm * 1e-3), n / (WMm * 1e-3));
   const fCorrHz =
     (C0 / (2 * Math.sqrt(epsEff))) *
-    Math.hypot(m / (LeMm * 1e-3), n / (WMm * 1e-3));
+    Math.hypot(m / (LeMm * 1e-3), n / (WeMm * 1e-3));
 
   return {
     m,
@@ -171,7 +179,8 @@ export function cavityWallCurrents(
   return samples;
 }
 
-export type WallSelection = 'all' | 'radiating' | 'non-radiating';
+export type CavityWall = WallCurrentSample['wall'];
+export type WallSelection = 'all' | 'radiating' | 'non-radiating' | ReadonlySet<CavityWall>;
 
 /**
  * Evaluate complex far-field (E_theta, E_phi) and total field magnitude from discrete cavity wall
@@ -208,6 +217,7 @@ export function cavityFarFieldRaw(
     const s = samples[i];
     if (wallSelection === 'radiating' && !s.radiatingForTM10) continue;
     if (wallSelection === 'non-radiating' && s.radiatingForTM10) continue;
+    if (typeof wallSelection !== 'string' && !wallSelection.has(s.wall)) continue;
     const phase = kx * s.xMm + ky * s.yMm;
     const c = Math.cos(phase);
     const sn = Math.sin(phase);
@@ -238,8 +248,35 @@ export function cavityFarFieldRaw(
 }
 
 /**
- * Sample normalized E-plane (phi=0) and H-plane (phi=pi/2) patterns for any TM_mn mode
- * over theta in [-90°, +90°], normalized to global upper-hemisphere peak across both cuts.
+ * At +z the aperture has zero propagation phase across all four walls.
+ * Project onto x,y as in cavityFarFieldRaw(theta=0,phi=0), then choose the
+ * TM10 left wall as the positive unit phasor. Common frequency factors are
+ * divided out, so this is a field sum, not a cross-mode gain comparison.
+ */
+export function cavityBroadside(samples: WallCurrentSample[], WeMm: number) {
+  const sum = (section: WallCurrentSample[]) => {
+    let x = 0, y = 0;
+    for (const sample of section) {
+      x -= sample.my * sample.dlMm / (2 * WeMm);
+      y += sample.mx * sample.dlMm / (2 * WeMm);
+    }
+    if (Math.abs(x) < 1e-12) x = 0;
+    if (Math.abs(y) < 1e-12) y = 0;
+    return { x, y, mag: Math.hypot(x, y) };
+  };
+  const wall = (key: CavityWall) => samples.filter(s => s.wall === key);
+  const top = wall('yPos');
+  return {
+    byWall: { x0:sum(wall('x0')).x, xL:sum(wall('xL')).x, yPos:sum(top).y, yNeg:sum(wall('yNeg')).y },
+    topLeft: sum(top.filter(s => s.xMm < 0)).y,
+    topRight: sum(top.filter(s => s.xMm >= 0)).y,
+    selected: (walls: ReadonlySet<CavityWall>) => sum(samples.filter(s => walls.has(s.wall))),
+  };
+}
+
+/**
+ * Sample xz, yz and diagonal cuts over theta in [-90°, +90°].
+ * Normalize to the largest sample in these cuts unless given a fixed reference.
  */
 export function cavityPatternCuts(
   m: number,
@@ -250,23 +287,25 @@ export function cavityPatternCuts(
   hMm: number,
   wallSelection: WallSelection = 'all',
   nAngles = 181,
+  referenceMag?: number,
 ): {
   anglesDeg: number[];
   ePlaneLin: number[];
   hPlaneLin: number[];
+  diagonalLin: number[];
+  maxMag: number;
   broadsideRelDb: number;
   fCorrGhz: number;
 } {
   const modeInfo = cavityModeFrequency(m, n, WMm, LMm, epsR, hMm);
-  const epsEff = effectivePermittivity(WMm, hMm, epsR);
-  const dLMm = fringingExtensionMm(WMm, hMm, epsEff);
-  const LeMm = LMm + 2 * dLMm;
+  const { LeMm, WeMm } = cavityFootprint(WMm, LMm, epsR, hMm);
   const lambda0Mm = (C0 / (modeInfo.fCorrGhz * 1e9)) * 1000;
-  const samples = cavityWallCurrents(m, n, WMm, LeMm, 64);
+  const samples = cavityWallCurrents(m, n, WeMm, LeMm, 64);
 
   const anglesDeg: number[] = [];
   const eRaw: number[] = [];
   const hRaw: number[] = [];
+  const diagRaw: number[] = [];
   let maxMag = 0;
 
   for (let i = 0; i < nAngles; i++) {
@@ -277,21 +316,18 @@ export function cavityPatternCuts(
 
     const fe = cavityFarFieldRaw(samples, th, phiE, lambda0Mm, wallSelection).mag;
     const fh = cavityFarFieldRaw(samples, th, phiH, lambda0Mm, wallSelection).mag;
+    const fd = cavityFarFieldRaw(samples, th, deg >= 0 ? Math.PI / 4 : 5 * Math.PI / 4, lambda0Mm, wallSelection).mag;
     anglesDeg.push(deg);
     eRaw.push(fe);
     hRaw.push(fh);
+    diagRaw.push(fd);
     if (fe > maxMag) maxMag = fe;
     if (fh > maxMag) maxMag = fh;
-  }
-
-  // Also check diagonal phi=45° peak for modes like TM11 whose peak is off-principal planes
-  for (let deg = 0; deg <= 90; deg += 5) {
-    const th = (deg * Math.PI) / 180;
-    const fd = cavityFarFieldRaw(samples, th, Math.PI / 4, lambda0Mm, wallSelection).mag;
     if (fd > maxMag) maxMag = fd;
   }
 
-  const denom = maxMag > 1e-12 ? maxMag : 1;
+  const peak = referenceMag ?? maxMag;
+  const denom = peak > 1e-12 ? peak : 1;
   const ePlaneLin = eRaw.map((v) => v / denom);
   const hPlaneLin = hRaw.map((v) => v / denom);
   const broadsideMag = cavityFarFieldRaw(samples, 0, 0, lambda0Mm, wallSelection).mag / denom;
@@ -301,6 +337,8 @@ export function cavityPatternCuts(
     anglesDeg,
     ePlaneLin,
     hPlaneLin,
+    diagonalLin: diagRaw.map(v => v / denom),
+    maxMag,
     broadsideRelDb,
     fCorrGhz: modeInfo.fCorrGhz,
   };

@@ -40,7 +40,13 @@ export function SmithS11({ externalPreset }: SmithS11Props) {
 
   useEffect(() => {
     if (!externalPreset) return;
-    if (typeof externalPreset.mode === 'string') setLoadModel(externalPreset.mode as LoadModel);
+    if (typeof externalPreset.mode === 'string') {
+      setLoadModel(externalPreset.mode as LoadModel);
+      setZ0(50);
+      setF0Ghz(2.45);
+      setElements([]);
+      setVswrLimit(2);
+    }
     if (typeof externalPreset.r === 'number') {
       setFixedR(externalPreset.r);
       setRlcR(externalPreset.r);
@@ -53,7 +59,7 @@ export function SmithS11({ externalPreset }: SmithS11Props) {
   const f0Hz = f0Ghz * 1e9;
 
   const evalLoadAt = (fHz: number): Impedance => {
-    if (loadModel === 'dummy50') return { r: z0, x: 0 };
+    if (loadModel === 'dummy50') return { r: 50, x: 0 };
     if (loadModel === 'fixed') return { r: fixedR, x: fixedX };
     if (loadModel === 'series_rlc') return seriesRlcImpedance(fHz, f0Hz, rlcR, rlcQ);
     return parallelRlcImpedance(fHz, f0Hz, rlcR, rlcQ);
@@ -102,14 +108,23 @@ export function SmithS11({ externalPreset }: SmithS11Props) {
   const vswrRadius = gammaMagFromVswr(vswrLimit);
   const s11LimitDb = 20 * Math.log10(vswrRadius);
   const analyticFbwPct = rlcAnalyticFbw(rlcQ, vswrLimit) * 100;
+  const textbook = loadModel === 'series_rlc' && z0 === 50 && rlcR === 50 &&
+    f0Ghz === 2.45 && vswrLimit === 2 && !elements.length;
+  const setBandTrial = (q: number) => {
+    setLoadModel('series_rlc'); setZ0(50); setRlcR(50); setRlcQ(q);
+    setF0Ghz(2.45); setVswrLimit(2); setElements([]);
+  };
 
   return (
     <MathProse>
     <div className="sbx" id="sbx-S5" data-testid="s5-smith-s11">
       <div className="sbx-h">
         <span className="sb-id">S5</span>
-        <span className="sbx-t">阻抗-反射-带宽仪 · 史密斯圆图 × |S₁₁|(f) × 四表联动</span>
+        <span className="sbx-t">从史密斯圆图到阻抗带宽</span>
         <span style={{ flex: 1 }} />
+        <button type="button" className="ibtn sm" onClick={() => {
+          setBandTrial(10); setLoadModel('fixed'); setFixedR(73.08); setFixedX(42.52); setShowAdmittance(false);
+        }}>恢复初始阻抗</button>
         <button
           type="button"
           className="ibtn sm"
@@ -129,6 +144,7 @@ export function SmithS11({ externalPreset }: SmithS11Props) {
           className="ibtn sm"
           onClick={() => {
             setLoadModel('dummy50');
+            setZ0(50);
             setElements([]);
           }}
         >
@@ -136,6 +152,18 @@ export function SmithS11({ externalPreset }: SmithS11Props) {
         </button>
       </div>
 
+      <div className="m3-start" data-no-math="true">
+        <span>载入 2.45 GHz 串联谐振电路。负载电阻和馈线阻抗都为 50 Ω，去掉匹配元件，取驻波比上限 2。</span>
+        <div className="gauge-choices">
+          {[10, 20, 17, 18].map(q => <button key={q} type="button" className="ibtn sm"
+            aria-pressed={textbook && rlcQ === q} onClick={() => setBandTrial(q)}>Q = {q}</button>)}
+        </div>
+        {textbook && bw.fLowHz !== null && bw.fHighHz !== null && <output>
+          带宽 {(bw.bwHz/1e6).toFixed(1)} MHz。合格频段 {(bw.fLowHz / 1e9).toFixed(3)} 至 {(bw.fHighHz / 1e9).toFixed(3)} GHz，
+          {bw.fLowHz <= 2.40e9 && bw.fHighHz >= 2.50e9 ? '能覆盖' : '未能覆盖'} 2.40 至 2.50 GHz。
+            两端的驻波比分别为 {reflectionFromImpedance(evalInputAt(2.40e9), z0).vswr.toFixed(3)} 和 {reflectionFromImpedance(evalInputAt(2.50e9), z0).vswr.toFixed(3)}。
+        </output>}
+      </div>
       <HardwareSpecimenStrip
         specimen={SANDBOX_HARDWARE.SmithS11}
         variant="sandbox"
@@ -312,7 +340,7 @@ export function SmithS11({ externalPreset }: SmithS11Props) {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 330px), 1fr))',
           gap: 1,
           background: 'var(--c-rule)',
         }}
@@ -411,7 +439,7 @@ export function SmithS11({ externalPreset }: SmithS11Props) {
             <text x={-0.06} y={1.08} fontSize={0.07} fill="var(--c-ink3)" fontFamily="var(--f-mono)">−j1</text>
           </svg>
           <div style={{ fontSize: 11.5, color: 'var(--c-ink3)', marginTop: 4 }}>
-            在圆图内点击或拖动负载点 · 蓝虚线圆 = VSWR ≤ {vswrLimit} 合格区
+            虚线圆内的驻波比不超过 {vswrLimit}。在圆图内拖动会切换到固定负载并移除匹配元件。
           </div>
         </div>
 
@@ -526,7 +554,9 @@ export function SmithS11({ externalPreset }: SmithS11Props) {
 
           {loadModel === 'dummy50' && (
             <div style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid var(--c-warn)', fontSize: 12, color: 'var(--c-ink)' }}>
-              <strong>M5 反证</strong>：50 Ω 假负载电阻的 VSWR = 1.000、|S₁₁| = −∞ dB，匹配无懈可击，但辐射效率 e_cd = 0%——能量 100% 变成了热！
+              <strong>50 Ω 屏蔽负载</strong>　{!elements.length && z0 === 50
+                ? '驻波比为 1，反射为零。图中 −40 dB 是显示下限。'
+                : '改了参考阻抗或加入匹配元件后，要从输入端重新读驻波比。'}负载接受的功率全变成热，辐射效率仍为零。
             </div>
           )}
         </div>

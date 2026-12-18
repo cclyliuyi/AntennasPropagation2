@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { coaxCommonModePattern, solveFoldedDipole } from '../../kernel/wire/index.ts';
+import { coaxCommonModePattern, solveFoldedDipole, dipoleResonantLength, gammaFromZ } from '../../kernel/wire/index.ts';
 import { ModelValidityBadge } from './ModelValidityBadge.tsx';
 import { WireScene, type WireSegment3D } from './WireScene.tsx';
-import { MathProse } from '../RichText.tsx';
+import { LabExpand } from './LabExpand.tsx';
 
 export interface S4State {
   tab: 'modes' | 'balun';
@@ -33,7 +33,7 @@ const BALUN_CARDS = [
   {
     id: 'uhalf',
     title: '半波 U 形同轴巴伦 (4:1)',
-    ratio: '4:1 电压/阻抗型',
+    ratio: '4:1 阻抗比',
     principle: '用一段电长度 λ/2 的同轴线将信号反相 180° 接到另一臂，同时把 300 Ω 折合振子变换到 75 Ω。',
     useCase: 'FM / TV 折合振子、八木折合有源单元',
   },
@@ -41,7 +41,7 @@ const BALUN_CARDS = [
     id: 'ferrite',
     title: '铁氧体磁环电流巴伦 (1:1)',
     ratio: '1:1 宽带电流型',
-    principle: '同轴线绕在铁氧体磁环上：差模磁场抵消无损通过，共模呈现高感抗（> 500 Ω）扼杀外皮电流。',
+    principle: '同轴线绕在铁氧体磁环上。差模电流在磁芯中的磁通近似抵消，外皮共模电流遇到较高阻抗。抑制效果随材料和频率而变。',
     useCase: '短波宽带振子、对数周期天线、便携实验',
   },
 ];
@@ -64,29 +64,41 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
     [L, sLambda, radiusRatio],
   );
 
+  const previousCM = useRef(icmRatio || .45);
+  const singleRes = useMemo(() => dipoleResonantLength(.001).lRes, []);
+  const reflection = (z:{re:number;im:number}) => gammaFromZ(z.re,z.im,300).mag**2 * 100;
+  const power = [
+    {name:'原单杆', reflected:reflection(foldedRes.zd)},
+    {name:'折合后', reflected:reflection(foldedRes.zin)},
+  ];
+  const changePct = power[1].reflected - power[0].reflected;
+
   // Build 3D segments for folded dipole mode visualization
   const foldedSegments3D = useMemo<WireSegment3D[]>(() => {
     const halfZ = Math.max(0.25, L) * 1.1;
-    const dx = Math.max(0.12, sLambda * 6);
+    const dx = .07 + sLambda * 6;
     const nPts = 21;
     const leftProfile: number[] = [];
     const rightProfile: number[] = [];
 
-    // Relative TL vs antenna visual amplitudes
+    // Show a signed snapshot for V = 1 at phase π/4. Each shorted stub has
+    // maximum line current at its far short and a node at the half-wave feed.
     const kl = Math.PI * L;
-    const nearHalf = Math.abs(Math.cos(kl)) < 0.04;
-    const tlWeight = mode === 'antenna' ? 0 : nearHalf ? (mode === 'tl' ? 0.15 : 0) : mode === 'tl' ? 0.9 : 0.35;
-    const antWeight = mode === 'tl' ? 0 : 0.85;
+    const { re, im } = foldedRes.zd;
+    const antWeight = mode === 'tl' ? 0 : (re + im) / ((re * re + im * im) * foldedRes.stepUpRatio);
+    const tlWeight = mode === 'antenna' ? 0 : 1 / (2 * foldedRes.z0Line);
+    const norm = Math.max(Math.abs(antWeight), Math.abs(tlWeight), 1e-10);
     const c = foldedRes.cRatio;
-    const ant1 = antWeight * (1 / (1 + c));
-    const ant2 = antWeight * (c / (1 + c));
+    const ant1 = antWeight / norm;
+    const ant2 = c * ant1;
 
     for (let i = 0; i < nPts; i++) {
       const u = -1 + (2 * i) / (nPts - 1);
-      const envAnt = Math.sin(kl * (1 - Math.abs(u)));
-      const envTl = Math.cos(kl * Math.abs(u)); // standing wave on shorted stub
-      leftProfile.push(ant1 * envAnt * 1.8 + tlWeight * envTl);
-      rightProfile.push(ant2 * envAnt * 1.8 - tlWeight * envTl);
+      const distance = kl * (1 - Math.abs(u));
+      const envAnt = Math.sin(distance) / Math.sin(kl);
+      const tl = tlWeight / norm * Math.cos(distance) / Math.sin(kl);
+      leftProfile.push(ant1 * envAnt + tl);
+      rightProfile.push(ant2 * envAnt - tl);
     }
 
     const r1 = 0.022;
@@ -128,7 +140,7 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
         color: '#2a3342',
       },
     ];
-  }, [L, sLambda, radiusRatio, mode, foldedRes.cRatio]);
+  }, [L, sLambda, radiusRatio, mode, foldedRes]);
 
   // Coax common-mode distortion polar cut
   const cmPattern = useMemo(
@@ -145,18 +157,19 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
   // 3D segments for coax + dipole tab
   const balunSegments3D = useMemo<WireSegment3D[]>(() => {
     const beta = (feedAngleDeg * Math.PI) / 180;
-    const fx = Math.sin(beta) * feedLenLambda * 1.4;
-    const fz = Math.cos(beta) * feedLenLambda * 1.4;
+    const fx = Math.sin(beta) * feedLenLambda * 2.32;
+    const fz = Math.cos(beta) * feedLenLambda * 2.32;
+    const scale = Math.min(1,.58/feedLenLambda);
     const dipProf = Array.from({ length: 19 }, (_, i) => {
       const u = -1 + (2 * i) / 18;
       return Math.sin(0.5 * Math.PI * (1 - Math.abs(u)));
     });
-    const cmProf = Array.from({ length: 15 }, () => icmRatio * 0.9);
+    const cmProf = Array.from({ length: 15 }, () => icmRatio);
     return [
       {
         points: [
-          [0, 0, -0.58],
-          [0, 0, 0.58],
+          [0, 0, -0.58*scale],
+          [0, 0, 0.58*scale],
         ],
         radius: 0.022,
         color: '#2a3342',
@@ -166,11 +179,11 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
       {
         points: [
           [0, 0, 0],
-          [fx, 0, fz],
+          [fx*scale, 0, fz*scale],
         ],
         radius: 0.028,
         color: '#8f6b43',
-        currentProfile: icmRatio > 0.02 ? cmProf : undefined,
+        currentProfile: icmRatio > 0 ? cmProf : undefined,
       },
     ];
   }, [icmRatio, feedLenLambda, feedAngleDeg]);
@@ -190,10 +203,9 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
   }, [cmPattern]);
 
   return (
-    <MathProse>
-    <div className="sbx" id="S4">
+    <div className="sbx wb" data-no-math="true" id="S4">
       <div className="sbx-h">
-        <span className="tag">S4</span>
+        <span className="tag">S4 · 旗舰</span>
         <strong>折合振子模式分解与巴伦实验室</strong>
         <span style={{ flex: 1 }} />
         {tab === 'modes' ? (
@@ -205,12 +217,13 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
         ) : (
           <ModelValidityBadge
             modelValid={true}
-            label="简化模型：仅用于展示共模电流的方向图后果"
+            label="共模电流简化模型"
             scopeNote="将半波振子远场与同轴馈线外皮均匀共模电流 I_cm 的辐射场相干叠加，用于直观展示不加巴伦时方向图零点消失与畸变的物理后果；实际外皮电流呈驻波并受手持/接地影响。"
             shapeLabel="同轴馈电"
             onJumpToLineage={onJumpToLineage}
           />
         )}
+        <LabExpand />
       </div>
 
       <div className="sbx-b" style={{ display: 'grid', gap: 14 }}>
@@ -240,7 +253,8 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
           <button
             type="button"
             className="ibtn sm ghost"
-            onClick={() =>
+            onClick={() => {
+              previousCM.current=.45;
               onChange({
                 mode: 'both',
                 L: 0.4775,
@@ -249,8 +263,8 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
                 icmRatio: 0.45,
                 feedLenLambda: 0.5,
                 feedAngleDeg: 90,
-              })
-            }
+              });
+            }}
           >
             <RotateCcw size={12} /> 重置
           </button>
@@ -258,10 +272,17 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
 
         {tab === 'modes' ? (
           <>
+            <div className="wb-experiment">
+              <span>同接 300 Ω 线，电阻越接近 300 Ω，反射就越小吗？</span>
+              <button className="ibtn sm" type="button" aria-pressed={L===.5}
+                onClick={()=>onChange({L:.5})}>几何半波</button>
+              <button className="ibtn sm" type="button" aria-pressed={Math.abs(L-singleRes)<.00005}
+                onClick={()=>onChange({L:singleRes})}>单杆谐振长度</button>
+            </div>
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'minmax(250px, 1.1fr) minmax(260px, 1.15fr)',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))',
                 gap: 12,
                 alignItems: 'stretch',
               }}
@@ -274,7 +295,7 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
                   cameraPos={[1.55, 0.55, 1.85]}
                   svgFallbackTitle="折合振子三维结构"
                 />
-                <div className="seg" role="group" aria-label="折合振子模式切换" style={{ justifyContent: 'center' }}>
+                <div className="seg" role="group" aria-label="折合振子模式切换" style={{ justifyContent: 'center', flexWrap: 'wrap' }}>
                   {([
                     ['tl', '传输线模 (+V/2, −V/2)'],
                     ['antenna', '天线模 (+V/2, +V/2)'],
@@ -300,7 +321,7 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
                   gap: 10,
                 }}
               >
-                <div style={{ fontSize: 11.5, fontFamily: 'var(--f-mono)', color: 'var(--c-ink2)', display: 'flex', justifyContent: 'space-between' }}>
+                <div style={{ fontSize: 13, color: 'var(--c-ink2)', display: 'flex', gap: 6, flexWrap:'wrap', justifyContent: 'space-between' }}>
                   <span>等效电压拆解与电流分配</span>
                   <b style={{ color: 'var(--c-beam)' }}>变换比 (1+c)² = {foldedRes.stepUpRatio.toFixed(2)}×</b>
                 </div>
@@ -332,26 +353,30 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
                       <circle cx={item.x - 16} cy={76} r={3.5} fill="var(--c-current)" />
                       {idx > 0 && <circle cx={item.x + 16} cy={76} r={3.5} fill={item.rDir > 0 ? 'var(--c-current)' : 'var(--c-beam)'} />}
                       {/* Labels */}
-                      <text x={item.x - 24} y={79} textAnchor="end" fontSize={8.5} fill="var(--c-current)" fontFamily="var(--f-mono)">{item.lLbl}</text>
-                      <text x={item.x + 22} y={79} textAnchor="start" fontSize={8.5} fill="var(--c-beam)" fontFamily="var(--f-mono)">{item.rLbl}</text>
+                      <text x={item.x - 21} y={79} textAnchor="end" fontSize={10} fill="var(--c-current)" fontFamily="var(--f-mono)">{item.lLbl}</text>
+                      <text x={item.x + 21} y={79} textAnchor="start" fontSize={10} fill="var(--c-beam)" fontFamily="var(--f-mono)">{item.rLbl}</text>
                       {/* Current direction arrows */}
-                      <text x={item.x - 16} y={56} textAnchor="middle" fontSize={11} fill="var(--c-current)">↑</text>
-                      <text x={item.x + 16} y={56} textAnchor="middle" fontSize={11} fill={item.rDir > 0 ? 'var(--c-current)' : 'var(--c-beam)'}>
+                      <text x={item.x - 9} y={56} textAnchor="middle" fontSize={17} fontWeight={700} fill="var(--c-current)">↑</text>
+                      <text x={item.x + 9} y={56} textAnchor="middle" fontSize={17} fontWeight={700} fill={item.rDir > 0 ? 'var(--c-current)' : 'var(--c-beam)'}>
                         {item.rDir > 0 ? '↑' : '↓'}
                       </text>
-                      <text x={item.x} y={134} textAnchor="middle" fontSize={9} fill="var(--c-ink3)" fontFamily="var(--f-mono)">
-                        {idx === 0 ? `Z_in` : idx === 1 ? (Math.abs(L - 0.5) < 0.005 ? 'I_t≈0 开路' : '末端短路') : `I_a2/I_a1=${foldedRes.cRatio.toFixed(2)}`}
+                      <text x={item.x} y={134} textAnchor="middle" fontSize={10} fill="var(--c-ink2)" fontFamily="var(--f-mono)">
+                        {idx === 0 ? '单线馈电' : idx === 1 ? (Math.abs(L - 0.5) < 0.0001 ? '馈点开路' : '末端短路') : `c=${foldedRes.cRatio.toFixed(2)}`}
                       </text>
                     </g>
                   ))}
-                  <text x={104} y={78} textAnchor="middle" fontSize={16} fontWeight={700} fill="var(--c-ink2)">=</text>
-                  <text x={218} y={78} textAnchor="middle" fontSize={16} fontWeight={700} fill="var(--c-ink2)">+</text>
+                  <text x={104} y={59} textAnchor="middle" fontSize={16} fontWeight={700} fill="var(--c-ink2)">=</text>
+                  <text x={218} y={59} textAnchor="middle" fontSize={16} fontWeight={700} fill="var(--c-ink2)">+</text>
                 </svg>
 
-                <div style={{ fontSize: 12, color: 'var(--c-ink2)', lineHeight: '19px' }}>
-                  {Math.abs(L - 0.5) < 0.004
-                    ? '恰为半波长时，传输线模呈 λ/4 短路枝节开路（Z_t → j∞，I_t = 0），端口阻抗精确满足 Z_in = (1+c)² Z_d。'
-                    : '偏离半波长时，传输线模电抗 Z_t 与天线模电抗变化方向相反，并联后产生部分电抗抵消，带宽略宽于普通单根振子。'}
+                <div style={{ fontSize: 13, color: 'var(--c-ink2)', lineHeight: '21px' }}>
+                  {mode==='tl' ? '两线反向流动，远场大体抵消，端口仍可能有电流。' :
+                    mode==='antenna' ? '两线同向流动，远场相加。第二根分到的电流是第一根的 '+foldedRes.cRatio.toFixed(2)+' 倍。' :
+                    '两种模式叠加后，只有左线接电源。'}
+                  三维电流图分别归一。{radiusRatio!==1 && '异径时沿用等径分解示意，以分流比 c 修正天线模。'}
+                  {Math.abs(L - 0.5) < 1e-9
+                    ? '半波长时，两支短路线在输入端呈开路。此处传输线模电流为零，两端短接处仍有电流。输入阻抗为单杆的 (1+c)² 倍。'
+                    : '偏离半波长时，传输线模也参与分流。比较折合与单杆输入阻抗，端口阻抗的倍数还等于天线模的变换比吗？'}
                 </div>
               </div>
             </div>
@@ -364,7 +389,7 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
                   <b className="num">{L.toFixed(4)} λ</b>
                 </span>
                 <input
-                  type="range"
+                  type="range" aria-label="折合全长"
                   min={0.4}
                   max={0.55}
                   step={0.0005}
@@ -378,8 +403,8 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
                   <b className="num">{sLambda.toFixed(3)} λ (Z₀={foldedRes.z0Line.toFixed(0)}Ω)</b>
                 </span>
                 <input
-                  type="range"
-                  min={0.005}
+                  type="range" aria-label="双线间距"
+                  min={Math.ceil(2.2 * (1 + radiusRatio)) / 1000}
                   max={0.05}
                   step={0.001}
                   value={sLambda}
@@ -392,26 +417,43 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
                   <b className="num">{radiusRatio.toFixed(2)}× (c={foldedRes.cRatio.toFixed(2)})</b>
                 </span>
                 <input
-                  type="range"
+                  type="range" aria-label="两线半径比"
                   min={0.2}
                   max={5.0}
                   step={0.05}
                   value={radiusRatio}
-                  onChange={(e) => onChange({ radiusRatio: parseFloat(e.target.value) })}
+                  onChange={e => {
+                    const ratio = e.target.valueAsNumber;
+                    onChange({ radiusRatio: ratio, sLambda: Math.max(sLambda, Math.ceil(2.2 * (1 + ratio)) / 1000) });
+                  }}
                 />
               </label>
             </div>
 
+            <div className="wb-hint" role="status">
+              <div className="wb-pair">{power.map(({name,reflected})=>
+                <div key={name}>{name}反射 <strong>{reflected.toFixed(1)}%</strong>
+                  <div className="wb-gauge" aria-hidden="true"><div style={{width:reflected+'%'}}/></div>
+                </div>)}
+              </div>
+              <div style={{marginTop:8}}>
+                {Math.abs(changePct)<.05 ? '两者反射的功率几乎一样。' :
+                  '相同入射功率下，折合后反射功率占比'+(changePct>0?'上升 ':'下降 ')+Math.abs(changePct).toFixed(1)+' 个百分点。'}
+                {Math.abs(L-.5)<.0001
+                  ? '半波处连电抗也随阻抗一起放大。切到单杆谐振长度，再看反射。'
+                  : '此处的输入电阻是单杆的 '+(foldedRes.zin.re/foldedRes.zd.re).toFixed(2)+' 倍。试试改变半径比，比较天线模变换比。'}
+              </div>
+            </div>
             {/* Readouts */}
             <div className="readouts">
               <div className="ro">
-                <div className="k">单振子天线模 Z_d</div>
+                <div className="k">单振子天线模 Z<sub>d</sub></div>
                 <div className="v num">
                   {foldedRes.zd.re.toFixed(2)} {foldedRes.zd.im >= 0 ? '+' : '−'} j{Math.abs(foldedRes.zd.im).toFixed(2)} Ω
                 </div>
               </div>
               <div className="ro">
-                <div className="k">传输线模枝节 Z_t</div>
+                <div className="k">传输线模枝节 Z<sub>t</sub></div>
                 <div className="v num">
                   {Number.isFinite(foldedRes.zt.im)
                     ? `${foldedRes.zt.im >= 0 ? '+j' : '−j'}${Math.abs(foldedRes.zt.im).toFixed(1)} Ω`
@@ -419,11 +461,11 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
                 </div>
               </div>
               <div className="ro">
-                <div className="k">阻抗变换比 (1+c)²</div>
+                <div className="k">天线模阻抗变换比 (1+c)²</div>
                 <div className="v num">{foldedRes.stepUpRatio.toFixed(2)}×</div>
               </div>
               <div className="ro">
-                <div className="k">折合输入阻抗 Z_in</div>
+                <div className="k">折合输入阻抗 Z<sub>in</sub></div>
                 <div className="v num">
                   {foldedRes.zin.re.toFixed(1)} {foldedRes.zin.im >= 0 ? '+' : '−'} j{Math.abs(foldedRes.zin.im).toFixed(1)} Ω
                 </div>
@@ -439,10 +481,17 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
         ) : (
           <>
             {/* Tab 2: Coaxial Common-Mode Current & Balun Gallery */}
+            <div className="wb-experiment">
+              <span>换回半波直振子，先拖动馈线夹角。只消除外皮电流，方向图还会跟着变吗？</span>
+              <button type="button" className="ibtn sm" aria-pressed={!icmRatio} onClick={()=>{
+                if (icmRatio) previousCM.current = icmRatio;
+                onChange({icmRatio:icmRatio ? 0 : previousCM.current});
+              }}>{icmRatio ? '抑制共模' : '恢复外皮电流'}</button>
+            </div>
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'minmax(250px, 1fr) minmax(260px, 1.1fr)',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))',
                 gap: 12,
                 alignItems: 'stretch',
               }}
@@ -466,13 +515,13 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
                   justifyContent: 'space-between',
                 }}
               >
-                <div style={{ fontSize: 11, fontFamily: 'var(--f-mono)', color: 'var(--c-ink2)', width: '100%', display: 'flex', justifyContent: 'space-between' }}>
-                  <span>E 面方向图畸变（虚线=理想 / 实线=含共模）</span>
+                <div className="wb-label">
+                  <span>归一化场幅（虚线为理想，实线含共模，各取自身峰值）</span>
                   <span style={{ color: icmRatio > 0.1 ? 'var(--c-warn)' : 'var(--c-beam)' }}>
-                    I_cm/I_in = {(icmRatio * 100).toFixed(0)}%
+                    外皮电流比  {(icmRatio * 100).toFixed(0)}%
                   </span>
                 </div>
-                <svg width={210} height={206} viewBox="-105 -103 210 206">
+                <svg style={{maxWidth:'100%'}} width={210} height={206} viewBox="-105 -103 210 206">
                   {[0.33, 0.67, 1].map((f) => (
                     <circle key={f} cx={0} cy={0} r={f * 96} fill="none" stroke="var(--c-rule)" strokeDasharray={f < 1 ? '3 3' : undefined} />
                   ))}
@@ -485,19 +534,20 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
                     stroke="var(--c-current)"
                     strokeWidth={2.2}
                   />
-                  <text x={4} y={-92} fontSize={8.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">0° (轴向零点区)</text>
+                  <circle cx={0} cy={-96*cmPattern[0].combined} r="4" fill="var(--w-blue)" />
+                  <text x={5} y={-92} fontSize={10} fill="var(--w-blue)">0° 轴向</text>
                 </svg>
               </div>
             </div>
 
-            <div className="ctrls" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+            <div className="ctrls" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 10 }}>
               <label className="sl" data-tok="current">
-                <span className="lb"><span>外皮共模电流比 I_cm / I_in</span><b className="num">{icmRatio.toFixed(2)}</b></span>
+                <span className="lb"><span>外皮共模电流比</span><b className="num">{icmRatio.toFixed(2)}</b></span>
                 <input
-                  type="range"
+                  type="range" aria-label="外皮共模电流比"
                   min={0}
                   max={1}
-                  step={0.02}
+                  step={0.01}
                   value={icmRatio}
                   onChange={(e) => onChange({ icmRatio: parseFloat(e.target.value) })}
                 />
@@ -505,7 +555,7 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
               <label className="sl" data-tok="geom">
                 <span className="lb"><span>馈线外皮有效长度 ℓ_f / λ</span><b className="num">{feedLenLambda.toFixed(2)} λ</b></span>
                 <input
-                  type="range"
+                  type="range" aria-label="馈线外皮有效长度"
                   min={0.1}
                   max={1.0}
                   step={0.02}
@@ -516,7 +566,7 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
               <label className="sl">
                 <span className="lb"><span>馈线与振子夹角</span><b className="num">{feedAngleDeg.toFixed(0)}°</b></span>
                 <input
-                  type="range"
+                  type="range" aria-label="馈线与振子夹角"
                   min={30}
                   max={150}
                   step={5}
@@ -526,8 +576,15 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
               </label>
             </div>
 
+            <div className="wb-hint" role="status">
+              蓝点沿振子轴线。这里的场幅是当次峰值的 <b>{(100*cmPattern[0].combined).toFixed(1)}%</b>。
+              {icmRatio
+                ? '虚线在这里有零点。移动同轴线，观察附加辐射让零点发生什么变化。'
+                : '外皮电流归零，轴向零点恢复。现在改变馈线走向，实线和虚线仍应重合。'}
+              抑制按钮模拟理想电流巴伦，真实巴伦的效果取决于频率和安装方式。
+            </div>
             {/* 3 Balun Architecture Cards (labeled "示意") */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 10 }}>
               {BALUN_CARDS.map((card) => (
                 <div
                   key={card.id}
@@ -557,8 +614,8 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
                     </span>
                   </div>
                   <div style={{ fontSize: 11, fontFamily: 'var(--f-mono)', color: 'var(--c-beam)' }}>{card.ratio}</div>
-                  <p style={{ margin: 0, fontSize: 12, color: 'var(--c-ink2)', lineHeight: '18px' }}>{card.principle}</p>
-                  <div style={{ fontSize: 11, color: 'var(--c-ink3)' }}>典型应用：{card.useCase}</div>
+                  <p style={{ textIndent:0, margin: 0, fontSize: 13, color: 'var(--c-ink2)', lineHeight: '18px' }}>{card.principle}</p>
+                  <div style={{ fontSize: 12, color: 'var(--c-ink3)' }}>典型应用　{card.useCase}</div>
                 </div>
               ))}
             </div>
@@ -566,6 +623,5 @@ export function S4FoldedBalun({ state, onChange, onJumpToLineage }: S4FoldedBalu
         )}
       </div>
     </div>
-      </MathProse>
   );
 }

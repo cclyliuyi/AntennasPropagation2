@@ -124,7 +124,7 @@ test('Section counts, first-choice targets and search destinations stay aligned'
     assert.ok(BOOK_CHAPTERS.find(c=>c.id===item.chapter)?.sections.some(s=>s.num===item.section),item.id);
   }
   const expected = {
-    'idx-2-duality':'s2-4','idx-2-poynting':'s2-5','idx-4-ground':'s4-2','idx-6-horn':'sec-6.3',
+    'idx-2-gauge':'s2-1','idx-2-green':'s2-2','idx-2-hertz':'s2-3','idx-2-duality':'s2-5','idx-2-poynting':'s2-4','idx-2-ff':'s2-6','idx-4-ground':'s4-2','idx-6-horn':'sec-6.3',
     'idx-6-ruze':'ruze-loss','idx-8-meas':'s8-4','idx-8-vna':'vna-lab','idx-9-tworay':'s9-4',
     'idx-11-faraday':'s11-4','idx-12-e2e':'end-to-end',
   };
@@ -154,3 +154,8 @@ test('TOC numbering has no lettered a/b suffixes and Chapter 8 rail titles match
   }
 });
 
+test('第四章 S5 直达旗舰设计台，普通 4.4 仍从实物导入开始', () => {
+  assert.deepEqual(resolveSectionDomIds(4, 'S5').slice(0, 2), ['S5', 's4-4']);
+  assert.equal(resolveSectionDomIds(4, '4.S5')[0], 'S5');
+  assert.equal(firstExistingId(4, '4.4'), 's4-4');
+});

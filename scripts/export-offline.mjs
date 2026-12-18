@@ -1,7 +1,7 @@
 // Run after vite build (default root base). This alternative edition needs no HTTP server.
 import { build } from 'esbuild';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { extname } from 'node:path';
+import { dirname, extname, relative, resolve, sep } from 'node:path';
 
 const read = file => readFileSync(file, 'utf8');
 const types = { '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png',
@@ -34,6 +34,20 @@ const result = await build({
   plugins: [{
     name: 'single-file-assets',
     setup(builder) {
+      // Vite resolves literal module-relative image URLs, esbuild leaves them
+      // relative to the exported HTML. Reuse the inlined atlas where possible.
+      builder.onLoad({ filter: /[\\/]ch01[\\/].*\.tsx$/ }, ({ path }) => {
+        const contents = read(path).replace(
+          /new URL\(\s*(['"])(\.\.?\/[^'"]+\.(?:webp|png|jpe?g))\1,\s*import\.meta\.url\s*\)\.href/g,
+          (_, quote, source) => {
+            const file = resolve(dirname(path), source);
+            const key = '/' + relative(process.cwd(), file).split(sep).join('/');
+            assets[key] ??= dataUrl(file);
+            return 'window.bookAssets[' + JSON.stringify(key) + ']';
+          },
+        );
+        return { contents, loader: 'tsx' };
+      });
       builder.onLoad({ filter: /\.css$/ }, ({path,suffix}) =>
         suffix === '?raw' ? {contents:read(path),loader:'text'} : undefined);
       builder.onLoad({ filter: /[\\/]assetUrl\.ts$/ }, () => ({
@@ -49,6 +63,8 @@ const result = await build({
     }
   }],
 });
+const externalImage = result.outputFiles[0].text.match(/new URL\(\s*["'\x60](\.\.?\/[^"'\x60]+\.(?:webp|png|jpe?g|svg))["'\x60],\s*import\.meta\.url/);
+if (externalImage) throw new Error('Offline image was not embedded: ' + externalImage[1]);
 const boot = 'window.bookAssets=' + JSON.stringify(assets) + ';window.bookChapter05=' + JSON.stringify(ch05) + ';';
 const html = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' +

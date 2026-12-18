@@ -1,3 +1,5 @@
+import { snapshotNote, waterfallValues, signed } from './capstone.ts';
+import { StreetChoice } from '../../chapters/ch12/StreetLessons.tsx';
 import { ChapterExperiment } from '../lesson/discovery/Discovery.tsx';
 import { useState } from 'react';
 import { Compass } from 'lucide-react';
@@ -31,27 +33,41 @@ export function Ch12FullBookReview({
 }: Ch12FullBookReviewProps) {
   const [flippedQ, setFlippedQ] = useState<Record<number, boolean>>({});
   const bundle = ALL_CHAPTER_REVIEW_BUNDLES[12];
-  const fadingTotalDb = waterfallSlots.fadingShadow.lossDb + waterfallSlots.fadingSmall.lossDb;
+  const {fading:fadingTotalDb, ground, atmo, snrFinal} = waterfallValues(waterfallSlots);
 
   const handleNavigateSection = (sec: string) => {
     const clean = sec.replace(/^§\s*/, '').split('/')[0];
-    onJumpTo?.(clean.startsWith('s') ? clean : `s${clean.replace('.', '-')}`);
+    const special: Record<string,string> = {'12.6':'ris-lab','12.7':'end-to-end','12.8':'s12-r','12.W':'s12-w','12.R':'s12-r'};
+    onJumpTo?.(special[clean] ?? (clean.startsWith('s') ? clean : `s${clean.replace('.', '-')}`));
   };
 
   return (
     <MathProse>
       <section id="s12-r" className="sec-block" style={{ marginTop: 44 }}>
         <ChapterExperiment id="12.8" />
+        <div className="st12-copy">
+          <p>
+            三个现场都只收到理想直达功率的 0.25%，场幅只剩 5%。在这些单一原因的算例中，找对原因就能恢复到 100%。如果现场同时有两个问题呢？
+          </p>
+          <StreetChoice ask="第四个现场原来也只有 0.25%。只把极化对准，功率恢复到理想值的 1%。能下什么结论？" options={[
+            ['极化可以排除', '对准后功率变为原来的四倍。保持位置和主瓣方向不动，转回原极化，检查能否复现这 6 dB 的差别。'],
+            ['主瓣方向一定错了', '仍缺约 20 dB 只说明还有损耗。用“对准主瓣”和“移走反射面”分别复测，才能把方向偏差与多径相消分开。'],
+            ['极化解释了约 6 dB，还要继续查', '原来约为 −26 dB，对准后为 −20 dB。保留这次对准，下一步单独改变一个条件，再比较剩余损耗。'],
+          ]}/>
+          <p>
+            回到自己的预算。第一、二章从电流求到场，第三章把场换成接收功率。第四至八章帮你核对两端天线的增益、方向和极化。剩下的损耗，沿第九至十二章的传播路径逐段查。地面街道不穿过电离层，换成低轨卫星接入，哪些条件需要重查？
+          </p>
+        </div>
 
         {/* 1. Centered Full-Lit 3-Slot Waterfall Recap */}
         <div className="card" style={{ padding: '16px 18px', marginBottom: 18 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
             <div>
               <div style={{ fontSize: '0.73rem', fontFamily: 'var(--font-mono)', color: 'var(--c-ok)', fontWeight: 700 }}>
-                全书链路预算瀑布图 · 三大传播槽位全部点亮
+                全书链路预算瀑布图 · {waterfallSlots.snapshot.origin === 'S8' ? 'S8 预算快照' : '默认预算'}
               </div>
               <h3 style={{ margin: '2px 0 0', fontSize: '1.02rem' }}>
-                第 9、10、12 章共同填满了弗里斯公式之后的所有真实世界损耗
+                当前预算的信噪比为 {snrFinal.toFixed(2)} dB，哪些损耗能靠转动天线改变？
               </h3>
             </div>
             <button type="button" className="btn btn-sm" onClick={() => onJumpTo?.('sandbox-S8')}>
@@ -59,30 +75,31 @@ export function Ch12FullBookReview({
             </button>
           </div>
 
+          <p>{snapshotNote(waterfallSlots)}</p>
+          <p>送到工坊或修改工坊参数都不会更新这张图。要复核同一方案，请回到 S8，核对参数后点“同步全书瀑布图”。</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
             <div style={{ padding: '10px 12px', borderRadius: 8, borderTop: '2.5px solid var(--c-geom)', border: '1px solid var(--c-rule)', background: 'var(--c-surface-2)' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--c-ink-3)' }}>槽位 ① · 地面反射与地形遮挡（第 9 章）</div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--c-ink-3)' }}>槽位 ① · 地面传播与遮挡</div>
               <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '1.05rem', margin: '3px 0' }}>
-                −{waterfallSlots.groundSlot.lossDb.toFixed(2)} dB
+                {waterfallSlots.groundSlot.lit ? signed(-ground)+' dB' : '未计入'}
               </div>
               <div style={{ fontSize: '0.73rem', color: 'var(--c-ink-2)' }}>{waterfallSlots.groundSlot.label}</div>
             </div>
             <div style={{ padding: '10px 12px', borderRadius: 8, borderTop: '2.5px solid var(--c-phase)', border: '1px solid var(--c-rule)', background: 'var(--c-surface-2)' }}>
-              <div style={{ fontSize: '0.72rem', color: 'var(--c-ink-3)' }}>槽位 ② · 大气气体、降雨与电离层（第 10–11 章）</div>
+              <div style={{ fontSize: '0.72rem', color: 'var(--c-ink-3)' }}>槽位 ② · 大气衰减与极化失配</div>
               <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '1.05rem', margin: '3px 0' }}>
-                −{waterfallSlots.atmoSlot.lossDb.toFixed(2)} dB
+                {waterfallSlots.atmoSlot.lit || waterfallSlots.ionoSlot?.lit ? signed(-atmo)+' dB' : '未计入'}
               </div>
               <div style={{ fontSize: '0.73rem', color: 'var(--c-ink-2)' }}>{waterfallSlots.atmoSlot.label}</div>
             </div>
             <div style={{ padding: '10px 12px', borderRadius: 8, borderTop: '2.5px solid var(--c-beam)', border: '1px solid var(--c-rule)', background: 'var(--c-surface-2)' }}>
               <div style={{ fontSize: '0.72rem', color: 'var(--c-ink-3)' }}>槽位 ③ · 阴影余量 + 多径衰落/分集余量（第 12 章）</div>
               <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '1.05rem', margin: '3px 0' }}>
-                {fadingTotalDb > 0 ? `−${fadingTotalDb.toFixed(2)} dB` : '已在 S1/S2/S6/S8 就绪'}
+                {fadingTotalDb > 0 ? `−${fadingTotalDb.toFixed(2)} dB` : '本次未扣减'}
               </div>
               <div style={{ fontSize: '0.73rem', color: 'var(--c-ink-2)' }}>
-                {waterfallSlots.fadingShadow.lit || waterfallSlots.fadingSmall.lit
-                  ? `${waterfallSlots.fadingShadow.label} + ${waterfallSlots.fadingSmall.label}`
-                  : '从 S1 / S2 / S6 / S8 一键写入实时更新'}
+                {[waterfallSlots.fadingShadow, waterfallSlots.fadingSmall].filter(item => item.lit)
+                  .map(item => item.label + ' ' + item.lossDb.toFixed(2) + ' dB').join(' + ') || '可从 S1、S2、S6 单独写入余量。'}
               </div>
             </div>
           </div>
@@ -205,12 +222,23 @@ export function Ch12FullBookReview({
         />
 
         {/* 6. Closing Epilogue & Shared 12-Chapter Book Map */}
-        <div className="card" style={{ padding: '18px 20px', background: 'var(--c-surface-2)' }}>
+        <div className="last12-review">
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: '0.78rem', fontFamily: 'var(--font-mono)', color: 'var(--c-beam)', fontWeight: 700, marginBottom: 6 }}>
-            <Compass size={15} /> 全书终章结语
+            <Compass size={15} /> 再听一次那台收音机
           </div>
           <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.75, color: 'var(--c-ink)' }}>
-            从第 1 章那根看不见的手机金属杆出发，我们走过了偶极子与阵列、口径与贴片、MIMO 与超表面，穿越了近地山谷、对流层雨幕与高空电离层，最终在这一章把城市街角里每一分贝的路径损耗、阴影余量与多径深谷装进了同一张可溯源的链路预算瀑布图。此刻你手中已经握有一套完整的工程语言：无论未来面对 6G 太赫兹、卫星直连还是全新的智能超表面，都可以从最底层的物理尺度与能量守恒出发，独立算清每一条无线链路的边界。
+            还记得书前那台收音机吗？站在墙边听不清时，你会先转动天线，还是先向旁边挪一步？先想好要检验的猜测，再做一次只改一项的复测。
+          </p>
+          <StreetChoice
+            ask="你猜墙边有一个多径相消的低谷。周围人车暂时不动，怎样复测最有说服力？"
+            options={[
+              ['留在原地转动天线', '转动会同时改变方向图和极化。即使声音恢复，也还分不清是哪一路波变强了。先固定天线姿态。'],
+              ['同姿态平移一小段，再原路返回', '可以。保持频道和姿态，逐点记下读数。去程和回程的低谷若落在同一位置，支持空间相消的猜测。再改变来波条件，检查低谷会不会挪动。'],
+              ['原地收窄接收带宽', '收窄带宽可能降低噪声，也可能改变通过的信号频谱。这能检查接收条件，却没有检验低谷是否固定在墙边。'],
+            ]}
+          />
+          <p>
+            如果回到墙边，原来的低谷不见了，记下时间、姿态和周围变化。可能有车开走了，也可能原先的猜测需要修改。<strong>下一次测量，先写下你预计会看到什么，再写下什么结果会让你改判。</strong>
           </p>
         </div>
 

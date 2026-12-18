@@ -233,7 +233,7 @@ export function S3HornBench({ state, onChange }: S3HornBenchProps) {
     <div className="sb" id="sb-S3">
       <div className="sb-head">
         <span className="sb-id">S3</span>
-        <span className="sb-title">喇叭天线设计台与最佳口径权衡（Balanis 精确菲涅耳积分）</span>
+        <span className="sb-title">固定轴长时，喇叭口开多大？</span>
         <span className="sp" />
         <div className="seg" role="tablist" aria-label="喇叭设计台模式">
           <button
@@ -258,8 +258,8 @@ export function S3HornBench({ state, onChange }: S3HornBenchProps) {
                 mode: 'sweep',
                 waveguide: 'WR-90',
                 freqGhz: 10,
-                hornType: 'pyramidal',
-                pMm: 156.5,
+                hornType: 'pyramidal', planeView:'E', compareExactSpherical:false,
+                pMm: 156.5, a1Mm:180.32, b1Mm:140, targetGainDbi:20,
               })
             }
           >
@@ -268,10 +268,19 @@ export function S3HornBench({ state, onChange }: S3HornBenchProps) {
         </div>
       </div>
 
+      {state.mode === 'sweep' && <div className="ap6-actions" style={{padding:'10px 14px'}}>
+        <span>固定轴长，宽度随高度按 1.288 倍联动。</span>
+        {[140,104,100,80].map(b => <button key={b} type="button" aria-pressed={effectiveDims.b1Mm===b}
+          onClick={()=>onChange({ b1Mm:b, a1Mm:1.288*b })}>{b} mm</button>)}
+        <small aria-live="polite">
+          试装限高 100 mm，{effectiveDims.b1Mm <= 100 ? '可装下' : '超高 ' + Number((effectiveDims.b1Mm - 100).toFixed(1)) + ' mm'}。
+          无耗增益 {analysis.gainExactDbi.toFixed(2)} dBi，较 19.7 dBi {analysis.gainExactDbi >= 19.7 ? '多' : '少'} {Math.abs(analysis.gainExactDbi - 19.7).toFixed(2)} dB。
+        </small>
+      </div>}
       <HardwareSpecimenStrip
         specimen={SANDBOX_HARDWARE.S3HornBench}
         variant="sandbox"
-        liveStatus={`标准波导 ${state.waveguide} · 频率 ${state.freqGhz.toFixed(1)} GHz · 口径 ${state.a1Mm.toFixed(0)}×${state.b1Mm.toFixed(0)} mm · 轴长 p = ${state.pMm.toFixed(0)} mm`}
+        liveStatus={`标准波导 ${state.waveguide} · 频率 ${state.freqGhz.toFixed(1)} GHz · 口径 ${effectiveDims.a1Mm.toFixed(1)}×${effectiveDims.b1Mm.toFixed(1)} mm · 轴长 p = ${effectiveDims.pMm.toFixed(1)} mm`}
       />
 
       {/* Mode / Waveguide / Quick Preset Bar */}
@@ -339,7 +348,7 @@ export function S3HornBench({ state, onChange }: S3HornBenchProps) {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(290px,100%), 1fr))',
           gap: 12,
           padding: 14,
         }}

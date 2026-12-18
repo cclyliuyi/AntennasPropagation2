@@ -43,10 +43,10 @@ export interface FlippedDiscussionTopic {
 
 export const TEACHING_CALENDAR_BY_TRACK: Record<'h48' | 'h64', TeachingWeekItem[]> = {
   h48: [
-    { week: 1, hours: 3, chapter: 1, chapterTitle: '电磁波辐射的物理本质', keySections: '§1.1–1.4', classroomDemo: 'S1 加速电荷扭折波前动态演示', labAssignment: '观察导行波到辐射波张开阈值' },
-    { week: 2, hours: 3, chapter: 2, chapterTitle: '元辐射器与场区边界', keySections: '§2.1–2.4', classroomDemo: 'S4 三项场衰减与波阻抗过渡', labAssignment: '对比点源 kr=1 与口径 2D²/λ' },
-    { week: 3, hours: 4, chapter: 3, chapterTitle: '天线的核心电参数', keySections: '§3.1–3.6', classroomDemo: 'S1 立体方向图与 S6 弗里斯传输', labAssignment: '推导半波振子 2.15 dBi 基准' },
-    { week: 4, hours: 4, chapter: 4, chapterTitle: '线天线家族与 Chu 极限', keySections: '§4.1–4.4, §4.6', classroomDemo: 'S1 驻波电流与 S8 Chu 物理极限', labAssignment: '导出 §4.W 线天线实验报告与脚本' },
+    { week: 1, hours: 3, chapter: 1, chapterTitle: '导论与电磁辐射', keySections: '§1.1–1.6', classroomDemo: 'S3 匀速与加速对照、传播时延', labAssignment: '观察导行波到辐射波张开阈值' },
+    { week: 2, hours: 3, chapter: 2, chapterTitle: '元辐射器与场区边界', keySections: '§2.1–2.4、2.6', classroomDemo: 'S4 三项场衰减与波阻抗过渡', labAssignment: '对比点源 kr=1 与口径 2D²/λ' },
+    { week: 3, hours: 4, chapter: 3, chapterTitle: '天线的度量衡', keySections: '§3.1–3.7', classroomDemo: '§3.2 同方向图不同增益，§3.3 同增益不同失配', labAssignment: '在 §3.8 用复测区分功率减半的五个原因' },
+    { week: 4, hours: 4, chapter: 4, chapterTitle: '线天线家族与 Chu 极限', keySections: '§4.1–4.4, §4.7', classroomDemo: '车顶竖杆、镜像和带宽限制', labAssignment: '导出 §4.8 线天线实验报告与脚本' },
     { week: 5, hours: 4, chapter: 5, chapterTitle: '阵列天线与波束调控（上）', keySections: '§5.1–5.5', classroomDemo: 'S1 相干干涉与 S4 栅瓣边界', labAssignment: '分析半波长间距与空间采样定理' },
     { week: 6, hours: 3, chapter: 5, chapterTitle: '阵列天线与波束调控（下）', keySections: '§5.6–5.10', classroomDemo: 'S6 窗函数权衡与 S8 互耦扫描', labAssignment: '完成 §5.11 相控阵实验报告' },
     { week: 7, hours: 3, chapter: 6, chapterTitle: '口径天线与反射面', keySections: '§6.1–6.5', classroomDemo: 'S2 傅里叶对偶与 S5 Ruze 容差（FAST）', labAssignment: '复现 FAST 面板精度损耗曲线' },
@@ -61,10 +61,10 @@ export const TEACHING_CALENDAR_BY_TRACK: Record<'h48' | 'h64', TeachingWeekItem[
     { week: 16, hours: 1, chapter: 12, chapterTitle: '总复习与综合考核', keySections: '全书 T1–T8 诊断', classroomDemo: '全书学习诊断导出与错题讲评', labAssignment: '期末综合设计与开放问答' },
   ],
   h64: [
-    { week: 1, hours: 4, chapter: 1, chapterTitle: '电磁波辐射的物理本质', keySections: '§1.1–1.5（全节）', classroomDemo: 'S1 加速电荷辐射与 S3 波导截止', labAssignment: '完成 Ch01 全部微测与推导剧场' },
-    { week: 2, hours: 4, chapter: 2, chapterTitle: '元辐射器、场区与对偶', keySections: '§2.1–2.5（全节）', classroomDemo: 'S4 三项场与 S5 菲涅耳/夫琅禾费区', labAssignment: '推导电磁对偶定理并比较电/磁偶极子' },
-    { week: 3, hours: 4, chapter: 3, chapterTitle: '天线核心电参数与史密斯圆图', keySections: '§3.1–3.6（全节）', classroomDemo: 'S3 极化椭圆、S4 史密斯圆图、S6 弗里斯', labAssignment: '手算并验证半波振子有效口径' },
-    { week: 4, hours: 5, chapter: 4, chapterTitle: '线天线家族、互耦与 Chu 极限', keySections: '§4.1–4.6 + §4.W', classroomDemo: 'S3 阻抗调谐、S5 八木阵、S8 Chu 极限', labAssignment: '完成 §4.W 综合设计与 Python 复现' },
+    { week: 1, hours: 4, chapter: 1, chapterTitle: '导论与电磁辐射', keySections: '§1.1–1.9', classroomDemo: 'S3 加速电荷与振荡电子五条曲线', labAssignment: '完成 Ch01 全部微测与推导剧场' },
+    { week: 2, hours: 4, chapter: 2, chapterTitle: '元辐射器、场区与对偶', keySections: '§2.1–2.6（全节）', classroomDemo: 'S4 三项场与 S5 菲涅耳/夫琅禾费区', labAssignment: '推导电磁对偶定理并比较电/磁偶极子' },
+    { week: 3, hours: 4, chapter: 3, chapterTitle: '天线的度量衡', keySections: '§3.1–3.8', classroomDemo: 'S5 史密斯圆图、S4 极化椭圆、S6 接收功率、S7 链路预算', labAssignment: '用电压和有效面积分别验证三米接收功率' },
+    { week: 4, hours: 5, chapter: 4, chapterTitle: '线天线家族、互耦与 Chu 极限', keySections: '§4.1–4.8', classroomDemo: 'S3 阻抗调谐、S5 八木阵、S8 Chu 极限', labAssignment: '完成 §4.8 综合设计与 Python 复现' },
     { week: 5, hours: 4, chapter: 5, chapterTitle: '阵列干涉与空间采样定理', keySections: '§5.1–5.5', classroomDemo: 'S1–S4 阵因子、扫描与栅瓣临界', labAssignment: '推导 N 元阵主瓣宽度与方向性近似' },
     { week: 6, hours: 4, chapter: 5, chapterTitle: '阵列加权、互耦与波束综合', keySections: '§5.6–5.11', classroomDemo: 'S6 道尔夫–切比雪夫加权与 S8 扫描盲区', labAssignment: '完成 §5.11 相控阵实验报告导出' },
     { week: 7, hours: 4, chapter: 6, chapterTitle: '口径辐射、喇叭与抛物面', keySections: '§6.1–6.5 + §6.W', classroomDemo: 'S2 口径傅里叶对偶、S5 Ruze 容差（FAST）', labAssignment: '分析 500 m 反射面焦径比与遮挡权衡' },
@@ -95,12 +95,12 @@ export function getTeachingCalendar(track: StudyTrackId | 'h48' | 'h64'): {
 export const CHAPTER_MISCONCEPTIONS_BANK: ChapterMisconceptionEntry[] = [
   {
     chapter: 1,
-    chapterTitle: '电磁波辐射的物理本质',
+    chapterTitle: '导论与电磁辐射',
     items: [
       {
         myth: '只要导线里通上很大的电流（哪怕是恒定直流或匀速运动电荷），就会向外辐射电磁波。',
         physicalTruth: '辐射严格要求电荷做加速运动（交变电流），且结构电尺寸足以打破正负感应场的近距抵消。',
-        demoStep: '打开第 1 章 S1，对比匀速运动与正弦加速状态下的电力线扭折波前。',
+        demoStep: '打开第 1 章 1.4 节的 S3，对比匀速运动与正弦加速状态下的电力线扭折波前。',
       },
       {
         myth: '天线就像功率放大器，高增益天线凭空放大了发射总功率。',
@@ -120,8 +120,8 @@ export const CHAPTER_MISCONCEPTIONS_BANK: ChapterMisconceptionEntry[] = [
       },
       {
         myth: '近场电磁波衰减极快是因为空气吸收严重。',
-        physicalTruth: '1/r² 与 1/r³ 项属于无功储能场，能量在源与近场之间每半周期往返吞吐，并非热耗散。',
-        demoStep: '在第 2 章 S4 中观察 kr < 1 时 E 与 H 相位差趋近 90°，平均能流密度实部为零。',
+        physicalTruth: '电流元近区的 1/r² 和 1/r³ 项随距离迅速减小，源与场之间的储能交换占主导。即使介质无耗，也能观察到这种变化，同时仍有净功率向外辐射。',
+        demoStep: '在第 2 章 S3 点“移到 5 cm”和“停在功率谷底”。比较瞬时负功率与整球平均向外的 0.1578 W，再在 S4 观察 kr 减小时横向电场与磁场的相位差如何趋近 90°。',
       },
     ],
   },
@@ -131,13 +131,13 @@ export const CHAPTER_MISCONCEPTIONS_BANK: ChapterMisconceptionEntry[] = [
     items: [
       {
         myth: 'S11 做到 −20 dB 就说明天线辐射效率很高、性能极佳。',
-        physicalTruth: '匹配良好只说明功率“进去了”，一只 50 Ω 贴片电阻 S11 也是 −∞ dB 却完全不辐射。',
+        physicalTruth: '匹配良好只说明功率“进去了”，接在 50 Ω 线上的理想匹配屏蔽负载也能做到零反射。',
         demoStep: '在第 3 章区分失配效率 $(1 - |\\Gamma|^2)$ 与辐射效率 $\\eta_{\\mathrm{rad}}$，再对照第 8 章 S2 损耗陷阱。',
       },
       {
         myth: '高频自由空间传输损耗更大，所以 28 GHz 天线通信天生比 2.4 GHz 弱得多。',
-        physicalTruth: 'Friis 公式中的 λ² 仅在接收增益固定（等效口径缩小）时成立；若固定物理口径面积，高频净增益反而随 f² 提升。',
-        demoStep: '在第 3 章 S6 切换“固定增益 vs 固定物理口径”，再呼应第 12 章 S7 毫米波对比。',
+        physicalTruth: '两端增益固定时，升频使接收有效面积缩小。若两端有效面积固定且满足远场和对准条件，接收功率随频率平方增长。',
+        demoStep: '在 3.6 节对比固定两端增益与固定两端有效面积，再呼应第 12 章 S7 毫米波对比。',
       },
     ],
   },

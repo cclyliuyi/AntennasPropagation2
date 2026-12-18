@@ -1,3 +1,4 @@
+import { Further } from '../chapters/ch01/Reading.tsx';
 import { ALL_CHAPTER_REVIEW_BUNDLES } from '../data/unifiedBookReviewData.ts';
 import { BookChapterMap } from '../publication/BookChapterMap.tsx';
 import { MathProse } from './RichText.tsx';
@@ -19,13 +20,7 @@ export function KnowledgeGraph({
 
   return (
     <MathProse>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-        <ChapterMethodologyBridge
-          chapter={1}
-          onSelectChapter={onSwitchChapter}
-          onNavigateSection={(sec) => onJumpSection(sec.replace(/^§\s*/, '').split('/')[0])}
-        />
-
+      <Further label="知识图谱 · 回到相关小节">
         <UnifiedKnowledgeGraph
           chapter={1}
           title={bundle.kgTitle}
@@ -37,15 +32,24 @@ export function KnowledgeGraph({
           onSelectChapter={onSwitchChapter}
           onNavigateSection={(sec) => onJumpSection(sec.replace(/^§\s*/, '').split('/')[0])}
         />
-
+      </Further>
+      <Further label="复习卡片 · 先回忆，再核对">
         <UnifiedReviewCards
           chapter={1}
           cards={bundle.cards}
           onNavigateSection={(sec) => onJumpSection(sec.replace(/^§\s*/, '').split('/')[0])}
         />
-
+      </Further>
+      <Further label="从公式到思想 · 三项场中可以忽略哪两项？">
+        <ChapterMethodologyBridge
+          chapter={1}
+          onSelectChapter={onSwitchChapter}
+          onNavigateSection={(sec) => onJumpSection(sec.replace(/^§\s*/, '').split('/')[0])}
+        />
+      </Further>
+      <Further label="全书地图 · 在后续章节继续探索">
         <BookChapterMap currentChapter={1} onSelectChapter={onSwitchChapter} />
-      </div>
+      </Further>
     </MathProse>
   );
 }

@@ -12,10 +12,10 @@ import '../../styles/arrayOpening.css';
 
 function explanation(psi: number, count: number) {
   const { closed } = arrayChain(psi, count);
-  if (count === 1) return ['只接入了一副。', '一支箭头没有别的箭头可以抵消。接入下一副，看金色终点向哪里走。'];
-  if (psi === 0) return ['每多接一副，读数都会变大吗？', '从正前方看，各阵元的波同相到达。点“扫到 45°”，看金色终点怎样往回走。上图的观察角转过了多少？'];
+  if (count === 1) return ['只接入了一副。', '一支箭头没有别的箭头可以抵消。接入下一副，看橙色终点向哪里走。'];
+  if (psi === 0) return ['每多接一副，读数都会变大吗？', '从正前方看，各阵元的波同相到达。点“扫到 45°”，看橙色终点怎样往回走。上图的观察角转过了多少？'];
   if (psi === 45 && count === 8) return ['八副都在发射，这里却读零。', '最后一支箭头把终点送回了起点。试着关掉第八副，接收机的读数会怎样变？'];
-  if (psi === 45 && count === 7) return ['少开一副，反而有了信号。', '虚线箭头是移到一旁的第八支。七支相加得到的金色箭头，与它等长反向。接回去，读数会变成多少？'];
+  if (psi === 45 && count === 7) return ['少开一副，反而有了信号。', '虚线箭头是移到一旁的第八支。七支相加得到的橙色箭头，与它等长反向。接回去，读数会变成多少？'];
   if (psi === 90 && count === 8) return ['相邻转过直角。', '四支箭头走完一圈，下一组沿同样的路再走一次。'];
   if (closed) return ['终点又回到了起点。', psi === 180
     ? '每相邻两支都反向，来回抵消。把相位差减小一点，零读数还能保持吗？'
@@ -23,7 +23,7 @@ function explanation(psi: number, count: number) {
   if (count === 6) return ['六支也能围成一圈吗？', '把一整圈平均分给六支箭头。先估计相邻要转多少度，再拖动相位差检验。'];
   if (count < 8) return ['终点离起点还有一段距离。', '青色箭头是已接入的阵元，虚线留给余下的阵元。再接一支，看终点靠近还是远离起点。'];
 
-  return ['八支箭头一样长，合成场却变了。', '哪一个相位差能让金色终点第一次回到白色起点？可以拖动金点，也可以调节相位差。'];
+  return ['八支箭头一样长，合成场却变了。', '哪一个相位差能让橙色终点第一次回到起点？可以拖动橙点，也可以调节相位差。'];
 }
 
 export function ArrayOpening({ position: psi, observation, setPosition, onTransfer, pauseForReading }: LessonOpeningProps) {
@@ -64,7 +64,7 @@ export function ArrayOpening({ position: psi, observation, setPosition, onTransf
   }, [play, visible, psi, count, setPosition]);
 
   return <OpeningPage id="5.3"
-    lead="八副天线一起发射。沿圆弧拖动金点，能找到一个完全收不到信号的方向吗？">
+    lead="八副天线一起发射。沿圆弧拖动橙点，能找到一个完全收不到信号的方向吗？">
     <div className="story-pair array-experiment">
       <div className="story-stage" ref={stage}>
         <ArrayDiagram psi={psi} count={count} set={angle => set(angle)}/>
@@ -111,9 +111,9 @@ export function ArrayOpening({ position: psi, observation, setPosition, onTransf
       <summary>{psi === 0 ? '相位相差 45°，探针也要转过 45° 吗？' :
         '观察方向转了 ' + lookFromPhase(psi).toFixed(2) + '°，相量为什么转了 ' + psi + '°？'}</summary>
       <p>先看相邻的两个位置 A、B。探针很远，两条射线近似平行。从 B 向 A 发出的射线作垂线。把 B 和垂足到远方探针的相同路程扣掉，A 多走了多远？</p>
-      <p>拖动右图的金点。两幅图的长度比例相同，右边一整波分成八格。</p>
+      <p>拖动右图的橙点。两幅图的长度比例相同，右边一整波分成八格。</p>
       <ArrayPath psi={psi} set={angle => set(angle)} />
-      <p>金线是间距 d 在传播方向上的投影。把这段长度除以波长，就得到相差多少圈。</p>
+      <p>橙线是间距 d 在传播方向上的投影。把这段长度除以波长，就得到相差多少圈。</p>
       <Formula display tex="\Delta r=d\sin\theta,\qquad \psi=2\pi\frac{d}{\lambda}\sin\theta" />
       <p>以八副天线的第一个零点为例。相邻两支箭头相差 45°（π/4 弧度），路程就相差 λ/8。除以两副天线的间距 λ/2，得到 sin θ = 1/4。探针只需偏离正前方约 14.48°。</p>
       <button className="story-repeat" type="button" onClick={() => {

@@ -30,7 +30,7 @@ function ionosphere(scene: THREE.Object3D, h: number, night: boolean) {
   }
   const mat = new THREE.ShaderMaterial({
     transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false,
-    uniforms: { tint: {value: new THREE.Color(night ? 0x6cead4 : 0x87b9ff)} },
+    uniforms: { tint: {value: new THREE.Color(night ? 0xb89afa : 0x87b9ff)} },
     vertexShader: `varying vec2 at; void main(){ at=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader: `
       varying vec2 at;
@@ -44,7 +44,7 @@ function ionosphere(scene: THREE.Object3D, h: number, night: boolean) {
   });
   part(layer, band, mat);
   for (const offset of [-.249, .258]) {
-    trace(layer, pathPoints(178, t => surface((t - .5) * 1.735, h+offset)), night ? 0x54e6cf : 0x81c7ff, .56);
+    trace(layer, pathPoints(178, t => surface((t - .5) * 1.735, h+offset)), night ? 0xa994ef : 0x81c7ff, .56);
   }
   const rng = seedRandom(621);
   const dust = new THREE.BufferGeometry();
@@ -55,7 +55,7 @@ function ionosphere(scene: THREE.Object3D, h: number, night: boolean) {
   });
   dust.setFromPoints(samples);
   layer.add(new THREE.Points(dust, new THREE.PointsMaterial({
-    color: night ? 0x70f3d9 : 0xb3dfff, size: 1.625, sizeAttenuation:false, transparent:true, opacity:.519, depthWrite:false,
+    color: night ? 0xcebdff : 0xb3dfff, size: 1.625, sizeAttenuation:false, transparent:true, opacity:.519, depthWrite:false,
   })));
   anchor(layer, 'f2', ...surface(.244, h));
   return layer;
@@ -123,7 +123,7 @@ export const buildCh11Scene: HeroSceneBuilder = (scene, _palette, invalidate) =>
   bead(target, ink(0xffbf5b), .067, 0, .015, 0);
   const spot = bead(target, ink(0xffbd46, .329), .174, 0, .016, 0, 28);
   spot.scale.y = .041;
-  anchor(target, 'skip');
+  const skipPin = anchor(overlay, 'skip');
   const returnPoint = bead(overlay, ink(0x93fff9), .054, 0, 0, 0, 16);
 
   let previous = -1, previousLayer = -1;
@@ -133,10 +133,10 @@ export const buildCh11Scene: HeroSceneBuilder = (scene, _palette, invalidate) =>
       if (param !== previous || previousLayer !== mode) {
         previous = param;
         previousLayer = mode;
-        earth.update(mode === 0);
-        layers.forEach((l,i) => {l.visible = mode === i;});
+        earth.update(!m.night);
+        layers.forEach((l,i) => {l.visible = i === Number(m.night);});
         const height = 1.845 * m.hmKm / 300;
-        const skip = Math.min(.517, m.skipKm * .000276);
+        const skip = m.skipKm * .00024;
         const end = ORIGIN + skip;
         const second = ORIGIN + Math.min(.631, Math.max(.378, skip + .162));
         // Keep the outgoing and returning halves separate even for a
@@ -150,13 +150,13 @@ export const buildCh11Scene: HeroSceneBuilder = (scene, _palette, invalidate) =>
         farther.shape(f => flight(second, f));
         returnPoint.position.set(...surface(second,.05));
         target.position.set(...surface(end,.05));
+        skipPin.position.set(...surface(end, skip > 0 ? .05 : height));
         target.rotation.z = -end;
         lower.visible = m.skipKm > 0;
         for (let i = 0; i <= 62; i++) vertex.setXYZ(i, ...surface(ORIGIN + skip * i / 62, .046));
         vertex.needsUpdate = true;
-        escaping.visible = param > 1;
-        const departure = Math.min(1.39, (90 - m.maxRefractElevDeg) * Math.PI / 180);
-        const escape = (f: number) => surface(ORIGIN + .123 * f * Math.sin(departure), .514 + 2.297 * f);
+        escaping.visible = m.ratio > 1;
+        const escape = (f: number) => surface(ORIGIN, .514 + 2.297 * f);
         upper.shape(escape);
         shoot.position.set(...escape(.913));
       }

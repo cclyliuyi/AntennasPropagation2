@@ -53,7 +53,7 @@ export const COUNTERFACTUAL_BANK: CounterfactualItem[] = [
   {
     id: 'CF-01',
     chapter: 1,
-    section: '1.1',
+    section: '1.7',
     title: '频率翻倍对谐振天线几何尺寸的缩放律',
     scenarioQuestion:
       '如果将某无线系统的工作频率从 2.4 GHz 翻倍至 4.8 GHz，欲保持半波对称振子谐振，振子臂总长度与自由空间自由路径损耗（同距离）会如何变化？',
@@ -90,7 +90,7 @@ export const COUNTERFACTUAL_BANK: CounterfactualItem[] = [
     section: '2.4',
     title: '观察距离缩至近场一半时的无功/有功功率剧变',
     scenarioQuestion:
-      '对赫兹偶极子而言，如果把观测球面半径从辐射/近场交界处 kr = 1（r = λ/2π）向内缩减一半至 kr = 0.5，无功储能功率与有功辐射功率之比 |Q|/P 会变为多少倍？',
+      '对赫兹偶极子而言，如果把观测球面半径从横向电场三项等幅处 kr = 1（r = λ/2π）向内缩减一半至 kr = 0.5，无功储能功率与有功辐射功率之比 |Q|/P 会变为多少倍？',
     formulaTex: '\\frac{|Q|}{P} = \\frac{1}{(kr)^3}',
     choices: [
       { id: 'A', label: '增大为原来的 2 倍' },
@@ -317,7 +317,7 @@ export const COUNTERFACTUAL_BANK: CounterfactualItem[] = [
   {
     id: 'CF-09',
     chapter: 9,
-    section: '9.6',
+    section: '9.3',
     title: '微波中继站载频升高时，第一菲涅耳区半径如何变化？',
     scenarioQuestion:
       '一条 10 km 山地视距微波链路，如果将载频从 2 GHz 提升至 8 GHz（4 倍频率），链路中点处需要留出的第一菲涅耳椭球净空半径 r₁ 会如何变化？',

@@ -1,5 +1,5 @@
-import React, { useCallback, useRef } from 'react';
-import type { ProfileEvaluation } from '../../kernel/propGround/profile.ts';
+import React, { useCallback, useId, useRef } from 'react';
+import type { ProfileEvaluation, TerrainControlPoint } from '../../kernel/propGround/profile.ts';
 import { MathProse } from '../RichText.tsx';
 
 export interface RayPathItem {
@@ -30,7 +30,7 @@ export function RayScene({ rays, toScreen }: RaySceneProps) {
         if (ray.points.length < 2) return null;
         const pts = ray.points.map(([x, h]) => toScreen(x, h));
         const d = pts.map(([sx, sy], i) => `${i === 0 ? 'M' : 'L'}${sx.toFixed(1)},${sy.toFixed(1)}`).join(' ');
-        const stroke = ray.kind === 'refracted' ? 'var(--c-efield)' : 'var(--c-beam)';
+        const stroke = ray.kind === 'reflected' ? 'var(--c-geom)' : ray.kind === 'refracted' ? 'var(--c-efield)' : 'var(--c-beam)';
         const dash =
           ray.kind === 'reflected'
             ? '8 5'
@@ -56,7 +56,7 @@ export function RayScene({ rays, toScreen }: RaySceneProps) {
             />
             {marker && ray.kind === 'reflected' && (
               <g transform={`translate(${marker[0].toFixed(1)}, ${marker[1].toFixed(1)})`}>
-                <circle r="4" fill="var(--c-panel)" stroke="var(--c-beam)" strokeWidth="1.8" />
+                <circle r="4" fill="var(--c-panel)" stroke={stroke} strokeWidth="1.8" />
                 {ray.markerPoint?.text && (
                   <text
                     x="0"
@@ -64,7 +64,7 @@ export function RayScene({ rays, toScreen }: RaySceneProps) {
                     textAnchor="middle"
                     fontSize="10.5"
                     fontFamily="var(--f-mono)"
-                    fill="var(--c-beam)"
+                    fill={stroke}
                     fontWeight="600"
                     paintOrder="stroke"
                     stroke="var(--c-panel)"
@@ -134,6 +134,8 @@ interface TerrainProfileProps {
   criterionFrac?: number;
   onDragH1?: (nextH: number) => void;
   onDragH2?: (nextH: number) => void;
+  customPoints?: TerrainControlPoint[];
+  onDragPoint?: (index:number, hM:number)=>void;
   heightPx?: number;
 }
 
@@ -156,10 +158,12 @@ export function TerrainProfile({
   criterionFrac = 0.6,
   onDragH1,
   onDragH2,
+  customPoints, onDragPoint,
   heightPx = 310,
 }: TerrainProfileProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const draggingRef = useRef<'h1' | 'h2' | null>(null);
+  const uid = useId().replaceAll(':','');
+  const draggingRef = useRef<'h1' | 'h2' | number | null>(null);
 
   const W = 960;
   const H = heightPx;
@@ -175,11 +179,11 @@ export function TerrainProfile({
   const maxTop = Math.max(
     evalData.losM[0],
     evalData.losM[evalData.losM.length - 1],
-    ...evalData.losM.map((l, i) => l + evalData.r1M[i] * (showHigherZones ? 1.55 : 1.05)),
+    ...evalData.losM.map((l, i) => l + evalData.r1M[i] * (showHigherZones ? Math.sqrt(3) : 1.05)),
     maxTerrain + 15,
     80,
   );
-  const yMin = -6;
+  const yMin = Math.min(-6,Math.floor(Math.min(...evalData.losM.map((l,i)=>l-evalData.r1M[i]*(showHigherZones?Math.sqrt(3):1)))/10)*10-2);
   const yMax = Math.ceil(maxTop / 10) * 10 + 10;
 
   const toScreen = useCallback(
@@ -201,6 +205,7 @@ export function TerrainProfile({
   const idxs: number[] = [];
   for (let i = 0; i < evalData.samples; i += step) idxs.push(i);
   if (idxs[idxs.length - 1] !== evalData.samples - 1) idxs.push(evalData.samples - 1);
+  if (!idxs.includes(evalData.worst.index)) {idxs.push(evalData.worst.index); idxs.sort((a,b)=>a-b);}
 
   const buildPolygon = (upper: (i: number) => number, lower: (i: number) => number) => {
     const topPts = idxs.map((i) => toScreen(evalData.xKm[i], upper(i)));
@@ -239,7 +244,9 @@ export function TerrainProfile({
     const sy = ((e.clientY - rect.top) / rect.height) * H;
     const hAbs = yMin + (1 - (sy - padT) / plotH) * (yMax - yMin);
     const snap = e.shiftKey ? 0.1 : 0.5;
-    if (draggingRef.current === 'h1' && onDragH1) {
+    if (typeof draggingRef.current==='number' && onDragPoint) {
+      onDragPoint(draggingRef.current, Math.min(70,Math.max(0,Math.round(hAbs))));
+    } else if (draggingRef.current === 'h1' && onDragH1) {
       const base = evalData.terrainM[0];
       const clamped = Math.max(0, Math.min(150, Math.round((hAbs - base) / snap) * snap));
       onDragH1(clamped);
@@ -288,10 +295,10 @@ export function TerrainProfile({
   }
 
   // Scale bar metrics
-  const horizBarKm = dKm >= 20 ? 5 : dKm >= 5 ? 1 : 0.2;
-  const horizBarPx = (horizBarKm / dKm) * plotW;
-  const vertBarM = yMax >= 120 ? 40 : 20;
-  const vertBarPx = (vertBarM / (yMax - yMin)) * plotH;
+  const horizBarKm = [5,2,1,0.5,0.2,0.1].find(x=>x*1000*pxPerMHoriz<=68) ?? 0.1;
+  const horizBarPx = horizBarKm*1000*pxPerMHoriz;
+  const vertBarM = [40,20,10,5,2,1].find(x=>x*pxPerMVert<=24) ?? 1;
+  const vertBarPx = vertBarM*pxPerMVert;
 
   // Y ticks
   const yStep = yMax > 140 ? 40 : 20;
@@ -305,15 +312,15 @@ export function TerrainProfile({
       style={{ width: '100%', height: 'auto', display: 'block', userSelect: 'none', touchAction: 'none' }}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onPointerLeave={handlePointerUp}
+      onPointerCancel={handlePointerUp}
       role="img"
       aria-label={`地形剖面与第一菲涅耳椭球图（纵向夸张 ×${exaggeration}）`}
     >
       <defs>
-        <pattern id="ch09-intrude-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <pattern id={uid+'-intrusion'} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="7" stroke="var(--c-grating)" strokeWidth="2.2" opacity="0.72" />
         </pattern>
-        <clipPath id="ch09-fresnel-clip">
+        <clipPath id={uid+'-fresnel'}>
           <path d={f1Path} />
         </clipPath>
       </defs>
@@ -383,8 +390,8 @@ export function TerrainProfile({
       {/* Intrusion Zone: exact intersection of effective terrain with 1st Fresnel ellipsoid via SVG clipPath */}
       <path
         d={showBulge ? effTerrainPath : rawTerrainPath}
-        clipPath="url(#ch09-fresnel-clip)"
-        fill="url(#ch09-intrude-hatch)"
+        clipPath={'url(#'+uid+'-fresnel)'}
+        fill={'url(#'+uid+'-intrusion)'}
         stroke="var(--c-grating)"
         strokeWidth="1.2"
       />
@@ -404,7 +411,7 @@ export function TerrainProfile({
         />
         <circle cx={worstX} cy={worstEffY} r="3.5" fill="var(--c-warn)" />
         <text
-          x={worstX + 8}
+          x={worstX + (worstX>W*0.75?-8:8)} textAnchor={worstX>W*0.75?'end':'start'}
           y={(worstEffY + worstLosY) / 2 + 4}
           fontSize="10.5"
           fontFamily="var(--f-mono)"
@@ -415,6 +422,13 @@ export function TerrainProfile({
         </text>
       </g>
 
+      {customPoints?.slice(1,-1).map(({xFrac,hM},idx)=>{
+        const [x,y] = toScreen(xFrac*dKm,hM);
+        return <circle key={idx} cx={x} cy={y} r={7} stroke="var(--c-panel)" strokeWidth={2} fill="#C05619"
+          style={{cursor:'ns-resize'}} onPointerDown={e=>{
+            e.currentTarget.setPointerCapture(e.pointerId); draggingRef.current=idx+1;
+          }}><title>{(dKm*xFrac).toFixed(2)} km 处原始地形 {hM} m</title></circle>;
+      })}
       {/* Left Tower (Draggable) */}
       <g>
         <line x1={txBaseX} y1={txBaseY} x2={txTopX} y2={txTopY} stroke="var(--c-ink)" strokeWidth="2.4" />
@@ -460,18 +474,18 @@ export function TerrainProfile({
       </g>
 
       {/* Mandatory Permanent Vertical Exaggeration Badge & Dual Scale Bars (Iron Rule #2) */}
-      <g transform={`translate(${W - padR - 175}, ${padT + 10})`}>
+      <g transform={`translate(${W/2 - 83}, ${Math.max(1,padT-25)})`}>
         <rect x="0" y="0" width="166" height="44" rx="5" fill="var(--c-panel)" fillOpacity="0.92" stroke="var(--c-rule2)" strokeWidth="1" />
         <text x="8" y="15" fontSize="10.5" fontFamily="var(--f-mono)" fontWeight="600" fill="var(--c-ink)">
           纵向夸张 ×{exaggeration}
         </text>
         {/* Horizontal scale bar */}
-        <line x1="8" y1="30" x2={Math.min(78, 8 + Math.max(24, horizBarPx * 0.45))} y2="30" stroke="var(--c-ink2)" strokeWidth="1.5" />
+        <line x1="8" y1="30" x2={8 + horizBarPx} y2="30" stroke="var(--c-ink2)" strokeWidth="1.5" />
         <text x="8" y="40" fontSize="9.5" fontFamily="var(--f-mono)" fill="var(--c-ink3)">
           水平 {horizBarKm} km
         </text>
         {/* Vertical scale bar */}
-        <line x1="102" y1="36" x2="102" y2={Math.max(18, 36 - Math.min(18, vertBarPx * 0.5))} stroke="var(--c-ink2)" strokeWidth="1.5" />
+        <line x1="102" y1="36" x2="102" y2={36 - vertBarPx} stroke="var(--c-ink2)" strokeWidth="1.5" />
         <text x="108" y="34" fontSize="9.5" fontFamily="var(--f-mono)" fill="var(--c-ink3)">
           竖直 {vertBarM} m
         </text>

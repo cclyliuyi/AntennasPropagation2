@@ -153,7 +153,7 @@ export const FERMI_CHALLENGES: FermiChallenge[] = [
   {
     id: 'FERMI-07',
     chapter: 9,
-    section: '9.6',
+    section: '9.3',
     title: '20 km 6 GHz 视距微波链路的中点第一菲涅耳半径',
     prompt:
       '两座相距 20 km 的 6 GHz（λ = 5 cm）微波接力塔，链路正中点（d₁ = d₂ = 10 km）处第一菲涅耳椭球半径 r₁ 大约是多少米？',

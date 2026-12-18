@@ -100,6 +100,16 @@ body .inquiry .opening-story details p { max-width: 47em; margin: 10px 0; }
 .opening-story details .katex-display { overflow-x: auto; overflow-y: hidden; }
 body .inquiry .opening-story summary { padding: 8px 0; cursor: pointer; color: var(--c-copper); font: 600 16px/1.6 var(--f-edition); }
 body .inquiry .opening-story .transfer-link { margin-bottom: 12px; padding-block: 7px; font-size: 15px; }
+/* Keep the route to the notebook out of the way of the next paragraph. */
+body .inquiry .reading-extras { margin-block: 0 1rem; }
+body .inquiry .reading-extras > summary {
+  cursor: pointer;
+  font: 500 14px/1.6 var(--f-ui, sans-serif);
+  padding-block: 8px;
+  color: var(--c-caption);
+}
+body .inquiry .reading-extras > summary:is(:hover,:focus-visible) { color: var(--c-copper); }
+body .inquiry .reading-extras .story-path { margin-top: 0; }
 .story-path {
   display: flex;
   flex-wrap: wrap;

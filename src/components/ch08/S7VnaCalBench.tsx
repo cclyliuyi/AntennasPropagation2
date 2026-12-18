@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Cable, CheckCircle2, RotateCcw } from 'lucide-react';
 import {
   VnaComplex,
@@ -11,6 +11,7 @@ import {
   correctGamma,
   flexCableErrorTerms,
   gainComparison,
+  mismatchLossDb,
   rawFromTrueGamma,
   solveSolErrorTerms,
   threeAntennaGain,
@@ -21,7 +22,198 @@ import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 
 type ConnectedPort = 'none' | 'short' | 'open' | 'load' | 'dut';
 
-export function S7VnaCalBench() {
+export interface GainPreset {
+  gSghDbi: number; deltaPDb: number; applyMismatch: boolean; sAbDb: number; sAcDb: number; sBcDb: number;
+  gainDbi: number; uncertaintyDb: number; dutMag: number; common: number; bias: number;
+}
+
+export function S7GainBench({preset, dutMag, onSnapshot}: {
+  preset?: GainPreset; dutMag: number; onSnapshot: (s:GainPreset)=>void;
+}) {
+  // Gain measurement bench controls (Gain Comparison + Three-Antenna)
+  const [gSghDbi, setGSghDbi] = useState(15.0);
+  const [deltaPDb, setDeltaPDb] = useState(-2.4);
+  const [applyMismatch, setApplyMismatch] = useState(true);
+
+  const [sAbDb, setSAbDb] = useState(-32.0);
+  const [sAcDb, setSAcDb] = useState(-35.0);
+  const [sBcDb, setSBcDb] = useState(-38.0);
+
+  const [common, setCommon] = useState(0);
+  const [bias, setBias] = useState(0);
+  useEffect(()=>{
+    if (!preset) return;
+    setGSghDbi(preset.gSghDbi); setDeltaPDb(preset.deltaPDb); setApplyMismatch(preset.applyMismatch);
+    setSAbDb(preset.sAbDb); setSAcDb(preset.sAcDb); setSBcDb(preset.sBcDb);
+    setCommon(preset.common); setBias(preset.bias);
+  },[preset]);
+  // Gain measurement calculations (G-14)
+  const gainComp = useMemo(
+    () =>
+      gainComparison({
+        gSghDbi,
+        deltaPDb: deltaPDb + bias,
+        gammaAutMag: dutMag,
+        gammaSghMag: 0.08,
+        applyMismatchCorrection: applyMismatch,
+      }),
+    [gSghDbi, deltaPDb, bias, dutMag, applyMismatch],
+  );
+
+  const threeAnt = useMemo(
+    () =>
+      threeAntennaGain({
+        sAbDb,
+        sAcDb,
+        sBcDb,
+        freqGhz: 10,
+        rangeM: 5,
+      }),
+    [sAbDb, sAcDb, sBcDb],
+  );
+
+  useEffect(()=>{
+    onSnapshot({gSghDbi, deltaPDb, applyMismatch, sAbDb, sAcDb, sBcDb, dutMag, common, bias,
+      gainDbi:gainComp.gainDbi, uncertaintyDb:gainComp.uncertaintyDb});
+  }, [onSnapshot, gSghDbi, deltaPDb, applyMismatch, sAbDb, sAcDb, sBcDb, dutMag, gainComp, common, bias]);
+  return <div className="sb wide" id="sb-gain">
+    <div className="sb-h"><span className="sb-title">8.6 · S7 · 增益比较和三天线互测</span>
+      <button type="button" className="ibtn sm" onClick={()=>{setCommon(0);setBias(0);setDeltaPDb(-2.4);setGSghDbi(15);setApplyMismatch(true);setSAbDb(-32);setSAcDb(-35);setSBcDb(-38)}}>复位比较</button></div>
+    <div className="e8-action">
+      <strong>两次测量都多读 6 dB，增益会跟着多 6 dB 吗？</strong>
+      <div className="e8-row">
+        <button type="button" aria-pressed={!!common} onClick={()=>setCommon(common?0:6)}>两次都加 6 dB</button>
+        <button type="button" aria-pressed={!!bias} onClick={()=>setBias(bias?0:1)}>只给待测加 1 dB</button>
+      </div>
+      <output>标准 {common-40} dBm　待测 {(common-40+deltaPDb+bias).toFixed(1)} dBm　相减 {(deltaPDb+bias).toFixed(1)} dB</output>
+      <div aria-live="polite">未修正时 {(gSghDbi + deltaPDb + bias).toFixed(2)} dBi，
+        {applyMismatch ? '加入两端失配修正后 ' + gainComp.gainDbi.toFixed(2) + ' dBi。' : '失配修正已关闭。'}
+        下方 ±{gainComp.uncertaintyDb.toFixed(2)} dB 是一次增益测量的标准不确定度。</div>
+      <div>取标准天线初始功率 −40 dBm。先把待测端 |Γ| = {dutMag.toFixed(3)} 和标准端 |Γ| = 0.08 当作输入。待测值与 8.7 校准台的负载设定联动，完成校准后再核对它。</div>
+    </div>
+    <div className="sb-b">
+        {/* Lower Section: Gain Comparison & Three-Antenna Gain Cards (Iron Rule #4: every gain has ± u_c dB + .unc-bar) */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(275px, 1fr))',
+            gap: 14,
+            marginTop: 14,
+          }}
+        >
+          {/* Card 1: Gain Comparison Method */}
+          <div style={{ background: 'var(--c-bg2)', border: '1px solid var(--c-rule)', borderRadius: 10, padding: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--c-ink)' }}>
+                增益比较法（标准增益喇叭定标）
+              </span>
+              <button
+                type="button"
+                className={`ibtn sm${applyMismatch ? ' on' : ''}`}
+                style={{ height: 22, fontSize: 11 }}
+                onClick={() => setApplyMismatch((m) => !m)}
+              >
+                失配修正：{applyMismatch ? '开' : '关'}
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+              <label className="ctrl-item">
+                <div className="ctrl-top" data-no-math="true">
+                  <span>标准喇叭 G_SGH</span>
+                  <span className="num">{gSghDbi.toFixed(1)} dBi</span>
+                </div>
+                <input type="range" min={10} max={25} step={0.5} value={gSghDbi} onChange={(e) => setGSghDbi(Number(e.target.value))} />
+              </label>
+              <label className="ctrl-item">
+                <div className="ctrl-top" data-no-math="true">
+                  <span>功率差 P_AUT − P_SGH</span>
+                  <span className="num">{deltaPDb.toFixed(1)} dB</span>
+                </div>
+                <input type="range" min={-15} max={10} step={0.2} value={deltaPDb} onChange={(e) => setDeltaPDb(Number(e.target.value))} />
+              </label>
+            </div>
+
+            <div className="ro">
+              <div className="ro-k">AUT 增益测量值（含失配修正 {gainComp.mismatchCorrDb >= 0 ? '+' : ''}{gainComp.mismatchCorrDb.toFixed(2)} dB）</div>
+              <div className="ro-v num" style={{ color: 'var(--c-beam)', fontSize: 16 }}>
+                {gainComp.gainDbi.toFixed(2)} ± {gainComp.uncertaintyDb.toFixed(2)} dBi
+                <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--c-ink3)', marginLeft: 6 }}>
+                  (k=2: ±{gainComp.expandedK2Db.toFixed(2)} dB)
+                </span>
+              </div>
+              <div className="unc-bar" style={{ marginTop: 5 }}>
+                <div className="unc-bar-fill" style={{ width: `${Math.min(100, (gainComp.uncertaintyDb / 1.0) * 100)}%` }} />
+              </div>
+            </div>
+          </div>
+
+          {/* Card 2: Three-Antenna Method */}
+          <div style={{ background: 'var(--c-bg2)', border: '1px solid var(--c-rule)', borderRadius: 10, padding: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--c-ink)' }}>
+                三天线法（无标准喇叭 · 10 GHz, R = 5 m）
+              </span>
+              <span className="num" style={{ fontSize: 11, color: 'var(--c-ink3)' }}>
+                FSPL = {threeAnt.fsplDb.toFixed(2)} dB
+              </span>
+            </div>
+
+            <div className="e8-row">
+              {[-32,-30].map(ab => <button key={ab} type="button"
+                aria-pressed={sAbDb===ab && sAcDb===-35 && sBcDb===-38}
+                onClick={() => {setSAbDb(ab);setSAcDb(-35);setSBcDb(-38)}}>AB 为 {ab} dB</button>)}
+            </div>
+            <p>两次均固定 AC 为 −35 dB、BC 为 −38 dB。先记下三副天线的增益，猜一猜 AB 增加 2 dB，哪一副反而会下降？</p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8, marginBottom: 10 }}>
+              <label className="ctrl-item">
+                <div className="ctrl-top" data-no-math="true">
+                  <span>S₂₁(AB)</span>
+                  <span className="num">{sAbDb.toFixed(0)}</span>
+                </div>
+                <input type="range" min={-50} max={-20} step={1} value={sAbDb} onChange={(e) => setSAbDb(Number(e.target.value))} />
+              </label>
+              <label className="ctrl-item">
+                <div className="ctrl-top" data-no-math="true">
+                  <span>S₂₁(AC)</span>
+                  <span className="num">{sAcDb.toFixed(0)}</span>
+                </div>
+                <input type="range" min={-50} max={-20} step={1} value={sAcDb} onChange={(e) => setSAcDb(Number(e.target.value))} />
+              </label>
+              <label className="ctrl-item">
+                <div className="ctrl-top" data-no-math="true">
+                  <span>S₂₁(BC)</span>
+                  <span className="num">{sBcDb.toFixed(0)}</span>
+                </div>
+                <input type="range" min={-50} max={-20} step={1} value={sBcDb} onChange={(e) => setSBcDb(Number(e.target.value))} />
+              </label>
+            </div>
+
+            <div className="ro">
+              <div className="ro-k">联立反解三副天线增益（均带 ±{threeAnt.uncertaintyDb.toFixed(2)} dB 不确定度）</div>
+              <div className="ro-v num" style={{ fontSize: 13.5, display: 'flex', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                <span>G_A = {threeAnt.gADbi.toFixed(2)} ± {threeAnt.uncertaintyDb.toFixed(2)}</span>
+                <span>G_B = {threeAnt.gBDbi.toFixed(2)} ± {threeAnt.uncertaintyDb.toFixed(2)}</span>
+                <span>G_C = {threeAnt.gCDbi.toFixed(2)} ± {threeAnt.uncertaintyDb.toFixed(2)}</span>
+              </div>
+              <div className="unc-bar" style={{ marginTop: 5 }}>
+                <div className="unc-bar-fill" style={{ width: `${Math.min(100, (threeAnt.uncertaintyDb / 1.0) * 100)}%` }} />
+              </div>
+            </div>
+          </div>
+        </div>
+    </div>
+  </div>;
+}
+
+export interface S7Preset {
+  calibrated?: boolean; loadRlDb?: number; dutMag?: number; dutPhaseDeg?: number;
+  e00Mag?: number; e11Mag?: number; trackPhaseDeg?: number; cableFlexed?: boolean; lineOnly?: boolean;
+  calShort?: VnaComplex|null; calOpen?: VnaComplex|null; calLoad?: VnaComplex|null;
+  residual?: number; _nonce?: number;
+}
+
+export function S7VnaCalBench({preset, onSnapshot}: {preset?:S7Preset; onSnapshot?:(s:S7Preset)=>void}) {
   // True physical VNA error box parameters (starts at G-13 golden benchmark)
   const [e00Mag, setE00Mag] = useState(0.054);
   const [e11Mag, setE11Mag] = useState(0.112);
@@ -39,16 +231,11 @@ export function S7VnaCalBench() {
   const [calOpen, setCalOpen] = useState<VnaComplex | null>(null);
   const [calLoad, setCalLoad] = useState<VnaComplex | null>(null);
 
-  // Gain measurement bench controls (Gain Comparison + Three-Antenna)
-  const [gSghDbi, setGSghDbi] = useState(15.0);
-  const [deltaPDb, setDeltaPDb] = useState(-2.4);
-  const [applyMismatch, setApplyMismatch] = useState(true);
-
-  const [sAbDb, setSAbDb] = useState(-32.0);
-  const [sAcDb, setSAcDb] = useState(-35.0);
-  const [sBcDb, setSBcDb] = useState(-38.0);
-
+  const [lineOnly, setLineOnly] = useState(false);
   const baseErrors = useMemo(() => {
+    if (lineOnly) return {
+      e00: cPolar(0,0), e11: cPolar(0,0), e10e01: cPolar(10 ** (-4/20),0),
+    };
     // Match G-13 exactly when sliders are at default
     const isDefault =
       Math.abs(e00Mag - 0.054) < 0.002 &&
@@ -60,7 +247,7 @@ export function S7VnaCalBench() {
       e11: cPolar(e11Mag, -26.6),
       e10e01: cPolar(0.9, trackPhaseDeg),
     };
-  }, [e00Mag, e11Mag, trackPhaseDeg]);
+  }, [e00Mag, e11Mag, trackPhaseDeg, lineOnly]);
 
   // Live error box (includes +18° cable flex if toggled after calibration)
   const liveErrors = useMemo(
@@ -90,22 +277,22 @@ export function S7VnaCalBench() {
     [dutRaw, solvedCal],
   );
 
-  // Measure & store calibration standard at current (unflexed base) error box
+  // Measure & store calibration standard at current (current cable position) error box
   const connectAndMeasure = (port: ConnectedPort) => {
     setConnected(port);
     if (port === 'short') {
-      setCalShort(rawFromTrueGamma(IDEAL_SOL_STANDARDS.shortStd, baseErrors));
+      setCalShort(rawFromTrueGamma(IDEAL_SOL_STANDARDS.shortStd, liveErrors));
     } else if (port === 'open') {
-      setCalOpen(rawFromTrueGamma(IDEAL_SOL_STANDARDS.openStd, baseErrors));
+      setCalOpen(rawFromTrueGamma(IDEAL_SOL_STANDARDS.openStd, liveErrors));
     } else if (port === 'load') {
-      setCalLoad(rawFromTrueGamma(actualLoadGamma, baseErrors));
+      setCalLoad(rawFromTrueGamma(actualLoadGamma, liveErrors));
     }
   };
 
   const quickCompleteSol = () => {
-    setCalShort(rawFromTrueGamma(IDEAL_SOL_STANDARDS.shortStd, baseErrors));
-    setCalOpen(rawFromTrueGamma(IDEAL_SOL_STANDARDS.openStd, baseErrors));
-    setCalLoad(rawFromTrueGamma(actualLoadGamma, baseErrors));
+    setCalShort(rawFromTrueGamma(IDEAL_SOL_STANDARDS.shortStd, liveErrors));
+    setCalOpen(rawFromTrueGamma(IDEAL_SOL_STANDARDS.openStd, liveErrors));
+    setCalLoad(rawFromTrueGamma(actualLoadGamma, liveErrors));
     setConnected('dut');
   };
 
@@ -117,30 +304,23 @@ export function S7VnaCalBench() {
     setConnected('dut');
   };
 
-  // Gain measurement calculations (G-14)
-  const gainComp = useMemo(
-    () =>
-      gainComparison({
-        gSghDbi,
-        deltaPDb,
-        gammaAutMag: dutMag,
-        gammaSghMag: 0.08,
-        applyMismatchCorrection: applyMismatch,
-      }),
-    [gSghDbi, deltaPDb, dutMag, applyMismatch],
-  );
-
-  const threeAnt = useMemo(
-    () =>
-      threeAntennaGain({
-        sAbDb,
-        sAcDb,
-        sBcDb,
-        freqGhz: 10,
-        rangeM: 5,
-      }),
-    [sAbDb, sAcDb, sBcDb],
-  );
+  // A saved session includes the old standards. Replaying it must preserve
+  // any error introduced *after* SOL (e.g. moving the cable).
+  useEffect(()=>{
+    if (!preset) return;
+    setE00Mag(preset.e00Mag ?? .054); setE11Mag(preset.e11Mag ?? .112); setTrackPhaseDeg(preset.trackPhaseDeg ?? -34.4);
+    setLoadRlDb(preset.loadRlDb ?? 60); setCableFlexed(preset.cableFlexed ?? false);
+    setDutMag(preset.dutMag ?? .3); setDutPhaseDeg(preset.dutPhaseDeg ?? 45);
+    setLineOnly(preset.lineOnly ?? false); setConnected('dut');
+    if ('calShort' in preset) {
+      setCalShort(preset.calShort ?? null); setCalOpen(preset.calOpen ?? null); setCalLoad(preset.calLoad ?? null);
+    } else if (preset.calibrated) {
+      setCalShort(rawFromTrueGamma(IDEAL_SOL_STANDARDS.shortStd, DEFAULT_VNA_ERRORS));
+      setCalOpen(rawFromTrueGamma(IDEAL_SOL_STANDARDS.openStd, DEFAULT_VNA_ERRORS));
+      const rl=preset.loadRlDb ?? 60;
+      setCalLoad(rawFromTrueGamma(rl>=58 ? [0,0] : cPolar(10**(-rl/20),15), DEFAULT_VNA_ERRORS));
+    } else resetCal();
+  },[preset]);
 
   // Smith chart coordinate helper
   const sCx = 110;
@@ -153,13 +333,25 @@ export function S7VnaCalBench() {
 
   const errAfterCal = dutCal ? Math.hypot(dutCal[0] - dutTrue[0], dutCal[1] - dutTrue[1]) : Math.hypot(dutRaw[0] - dutTrue[0], dutRaw[1] - dutTrue[1]);
 
+  useEffect(()=>{
+    onSnapshot?.({dutMag,dutPhaseDeg,calibrated:isCalibrated,loadRlDb,e00Mag,e11Mag,trackPhaseDeg,
+      cableFlexed,lineOnly,calShort,calOpen,calLoad,residual:errAfterCal});
+  },[onSnapshot,dutMag,dutPhaseDeg,isCalibrated,loadRlDb,e00Mag,e11Mag,trackPhaseDeg,cableFlexed,
+    lineOnly,calShort,calOpen,calLoad,errAfterCal]);
+  const drifted = isCalibrated && errAfterCal > 1e-6;
+  const correction = (gamma: number) => {
+    if (gamma >= 1 || !Number.isFinite(gamma)) return '需检查反射系数';
+    const db = mismatchLossDb(gamma) - mismatchLossDb(.08);
+    return (db >= 0 ? '+' : '') + db.toFixed(3) + ' dB';
+  };
+
   return (
     <MathProse>
     <div className="sb wide" id="sb-s7">
       <div className="sb-h">
         <div className="sb-h-l">
-          <span className="sb-tag">S7</span>
-          <span className="sb-title">VNA 单端口 SOL 校准工作台与增益实测台（三项误差盒 · 不确定度）</span>
+          <span className="sb-tag">8.7 · S7</span>
+          <span className="sb-title">VNA 单端口 SOL 校准与电缆弯折</span>
         </div>
         <div className="sb-h-r">
           <button type="button" className="ibtn sm on" onClick={quickCompleteSol}>
@@ -190,6 +382,21 @@ export function S7VnaCalBench() {
         variant="sandbox"
         liveStatus={`当前端口：${connected === 'dut' ? '待测天线 DUT' : connected.toUpperCase()} · SOL 校准 ${[calShort, calOpen, calLoad].filter(Boolean).length}/3 · 电缆${cableFlexed ? '已弯折 (+18°)' : '稳定'}`}
       />
+
+      <div className="e8-action">
+        <div className="e8-row">
+          <button type="button" aria-pressed={lineOnly} onClick={()=>{resetCal();setLineOnly(true);setLoadRlDb(60);setDutMag(10**(-.5));setDutPhaseDeg(0)}}>只接单程损耗 2 dB 的电缆</button>
+          <button type="button" aria-pressed={!lineOnly} onClick={()=>{resetCal();setLineOnly(false);setLoadRlDb(60);setDutMag(.3);setDutPhaseDeg(45);setE00Mag(.054);setE11Mag(.112);setTrackPhaseDeg(-34.4)}}>恢复三项误差</button>
+        </div>
+        <output>回波损耗　天线端 {(-cDb(dutTrue)).toFixed(2)} dB　仪器端 {(-cDb(dutRaw)).toFixed(2)} dB　校准后 {dutCal ? (-cDb(dutCal)).toFixed(2)+' dB' : '待接三个标准件'}</output>
+        <div aria-live="polite">
+          带回 8.6，仍取标准端 |Γ| = 0.08。若误用仪器端读数，失配修正为 {correction(cMag(dutRaw))}。
+          {dutCal ? <>按 SOL 后的 |Γ| = {cMag(dutCal).toFixed(3)} 计算，修正为 <strong>{correction(cMag(dutCal))}</strong>。
+            {drifted ? '复反射系数仍有残差。先核对标准件和电缆状态，再判断修正是否可信。' : '与本例输入一致，标准端仍需单独核验。'}</> :
+            '完成 SOL 后，再与 8.6 使用的修正值比较。'}
+        </div>
+        <div>{lineOnly?'去程和回程各损失 2 dB。这里忽略电缆相移与其他误差。':'完成校准后再弯折电缆。保持弯折重做 SOL，观察蓝点能否回到真值圈内。'}</div>
+      </div>
 
       {/* Interactive Port Connection Bar (Short / Open / Load / DUT) */}
       <div className="sb-ctrl" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
@@ -227,7 +434,7 @@ export function S7VnaCalBench() {
         }}
       >
         <label className="ctrl-item">
-          <div className="ctrl-top">
+          <div className="ctrl-top" data-no-math="true">
             <span>待测天线真值 |Γ| / 相位</span>
             <span className="num">
               {dutMag.toFixed(2)} ∠ {dutPhaseDeg}° ({(20 * Math.log10(Math.max(dutMag, 1e-4))).toFixed(1)} dB)
@@ -240,7 +447,7 @@ export function S7VnaCalBench() {
         </label>
 
         <label className="ctrl-item">
-          <div className="ctrl-top">
+          <div className="ctrl-top" data-no-math="true">
             <span>负载标准件品质（劣质负载将污染校准）</span>
             <span className="num" style={{ color: loadRlDb < 35 ? 'var(--c-warn)' : 'var(--c-ok)' }}>
               {loadRlDb >= 58 ? '理想 (∞ dB)' : `回波损耗 ${loadRlDb} dB`}
@@ -257,31 +464,31 @@ export function S7VnaCalBench() {
               setLoadRlDb(v);
               if (calLoad) {
                 const g = v >= 58 ? ([0, 0] as VnaComplex) : cPolar(Math.pow(10, -v / 20), 15);
-                setCalLoad(rawFromTrueGamma(g, baseErrors));
+                setCalLoad(rawFromTrueGamma(g, liveErrors));
               }
             }}
           />
         </label>
 
         <label className="ctrl-item">
-          <div className="ctrl-top">
+          <div className="ctrl-top" data-no-math="true">
             <span>方向性 |e₀₀| / 源匹配 |e₁₁|</span>
             <span className="num">
-              {e00Mag.toFixed(3)} · {e11Mag.toFixed(3)}
+              {cMag(baseErrors.e00).toFixed(3)} · {cMag(baseErrors.e11).toFixed(3)}
             </span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <input type="range" min={0.01} max={0.18} step={0.005} value={e00Mag} onChange={(e) => setE00Mag(Number(e.target.value))} />
-            <input type="range" min={0.02} max={0.25} step={0.005} value={e11Mag} onChange={(e) => setE11Mag(Number(e.target.value))} />
+            <input type="range" disabled={lineOnly} min={0.01} max={0.18} step={0.005} value={e00Mag} onChange={(e) => setE00Mag(Number(e.target.value))} />
+            <input type="range" disabled={lineOnly} min={0.02} max={0.25} step={0.005} value={e11Mag} onChange={(e) => setE11Mag(Number(e.target.value))} />
           </div>
         </label>
 
         <label className="ctrl-item">
-          <div className="ctrl-top">
+          <div className="ctrl-top" data-no-math="true">
             <span>电缆跟踪相位 ∠e₁₀e₀₁</span>
-            <span className="num">{trackPhaseDeg.toFixed(1)}°</span>
+            <span className="num">{cPhaseDeg(baseErrors.e10e01).toFixed(1)}°</span>
           </div>
-          <input type="range" min={-180} max={180} step={5} value={trackPhaseDeg} onChange={(e) => setTrackPhaseDeg(Number(e.target.value))} />
+          <input type="range" min={-180} max={180} disabled={lineOnly} step={5} value={trackPhaseDeg} onChange={(e) => setTrackPhaseDeg(Number(e.target.value))} />
         </label>
       </div>
 
@@ -387,17 +594,17 @@ export function S7VnaCalBench() {
                 padding: '10px 12px',
                 borderRadius: 8,
                 background: 'var(--c-bg2)',
-                border: `1px solid ${cableFlexed || loadRlDb < 35 ? 'var(--c-warn)' : 'var(--c-rule)'}`,
+                border: `1px solid ${drifted ? 'var(--c-warn)' : 'var(--c-rule)'}`,
                 fontSize: 12.5,
                 lineHeight: '20px',
                 color: 'var(--c-ink2)',
               }}
             >
-              {cableFlexed ? (
+              {drifted && loadRlDb >= 58 ? (
                 <span style={{ color: 'var(--c-warn)', fontWeight: 500 }}>
-                  电缆已弯折 (+18°)：校准矩阵记住了弯折前的相位跟踪项 e₁₀e₀₁，现在实测相位立即漂移 +18°，必须重新校准！
+                  校准状态和当前误差不一致。保持当前电缆姿态，重新测三件标准件。
                 </span>
-              ) : loadRlDb < 35 && isCalibrated ? (
+              ) : drifted ? (
                 <span style={{ color: 'var(--c-warn)', fontWeight: 500 }}>
                   劣质负载污染：校准算法误以为负载标准件是理想 0，把标准件自身的 −{loadRlDb} dB 反射写进了 e₀₀，校准后仍残留 {errAfterCal.toFixed(3)} 的复数误差。
                 </span>
@@ -414,110 +621,7 @@ export function S7VnaCalBench() {
           </div>
         </div>
 
-        {/* Lower Section: Gain Comparison & Three-Antenna Gain Cards (Iron Rule #4: every gain has ± u_c dB + .unc-bar) */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(275px, 1fr))',
-            gap: 14,
-            marginTop: 14,
-          }}
-        >
-          {/* Card 1: Gain Comparison Method */}
-          <div style={{ background: 'var(--c-bg2)', border: '1px solid var(--c-rule)', borderRadius: 10, padding: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--c-ink)' }}>
-                增益比较法（标准增益喇叭定标）
-              </span>
-              <button
-                type="button"
-                className={`ibtn sm${applyMismatch ? ' on' : ''}`}
-                style={{ height: 22, fontSize: 11 }}
-                onClick={() => setApplyMismatch((m) => !m)}
-              >
-                失配修正：{applyMismatch ? '开' : '关'}
-              </button>
-            </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
-              <label className="ctrl-item">
-                <div className="ctrl-top">
-                  <span>标准喇叭 G_SGH</span>
-                  <span className="num">{gSghDbi.toFixed(1)} dBi</span>
-                </div>
-                <input type="range" min={10} max={25} step={0.5} value={gSghDbi} onChange={(e) => setGSghDbi(Number(e.target.value))} />
-              </label>
-              <label className="ctrl-item">
-                <div className="ctrl-top">
-                  <span>功率差 P_AUT − P_SGH</span>
-                  <span className="num">{deltaPDb.toFixed(1)} dB</span>
-                </div>
-                <input type="range" min={-15} max={10} step={0.2} value={deltaPDb} onChange={(e) => setDeltaPDb(Number(e.target.value))} />
-              </label>
-            </div>
-
-            <div className="ro">
-              <div className="ro-k">AUT 增益测量值（含失配修正 {gainComp.mismatchCorrDb >= 0 ? '+' : ''}{gainComp.mismatchCorrDb.toFixed(2)} dB）</div>
-              <div className="ro-v num" style={{ color: 'var(--c-beam)', fontSize: 16 }}>
-                {gainComp.gainDbi.toFixed(2)} ± {gainComp.uncertaintyDb.toFixed(2)} dBi
-                <span style={{ fontSize: 11, fontWeight: 400, color: 'var(--c-ink3)', marginLeft: 6 }}>
-                  (k=2: ±{gainComp.expandedK2Db.toFixed(2)} dB)
-                </span>
-              </div>
-              <div className="unc-bar" style={{ marginTop: 5 }}>
-                <div className="unc-bar-fill" style={{ width: `${Math.min(100, (gainComp.uncertaintyDb / 1.0) * 100)}%` }} />
-              </div>
-            </div>
-          </div>
-
-          {/* Card 2: Three-Antenna Method */}
-          <div style={{ background: 'var(--c-bg2)', border: '1px solid var(--c-rule)', borderRadius: 10, padding: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--c-ink)' }}>
-                三天线法（无标准喇叭 · 10 GHz, R = 5 m）
-              </span>
-              <span className="num" style={{ fontSize: 11, color: 'var(--c-ink3)' }}>
-                FSPL = {threeAnt.fsplDb.toFixed(2)} dB
-              </span>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 10 }}>
-              <label className="ctrl-item">
-                <div className="ctrl-top">
-                  <span>S₂₁(AB)</span>
-                  <span className="num">{sAbDb.toFixed(0)}</span>
-                </div>
-                <input type="range" min={-50} max={-20} step={1} value={sAbDb} onChange={(e) => setSAbDb(Number(e.target.value))} />
-              </label>
-              <label className="ctrl-item">
-                <div className="ctrl-top">
-                  <span>S₂₁(AC)</span>
-                  <span className="num">{sAcDb.toFixed(0)}</span>
-                </div>
-                <input type="range" min={-50} max={-20} step={1} value={sAcDb} onChange={(e) => setSAcDb(Number(e.target.value))} />
-              </label>
-              <label className="ctrl-item">
-                <div className="ctrl-top">
-                  <span>S₂₁(BC)</span>
-                  <span className="num">{sBcDb.toFixed(0)}</span>
-                </div>
-                <input type="range" min={-50} max={-20} step={1} value={sBcDb} onChange={(e) => setSBcDb(Number(e.target.value))} />
-              </label>
-            </div>
-
-            <div className="ro">
-              <div className="ro-k">联立反解三副天线增益（均带 ±{threeAnt.uncertaintyDb.toFixed(2)} dB 不确定度）</div>
-              <div className="ro-v num" style={{ fontSize: 13.5, display: 'flex', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
-                <span>G_A = {threeAnt.gADbi.toFixed(2)} ± {threeAnt.uncertaintyDb.toFixed(2)}</span>
-                <span>G_B = {threeAnt.gBDbi.toFixed(2)} ± {threeAnt.uncertaintyDb.toFixed(2)}</span>
-                <span>G_C = {threeAnt.gCDbi.toFixed(2)} ± {threeAnt.uncertaintyDb.toFixed(2)}</span>
-              </div>
-              <div className="unc-bar" style={{ marginTop: 5 }}>
-                <div className="unc-bar-fill" style={{ width: `${Math.min(100, (threeAnt.uncertaintyDb / 1.0) * 100)}%` }} />
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
       </MathProse>

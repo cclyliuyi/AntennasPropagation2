@@ -1,0 +1,104 @@
+.ch04-root {
+  --w-blue: #235f99;
+  --w-orange: #ae461e;
+  --w-ink: #183246;
+  --w-muted: #536576;
+  --w-paper: var(--c-sheet);
+  --w-line: color-mix(in srgb,var(--w-ink) 18%,var(--w-paper));
+  --w-soft: color-mix(in srgb,var(--w-blue) 9%,var(--w-paper));
+}
+html[data-theme="dark"] .ch04-root {
+  --w-blue: #88bff9;
+  --w-orange: #ffab7a;
+  --w-ink: #f0eee9;
+  --w-muted: #beccd6;
+  --w-paper: #1c262e;
+}
+.ch04-root .ch02-main .ch02-sec { min-width: 0; scroll-margin-top: 82px; }
+.ch04-root .ch02-sec :is(.r2-title,.r2-reading h3) { color:var(--w-ink); }
+.ch04-root .ch02-main .r2-reading { max-width: 48rem; }
+.ch04-root .r2-key { border-color:var(--w-blue); background: color-mix(in srgb,var(--w-blue) 4%,var(--w-paper)); }
+.ch04-root .r2-key strong { color:var(--w-ink); }
+.ch04-root .ch02-sec :is(.reinforce-drawer,.w4-fold,.sbx) { min-width:0; max-width:100%; scroll-margin-top:86px; }
+.ch04-root .w4-fold { border-block-end:1px solid var(--w-line); margin: 8px 0 16px; }
+.w4-fold > summary {
+  font:600 16px/1.6 var(--f-ui); color:var(--w-ink); display:flex; align-items:baseline;
+  justify-content:space-between; gap:12px; cursor:pointer; padding:13px 6px; list-style:none;
+}
+.w4-fold > summary::-webkit-details-marker { display:none; }
+.w4-fold > summary::after { content:'＋'; color:var(--w-orange); }
+.w4-fold[open] > summary::after { content:'−'; }
+.w4-fold[open] { padding-bottom:16px; }
+.w4-fold > summary:hover, .w4-links button:hover { background:var(--w-soft); }
+.w4-fold .sbx { margin:18px 0; }
+.w4-lab,.w4-question {
+  min-width:0; max-width:48rem; padding:16px clamp(12px, 2vw, 22px);
+  background:var(--w-paper); color:var(--w-ink); font:15px/1.75 var(--f-ui);
+  border:1px solid var(--w-line); border-radius:10px; margin:24px 0; font-variant-numeric:tabular-nums;
+}
+.ch04-root .w4-lab figcaption {
+  font:680 clamp(18px, 2vw, 21px)/1.55 var(--f-edition); color:var(--w-ink);
+  text-align:left; margin:0; text-wrap:balance;
+}
+.ch04-root .w4-lab p,.w4-question output,.w4-ledger p {
+  display:block; font:15px/1.85 var(--f-body); color:var(--w-ink); margin:8px 0 0; text-wrap:pretty;
+}
+.ch04-root .w4-lab p:first-of-type { color:var(--w-muted); font:14px/1.75 var(--f-ui); }
+.ch04-root .w4-lab > svg { display:block; width:100%; max-width:31rem; margin:12px auto 0; }
+.w4-lab label { display:block; margin:16px 0 0; color:var(--w-ink); }
+.w4-lab label b { float:right; color:var(--w-blue); font-family:var(--f-mono); }
+.w4-lab input[type=range] { width:100%; display:block; margin:5px 0; accent-color:var(--w-blue); min-height:28px; cursor:ew-resize; }
+.w4-reads { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 18px; padding:12px 0; margin:12px 0; border-block:1px solid var(--w-line); }
+.w4-reads span { color:var(--w-muted); font-size:14px; }
+.w4-reads b { color:var(--w-ink); font-weight:600; white-space:nowrap; }
+.w4-lab details { border-top:1px solid var(--w-line); margin-top:15px; }
+.w4-lab summary { cursor:pointer; font:550 14px/1.65 var(--f-ui); padding:12px 0 0; color:var(--w-blue); }
+.w4-question { padding:16px 0; border:0; background:transparent; }
+.w4-question legend { width:100%; font:600 17px/1.7 var(--f-edition); color:var(--w-ink); padding:0; }
+.w4-question > div,.w4-stations { display:flex; flex-wrap:wrap; gap:8px; }
+.w4-stations { margin:16px 0; }
+.w4-question button,.w4-lab button {
+  color:var(--w-blue); background:var(--w-paper); border:1px solid var(--w-line); cursor:pointer;
+  font:500 14px/1.6 var(--f-ui); padding:7px 14px; border-radius:6px; min-height:38px; text-align:left;
+}
+.w4-lab > button,.w4-lab p button { margin:10px 0 0; }
+:is(.w4-question,.w4-lab) button:hover { background:var(--w-soft); }
+:is(.w4-question,.w4-lab) button[aria-pressed=true] { border-color:var(--w-blue); background:var(--w-soft); font-weight:650; }
+.w4-question output b { color:var(--w-orange); }
+.w4-question output:empty { display:none; }
+.w4-links { border-top:1px solid var(--w-line); margin:18px 0 26px; }
+.w4-links button { display:grid; grid-template-columns:2.5em minmax(13em, .85fr) 1fr; align-items:baseline; gap:8px;
+  border:0; background:none; border-bottom:1px solid var(--w-line); width:100%; padding:13px 3px; cursor:pointer;
+  color:var(--w-muted); font:15px/1.7 var(--f-ui); text-align:left; }
+.w4-links button b { color:var(--w-ink); font-weight:550; }
+.w4-links button span:first-child { color:var(--w-orange); font-family:var(--f-mono); }
+.w4-ledger > div { border-top:1px solid var(--w-line); padding:12px 0; }
+.w4-ledger small { color:var(--w-muted); }
+@media(max-width:680px) {
+  .w4-links button { grid-template-columns:2.3em 1fr; gap:3px 8px; }
+  .w4-links button span:last-child { grid-column:2; }
+  .w4-question button,.w4-lab button { min-height:44px; }
+  .ch04-root .reinforce-trigger,.ch04-root .th-head,.ch04-root .sbx-h { flex-wrap:wrap; }
+  .ch04-root .w4-fold .sbx-b > * { min-width:0; max-width:100%; }
+  .ch04-root .w4-fold .sbx-b { overflow-x:auto; }
+  .ch04-root .w4-fold > summary { font-size:15px; }
+}
+
+
+.ch04-root .ch02-sec > :is(.r2-reading,.w4-lab,.reinforce-drawer,.w4-fold) {
+  width:100%; max-width:48rem; margin-inline:auto;
+}
+.ch04-root .ch02-sec > .w4-fold[open] { max-width:none; }
+.ch04-root .w4-fold > summary { max-width:48rem; margin-inline:auto; }
+.ch04-root .r2-reading > p { max-width:none; }
+.ch04-root .w4-lab .w4-ruler { cursor:ew-resize; touch-action:pan-y; user-select:none; }
+.w4-reflection { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:6px; margin:20px 0 10px; }
+.w4-reflection label { margin:0; color:var(--w-ink); font-weight:600; }
+.w4-reflection button:disabled { opacity:.72; cursor:default; }
+.ch04-root .w4-lab textarea { display:block; width:100%; padding:12px; font:15px/1.65 var(--f-body);
+  color:var(--w-ink); background:var(--w-paper); border:1px solid var(--w-line); border-radius:6px; resize:vertical; }
+.w4-lab small { font:13px/1.6 var(--f-ui); color:var(--w-muted); }
+@media (max-width:680px) {
+  .ch04-root #workshop-4w .card-b > div[style*="grid-template-columns"] { grid-template-columns:minmax(0,1fr) !important; }
+  .ch04-root #workshop-4w :is(input,select,.card,.card-b) { min-width:0; max-width:100%; }
+}

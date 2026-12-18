@@ -687,7 +687,13 @@ export const UNIFIED_REVIEW_CSS = `
 }
 
 .umb-head .umb-mode-seg {
-  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.umb-head .umb-mode-seg button {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .umb-eyebrow {

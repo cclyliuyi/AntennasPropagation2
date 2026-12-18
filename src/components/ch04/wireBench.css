@@ -1,0 +1,73 @@
+/* Keep the geometry, field and independent reading visible on the same page. */
+.ch04-root .sbx.wb {
+  container-type:inline-size;
+  font:14px/1.6 var(--f-ui); color:var(--w-ink); font-variant-numeric:tabular-nums;
+}
+.ch04-root .wb:not(.lab-expanded) { margin-block:18px 26px; overflow:visible; }
+.wb .sbx-b .ctrls { display:grid; align-items:center; }
+.wb .sbx-b .ctrls .seg { justify-content:center; }
+.wb .sbx-b .ctrls .sl { margin:0; }
+.wb .sbx-b .ctrls .sl .lb { white-space:normal; }
+.wb .sbx-h { position:relative; border-radius:8px 8px 0 0; }
+.wb .sbx-h > strong { font:650 18px/1.5 var(--f-edition); }
+.wb .sbx-h .tag { font:650 15px/1.6 var(--f-mono); color:var(--w-orange); white-space:nowrap; }
+.wb .sbx-b, .wb .sbx-b > *, .wb .wb-plots > *, .wb .ctrls > *, .wb .sl .lb { min-width:0; }
+.wb .sbx-b :is(.seg,.row,.sl .lb) { align-items:center; flex-wrap:wrap; gap:5px; }
+.wb .sbx-b .seg { border:0; padding:0; background:none; }
+.wb .sbx-b :is(.seg button,.ibtn) {
+  min-height:34px; height:auto; white-space:normal; border-radius:5px;
+  border:1px solid var(--w-line); padding:6px 10px; background:var(--w-paper);
+  font:540 13px/1.4 var(--f-ui); color:var(--w-blue); cursor:pointer;
+}
+.wb .sbx-b :is(.seg button[aria-pressed="true"],.ibtn.pri,.ibtn[aria-pressed="true"],button:hover) {
+  border-color:var(--w-blue); background:var(--w-soft); color:var(--w-blue); font-weight:650;
+}
+.wb .sbx-b .sl .lb { font:13px/1.5 var(--f-ui); }
+.wb .sbx-b .sl b { color:var(--w-blue); }
+.wb .sbx-b input[type=range] { width:100%; min-width:0; cursor:pointer; accent-color:var(--w-blue); }
+.wb .sbx-b .readouts {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:7px;
+}
+.ch04-root .wb .ro .k { font:12.5px/1.45 var(--f-ui); }
+.ch04-root .wb .ro .v { white-space:normal; font-size:14px; }
+.wb .sbx-b :is(.wb-hint,.wb-note) { font:14px/1.7 var(--f-ui); color:var(--w-ink); text-indent:0; text-align:left; margin:0; }
+.wb .sbx-b .wb-hint {
+  padding:8px 12px; background:color-mix(in srgb,var(--w-blue) 5%,var(--w-paper));
+  border-inline-start:3px solid var(--w-blue);
+}
+.wb .wb-hint b { color:var(--w-blue); font-weight:650; }
+.wb .wb-small { font:13px/1.6 var(--f-ui); color:var(--w-muted); }
+.wb .wb-plots { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.12fr) minmax(0,1.15fr); gap:10px; }
+.wb .wb-plots svg { max-width:100%; }
+.wb .wb-label { font:550 13px/1.55 var(--f-ui); width:100%; display:flex; flex-wrap:wrap; gap:4px; justify-content:space-between; color:var(--c-ink2); }
+.wb .wb-sense { width:100%; display:flex; align-items:center; gap:10px; font:13px/1.5 var(--f-ui); }
+.wb .wb-sense b { color:var(--w-blue); white-space:nowrap; }
+.wb .wb-sense input { flex:1; }
+.wb .wb-pair { display:grid; align-items:center; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.wb .wb-pair > div { min-width:0; }
+.wb .wb-pair strong { color:var(--w-blue); }
+.wb .wb-experiment { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.wb .wb-experiment > span { flex:1 1 270px; }
+.wb .wb-gauge { background:var(--w-line); height:6px; border-radius:4px; margin-top:4px; }
+.wb .wb-gauge > div { min-height:100%; border-radius:4px; background:var(--w-orange); }
+@container (max-width:800px) {
+  .wb .wb-plots { grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); }
+  .wb .wb-plots > :last-child { grid-column:1/-1; }
+  #S1.wb .wb-plots > :last-child { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto!important; }
+  .wb .sbx-h > div[style] { position:static!important; }
+  .wb .sbx-h > div[style] > div[style] { left:0; top:100%!important; max-width:100%!important; }
+}
+@container (max-width:540px) {
+  .ch04-root .wb .sbx-b { padding:10px; }
+  .wb .wb-plots, #S1.wb .wb-plots > :last-child { grid-template-columns:minmax(0,1fr); }
+  .wb .sbx-b :is(.seg button,.ibtn) { min-height:38px; padding-inline:7px; }
+  .wb .sbx-b .readouts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .wb .sbx-b .readouts > :last-child:nth-child(odd) { grid-column:1/-1; }
+  .wb .sbx-h > strong { font-size:16px; }
+  .wb .sbx-b .ctrls .seg { justify-content:flex-start; }
+  .wb .sbx-b .ctrls { grid-template-columns:minmax(0,1fr)!important; }
+  #S1.wb .wb-plots > div:nth-child(2) { order:-1; }
+  #S1.wb .wb-plots > div:first-child > svg { height:205px; }
+  #S3.wb .wb-plots > div:first-child > svg { height:170px; }
+  #S3.wb .wb-plots > div:nth-child(2) { order:-1; }
+}

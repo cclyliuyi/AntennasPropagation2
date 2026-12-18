@@ -1,16 +1,31 @@
+import './ch02/radiation.css';
+import './ch04/reading.css';
+import './ch04/wireTrials.css';
+import './ch04/structureTrials.css';
+import '../components/ch04/S5YagiStudio.css';
+import './ch04/yagiReading.css';
+import '../components/ch04/wireBench.css';
+import '../components/ch04/S2GroundImage.css';
+import '../components/ch04/HelixLpda.css';
+import '../components/ch04/S8ChuLimitChart.css';
+import './ch04/flagships.css';
+import yagiPhoto from './ch04/yagi-in-service.jpg';
+import { YagiAtlas, YagiAperture } from './ch04/YagiReading.tsx';
+import { Title, Opening, More, Question, ReviewLinks } from './ch04/Reading.tsx';
+import { RoofDesign, NullTrial } from './ch04/RoofDesign.tsx';
+import { DipoleTrial } from './ch04/DipoleTrial.tsx';
+import { MirrorTrial, ImageDirection } from './ch04/MirrorTrial.tsx';
+import { YagiTrial, YagiArrival, FoldTrial, FoldComparison, BandTrial, SpiralTrial, HelixTrial, SizeTrial } from './ch04/WireTrials.tsx';
 import { scrollToChapterTarget as jumpTo } from './scrollToChapterTarget.ts';
-import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
-import { AntennaShowcasePlate } from '../components/AntennaShowcasePlate.tsx';
+import { WireAtlas } from './ch04/WireAtlas.tsx';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookMarked,
-  CheckCircle2,
   FlaskConical,
   Moon,
-  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
@@ -50,7 +65,7 @@ import { DerivationTheater } from '../components/DerivationTheater.tsx';
 import { MicroCheckGroup, MisconceptionCard, WhatIfStrip } from '../components/PedagogyCards.tsx';
 import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
 import { S1DipoleFission as RawS1DipoleFission, type S1State } from '../components/ch04/S1DipoleFission.tsx';
-import { S2GroundImage as RawS2GroundImage, type S2State } from '../components/ch04/S2GroundImage.tsx';
+import { S2GroundImage as RawS2GroundImage, initialGround, type S2State } from '../components/ch04/S2GroundImage.tsx';
 import { S3ImpedanceTuner as RawS3ImpedanceTuner, type S3State } from '../components/ch04/S3ImpedanceTuner.tsx';
 import { S4FoldedBalun as RawS4FoldedBalun, type S4State } from '../components/ch04/S4FoldedBalun.tsx';
 import { S5YagiStudio as RawS5YagiStudio, type S5State } from '../components/ch04/S5YagiStudio.tsx';
@@ -89,8 +104,10 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
   const [benchOpen, setBenchOpen] = useState(false);
 
   // ========================================================
-  // Controlled State for S1–S8 (linked to D1–D7, M1–M9, What-Ifs, Gates G1–G3)
+  // Controlled State for S1–S8 (linked to D1–D8, M1–M9, What-Ifs, Gates G1–G3)
   // ========================================================
+  const [rodCm, setRodCm] = useState(75);
+  const [spiralAtlas, setSpiralAtlas] = useState(false);
   const [s1, setS1] = useState<S1State>({
     L: 0.5,
     currentMode: 'envelope',
@@ -98,16 +115,7 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
     refOverlay: 'none',
   });
 
-  const [s2, setS2] = useState<S2State>({
-    type: 'horizontal_halfwave',
-    h: 0.5,
-    probeDeg: 30,
-    ground: 'pec',
-    freqMhz: 14.2,
-    epsR: 15,
-    sigma: 0.005,
-    viewMode: 'geometry',
-  });
+  const [s2, setS2] = useState<S2State>(initialGround);
 
   const [s3, setS3] = useState<S3State>({
     L: 0.5,
@@ -153,74 +161,33 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
   });
 
   const [s8, setS8] = useState<S8State>({
-    ka: 0.3,
+    ka: kaFromMaxDim(.30, 100),
     yAxis: 'fbw',
     pol: 'linear',
     etaRad: 1.0,
-    userFbwPct: 1.75,
-    calcDimCm: 5,
-    calcFreqMhz: 433.92,
+    userFbwPct: 3,
+    calcDimCm: 30,
+    calcFreqMhz: 100,
   });
 
-  // ========================================================
-  // Three Hard Learning Gates G1, G2, G3 (Spec §4.1, §4.2, §4.4)
-  // ========================================================
-  // G1 ("拉裂它"): observe broadside peak near 1.27λ AND lobe fission near 1.50λ in S1
-  const [g1SawPeak, setG1SawPeak] = useState(false);
-  const [g1SawSplit, setG1SawSplit] = useState(false);
-  const g1Passed = g1SawPeak && g1SawSplit;
+  const patchS1 = useCallback((p: Partial<S1State>) => setS1(prev => ({...prev, ...p})), []);
+  const patchS2 = useCallback((p: Partial<S2State>) => setS2(prev => ({...prev, ...p})), []);
+  const patchS5 = useCallback((p: Partial<S5State>) => setS5(prev => ({...prev, ...p})), []);
 
-  // G2 ("打到 30°"): observe horizontal dipole at h≈0.5λ peaking at 30°, AND h≈1.0λ placing 30° in null
-  const [g2SawPeak30, setG2SawPeak30] = useState(false);
-  const [g2SawNull30, setG2SawNull30] = useState(false);
-  const g2Passed = g2SawPeak30 && g2SawNull30;
-
-  // G3 ("给它添一根无源杆"): tune parasitic rod at x=-0.20λ (driven 0.47λ @ 0) so F/B >= 8.0 dB
-  const [g3Passed, setG3Passed] = useState(false);
-
-  const patchS1 = useCallback((next: Partial<S1State>) => {
-    setS1((prev) => {
-      const merged = { ...prev, ...next };
-      if (merged.L >= 1.24 && merged.L <= 1.31) setG1SawPeak(true);
-      if (merged.L >= 1.45 && merged.L <= 1.58) setG1SawSplit(true);
-      return merged;
-    });
-  }, []);
-
-  const patchS2 = useCallback((next: Partial<S2State>) => {
-    setS2((prev) => {
-      const merged = { ...prev, ...next };
-      if (merged.type === 'horizontal_halfwave' && merged.ground === 'pec') {
-        if (Math.abs(merged.h - 0.5) <= 0.03) setG2SawPeak30(true);
-        if (Math.abs(merged.h - 1.0) <= 0.03) setG2SawNull30(true);
-      }
-      return merged;
-    });
-  }, []);
-
-  const patchS5 = useCallback((next: Partial<S5State>) => {
-    setS5((prev) => {
-      const merged = { ...prev, ...next };
-      if (merged.elements.length === 2) {
-        const y = solveYagi(merged.elements, { aLambda: merged.aLambda });
-        if (y.fbDb >= 8.0) setG3Passed(true);
-      }
-      return merged;
-    });
-  }, []);
-
-  // Unified preset dispatcher for DerivationTheater (D1–D7), MisconceptionCard (M1–M9), WhatIfStrip
+  // Unified preset dispatcher for DerivationTheater (D1–D8), MisconceptionCard (M1–M9), WhatIfStrip
   const applyPreset = useCallback(
     (sandboxId: string, preset: Record<string, unknown>, shouldScroll = true) => {
       const target = typeof preset.sandbox === 'string' ? preset.sandbox : sandboxId;
       if (target === 'S1') {
         patchS1({
           ...(typeof preset.L === 'number' ? { L: preset.L } : {}),
+          ...(preset.refOverlay === 'halfwave' ? { refOverlay: 'halfwave' } : {}),
           ...(typeof preset.currentMode === 'string' ? { currentMode: preset.currentMode as S1State['currentMode'] } : {}),
         });
         if (shouldScroll) jumpTo('S1');
       } else if (target === 'S2') {
-        const patch: Partial<S2State> = {};
+        const patch: Partial<S2State> = {viewMode:'geometry'};
+        if (preset.ground === 'pec') patch.ground = 'pec';
         if (typeof preset.h === 'number') patch.h = preset.h;
         if (preset.orientation === 'horizontal') patch.type = 'horizontal_halfwave';
         if (preset.orientation === 'vertical') patch.type = 'vertical_short';
@@ -235,30 +202,32 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
         setS3((prev) => ({
           ...prev,
           ...(typeof preset.L === 'number' ? { L: preset.L } : {}),
+          folded: preset.folded === true,
+          monopole: preset.monopole === true,
+          z0: preset.z0 === 300 || preset.z0 === 75 ? preset.z0 : 50,
+          sweepMode: 'length',
           ...(typeof preset.aLambda === 'number' ? { aLambda: preset.aLambda } : {}),
           ...(preset.aScale === 10 ? { aLambda: Math.min(0.01, prev.aLambda * 10) } : {}),
-          ...(typeof preset.folded === 'boolean' ? { folded: preset.folded } : {}),
         }));
         if (shouldScroll) jumpTo('S3');
       } else if (target === 'S4') {
         setS4((prev) => ({
           ...prev,
-          ...(typeof preset.tab === 'string' ? { tab: preset.tab as S4State['tab'] } : {}),
+          tab: preset.tab === 'balun' ? 'balun' : 'modes',
+          ...(typeof preset.L === 'number' ? { L: preset.L } : {}),
+          ...(typeof preset.sLambda === 'number' ? { sLambda: preset.sLambda } : {}),
+          ...(typeof preset.radiusRatio === 'number' ? { radiusRatio: preset.radiusRatio } : {}),
           ...(typeof preset.mode === 'string' ? { mode: preset.mode as S4State['mode'] } : {}),
           ...(typeof preset.icmRatio === 'number' ? { icmRatio: preset.icmRatio } : {}),
         }));
         if (shouldScroll) jumpTo('S4');
       } else if (target === 'S5') {
-        if (preset.preset === 'yagi3') {
-          patchS5({ elements: YAGI_PRESETS.yagi3.elements.map((e) => ({ ...e })) });
-        } else if (preset.preset === 'yagi6') {
-          patchS5({ elements: YAGI_PRESETS.yagi6.elements.map((e) => ({ ...e })) });
-        } else if (preset.preset === 'with_reflector') {
-          patchS5({ elements: YAGI_PRESETS.with_reflector.elements.map((e) => ({ ...e })) });
-        } else if (preset.preset === 'with_director') {
-          patchS5({ elements: YAGI_PRESETS.with_director.elements.map((e) => ({ ...e })) });
+        const model = typeof preset.preset === 'string' ? YAGI_PRESETS[preset.preset as keyof typeof YAGI_PRESETS] : undefined;
+        if (model?.elements) {
+          patchS5({ elements: model.elements.map(e => ({...e})), aLambda: model.aLambda, foldedDriven: false });
         } else if (preset.preset === 'short_reflector') {
           patchS5({
+            aLambda: .003, foldedDriven: false,
             elements: [
               { L: 0.43, x: -0.25, label: '改短的反射器' },
               { L: 0.47, x: 0, driven: true, label: '有源' },
@@ -279,17 +248,24 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
       } else if (target === 'S7') {
         setS7((prev) => ({
           ...prev,
+          ...(typeof preset.fMinMhz === 'number' ? { fMinMhz: preset.fMinMhz } : {}),
+          ...(typeof preset.fMaxMhz === 'number' ? { fMaxMhz: preset.fMaxMhz } : {}),
+          ...(typeof preset.scanFreqMhz === 'number' ? { scanFreqMhz: preset.scanFreqMhz } : {}),
           ...(typeof preset.tau === 'number' ? { tau: preset.tau } : {}),
           ...(typeof preset.sigma === 'number' ? { sigma: preset.sigma } : {}),
         }));
         if (shouldScroll) jumpTo('S7');
       } else if (target === 'S8') {
-        setS8((prev) => ({
-          ...prev,
-          ...(typeof preset.ka === 'number' ? { ka: preset.ka } : {}),
-          ...(preset.kaScale === 0.5 ? { ka: Math.max(0.05, Number((prev.ka * 0.5).toFixed(3))) } : {}),
-          ...(typeof preset.userFbwPct === 'number' ? { userFbwPct: preset.userFbwPct } : {}),
-        }));
+        setS8(prev => {
+          const ka = typeof preset.ka === 'number' ? preset.ka :
+            preset.kaScale === .5 ? Math.max(.05, prev.ka / 2) : prev.ka;
+          return {
+            ...prev, ka, calcDimCm: ka / kaFromMaxDim(.01, prev.calcFreqMhz),
+            ...(typeof preset.etaRad === 'number' ? { etaRad: preset.etaRad } : {}),
+            ...(preset.pol === 'linear' || preset.pol === 'circular' ? { pol: preset.pol } : {}),
+            ...(typeof preset.userFbwPct === 'number' ? { userFbwPct: preset.userFbwPct } : {}),
+          };
+        });
         if (shouldScroll) jumpTo('S8');
       }
     },
@@ -325,7 +301,6 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
   const patchS6 = useCallback((p: Partial<S6State>) => setS6((prev) => ({ ...prev, ...p })), []);
   const patchS7 = useCallback((p: Partial<S7State>) => setS7((prev) => ({ ...prev, ...p })), []);
   const patchS8 = useCallback((p: Partial<S8State>) => setS8((prev) => ({ ...prev, ...p })), []);
-  const jumpToLineage = useCallback(() => jumpTo('s4-0'), []);
 
   // Keyboard shortcut 'S' toggles Symbols Reference Drawer
   useEffect(() => {
@@ -480,6 +455,21 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
     ];
   }, [benchOpen]);
 
+  function practice(section: string, exercises: React.ReactNode, wrong: number[], trials: number[]) {
+    return <>
+      <MicroCheckGroup section={section} checks={CH04_MICRO_CHECKS.filter(m => m.section === section)}
+        completedIds={mcDone} onComplete={(id, ok) => { if (ok) setMcDone(m => ({...m, [id]:true})); }} />
+      <More title="练习与探究笔记">
+        {exercises}
+        {wrong.map(i => <MisconceptionCard key={i} item={CH04_MISCONCEPTIONS['M' + i]} onTryPreset={applyPreset} />)}
+        {trials.length > 0 && <WhatIfStrip items={trials.map(i=>CH04_WHATIFS[i-1])} onApply={applyPreset} />}
+      </More>
+    </>;
+  }
+  const derive = (id: string) => <DerivationTheater spec={CH04_DERIVATIONS[id]} fullReading onSyncSandbox={applyPreset} />;
+  const dualMode = s8.pol === 'circular';
+  const reportBandwidth = 100 * chuFbwMax(s8.ka, s8.etaRad, 2, s8.pol);
+  const withinModel = s8.ka < 1 && reportBandwidth <= 30;
   const passBenchCount = benchmarks.filter((b) => b.ok).length;
   const activeSecMeta = CH04_SECTIONS.find((s) => s.id === activeSec);
   const activeSecIdx = CH04_SECTIONS.findIndex((s) => s.id === activeSec);
@@ -493,10 +483,10 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
           <b>天线与电波传播</b> · 第 4 章
         </span>
         <span className="where">
-          {activeSecMeta ? `${activeSecMeta.num} ${activeSecMeta.shortTitle}` : '4.0 线天线谱系'}
+          {activeSecMeta ? `${activeSecMeta.num} ${activeSecMeta.shortTitle}` : '4.0 车顶上的金属杆'}
         </span>
 
-        {/* 11-Chapter Switcher */}
+        {/* Chapter switcher */}
         <ChapterNavControl currentChapter={4} />
 
         <span className="sp" />
@@ -688,516 +678,351 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
       {/* Main Content Shell */}
       <div className="ch02-shell">
         <main className="ch02-main">
-          {/* ========================================================== */}
-          {/* 4.0 Opening: One Wire, Seven Lives                         */}
-          {/* ========================================================== */}
           <section id="s4-0" className="ch02-sec">
             <ChapterOpening chapter={4} />
-            <ChapterHeroStage stageId="ch04" />
-
-            {/* Three Cognitive Mainlines */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 10, marginTop: 14 }}>
-              {CH04_LANES.map((lane) => (
-                <div
-                  key={lane.key}
-                  style={{
-                    padding: '10px 12px',
-                    borderRadius: 8,
-                    background: 'var(--c-panel)',
-                    border: '1px solid var(--c-rule)',
-                    borderTop: `3px solid ${lane.color}`,
-                  }}
-                >
-                  <div style={{ fontWeight: 700, fontSize: 13.5, color: lane.color }}>{lane.label}</div>
-                  <p style={{ margin: '4px 0 0', fontSize: 12.5, lineHeight: '20px', color: 'var(--c-ink2)' }}>
-                    {lane.coreQuestion}
-                  </p>
-                </div>
-              ))}
-            </div>
+            <ChapterHeroStage stageId="ch04" onParamChange={(value, mode) => {
+              if (mode >= 3) setRodCm(Math.round(value * 1000) / 10);
+            }} />
+            <Opening />
           </section>
 
-          {/* ========================================================== */}
-          {/* 4.1 Symmetric Dipole, Lobe Fission & Resonance             */}
-          {/* ========================================================== */}
           <section id="s4-1" className="ch02-sec">
-            <InquiryLesson id="4.1" />
-
-            <p>
-              先看结构再看公式：把双线末端张开成一条直线，就是对称振子。因为两端开路，导线上的高频电流就像绷紧的琴弦，按正弦驻波分布。
-              试着直接拖动下方 <b>S1</b> 左侧的导线端点，把振子从 0.1λ 一直拉长到 2.0λ——注意观察 1.27λ 之后导线上出现的斜线（反相电流段）如何把侧向主瓣硬生生撕裂！
-            </p>
-
-            {/* Structure FIRST: S1 */}
-            <S1DipoleFission state={s1} onChange={patchS1} onJumpToLineage={jumpToLineage} />
-
-            {/* Hard Learning Gate G1 */}
-            <div
-              className="gate"
-              style={{
-                padding: '10px 14px',
-                borderRadius: 8,
-                border: `1.5px solid ${g1Passed ? 'var(--c-ok)' : 'var(--c-beam)'}`,
-                background: g1Passed
-                  ? 'color-mix(in srgb, var(--c-ok) 10%, var(--c-panel))'
-                  : 'color-mix(in srgb, var(--c-beam) 7%, var(--c-panel))',
-                margin: '14px 0',
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-              }}
-            >
-              <div style={{ fontSize: 13 }}>
-                <Sparkles size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 6, color: 'var(--c-beam)' }} />
-                <b>交互预测 G1 · 长振子主瓣分裂：</b>
-                在 S1 中依次拖动长度经过 <b>1.27λ 侧向增益峰值</b>（{g1SawPeak ? '✔ 已观察' : '未达成'}）与{' '}
-                <b>1.50λ 主瓣分裂</b>（{g1SawSplit ? '✔ 已观察' : '未达成'}），直观观察反相电流段如何抵消侧向辐射。
+            <article className="r2-reading">
+              <Title index={1} />
+              <p>同一座接收站，拉长金属杆，会听得更清楚吗？先把杆从车上取下来，免得把车身的影响算在杆长上。</p>
+            </article>
+            <WireAtlas index={1} />
+            <article className="r2-reading">
+              <p>把图中两根等长的铜臂竖起来，在中间接入电源，就得到<strong>中心馈电的对称振子</strong>。以下用 L 表示两臂的总长。</p>
+              <p>明明要接收广播，为什么接上了发射机？第三章的互易性告诉我们，在线性互易条件下，同一副天线的收发方向图相同。我们可以先让振子发射，在远处放一个与馈点同高的探针，观察它对近水平方向的偏好。</p>
+              <DipoleTrial state={s1} onChange={patchS1} />
+              <h3>4.1.1　电流为什么会在导线中间掉头？</h3>
+              <p>第二章把很短的一段导线看作电流元。现在试着沿上臂从馈点走到末端。导线到此为止，传导电流无处继续，末端附近积聚的电荷随时间改变。细线模型把端点电流取为零。</p>
+              <p>沿线传播的电流波和端部反射回来的波相叠加，形成近似驻波。从任一端往里量距离 s，最简单的近似是 <Formula tex="I_m\sin(ks)"/>。取馈点为原点，两端到馈点的距离都是 L/2，于是同一个式子就能描述两臂。</p>
+              <Formula display tex="I(z)\simeq I_m\sin\!\left[k\!\left(\frac L2-|z|\right)\right]" />
+              <p>这里的正负号以同一个竖直方向为正，代表相位相差半个周期。沿导线从端点走过半个波长，正弦第一次变号。因此<strong>总长超过一个波长</strong>时，馈点附近开始出现反向段。回到图中，观察这个时刻与橙点开始退回的时刻是否相同。</p>
+              <h3>4.1.2　各段的贡献为什么要带着相位相加？</h3>
+              <p>在同高远处，各段到探针的路程近似相同，直接比较电流的正负就能看出哪些场互相抵消。把探针抬高，上端的波会比下端的波早到。原来相互抵消的贡献，在另一个方向上可能相互加强。</p>
+              <p>沿用第二章的角度约定，θ 从竖直向上的轴线量起。把导线切成许多长度为 dz 的小段，先写出一段的远场。取时间因子 <Formula tex="e^{j\omega t}"/>，略去各段共有的系数，得到</p>
+              <Formula display tex="\mathrm{d}E_\theta\propto\sin\theta\, I(z)e^{jkz\cos\theta}\,\mathrm{d}z" />
+              <p>第一项是电流元在观察方向上的横向投影，第二项说明这一段的电流有多大、相位如何，指数项记录这一段少走或多走的路程。把它们沿全长相加，正是上图“看各段电场怎样叠加”的一般形式。</p>
+              <div className="r2-key"><strong>从导线上的电流得到方向图</strong>
+                <Formula display tex="F(\theta)=\frac{\cos(u\cos\theta)-\cos u}{\sin\theta},\qquad u=\frac{\pi L}{\lambda}" />
+                <p>这是带符号的场因子。求功率方向图时取模平方。比较不同长度时还要分别按总辐射功率校准，否则两张各自把峰值设为 1 的图，无法告诉我们同高处究竟哪副更强。</p>
               </div>
-              {g1Passed ? (
-                <span style={{ color: 'var(--c-ok)', fontWeight: 700, fontSize: 12.5 }}>
-                  <CheckCircle2 size={14} style={{ display: 'inline', verticalAlign: '-2px' }} /> 交互预测 G1 已达标
-                </span>
-              ) : (
-                <button type="button" className="ibtn sm" onClick={() => patchS1({ L: g1SawPeak ? 1.5 : 1.27 })}>
-                  {g1SawPeak ? '跳到 1.50λ 看裂变' : '跳到 1.27λ 看峰值'}
-                </button>
-              )}
-            </div>
-
-            {/* Derivation D1 AFTER S1 */}
-            <DerivationTheater
-              spec={CH04_DERIVATIONS.D1}
-              onSyncSandbox={applyPreset}
-            />
-
-            <MisconceptionCard
-              item={CH04_MISCONCEPTIONS.M1}
-              onTryPreset={(sbxId, preset) => applyPreset(sbxId, preset)}
-            />
-
-            <p style={{ marginTop: 18 }}>
-              知道了方向图，紧接着就是工程师最关心的端口问题：馈线接在半波振子中点，看到的究竟是不是“73 Ω 纯电阻”？
-              在下方 <b>S3</b> 中调节振子长度与导线半径，观察实际半波振子存在谐振缩短效应的原因（常用工程估算式 <Formula tex="143 / f(\mathrm{MHz})" className="inline-math" />），以及增大导体直径如何展宽阻抗带宽。
-            </p>
-
-            {/* Structure FIRST: S3 */}
-            <S3ImpedanceTuner state={s3} onChange={patchS3} onJumpToLineage={jumpToLineage} />
-
-            {/* Derivation D2 AFTER S3 */}
-            <DerivationTheater
-              spec={CH04_DERIVATIONS.D2}
-              onSyncSandbox={applyPreset}
-            />
-
-            <MisconceptionCard
-              item={CH04_MISCONCEPTIONS.M2}
-              onTryPreset={(sbxId, preset) => applyPreset(sbxId, preset)}
-            />
-
-            <WhatIfStrip
-              items={CH04_WHATIFS.slice(0, 2)}
-              onApply={(sbxId, preset) => applyPreset(sbxId, preset)}
-            />
-
-            <MicroCheckGroup
-              section="4.1"
-              checks={CH04_MICRO_CHECKS.filter((m) => m.section === '4.1')}
-              completedIds={mcDone}
-              onComplete={(id, ok) => { if (ok) setMcDone((m) => ({ ...m, [id]: true })); }}
-            />
+            </article>
+            {derive('D1')}
+            <article className="r2-reading">
+              <h3>4.1.3　只差一个观察方向，选择会反过来吗？</h3>
+              <p>先选 0.50λ，锁定参考曲线，再换成 1.50λ。保持总辐射功率相同，把探针从同高的 θ = 90° 移向 θ = 43°。<strong>哪一副天线在你关心的方向更强？</strong> 如果看不出为什么，慢放电流，找出方向相反的那一段。</p>
+            </article>
+            <S1DipoleFission state={s1} onChange={patchS1} onJumpToLineage={()=>jumpTo('wire-atlas-1')} />
+            <article className="r2-reading">
+              <Question ask="同样辐射 1 W，若电台接近水平方向，半波振子和 1.5λ 振子选哪一副？"
+                options={['半波振子', '1.5λ 振子', '两者等效']} answer={0}
+                explain={['半波振子的最强方向恰好对着目标。长振子的峰值更高，水平处却只有原来的约 69%。','你可能比较了两个最大值。把图上的两个同高读数放在一起，再看哪个更大。','总功率相同，只说明整个球面的积分相同。观察能量向哪些方向重新分配了。']} />
+              <h3>4.1.4　半波长、谐振、匹配，能同时满足吗？</h3>
+              <p>把总长取为半波长，两端电流为零，馈点电流接近波腹，最强辐射又在侧向。它适合作为比较其他结构的基准。可是馈线接上以后，端口会看到多大的阻抗？</p>
+              <p>把方向图对应的功率密度在整个球面上积分，得到总辐射功率。为了让电路也能描述这笔功率，把它折算成一个通过相同馈电电流的等效电阻。若电流取有效值，就有 <Formula tex="R_r=P_{\rm rad}/|I_{\rm in}|^2"/>。它表征送到远处的功率，与导线发热对应的损耗电阻要分开。</p>
+              <p>在半波振子上，波腹电流与馈点电流近似相等，算得辐射电阻约为 73 Ω。这个积分只统计了向外传输的平均功率，近场中来回交换的能量还会使端口出现电抗。</p>
+              <p>这里的细线模型给出几何半波处约 <Formula tex="73+j42.5\ \Omega"/>。稍微缩短后，电抗过零，输入电阻约为 64 Ω。导线粗细和周围环境都会移动谐振点。由此才有了制作时先留余量、再根据测量调短的做法。</p>
+            </article>
+            {derive('D2')}
+            <article className="r2-reading">
+              <p>接下来用 S3 做第二次选择。把 0.50λ 的振子接到 50 Ω 馈线上，点“一键剪到谐振点”。保持这根杆不动，改接 75 Ω 馈线，再选“固定尺寸扫频”。<strong>电抗过零、反射最小、整个频带合格，这三件事能画等号吗？</strong></p>
+            </article>
+            <S3ImpedanceTuner state={s3} onChange={patchS3} onJumpToLineage={()=>jumpTo('wire-atlas-1')} />
+            <article className="r2-reading">
+              <p>谐振只要求电抗为零。电阻约为 64 Ω 的振子接到 75 Ω 线时比接到 50 Ω 线更接近匹配。换台时还得扫频。现在把这副振子移回车顶，馈点下方的那一臂往哪里放？</p>
+              <Question ask="电抗已经调到零，输入电阻为 64 Ω。哪根馈线反射的功率最少？"
+                options={["50 Ω", "75 Ω", "300 Ω"]} answer={1}
+                explain={["50 Ω 与 64 Ω 仍有偏差。用 S3 切换馈线，比较相同入射功率下的反射。", "此时只需比较 |(64−Z₀)/(64+Z₀)|。75 Ω 的幅度反射系数约为 0.079，反射功率不到 1%。", "300 Ω 适合另一类端口。回到 S3 看看只换馈线后反射的功率。"]} />
+            </article>
+            {practice('4.1', <InquiryLesson id="4.1" workbook />, [1,2], [1,2])}
           </section>
 
-          {/* ========================================================== */}
-          {/* 4.2 Ground Image Theory, Monopole & Mounting Height        */}
-          {/* ========================================================== */}
           <section id="s4-2" className="ch02-sec">
-            <InquiryLesson id="4.2" />
-
-            <p>
-              实际天线总是工作在导电大地或金属机体上方。理想导电平面（PEC）要求界面处的切向总电场严格为零（<Formula tex="E_{\mathrm{tan}} = 0" />）。根据电磁场唯一性定理，可以撤去导体平面，在地下对称位置引入虚拟镜像电流来满足同一边界条件：<strong>水平电流元在界面产生切向电场，故其镜像必须反向（<Formula tex="-I" />）以抵消切向分量；垂直电流元的镜像则必须同向（<Formula tex="+I" />），方能使界面切向电场抵消而法向电场加倍</strong>。
-            </p>
-            <p>
-              这一原理直接揭示了 <Formula tex="\lambda/4" /> 单极子与 <Formula tex="\lambda/2" /> 偶极子的对应关系：单极子与其同向镜像共同在上半空间激发出与自由空间半波振子完全相同的场分布，但下半空间场强恒为零。在馈电电流相同的情况下，辐射总功率减半，因此输入阻抗精确减半为 <Formula tex="Z_{\mathrm{in}} = 36.54 + j21.26\,\Omega" />；同时能量全部集中在上半空间，最大方向性系数精确翻倍（提高 <Formula tex="3.01\,\mathrm{dB}" /> 至 <Formula tex="5.16\,\mathrm{dBi}" />）。先在下方 <b>S2</b> 中切换单极子与不同架设高度，或开启“波纹干涉”视图，直观观察实源与镜像源如何干涉形成仰角波瓣与辐射零点。
-            </p>
-
-            <AntennaShowcasePlate antennaId="monopole-ground" />
-
-            {/* Structure FIRST: S2 */}
-            <S2GroundImage state={s2} onChange={patchS2} onJumpToLineage={jumpToLineage} />
-
-            {/* Hard Learning Gate G2 */}
-            <div
-              className="gate"
-              style={{
-                padding: '10px 14px',
-                borderRadius: 8,
-                border: `1.5px solid ${g2Passed ? 'var(--c-ok)' : 'var(--c-beam)'}`,
-                background: g2Passed
-                  ? 'color-mix(in srgb, var(--c-ok) 10%, var(--c-panel))'
-                  : 'color-mix(in srgb, var(--c-beam) 7%, var(--c-panel))',
-                margin: '14px 0',
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-              }}
-            >
-              <div style={{ fontSize: 13 }}>
-                <Sparkles size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 6, color: 'var(--c-beam)' }} />
-                <b>交互预测 G2 · 30° 仰角辐射控制：</b>
-                在 S2 水平振子模式下，先架高至 <b>h = 0.50λ</b> 使 30° 仰角为最大波瓣（{g2SawPeak30 ? '✔' : '未达成'}），再把高度加倍至 <b>h = 1.00λ</b> 直观见证 30° 突然塌陷为零点（{g2SawNull30 ? '✔' : '未达成'}）！
+            <article className="r2-reading">
+              <Title index={2} />
+              <p>100 MHz 的半波振子长约 1.5 m。若中点就在车顶，下半根要伸进车厢 75 cm。<strong>为什么车上只看得见上半根？</strong></p>
+            </article>
+            <WireAtlas index={2} />
+            <article className="r2-reading">
+              <p>两种装置都给电流留了回路。直接剪掉下臂会改变回流路径。接上足够大的金属平面，表面电流就能参与回流。为了把这件事算清楚，先把车顶展平并无限延伸，假设它是理想导体。</p>
+              <MirrorTrial state={s2} onChange={patchS2} />
+              <h3>4.2.1　为什么地下可以放一根虚拟的导线？</h3>
+              <p>回顾电磁场课，理想导体表面的切向电场必须为零。设想在平面另一侧放一根位置对称的振子。对平面上的每一点，两源等距。为使平面上相应的切向场抵消，正电荷的镜像应当带负电。再想想电流方向。电流既取决于电荷怎样运动，也取决于电荷的正负。</p>
+              <ImageDirection />
+              <p><strong>平行于平面的电流反向，垂直的同向。</strong> 这样构造的场在上半空间满足相同的源条件、边界条件和向外辐射条件。由唯一性定理，我们可以用它求解上方的场。下方那根虚线只是计算用的等效源，真实电流分布在金属表面。</p>
+              <div className="r2-key">
+                <strong>同一馈电电流下，三个量为何朝不同方向变化？</strong>
+                <p>理想导电平面上方的场与对应完整振子相同，下方不再辐射，总辐射功率减半。对无耗模型，等效输入电阻随之减半。由对称性，馈点到平面的电压也是原来两臂间的一半，整个输入阻抗随之减半。</p>
+                <Formula display tex="Z_{\rm mono}=\tfrac12 Z_{\rm dip},\qquad D_{\rm mono}=2D_{\rm dip}" />
+                <p>峰值辐射强度没变，全空间平均值减半，方向性系数就翻倍了。切到“相同总辐射功率”再看，哪个读数改了，哪个比值保持不变？</p>
               </div>
-              {g2Passed ? (
-                <span style={{ color: 'var(--c-ok)', fontWeight: 700, fontSize: 12.5 }}>
-                  <CheckCircle2 size={14} style={{ display: 'inline', verticalAlign: '-2px' }} /> 交互预测 G2 已达标
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className="ibtn sm"
-                  onClick={() => patchS2({ type: 'horizontal_halfwave', ground: 'pec', probeDeg: 30, h: g2SawPeak30 ? 1.0 : 0.5 })}
-                >
-                  {g2SawPeak30 ? '架高到 1.00λ 看 30° 零点' : '设 h = 0.50λ 对准 30°'}
-                </button>
-              )}
-            </div>
-
-            {/* Derivation D3 AFTER S2 */}
-            <DerivationTheater
-              spec={CH04_DERIVATIONS.D3}
-              onSyncSandbox={applyPreset}
-            />
-
-            <div style={{ display: 'grid', gap: 10 }}>
-              <MisconceptionCard
-                item={CH04_MISCONCEPTIONS.M3}
-                onTryPreset={(sbxId, preset) => applyPreset(sbxId, preset)}
-              />
-              <MisconceptionCard
-                item={CH04_MISCONCEPTIONS.M4}
-                onTryPreset={(sbxId, preset) => applyPreset(sbxId, preset)}
-              />
-            </div>
-
-            <WhatIfStrip
-              items={[CH04_WHATIFS[2]]}
-              onApply={(sbxId, preset) => applyPreset(sbxId, preset)}
-            />
-
-            <MicroCheckGroup
-              section="4.2"
-              checks={CH04_MICRO_CHECKS.filter((m) => m.section === '4.2')}
-              completedIds={mcDone}
-              onComplete={(id, ok) => { if (ok) setMcDone((m) => ({ ...m, [id]: true })); }}
-            />
+              <h3>4.2.2　把振子架高，信号一定更好吗？</h3>
+              <p>换成架在导体平面上方的水平振子。观察垂直于这根杆的切面。实源与镜像相距 2h，向仰角 Δ 的方向投影，路程差为 <Formula tex="2h\sin\Delta"/>。</p>
+              <p>把直达波到达探针时的相位取作零。镜像波多走一段路，带来传播滞后。水平电流的镜像还反向一次，相当于先加上 180°。两项合起来，才是探针处的相位差。</p>
+              <Formula display tex="\Delta\phi=\pi-\frac{2\pi}{\lambda}\,2h\sin\Delta,\qquad F_h=\left|1+e^{j\Delta\phi}\right|" />
+              <p>这里用 Δ 表示从水平面向上量的仰角。若 Δ = 30°，程差刚好等于 h。先想一想，哪一个高度能用路程造成的半周滞后抵消镜像的反向？</p>
+            </article>
+            {derive('D3')}
+            <article className="r2-reading">
+              <h3>4.2.3　让同一支探针从波峰落到零点</h3>
+              <p>先选 B，把探针留在 30°。接着选 C，只把架高从 0.50λ 改为 1.00λ。也可以点“慢放 B → C”。看“场的叠加”里的一对波峰，<strong>它们还在同一时刻到达吗？</strong> 再把理想地面换成干土，看看原来的零点还剩多深。</p>
+            </article>
+            <S2GroundImage state={s2} onChange={patchS2} onJumpToLineage={()=>jumpTo('wire-atlas-2')} />
+            <article className="r2-reading">
+              <p><strong>同样是零读数，原因可能完全不同。</strong> 理想地面上，水平振子在 30° 处从两路同相变成反相，移动高度就能恢复信号。换成竖直振子，把探针对准 90°。这次每一段电流本来就不向轴线上辐射，架得再高也无济于事。</p>
+              <p>最后选 D，回到车顶。这里的 h 指馈点离开导体平面的高度，h = 0 仍有一根竖杆。把半波振子的一臂留在上方，外露长度约为 <strong>λ/4，也就是 75 cm</strong>。如果车顶尺寸有限、杆装在边缘，或者换成绝缘车顶，回流路径和表面电流都会改变。装车后要复测端口与方向图。如果只想改变馈点阻抗，能不能让天线的主要辐射方向保持不变？</p>
+              <Question ask="回到水平振子和理想地面。保持 30° 仰角，从 1.00λ 继续升到 1.50λ，探针会看到什么？"
+                options={["再次相长", "仍是零点", "只剩直达波"]} answer={0}
+                explain={["程差 1.50λ，传播滞后 540°，加上反射的 180°，相差整整一周。回到 S2 选 B，再把高度拖到 1.50λ 就能验证。", "1.00λ 时程差是整波长。再多半个波长，反射波的峰和谷会对调。", "改变高度没有消除地面反射。把两路波各自到达时的相位写出来。"]} />
+            </article>
+            {practice('4.2', <InquiryLesson id="4.2" workbook />, [3,4], [3])}
           </section>
 
-          {/* ========================================================== */}
-          {/* 4.3 Folded Dipole & Balun                                  */}
-          {/* ========================================================== */}
           <section id="s4-3" className="ch02-sec">
-            <InquiryLesson id="4.3" />
-
-            <p>
-              当两根等长导线紧邻并联并在两端短接构成<strong>折合振子</strong>时，单臂中点的馈电激励可按线性叠加分解为两种独立模式：一是两臂电流大小相等、方向相反的<strong>传输线模</strong>，它等效为两段终端短路的 <Formula tex="\lambda/4" /> 传输线，在半波谐振处呈开路状态（<Formula tex="I_t = 0" />），既不辐射也不分流；二是两臂电流同向流动的<strong>天线模</strong>，两臂共同承担总辐射电流 <Formula tex="I_a" />，故馈电端仅需提供一半电流 <Formula tex="I_a/2" />，输入电压保持不变，从而使谐振输入阻抗精确升高 4 倍（<Formula tex="Z_{\mathrm{in}} = 4Z_d \approx 292\,\Omega" />，适合高阻抗匹配）。
-            </p>
-            <p>
-              另一方面，若将不对称的同轴电缆直接焊在对称振子两端，内导体与外屏蔽层对空间呈不对称耦合，一部分返回电流会沿同轴电缆外皮外表面流回，形成多余的<strong>共模电流 <Formula tex="I_{\mathrm{cm}}" /></strong>，使馈线本身变成寄生辐射体并导致方向图歪斜——这正是需要引入平衡-不平衡变换器（Balun）抑制共模电流的物理原因。在下方 <b>S4</b> 中可切换“传输线模 / 天线模 / 叠加”验证四倍阻抗机理，并切换到标签页 ② 拖动 <Formula tex="I_{\mathrm{cm}}" /> 观察方向图畸变。
-            </p>
-
-            {/* Structure FIRST: S4 */}
-            <S4FoldedBalun state={s4} onChange={patchS4} onJumpToLineage={jumpToLineage} />
-
-            {/* Derivation D4 AFTER S4 */}
-            <DerivationTheater
-              spec={CH04_DERIVATIONS.D4}
-              onSyncSandbox={applyPreset}
-            />
-
-            <div style={{ display: 'grid', gap: 10 }}>
-              <MisconceptionCard
-                item={CH04_MISCONCEPTIONS.M5}
-                onTryPreset={(sbxId, preset) => applyPreset(sbxId, preset)}
-              />
-              <MisconceptionCard
-                item={CH04_MISCONCEPTIONS.M6}
-                onTryPreset={(sbxId, preset) => applyPreset(sbxId, preset)}
-              />
-            </div>
-
-            <MicroCheckGroup
-              section="4.3"
-              checks={CH04_MICRO_CHECKS.filter((m) => m.section === '4.3')}
-              completedIds={mcDone}
-              onComplete={(id, ok) => { if (ok) setMcDone((m) => ({ ...m, [id]: true })); }}
-            />
+            <article className="r2-reading">
+              <Title index={3} />
+              <p>先回到 4.1 的自由空间对称振子。那副缩短到谐振的振子，输入电阻约为 64 Ω。现在要接一条 300 Ω 平衡线，<strong>能否在基本保留方向图的同时，把馈点阻抗提高几倍？</strong></p>
+            </article>
+            <WireAtlas index={3} />
+            <article className="r2-reading">
+              <p>在原振子旁边紧贴着放一根等长、等径的导线，两端分别连接，只在其中一根的中点馈电。这种结构称为<strong>折合振子</strong>。先让它和原来的单杆都辐射 1 W。</p>
+              <FoldTrial />
+              <h3>4.3.1　多一条通路，为什么阻抗反而升高？</h3>
+              <p>把两根线上的电流分成同向与反向两部分。同向部分产生的远场近似相加，反向部分因线距很小而大体抵消。后者仍会影响端口，需要按短路线来分析。在等径、紧邻、接近半波的近似下，两线大致均分负责辐射的电流。</p>
+              <Formula display tex="\frac{R_{\rm f}}{R_{\rm d}}\simeq\frac{P_{\rm rad}/(I/2)^2}{P_{\rm rad}/I^2}=4" />
+              <p>固定辐射功率，馈电电流约减半，馈点电压约加倍。刚才那根杆长 0.500λ，电阻从 73 Ω 增至约 292 Ω。开头那根却已经剪短到单杆谐振，起点是 64 Ω，折合后约为 256 Ω。<strong>假如只能选一副，你会挑电阻更接近 300 Ω 的那副吗？</strong></p>
+              <FoldComparison />
+              <h3>4.3.2　为什么挪动同轴线也会改变方向图？</h3>
+              <p>对称振子的两臂希望得到平衡激励。同轴线外导体的外表面却可能多出一条回流路径。外表面的共模电流使馈线也参与辐射，移动电缆时，原来量到的方向图就变了。</p>
+              <p>可以在馈点附近加电流型巴伦，给共模电流提供高阻抗。要验证效果，固定天线，改变馈线走向，前后各测一次方向图。折合解决的阻抗变换和这里的平衡馈电是两个独立问题。</p>
+            </article>
+            {derive('D4')}
+            <article className="r2-reading">
+              <h3>4.3.3　同一副折合振子，要改铜管还是改馈线？</h3>
+              <p>在模式分解页点“重置”，分别试“几何半波”和“单杆谐振长度”，复核刚才两根功率条的长短。再固定长度，只改一根导线的粗细，看看电阻还会不会变成四倍。最后进入共模实验，摆动馈线，点“抑制共模”，按原来的角度再摆一次。<strong>哪一次移动还会改变轴向的零点？</strong></p>
+            </article>
+            <S4FoldedBalun state={s4} onChange={patchS4} onJumpToLineage={()=>jumpTo('wire-atlas-3')} />
+            <article className="r2-reading">
+              <p>几何半波的折合振子虽然电阻接近 300 Ω，电抗却不小。缩短后，电阻离 300 Ω 远了一点，反射反而可能更小。若反射已小，方向图却随电缆摆动，应转而检查外皮电流。还有一种利用附加电流的办法。在振子旁放一根不接馈线的完整金属杆，它还能改变方向图吗？</p>
+              <Question ask="换上 1∶1 电流型巴伦后，移动电缆不再改变波束。能据此断言已经匹配 300 Ω 吗？"
+                options={["可以", "还要测端口"]} answer={1}
+                explain={["波束稳定说明馈线附加辐射减小，未给出端口电压与电流的比值。", "抑制共模和变换阻抗是两个问题。还要在工作频率上测输入阻抗或反射。"]} />
+            </article>
+            {practice('4.3', <InquiryLesson id="4.3" workbook />, [5,6], [])}
           </section>
-
-          {/* ========================================================== */}
-          {/* 4.4 Parasitic Arrays & Flagship Yagi-Uda Studio            */}
-          {/* ========================================================== */}
           <section id="s4-4" className="ch02-sec">
-            <InquiryLesson id="4.4" />
-
-            <p>
-              常见的屋顶定向“鱼骨天线”（八木-宇田阵）中，通常只有一根振子连接馈线，其余金属杆均不直接馈电，而是作为<strong>寄生单元</strong>固定在横梁上。无源寄生杆上的电流完全由有源振子通过空间电磁耦合——即<strong>互阻抗 <Formula tex="Z_{21}" /></strong>——感生出来，满足端口短路方程 <Formula tex="Z_{21}I_1 + Z_{22}I_2 = 0" />。
-            </p>
-            <p>
-              控制电磁波定向传播的关键在于调节寄生杆的自身电抗 <Formula tex="X_{22}" /> 以改变感生电流相位：将后方寄生杆做得<strong>略长于半波谐振长度</strong>（<Formula tex="X_{22} > 0" />，呈感性），其感生电流相位滞后，再结合空间波程差，使二次辐射波在后向与主波反相抵消、在前向同相叠加，成为<strong>反射器</strong>；将前方寄生杆做得<strong>略短于谐振长度</strong>（<Formula tex="X_{22} < 0" />，呈容性），其感生电流相位超前，将电磁能量不断向前牵引聚焦，成为<strong>引向器</strong>。在下方旗舰设计台 <b>S5</b> 中拖动任一根杆的位置与长度，可实时观察每根杆下方的电流相量表盘与 E/H 面方向图的同步演化。
-            </p>
-
-            <AntennaShowcasePlate antennaId="yagi-dipole" />
-
-            {/* Structure FIRST: S5 Flagship Yagi Studio */}
-            <S5YagiStudio state={s5} onChange={patchS5} onJumpToLineage={jumpToLineage} />
-
-            {/* Hard Learning Gate G3 */}
-            <div
-              className="gate"
-              style={{
-                padding: '10px 14px',
-                borderRadius: 8,
-                border: `1.5px solid ${g3Passed ? 'var(--c-ok)' : 'var(--c-beam)'}`,
-                background: g3Passed
-                  ? 'color-mix(in srgb, var(--c-ok) 10%, var(--c-panel))'
-                  : 'color-mix(in srgb, var(--c-beam) 7%, var(--c-panel))',
-                margin: '14px 0',
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-              }}
-            >
-              <div style={{ fontSize: 13 }}>
-                <Sparkles size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 6, color: 'var(--c-beam)' }} />
-                <b>交互预测 G3 · 寄生单元方向性调控：</b>
-                点击载入双杆实验（有源 0.47λ @ 0，寄生杆 @ −0.20λ，初始太短 0.44λ），拖动寄生杆长度令它从引向反转为反射器，使前后比 <b>F/B ≥ 8.0 dB</b>！
-              </div>
-              {g3Passed ? (
-                <span style={{ color: 'var(--c-ok)', fontWeight: 700, fontSize: 12.5 }}>
-                  <CheckCircle2 size={14} style={{ display: 'inline', verticalAlign: '-2px' }} /> 交互预测 G3 已达标（反射器需略长于谐振长度）
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className="ibtn sm pri"
-                  onClick={() => {
-                    patchS5({ elements: YAGI_PRESETS.gate_g3.elements.map((e) => ({ ...e })), aLambda: 0.003 });
-                    jumpTo('S5');
-                  }}
-                >
-                  载入 G3 起始双杆配置
-                </button>
-              )}
-            </div>
-
-            {/* Derivation D5 AFTER S5 */}
-            <DerivationTheater
-              spec={CH04_DERIVATIONS.D5}
-              onSyncSandbox={applyPreset}
-            />
-
-            {/* Historical margin note */}
-            <aside
-              style={{
-                padding: '10px 14px',
-                borderRadius: 8,
-                background: 'var(--c-sunk)',
-                borderLeft: '3px solid var(--c-approx)',
-                fontSize: 12.8,
-                color: 'var(--c-ink2)',
-                lineHeight: '21px',
-                margin: '12px 0',
-              }}
-            >
-              <b>历史旁注：</b> 1926 年日本东北帝国大学的<b>宇田新太郎（Shintaro Uda）</b>率先完成寄生引向阵的实验与日文发表，1928 年其导师<b>八木秀次（Hidetsugu Yagi）</b>以英文论文 <i>Beam Transmission of Ultra Short Waves</i>（Proc. IRE）推向世界。二战期间双方雷达与战后全球电视屋顶天线的爆发，让这对“Yagi–Uda”成为人类历史上制造数量最多的定向天线之一。
-            </aside>
-
-            <MisconceptionCard
-              item={CH04_MISCONCEPTIONS.M7}
-              onTryPreset={(sbxId, preset) => applyPreset(sbxId, preset)}
-            />
-
-            <WhatIfStrip
-              items={[CH04_WHATIFS[3]]}
-              onApply={(sbxId, preset) => applyPreset(sbxId, preset)}
-            />
-
-            <MicroCheckGroup
-              section="4.4"
-              checks={CH04_MICRO_CHECKS.filter((m) => m.section === '4.4')}
-              completedIds={mcDone}
-              onComplete={(id, ok) => { if (ok) setMcDone((m) => ({ ...m, [id]: true })); }}
-            />
+            <article className="r2-reading">
+              <Title index={4} />
+              <p>屋顶上有一排横杆，却只有一根馈线通向接收机。这根线接在哪里？<strong>如果把其余的杆都拆掉，还能一样清楚地收到远处的电视信号吗？</strong> <button type="button" className="ya-jump" onClick={()=>jumpTo('S5')}>直达 S5 旗舰设计台 ↓</button></p>
+            </article>
+            <YagiAtlas photo={yagiPhoto} />
+            <article className="r2-reading">
+              <p>这就是<strong>八木–宇田天线</strong>。固定在屋顶时，我们知道发射塔在哪儿，希望多收塔那一侧的信号，少收背后的干扰。没有直接接线的横杆叫<strong>寄生振子</strong>。先拆到只剩一根，再试着把它们装回去。</p>
+              <h3>4.4.1　从一根振子搭起</h3>
+              <p>用 4.1 的直振子代替图中的折合振子，方便单独研究每根杆的作用。根据互易性，先让它发射，看看哪个方向更强，就知道接收时更偏爱哪一边。</p>
+              <YagiTrial />
+              <h3>4.4.2　没有接线，电流从哪里来？</h3>
+              <p>回到刚装上后杆时的情形。两杆相距 0.25λ，长 0.47λ 的有源振子接电源，长 0.50λ 的后杆只是一根完整的导线。后杆的电流幅度却达到了有源振子的约 54%。有源振子的电场推动后杆中的电荷运动，后杆的场又反过来影响有源振子。两根杆这样相互影响，叫作<strong>互耦</strong>。</p>
+              <p>要预测电流的先后，先把两根杆都当作有端口的振子。有源振子的电流 <Formula tex="I_1"/> 通过互阻抗 <Formula tex="Z_{21}"/> 在第二个端口产生电压。后杆自己的电流 <Formula tex="I_2"/> 也通过自阻抗 <Formula tex="Z_{22}"/> 贡献电压。后杆中央的金属是连通的，想象中的端口相当于短接，故两项电压之和为零。</p>
+              <Formula display tex="0=Z_{21}I_1+Z_{22}I_2\quad\Rightarrow\quad\frac{I_2}{I_1}=-\frac{Z_{21}}{Z_{22}}" />
+              <p>这个比值是复数。它的模给出幅度比，辐角给出相位差。采用 <Formula tex="\mathrm{e}^{\mathrm{j}\omega t}"/>，两根细杆半径均为 0.003λ，这组尺寸算出 <Formula tex="I_2/I_1\approx0.543\angle115.4^\circ"/>。也就是说，后杆电流的正峰比有源振子<strong>早到约 0.32 个周期</strong>。调整杆长会影响自阻抗和互阻抗，只改间距则会改变互阻抗。</p>
+              <p>现在走到右前方。后杆上的电流先到达峰值，但它发出的波还要多走四分之一波长。走到左后方，后杆反而近了四分之一波长。于是两侧的场相位差分别为</p>
+              <Formula display tex="\begin{aligned}\Delta\phi_{+x}&=115.4^\circ-90^\circ=25.4^\circ,\\\Delta\phi_{-x}&=115.4^\circ+90^\circ=205.4^\circ.\end{aligned}" />
+              <YagiArrival />
+              <p>把前后场幅之比换成功率比，得到<strong>前后比</strong>。这一次约为 <Formula tex="20\lg(1.560/0.527)\approx9.43\,\mathrm{dB}"/>。后杆之所以能起反射器的作用，关键就在于它再辐射的场怎样与原来的场叠加。</p>
+              <p>拆下后杆，只在有源振子前方 0.25λ 处装一根长 0.44λ 的引向器。这次前杆电流滞后约 174°，但它的波到达前方时少走了四分之一波长，滞后量缩小到约 84°，前方仍稍强于后方。</p>
+              <p>把两根寄生杆都装上，三根杆上的电流需要联立求解。此时后杆电流超前约 139°，前杆电流滞后约 160°。这两个数只属于这组尺寸，不能靠记住“长杆”或“短杆”来判断相位。</p>
+            </article>
+            {derive('D5')}
+            <article className="r2-reading">
+              <h3>4.4.3　给屋顶接收站选一副八木天线</h3>
+              <p>假设发射塔在正前方，屋顶留给主梁的长度有限。在 S5 选“三单元八木”，点“与双杆反射器对照”。多了一根引向器，<strong>前后比提高了多少，正前方又增强了多少？</strong> 再用下方的曲线试装，看看 1.25λ 的主梁上怎样排布才能让正前方最强。</p>
+            </article>
+            <S5YagiStudio state={s5} onChange={patchS5} onJumpToLineage={()=>jumpTo('s4-4')} />
+            <article className="r2-reading">
+              <h3>4.4.4　多装一根，值得吗？</h3>
+              <p>给后方已有长杆的双杆天线加上第一根引向器，前后比从 9.43 dB 变到 9.94 dB，只提高约 0.51 dB。正向方向性却从 5.68 dBi 升到 8.85 dBi。前后比只比较两个方向。方向性还要看分给其他方向的功率。</p>
+              <p><strong>细杆为什么能有高增益？</strong> 沿主梁向前看，各杆的场大体同向叠加。偏离主梁后，传播路程差变了，原来能相互加强的场逐渐错开。总辐射功率相同，功率越集中在主瓣附近，那里就越强。</p>
+              <p>固定引向器长度为 0.44λ、间距为 0.25λ，装上第五根，主梁跨度增加 0.25λ，正向方向性反而下降约 0.20 dB。第六根又让它回升。加杆会改变整排电流，拉开间距也会改变互耦和传播路程差。</p>
+              <p><strong>同样的 1.25λ 跨度，还有另一种排法。</strong> 间距 0.25λ 时可以放四根引向器，正向方向性为 11.89 dBi。改用 0.20λ 间距，能放五根，读数是 12.01 dBi。多用一根杆，改善还不到 0.2 dB。若要减轻重量，你会选哪一副？</p>
+              <p>实际选型还要用 <Formula tex="G=\eta_{\rm rad}D"/> 计入辐射效率，检查馈线失配和主梁的风载。固定接收站可以仔细对准发射塔，转弯的汽车就很难一直让目标留在主瓣内。</p>
+            </article>
+            {practice('4.4', <InquiryLesson id="4.4" workbook />, [7], [4])}
+            <YagiAperture state={s5} />
           </section>
 
-          {/* ========================================================== */}
-          {/* 4.5 Loop & Helical Antenna                                 */}
-          {/* ========================================================== */}
           <section id="s4-5" className="ch02-sec">
-            <InquiryLesson id="4.5" />
-
-            <p>
-              卫星高速过境时姿态会旋转，电离层还会产生法拉第旋转（第 11 章）——如果地面站用线极化八木，极化一转偏 90° 信号就彻底归零。
-              把一根导线弯成周长约 1λ 的圆环，再拉成一串弹簧，电流便自动以低于光速的行波前进，从轴向源源不断拧出圆极化端射波束！
-              先在 <b>S6</b> 中转动 3D 螺旋并开启行波动画，对比“法向模（对讲机短弹簧）”与“轴向模（卫星测控大弹簧）”的本质区别。
-            </p>
-
-            <AntennaShowcasePlate antennaId="helical-axial" />
-
-            {/* Structure FIRST: S6 */}
-            <S6HelixSandbox state={s6} onChange={patchS6} onJumpToLineage={jumpToLineage} />
-
-            {/* Derivation D6 AFTER S6 */}
-            <DerivationTheater
-              spec={CH04_DERIVATIONS.D6}
-              onSyncSandbox={applyPreset}
-            />
-
-            <MisconceptionCard
-              item={CH04_MISCONCEPTIONS.M8}
-              onTryPreset={(sbxId, preset) => applyPreset(sbxId, preset)}
-            />
-
-            <WhatIfStrip
-              items={[CH04_WHATIFS[4]]}
-              onApply={(sbxId, preset) => applyPreset(sbxId, preset)}
-            />
-
-            <MicroCheckGroup
-              section="4.5"
-              checks={CH04_MICRO_CHECKS.filter((m) => m.section === '4.5')}
-              completedIds={mcDone}
-              onComplete={(id, ok) => { if (ok) setMcDone((m) => ({ ...m, [id]: true })); }}
-            />
+            <article className="r2-reading">
+              <Title index={5} />
+              <p>刚才的电视塔不会动。换成一颗飞过屋顶的卫星，支架就得跟着转。若卫星发的是圆极化波，<strong>接收天线绕成圆圈就能接好吗？</strong></p>
+            </article>
+            <WireAtlas index={5} />
+            <article className="r2-reading">
+              <h3>4.5.1　先从一个小环看起</h3>
+              <p>先把导线弯成一个周长远小于波长的小环。环上各处电流近似同相。沿环轴线观察，对径两段到远处的路程相同，电流方向却相反，远场成对抵消。它近似一个磁偶极子，沿轴向恰好有零点。</p>
+              <p>当周长增大到可与波长相比，电流的幅度和相位沿环变化，原来的相消条件会改变。要获得圆极化，还要让两个正交分量等幅，并使相位相差四分之一周期。环的轮廓只决定了可能的电流方向。</p>
+              <HelixTrial />
+              <h3>4.5.2　相邻两圈怎样把场送到同一个方向？</h3>
+              <p>沿正轴远望，下一圈离观察点近了一个螺距 S，空间传播提前了 <Formula tex="k_0S"/>。与此同时，电流先沿导线多走了一圈，积累了相位滞后。设周长为 C，沿线相位常数为 β，两个相邻对应点到达观察者时相差</p>
+              <Formula display tex="\Delta\phi=-\beta\sqrt{C^2+S^2}+k_0 S" />
+              <p>这个差接近整周时，多圈的贡献可在轴向相长。合适的周长、螺距、匝数和馈电条件能产生近轴圆极化，这就是轴向模的用途。若整圈远小于波长，紧凑螺旋常工作在法向模，最强辐射接近垂直轴线的方向。外观看起来像弹簧的两根天线，工作模式可能很不同。</p>
+            </article>
+            {derive('D6')}
+            <article className="r2-reading">
+              <h3>4.5.3　卫星偏离轴线 20°，还要继续加圈吗？</h3>
+              <p>让周长保持一个波长，螺距角取 13°。把目标放在偏轴 20°，比较 5、10、20 圈的读数。只看峰值会选哪一副？再把目标挪回轴线上。最后只换绕向，看看方向图与极化各有什么变化。</p>
+            </article>
+            <S6HelixSandbox state={s6} onChange={patchS6} onJumpToLineage={()=>jumpTo('wire-atlas-5')} />
+            <article className="r2-reading">
+              <p>在这组轴向模参数下，20 圈的峰值最高，偏轴 20° 处却是 10 圈更强。多加几圈也让主瓣变窄了。支架的跟踪精度与来波的极化旋向，都是天线选型的一部分。</p>
+              <Question ask="支架已对准卫星，接收天线与来波的圆极化旋向相反。优先改什么？"
+                options={["增加匝数", "减小跟踪误差", "改变绕向"]} answer={2}
+                explain={["加圈能提高轴向方向性，解决不了两种旋向的正交。", "已经对准，接下来需要检查极化。", "在轴向模下改绕向能改变圆极化旋向。实际还要检查轴比和馈电。"]} />
+            </article>
+            {practice('4.5', <InquiryLesson id="4.5" workbook />, [8], [5])}
           </section>
 
-          {/* ========================================================== */}
-          {/* 4.6 LPDA & Chu-McLean Physical Limit                       */}
-          {/* ========================================================== */}
           <section id="s4-6" className="ch02-sec">
-            <InquiryLesson id="4.6" />
-
-            <p>
-              这一节直面带宽的两个极端。第一端：如何把工作带宽拉到 <code className="num">3:1</code> 甚至 <code className="num">10:1</code>？答案是让天线结构<b>自相似</b>——下方 <b>S7</b> 中把振子按等比因子 τ 排成队列并交叉馈电，点击“自动扫频”，直观看发光的“活动区”怎样从长端滑向短端！
-            </p>
-
-            <AntennaShowcasePlate antennaId="log-periodic" />
-
-            {/* Structure FIRST: S7 */}
-            <S7LpdaScanner state={s7} onChange={patchS7} onJumpToLineage={jumpToLineage} />
-
-            <p style={{ marginTop: 18 }}>
-              除了离散的等比振子列（LPDA），拉姆齐（Rumsey）在 1957 年提出更深刻的<strong>非频变角度原理</strong>：若天线几何形状完全仅由角度定义（不含绝对特征长度），则其电性能理论上与频率无关。由此诞生的<strong>阿基米德螺旋天线</strong>与<strong>等角（对数）螺旋天线</strong>可在 <b>10:1</b> 以上超宽频带内输出纯圆极化波束，是宽带电子侦察与多频卫星导航的核心宽带线天线。
-            </p>
-
-            <AntennaShowcasePlate antennaId="planar-spiral" />
-
-            <p style={{ marginTop: 18 }}>
-              再看带宽的另一端：当手机、物联网传感器、遥控器将天线严格限制在远小于波长的有限空间（ka &lt; 1）内，我们能靠绝妙的弯折或匹配网络突破带宽限制吗？
-              在下方 <b>S8</b> 中拖动电尺寸 <Formula tex="ka" /> 和辐射效率 <Formula tex="\eta_{\mathrm{rad}}" />，正面撞一撞麦克斯韦方程立下的硬墙——<b>Chu–McLean 物理极限</b>。
-            </p>
-
-            {/* Structure FIRST: S8 */}
-            <div id="chu-limit" className="section-anchor">
-              <InquiryLesson id="4.7" />
-              <S8ChuLimitChart state={s8} onChange={patchS8} />
-            </div>
-
-            {/* Derivation D7 AFTER S7 & S8 */}
-            <DerivationTheater
-              spec={CH04_DERIVATIONS.D7}
-              onSyncSandbox={applyPreset}
-            />
-
-            <MisconceptionCard
-              item={CH04_MISCONCEPTIONS.M9}
-              onTryPreset={(sbxId, preset) => applyPreset(sbxId, preset)}
-            />
-
-            <WhatIfStrip
-              items={[CH04_WHATIFS[5]]}
-              onApply={(sbxId, preset) => applyPreset(sbxId, preset)}
-            />
-
-            {/* Approximation Ledger A1–A5 */}
-            <div className="card" style={{ marginTop: 16 }}>
-              <div className="card-h">
-                <span className="tag">近似条件汇总 A1–A5</span>
-                <strong>第 4 章所有模型丢掉了什么、边界在哪里</strong>
-              </div>
-              <div className="card-b" style={{ overflowX: 'auto' }}>
-                <table className="tbl" style={{ width: '100%', fontSize: 12 }}>
-                  <thead>
-                    <tr>
-                      <th>ID</th>
-                      <th>出处</th>
-                      <th>丢掉了什么</th>
-                      <th>成立条件</th>
-                      <th>可视化验证</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {CH04_APPROX_LEDGER.map((row) => (
-                      <tr key={row.id}>
-                        <td className="num"><b>{row.id}</b></td>
-                        <td className="num">{row.where}</td>
-                        <td>{row.drop}</td>
-                        <td>{row.condition}</td>
-                        <td>{row.meter}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <MicroCheckGroup
-              section="4.6"
-              checks={CH04_MICRO_CHECKS.filter((m) => m.section === '4.6')}
-              completedIds={mcDone}
-              onComplete={(id, ok) => { if (ok) setMcDone((m) => ({ ...m, [id]: true })); }}
-            />
+            <article className="r2-reading">
+              <Title index={6} />
+              <p>刚才固定了频率，在不同方向比较接收。现在固定来波方向，把接收机从 100 MHz 调到 300 MHz，半波长就缩到原来的三分之一。<strong>能不能不换天线，让合适的那几根杆自己接过任务？</strong></p>
+            </article>
+            <WireAtlas index={6} spiral={spiralAtlas} show={setSpiralAtlas} />
+            <article className="r2-reading">
+              <p>上节的螺旋靠沿轴排列的许多圈共同工作。这里换成一排长短不同的振子。先扫一次频，观察电流较强的区域从哪一端开始移动。</p>
+              <BandTrial />
+              <h3>4.6.1　为什么长度按比例排列？</h3>
+              <p>把相邻振子的长度之比记为 τ，取值小于 1，间距也按同一比例缩放。若第 n 根的长度接近半波长，哪一个频率能让下一根处于类似的电长度？</p>
+              <Formula display tex="L_{n+1}=\tau L_n,\qquad\frac{f_{n+1}}{f_n}\simeq\frac{1}{\tau}" />
+              <p>频率每乘相同的数，主要参与辐射的区域就向短端移动相近的单元数。用对数频率表示，这些频点之间的间隔相同，这正是“对数周期”的含义。实际结构还要交叉馈电，活动区通常覆盖几根相邻振子。最长端和最短端都会限制可用频带。</p>
+            </article>
+            {derive('D7')}
+            <article className="r2-reading">
+              <h3>4.6.2　把一系列离散的尺寸连起来</h3>
+              <p><button className="ya-jump" type="button" onClick={()=>{setSpiralAtlas(true);jumpTo('wire-atlas-6')}}>回到图谱看平面螺旋 ↑</button> 一副平面螺旋从中心向外展开，半径不断变化。频率升高时，周长与波长相当的区域向内移动。等角螺旋每转过一定角度，半径就乘一个固定的比例，因此缩放和旋转可以互相对应。</p>
+              <SpiralTrial />
+              <Question ask="240 MHz 时橙圈还在螺旋上。只把内缘半径从 18 cm 扩到 22 cm，橙圈在哪里？"
+                options={["跟着内缘向外移", "在新内缘以内", "跳到下一根振子上"]} answer={1}
+                explain={["橙圈由波长决定。同一频率下，改变内缘并没有改变波长。","240 MHz 对应约 19.9 cm。截短后这里已经没有螺旋臂了，高频端的表现要重新测量。","对数周期阵可以按振子编号。螺旋上要找的是与波长相称的半径。"]} />
+              <p>阿基米德螺旋每转一圈增加的是固定的径向距离，它也能宽带工作，几何规律却不同。两种实物都有内外截断和馈电结构，仍要在整个目标频带内检查匹配、方向图和轴比。</p>
+            </article>
+            <article className="r2-reading">
+              <h3>4.6.3　给监测站选一副能装得下的天线</h3>
+              <p>支架给主梁留了 4 m。先要求在 150 MHz 接 75 Ω 线时驻波比不超过 2。把经典、紧凑和密集三种方案放到同一频点比较。<strong>选好以后，把探针移到 240 MHz，原来的结论还成立吗？</strong></p>
+            </article>
+            <S7LpdaScanner state={s7} onChange={patchS7} onJumpToLineage={()=>{setSpiralAtlas(false);jumpTo('wire-atlas-6')}} />
+            <article className="r2-reading">
+              <p>在模型给出的三种结构中，经典方案的主梁约 3.81 m，150 MHz 驻波比约 1.27。240 MHz 的估计值超过了 2，但有振子接近整波长，细线近似的误差可能增大。把这个频点记作待复测项。活动区能够移动，能解释宽带工作的可能性。要确认整段都合格，还得逐段检查匹配与辐射特性。</p>
+              <Question ask="把同一副对数周期天线的工作频率提高到原来的 1/τ 倍，活动区大致移到哪里？"
+                options={["向长端移一根", "向短端移一根", "原地不动"]} answer={1}
+                explain={["频率升高后波长缩短，比较相邻振子的实际长度。", "新波长正好是原来的 τ 倍，下一根更短的振子有相近的电长度。耦合会让峰值偏离理想位置。", "导线没有移动，但每根杆相对于波长的长度都变了。"]} />
+            </article>
+            {practice('4.6', <InquiryLesson id="4.6" workbook />, [], [])}
           </section>
 
-          {/* ========================================================== */}
-          {/* 4.W Capstone Workshop + C1–C4 Engineering Challenges       */}
-          {/* ========================================================== */}
+          <section id="chu-limit" className="ch02-sec section-anchor">
+            <article className="r2-reading">
+              <Title index={7} />
+              <p>监测站可以架一根几米长的主梁，随身接收机却放不下。把长导线紧紧绕起来，藏进一个小外壳，能否保留原来的带宽？先想想，决定天线大小的究竟是哪一段尺寸。</p>
+            </article>
+            <WireAtlas index={7} />
+            <article className="r2-reading">
+              <p>先把整个辐射结构包在半径为 a 的最小球内。用 <Formula tex="ka=2\pi a/\lambda"/> 衡量它的电尺寸。当 ka 小于 1 时，常把它归为电小天线。这里的 a 是<strong>包围球半径</strong>，与前面计算细线阻抗时用的导线半径含义不同。</p>
+              <SizeTrial />
+              <h3>4.7.1　把电抗抵消了，储能也消失了吗？</h3>
+              <p>调谐元件可以抵消端口电抗，但电场和磁场中仍有能量在每个周期往返交换。每辐射一份能量，需要反复交换的能量越多，辐射品质因数就越高。对单谐振天线，在相同匹配要求下，较高的品质因数通常意味着较窄的阻抗带宽。</p>
+              <Formula display tex="Q_{\rm rad}\ \geq\ \frac{1}{(ka)^3}+\frac{1}{ka}" />
+              <p>这是无耗、单一最低阶电或磁球面模的 Chu 下界。当 ka 很小时，第一项占主导，尺寸减半会让这一项增至八倍。下界给出理想条件下能接近的极限，具体结构的品质因数还要另外求。</p>
+              <div className="r2-key">
+                <strong>只拿车顶露出的那一截杆画球，行吗？</strong>
+                <p>如果车身上有显著的辐射电流，就必须把参与辐射的车身也考虑进去。用一截杆的外形尺寸套用孤立小天线的极限，会把整个系统估得过小。手机边框与电路板也可能参与辐射，第七章再回来看它们的作用。</p>
+              </div>
+            </article>
+            {derive('D8')}
+            <article className="r2-reading">
+              <h3>4.7.2　给 100 MHz 的天线留出 3 MHz 带宽</h3>
+              <p>驻波比要求不超过 2，先试球径 30 cm 的无耗单模天线。保持尺寸，把效率降到 60%。再恢复无耗，只把球径放宽到 35 cm。两条路都能放宽带宽限制，<strong>可是在中心频率，每接受 1 W，有多少真正辐射出去？</strong></p>
+            </article>
+            <S8ChuLimitChart state={s8} onChange={patchS8} />
+            <article className="r2-reading">
+              <p>30 cm 无耗时，估算带宽上限约 2.00 MHz。效率降到 60% 后，带宽上限放宽到约 3.33 MHz，代价是每接受 1 W 就有 0.40 W 变成损耗。把直径放宽到 35 cm，无耗估计约 3.08 MHz。这只说明理论下界尚未排除这种设计，实际天线仍要测量。</p>
+            </article>
+            <article className="r2-reading">
+              <Question ask="换用损耗更大的导线后，驻波合格频带变宽了。下一步先测什么？"
+                options={['只复测中心频率', '测辐射效率', '只测包围球直径']} answer={1}
+                explain={['中心频率不能区分辐射与发热。','额外损耗也能降低有载品质因数。需要确认接受的功率有多少变成了辐射。','外形可能完全相同。比较同样接受功率下辐射出去的功率。']} />
+            </article>
+            <More title="回顾本章用到的近似条件与适用范围">
+              <div className="w4-ledger">
+                {CH04_APPROX_LEDGER.map(row => <div key={row.id}>
+                  <b>{row.id}　{row.where}</b><p>{row.drop}</p><p>{row.condition}</p><small>{row.meter}</small>
+                </div>)}
+              </div>
+            </More>
+            {practice('4.7', <InquiryLesson id="4.7" workbook />, [9], [6])}
+          </section>
+
           <section id="s4-w" className="ch02-sec">
-            <InquiryLesson id="4.8" />
-            <p>
-              真正的天线工程从没有“唯一标准答案”，只有面对频段、体积、增益、极化与成本的清醒权衡。先在 <b>4.W 选型综合设计实验</b> 中分析三个典型工程案例（并可测试两项物理约束校验），再完成 <b>C1–C4</b> 四道实时判分的设计练习。
-            </p>
-            <div style={{ display: 'grid', gap: 20 }}>
+            <article className="r2-reading">
+              <Title index={8} />
+              <p>回到路口。刚才为了缩小天线，我们不得不同时考虑效率和带宽。现在多了一个条件。电台发射竖直极化波，汽车转弯时要尽可能保持接收稳定。车顶允许安装一根可调金属杆。先挑结构，再选长度，最后说明要把什么拿到车上去测。</p>
+              <Question ask="若只能装一副固定天线，你会把哪种方案带上车测试？"
+                options={['水平指向发射塔的八木', '竖直单极子与金属车顶', '朝天的轴向模螺旋']} answer={1}
+                explain={['车一转弯，发射塔就可能离开主瓣。对照章首的水平面方向图。','竖杆与来波极化一致，理想模型满足水平全向要求。接着要检查回流路径、阻抗和装车覆盖。','朝天的主瓣更适合来自上方的信号。这里的目标接近地平线。']} />
+            </article>
+            <InquiryLesson id="4.8" workbook={({note, saveNote, saved, notebook}) => <>
+              <RoofDesign initialCm={rodCm} note={note} saveNote={saveNote} saved={saved} />
+              <More title="换算练习与探究笔记">{notebook}</More>
+            </>} />
+            <article className="r2-reading">
+              <h3>如果只允许保留 25 cm 呢？</h3>
+              <p>100 MHz 时，两根杆都能过线。换到 94 MHz，75 cm 的杆仍然合格，调到 100 MHz 谐振的 71.6 cm 杆却超出了限制。现在加一条车库限高要求，回到 100 MHz，外露长度最多 25 cm，约为波长的十二分之一。先检查短杆的输入电抗，再评估加载调谐、匹配损耗和可用带宽。听到一个台，说明不了整段广播频带的表现。能让车身参与多少电流，也会改变答案。</p>
+              <Question ask="在 100 MHz 调到很低的驻波比，装车验收就结束了吗？"
+                options={['已经足够','还需扫频并测整车各方位接收功率']} answer={1}
+                explain={['低反射不保证损耗小，也没有告诉你汽车转弯后会发生什么。','扫频查端口，转动整车查覆盖。再与已知性能的天线对照，才能判断效率是否过低。']} />
+              <p>最后写下你的方案，包括起始长度和它的依据、换台后测到的差别，以及上车后还要验证的两件事。这些记录可以写在上方的方案栏里。</p>
+            </article>
+            <More title="更多设计任务 · 三个选型案例、四项挑战与电小天线实验报告">
               <Ch04Workshop />
               <Ch04Challenges />
               <LabExportToolbar
                 report={{
                   labId: 'ch04',
                   chapterNum: 4,
-                  sectionLabel: '§4.W',
-                  labTitle: '线天线选型与 Chu–McLean 物理极限综合设计',
-                  scenarioName: `${s8.calcFreqMhz.toFixed(1)} MHz · 电尺寸 ka = ${s8.ka.toFixed(2)}（效率 ${(s8.etaRad * 100).toFixed(0)}%）`,
-                  objective: '基于电尺寸 ka 与辐射效率 ηᵣₐd 量化单模电小天线的最小品质因数 Qₘᵢₙ 与最大可达相对带宽，对照半波振子 73.08 Ω CODATA 精确基准。',
-                  formulaTex: 'Q_{\\mathrm{Chu}} = \\frac{1}{(ka)^3} + \\frac{1}{ka},\\qquad \\mathrm{FBW} \\le \\frac{\\mathrm{VSWR}-1}{\\eta_{\\mathrm{rad}} Q_{\\mathrm{Chu}}\\sqrt{\\mathrm{VSWR}}}',
+                  sectionLabel: '§4.8',
+                  labTitle: '电小天线的带宽估算与 Chu 极限',
+                  scenarioName: `${dualMode ? '双模' : '单模'} · ${s8.calcFreqMhz.toFixed(1)} MHz · 电尺寸 ka = ${s8.ka.toFixed(2)}（效率 ${(s8.etaRad * 100).toFixed(0)}%）`,
+                  objective: '由电尺寸和工作模式求辐射品质因数下界，结合效率估算单谐振窄带模型下的相对带宽，并复核半波振子的辐射电阻。',
+                  formulaTex: (dualMode
+                    ? 'Q_{\\min}=\\frac{1}{2(ka)^3}+\\frac{1}{ka}'
+                    : 'Q_{\\min}=\\frac{1}{(ka)^3}+\\frac{1}{ka}')
+                    + ',\\quad \\mathrm{FBW}_{\\max}\\approx \\frac{1}{\\sqrt{2}\\,\\eta_{\\mathrm{rad}} Q_{\\min}}',
                   parameters: [
                     { name: '工作频率', symbolTex: 'f', value: s8.calcFreqMhz.toFixed(2), unit: 'MHz' },
-                    { name: '电尺寸', symbolTex: 'ka', value: s8.ka.toFixed(3), unit: 'rad' },
+                    { name: '电尺寸', symbolTex: 'ka', value: s8.ka.toFixed(5), unit: '—' },
                     { name: '辐射效率', symbolTex: '\\eta_{\\mathrm{rad}}', value: `${(s8.etaRad * 100).toFixed(0)}%`, unit: '—' },
                     { name: '驻波比上限', symbolTex: '\\mathrm{VSWR}', value: '2.0', unit: '—' },
                   ],
                   metrics: [
                     {
-                      name: '单模 Chu 最小品质因数',
+                      name: dualMode ? '双模辐射品质因数下界' : '单模辐射品质因数下界',
                       symbolTex: 'Q_{\\mathrm{Chu}}',
-                      value: (1 / s8.ka ** 3 + 1 / s8.ka).toFixed(2),
+                      value: chuQmin(s8.ka, s8.pol).toFixed(2),
                       unit: '—',
                       status: 'info',
-                      note: '无源无耗单模刚性下限',
+                      note: dualMode ? '电、磁两种最低阶模式的理想组合' : '单一最低阶电模或磁模',
+                    },
+                    {
+                      name: '相对带宽上限估计',
+                      symbolTex: '\\mathrm{FBW}_{\\max}',
+                      value: reportBandwidth.toFixed(2),
+                      unit: '%',
+                      status: withinModel ? 'info' : 'warn',
+                      note: withinModel ? '单谐振窄带近似，驻波比上限为 2' : '已偏离电小或窄带条件，仅观察公式趋势',
                     },
                     {
                       name: '半波振子标准辐射电阻',
@@ -1210,32 +1035,35 @@ export function Chapter04({ theme, onToggleTheme, onSelectChapter }: Chapter04Pr
                   ],
                   numericParams: {
                     freqMhz: s8.calcFreqMhz,
+                    dualMode: Number(dualMode),
                     ka: s8.ka,
                     etaRad: s8.etaRad,
                     vswrMax: 2.0,
                   },
                   conclusionNotes: [
-                    '当电尺寸 ka 减小时，近场无功储能按 1/(ka)³ 急剧膨胀，物理上刚性压缩天线相对带宽。',
-                    '引入欧姆损耗（降低 η_rad）虽可在表观上展宽 S₁₁ 带宽，却以牺牲实际辐射效率为沉重代价。',
+                    '在电尺寸很小的范围内，若 ka 减半，品质因数下界中的三次反比项就增至八倍。',
+                    '欧姆损耗可能让驻波合格的频带变宽。还要测量辐射效率，确认有多少功率真正辐射出去。',
                   ],
                 }}
               />
-            </div>
+            </More>
           </section>
-
-          {/* ========================================================== */}
-          {/* 4.R Chapter Recap, Static Lineage, 35-Node KG & Book Map   */}
-          {/* ========================================================== */}
-          <section id="s4-r" className="ch02-sec">
-            <ChapterExperiment id="4.9" />
-            <p>
-              回到开篇的那根金属导线：你现在已经算过它的驻波裂变、镜像抬升、对折升阻、寄生互耦、螺旋端射、自相似扫频，并明确了电小天线的带宽物理极限。
-              点击下方知识图谱任意节点，随时返回对应仿真实验复盘；也可跳转至<b>第 8 章</b>，了解同一套互阻抗计算模型在 MIMO 阵列互耦分析中的应用。
-            </p>
-
-            <div style={{ display: 'grid', gap: 20 }}>
+          <section id="s4-r" className="ch02-sec" data-review="4.9">
+            <article className="r2-reading">
+              <Title index={9} />
+              <p>从一根车顶杆出发，我们用两种办法解释了远处的零读数。一种要看电流元自身，另一种要追踪几路场到达时的相位。试用一次测量把它们区分开。</p>
+              <NullTrial />
+              <h3>回到车顶，先问哪一个量变了</h3>
+              <ReviewLinks />
+              <div className="r2-key">
+                <strong>给第二根振子也接上馈线</strong>
+                <p>保留两根平行振子，间距取四分之一波长。第四章靠感应得到第二路电流。现在给两根振子分别馈电，让右杆电流与左杆等幅、滞后四分之一周期。沿主梁向右看，右杆又恰好少走四分之一波长。两项相位差会相加，还是相消？</p>
+                <div className="r2-links"><button type="button" onClick={() => onSelectChapter(5)}>去第五章，分别在左端和右端放一支探针 →</button></div>
+              </div>
+            </article>
+            <More title="比较八种结构，展开全章知识图谱">
               <Ch04KnowledgeGraph onJumpSection={jumpTo} onSelectChapter={onSelectChapter} />
-            </div>
+            </More>
           </section>
         </main>
       </div>

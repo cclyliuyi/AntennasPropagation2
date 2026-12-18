@@ -1,0 +1,70 @@
+.probe12 {
+  --p-blue: #215b92;
+  --p-rust: #ae481d;
+  --p-sky: #edf4fa;
+  --p-gray: #627181;
+  --p-ink: #233849;
+  --c-beam: #275d87;
+  --c-phase: #664793;
+  --c-amp: #286d76;
+  --c-surface: #fffefa;
+  --c-surface-2: #f6f7f7;
+  --c-line: #dadfe1;
+  --c-ink: #243741;
+  --c-ink-2: #465964;
+  --c-ink-3: #586875;
+  --c-ok: #206c63;
+  --c-warn: #ad401e;
+  --c-geom: #b44d1e;
+  --c-panel: #fffefa;
+  --c-paper: #fffefa;
+  --c-sunk: #f6f7f7;
+  --c-ink2: #41515e;
+  --c-ink3: #586875;
+  font-family: var(--f-ui);
+  color-scheme: light;
+  color: var(--c-ink);
+  background-color: var(--c-panel);
+  overflow-wrap: anywhere;
+  container-type:inline-size;
+}
+.probe12 :is(.card,.ctrl-label, .sandbox-actions, label, strong, button, select, input) { min-width:0; max-width:100% }
+.probe12 .sandbox-head,.probe12 .sandbox-actions { flex-wrap:wrap; gap:8px; }
+.probe12 :is(.btn,.chip-btn,button) { white-space:normal; line-height:1.45; min-height:30px; }
+.probe12 :is(.btn.btn-primary,.chip-btn.active,button[aria-pressed="true"]) { background:#e2eef8; color:#184b76; border-color:#94b4cf; }
+.probe12 input[type="range"] { width:100%; accent-color:var(--p-blue); cursor:ew-resize; }
+.probe12 .p12-inset { padding:12px 14px 8px }
+.probe12 .p12-row,.probe12 .p12-read { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-size:13px; line-height:1.55; }
+.probe12 .p12-read { gap:2px 18px; font-variant-numeric:tabular-nums; font-weight:550; color:var(--p-ink); }
+.probe12 .p12-read strong { font-size:16px; color:var(--p-rust); }
+.probe12 .p12-note { color:#455868; font:400 13px/1.65 var(--f-ui); margin:5px 0; }
+.probe12 .p12-range { display:block; flex:1 1 128px; min-width:112px; font:400 13px/1.6 var(--f-ui); }
+.probe12 .p12-range b { color:var(--p-blue); font:600 12px/1.6 var(--f-mono); }
+.probe12 .p12-range input { display:block; }
+.probe12 .p12-range small { font-size:12px; color:var(--p-gray); }
+.probe12 .p12-canvas { position:relative; touch-action:none; cursor:crosshair; isolation:isolate; }
+.probe12 .p12-canvas canvas,.probe12 .p12-canvas svg { display:block; width:100%; height:auto; }
+.probe12 .p12-grid { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:14px; margin:10px 0; align-items:center; }
+.probe12 .p12-split { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-block:8px; }
+.probe12 .p12-report { margin:8px 0; padding:10px 14px; background:#f1f5f9; border-left:3px solid #86aecd; font-size:13px; line-height:1.75; color:#28455b; }
+.probe12 .p12-report strong { color:var(--p-rust); }
+.probe12 .p12-dot { position:absolute; width:10px; height:10px; transform:translate(-50%,-50%); border:2px solid white; background:#b7471d; border-radius:50%; box-shadow:0 0 0 1px var(--p-ink); pointer-events:none; }
+.probe12 .p12-rail { position:absolute; pointer-events:none; background:#1a3352; box-shadow:0 0 1px white; }
+.probe12 .p12-v { top:0; bottom:0; width:1.5px; }
+.probe12 .p12-h { left:0; right:0; height:1.5px; }
+.probe12 .p12-combiner { margin-bottom:16px; padding:0 0 12px; border-bottom:1px solid var(--c-line); }
+.probe12 .p12-rule { margin:14px 0 8px; font-size:15px; font-weight:650; color:var(--p-ink); }
+.probe12 .p12-tiny { padding:4px 9px; border:1px solid #c2cdd5; border-radius:5px; font-size:13px; background:#fff; color:var(--c-ink); }
+.probe12 .p12-tiny:hover { border-color:var(--p-blue); }
+@container (max-width:780px) {
+  .probe12 :is(.p12-grid,.ch12-s3-grid,.ch12-s4-grid,.ch12-s5-grid,.ch12-s6-grid) { grid-template-columns:minmax(0,1fr) !important; }
+  .probe12 .ch12-s3-grid > div:nth-child(2) { display:none !important }
+  .probe12 :is(.sandbox-head,.sbx-head) > div { flex-wrap:wrap; max-width:100%; }
+}
+@container (max-width:450px) {
+  .probe12 .p12-split { grid-template-columns:minmax(0,1fr); }
+  .probe12 :is(.ch12-s3-grid,.ch12-s4-grid,.ch12-s5-grid,.ch12-s6-grid) .card { padding-inline:7px !important; }
+  .probe12 .ch12-s3-grid { padding-inline:6px !important; }
+  .probe12 :is(.ch12-s3-grid,.ch12-s4-grid,.ch12-s5-grid,.ch12-s6-grid) .card div[style*="display: flex"] { flex-wrap:wrap; }
+  .probe12 .p12-row { gap:4px 6px; }
+}

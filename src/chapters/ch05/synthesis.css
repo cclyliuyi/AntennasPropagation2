@@ -1,0 +1,96 @@
+/* 5.11 编辑与核验沿用 S5 仪器的纸面、墨色和物理量配色。 */
+.s5-lab { container: synthesis / inline-size; }
+.s5-lab [hidden] { display: none !important; }
+.s5-lab .s5-bench {
+  display: grid;
+  grid-template-columns: minmax(234px, 1fr) minmax(0, 2.3fr);
+  align-items: center;
+  gap: 6px 18px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--c-rule);
+  background: color-mix(in srgb, var(--c-visible) 40%, transparent);
+}
+.s5-lab .s5-conditions,
+.s5-lab .s5-compare,
+.s5-lab .s5-chart-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  color: var(--c-ink2);
+}
+.s5-lab .s5-chart-title strong,
+.s5-lab .s5-conditions strong { color: var(--c-ink); font-size: 15px; }
+.s5-lab .s5-conditions { display: grid; grid-template-columns: auto 1fr; justify-items: start; }
+.s5-lab .s5-conditions .seg { flex-wrap: nowrap; }
+.s5-lab .s5-conditions .seg button { padding-inline: 9px; min-height: 30px; }
+.s5-lab .s5-criteria { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.s5-lab .s5-criteria > div {
+  display: grid;
+  align-content: space-between;
+  padding: 2px 0 2px 14px;
+  border-left: 1px solid var(--c-rule2);
+  color: var(--c-ink2);
+}
+.s5-lab .s5-criteria b { font: 600 16px/1.55 var(--f-mono); color: var(--c-ink); }
+.s5-lab .s5-criteria .met b { color: var(--c-ok); }
+.s5-lab .s5-criteria .miss b { color: var(--c-grating); }
+.s5-lab .s5-guide,
+.s5-lab .s5-compare { grid-column: 1 / -1; color: var(--c-ink2); }
+.s5-lab .s5-compare { border-top: 1px solid var(--c-rule); padding-top: 8px; }
+.s5-lab .s5-compare span { flex: 1 1 440px; }
+.s5-lab .s5-tabs { display: none; }
+.s5-lab .s5-chart { border-top: 1px solid var(--c-rule); }
+.s5-lab .s5-chart-title { padding: 10px 14px 0; }
+.s5-lab .s5-chart-title .ibtn { margin-left: auto; }
+.s5-lab .s5-chart-title .seg button { padding: 0 8px; }
+.s5-lab .s5-chart canvas { touch-action: none; }
+.s5-lab .s5-trace { color: var(--c-ink); padding: 4px 14px 12px; font-variant-numeric: tabular-nums; }
+.s5-lab .s5-info,
+.s5-lab .s5-methods { color: var(--c-ink2); font-size: 12px; line-height: 1.6; }
+.s5-lab .s5-methods summary { color: var(--c-beam); cursor: pointer; }
+.s5-lab .s5-methods div { margin: 5px 0; }
+.s5-lab .s5-element .row { gap: 6px; }
+.s5-lab .s5-element .ibtn[aria-pressed=true] { color: var(--c-grating); }
+.s5-lab .sl input[type=range] { min-width: 26px; }
+.s5-lab .s5-element .sel { min-width: 82px; }
+.s5-lab .s5-element .sl input { min-height: 24px; }
+.s5-lab .s5-element .sl label { color: var(--tc); }
+.s5-lab .sb-body.cols-3 { grid-template-columns: 246px minmax(0,1fr) 246px; }
+@container synthesis (width < 870px) {
+  .s5-lab .s5-bench { grid-template-columns: 1fr; gap: 9px; }
+  .s5-lab .s5-criteria > div:first-child { padding-left: 0; border: 0; }
+  .s5-lab .sb-body.cols-3 { grid-template-columns: minmax(0, 1fr); }
+  .s5-lab .sb-main { display: contents; }
+  .s5-lab .s5-pattern { order: -3; }
+  .s5-lab .s5-tabs { order: -2; display: inline-flex; justify-self: center; margin-bottom: 8px; }
+  .s5-lab .s5-tabs button { min-height: 34px; }
+  .s5-lab .s5-chart { order: -1; }
+  .s5-lab .s5-polar { order: 2; }
+  .s5-lab .sb-side,
+  .s5-lab .s5-array { padding: 12px 16px; border: none; border-top: 1px solid var(--c-rule); }
+  .s5-lab .sb-body.cols-3 > .s5-array { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(235px,100%),1fr)); }
+  .s5-lab[data-view=all] .sb-side:last-child,
+  .s5-lab[data-view=one] .ro-list,
+  .s5-lab[data-view=read] .s5-element,
+  .s5-lab:not([data-view=all]) .sb-body.cols-3 > .s5-array,
+  .s5-lab:not([data-view=one]) .s5-chart { display: none; }
+  .s5-lab .sl input[type=range] { height: 27px; }
+}
+@container synthesis (width < 490px) {
+  .s5-lab .s5-chart-title { justify-content: space-between; }
+  .s5-lab .s5-chart-title .ibtn { margin-left: 0; }
+  .s5-lab .s5-bench { padding: 12px; }
+  .s5-lab .s5-criteria { gap: 8px; grid-template-columns: minmax(0,1fr); }
+  .s5-lab .s5-criteria > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+  }
+  .s5-lab .s5-criteria b { font-size: 14px; text-align: right; }
+  .s5-lab .s5-guide { font-size: 12px; }
+  .s5-lab .s5-conditions .seg button { padding-inline: 7px; }
+}

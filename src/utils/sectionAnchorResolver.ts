@@ -11,13 +11,21 @@ const SEC_DOT_CHAPTERS = new Set<ActiveChapter>([1, 6, 7]);
  * lives inside a combined `<section>` or workshop/review block in the chapter DOM.
  */
 const SECTION_ALIAS_MAP: Record<string, string[]> = {
-  // Chapter 2: DOM has s2-0..s2-5, s2-w, s2-r
-  '2:2.6': ['s2-w'],
+  // Chapter 2: DOM has s2-0..s2-6, s2-w (nested workshop), s2-r
+  '2:2.6': ['s2-6', 's2-w'],
   '2:2.7': ['s2-r', 's2-w'],
   // Chapter 3: DOM has s3-0..s3-6, s3-w, s3-r
   '3:3.7': ['s3-w', 's3-r', 's3-6'],
   '3:3.8': ['s3-r', 's3-w'],
   // Chapter 4: DOM has s4-0..s4-6, chu-limit, s4-w, s4-r
+  '4:4.s1': ['S1', 's4-1'],
+  '4:4.s2': ['S2', 's4-2'],
+  '4:4.s3': ['S3', 's4-1'],
+  '4:4.s4': ['S4', 's4-3'],
+  '4:4.s5': ['S5', 's4-4'],
+  '4:4.s6': ['S6', 's4-5'],
+  '4:4.s7': ['S7', 's4-6'],
+  '4:4.s8': ['S8', 'chu-limit'],
   '4:4.7': ['chu-limit', 's4-6', 's4-w'],
   '4:4.8': ['s4-w', 's4-r'],
   '4:4.9': ['s4-r', 's4-w'],

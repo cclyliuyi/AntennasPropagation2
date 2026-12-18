@@ -1,3 +1,4 @@
+import { sectionForActivity } from './ch01Outline.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -7,7 +8,7 @@ import { BOOK_CHAPTERS, searchBookIndex } from './bookCatalog.ts';
 import { openingTitles } from './openingTitles.ts';
 import { direction, notebook, writeEntry, readEntry } from '../components/lesson/record.ts';
 
-test('One inquiry per topic in reading order, including the embedded array chapter', () => {
+test('Every inquiry is mounted once in reading order, including the embedded array chapter', () => {
   const review = BOOK_CHAPTERS.map((c) => c.sections.at(-1)!.num);
   const all = BOOK_CHAPTERS.flatMap((c) => c.sections.map((s) => s.num));
   assert.equal(all.length, 116);
@@ -26,8 +27,30 @@ test('One inquiry per topic in reading order, including the embedded array chapt
     );
     assert.deepEqual(
       placements,
-      topics.filter((id) => id.startsWith(c.id + '.')),
+      c.id === 1
+        ? ['1.4', '1.5', '1.3', '1.2', '1.1', '1.7', '1.6', '1.8'] // Stable IDs keep the original lab notes.
+        : c.id === 2 ? ['2.1', '2.2', '2.5', '2.4', '2.3', '2.6']
+        : c.id === 3 ? ['3.1', '3.2', '3.4', '3.3', '3.5', '3.6', '3.7']
+        : topics.filter((id) => id.startsWith(c.id + '.')),
     );
+    if (c.id === 3) {
+      for (const activity of placements) {
+        const owner = src.split('<InquiryLesson id="' + activity + '"')[0].split('<section id="s3-').at(-1)!.split('"')[0];
+        assert.equal('3.' + (owner === 'w' ? '7' : owner), sectionForActivity(activity));
+      }
+    }
+    if (c.id === 2) {
+      for (const activity of placements) {
+        const owner = src.split('<InquiryLesson id="' + activity + '"')[0].split('<section id="s2-').at(-1)!.split('"')[0];
+        assert.equal('2.' + owner, sectionForActivity(activity));
+      }
+    }
+    if (c.id === 1) {
+      for (const activity of placements) {
+        const owner = src.split('<InquiryLesson id="' + activity + '"')[0].split('<section className="sec" id="sec-').at(-1)!.split('"')[0];
+        assert.equal(owner, sectionForActivity(activity));
+      }
+    }
     const chapter = c.id === 5 ? readFileSync('src/chapters/Chapter05.tsx', 'utf8') : src;
     const custom = [...chapter.matchAll(/<InquiryLesson id="([\d.]+)"\s+opening=/g)].map(m => m[1]);
     assert.deepEqual(custom, placements.filter(id => Object.hasOwn(openingTitles, id)));
@@ -84,6 +107,7 @@ test('Notebook retains responses and distinguishes independent readings from mod
   writeEntry('5.6', { position: 30, note: '比较端点。' });
   assert.equal(readEntry('1.2').position, 90);
   const doc = notebook();
+  assert.match(doc, /## 1\.6　馈线和天线，差别在哪里/);
   assert.match(doc, /与模型之差为 1/);
   assert.match(doc, /只测了一个方向。/);
   assert.match(doc, /比较端点。/);
@@ -98,6 +122,6 @@ test('Symmetric field samples are not ordered by floating point roundoff', () =>
 test('Inquiry questions resolve to the correct section in the book index', () => {
   for (const q of inquiries.values()) {
     const hits = searchBookIndex(q.question);
-    assert.ok(hits.some(h => h.section === q.id && h.id === 'inquiry-' + q.id), q.id);
+    assert.ok(hits.some(h => h.section === sectionForActivity(q.id) && h.id === 'inquiry-' + q.id), q.id);
   }
 });

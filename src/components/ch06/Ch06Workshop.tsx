@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -9,13 +9,8 @@ import {
   Trophy,
 } from 'lucide-react';
 import {
-  C0,
-  dishGainSummary,
   dishGainWithRuze,
-  ruzeEfficiency,
-  ruzeLossDb,
   ruzeMaxEpsMm,
-  blockageEfficiency,
   analyzeReflector,
   pedestalParabolicMetrics,
   analyzePyramidalHorn,
@@ -27,83 +22,34 @@ import { EfficiencyChain, EfficiencyRing } from './EfficiencyChain.tsx';
 import { MathProse } from '../RichText.tsx';
 import { WorkshopVisualShowcase } from '../WorkshopVisualShowcase.tsx';
 
+import { archLabels, withBlock, refit, canAdopt, evaluateDesign, isClear, isMirror, fromGeometry, OFFICIAL_CASES, pressure, type DesignSpec } from '../../chapters/ch06/design.ts';
+import { nameOf, signed, areaText, PlanStrip, Results, type Keeper } from '../../chapters/ch06/DesignTools.tsx';
+import { copyTextToClipboard } from '../../utils/dataExport.ts';
+
 interface Ch06WorkshopProps {
   onChallengeScore: (id: 'C1' | 'C2' | 'C3' | 'C4', score: number) => void;
+  keeper: Keeper;
+  launch: {plan:DesignSpec} | null;
+  edgeDb?: number;
+  horn?: DesignSpec;
 }
-
-type ArchitectureChoice = 'horn' | 'prime' | 'cassegrain' | 'offset' | 'reflectarray';
-
-interface DesignSpecState {
-  caseId: string;
-  title: string;
-  freqGhz: number;
-  targetGainDbi: number;
-  assumedEta: number;
-  diameterM: number;
-  arch: ArchitectureChoice;
-  fOverD: number;
-  feedN: number;
-  epsMm: number;
-  blockRatio: number;
-  etaPhase: number;
-  etaOhmic: number;
-  fragileNote: string;
-}
-
-const OFFICIAL_CASES: Record<'W1' | 'W2' | 'W3', DesignSpecState> = {
-  W1: {
-    caseId: 'W1',
-    title: '家用 Ku 波段卫星接收抛物面天线（12 GHz，36 dBi，防积雪低副瓣）',
-    freqGhz: 12.0,
-    targetGainDbi: 36.0,
-    assumedEta: 0.65,
-    diameterM: 0.65,
-    arch: 'offset',
-    fOverD: 0.6,
-    feedN: 6.2,
-    epsMm: 0.4,
-    blockRatio: 0.0,
-    etaPhase: 0.96,
-    etaOhmic: 0.96,
-    fragileNote: '家用 0.65 m 偏置抛物面在 12 GHz 下的物理口径裕量较小，若冲压模具误差超过 0.8 mm 或 LNB 偏离焦点，增益会立刻跌破 36 dBi。',
-  },
-  W2: {
-    caseId: 'W2',
-    title: 'X 波段 20 dBi 标准增益喇叭（10 GHz，WR-90 馈电）',
-    freqGhz: 10.0,
-    targetGainDbi: 20.0,
-    assumedEta: 0.51,
-    diameterM: 0.134,
-    arch: 'horn',
-    fOverD: 0.5,
-    feedN: 4.0,
-    epsMm: 0.05,
-    blockRatio: 0.0,
-    etaPhase: 0.635, // s=1/4, t=3/8 combined phase efficiency 0.8004 * 0.7930
-    etaOhmic: 0.99,
-    fragileNote: '角锥喇叭最脆弱的一环是口面二次相位误差：若强行缩短轴长 p，相位效率急剧下降，加宽口面反而降增益。',
-  },
-  W3: {
-    caseId: 'W3',
-    title: '70 m 深空站升级 Ka 波段（32 GHz，原有面板 ε = 0.6 mm）',
-    freqGhz: 32.0,
-    targetGainDbi: 84.0,
-    assumedEta: 0.55,
-    diameterM: 70.0,
-    arch: 'cassegrain',
-    fOverD: 0.42,
-    feedN: 14.0,
-    epsMm: 0.6,
-    blockRatio: 0.11,
-    etaPhase: 0.95,
-    etaOhmic: 0.97,
-    fragileNote: '在 32 GHz（λ = 9.37 mm）下，0.6 mm 面板误差带来 2.81 dB Ruze 损失（η_R 仅 0.523）！若要突破 85 dBi，必须上主动面板把 ε 压到 0.3 mm 以下。',
-  },
-};
-
-export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
+export function Ch06Workshop({ onChallengeScore, keeper, launch, edgeDb, horn }: Ch06WorkshopProps) {
   const [tab, setTab] = useState<'canvas' | 'challenges'>('canvas');
-  const [spec, setSpec] = useState<DesignSpecState>(OFFICIAL_CASES.W1);
+  const [spec, setSpec] = useState(keeper.book.current);
+  const lastSaved = useRef(keeper.book.current);
+  useEffect(()=>{
+    const previous = lastSaved.current;
+    const next = keeper.book.current;
+    lastSaved.current = next;
+    setSpec(current=>JSON.stringify(current)===JSON.stringify(previous) ? next : current);
+  },[keeper.book.current]);
+  const [reference, compare] = useState<DesignSpec>();
+  const [failed, copyFailed] = useState(false);
+  useEffect(()=>{
+    if (launch) { setSpec(launch.plan); setTab('canvas'); }
+  },[launch]);
+  const isHorn = spec.arch==='horn';
+  const wg = WAVEGUIDE_PRESETS[spec.guide];
   const [copied, setCopied] = useState(false);
 
   // ---------------- C1–C4 Challenge States ----------------
@@ -125,59 +71,40 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
 
   // ---------------- Canvas Deterministic Physics Audit ----------------
   const audit = useMemo(() => {
-    const lambdaM = C0 / (spec.freqGhz * 1e9);
-    const daLambda = spec.diameterM / lambdaM;
-    const summary = dishGainSummary(spec.diameterM, spec.freqGhz, spec.assumedEta);
-    const areaLimitDbi = summary.areaLimitDbi;
-
-    // Required minimum diameter for targetGainDbi at assumedEta
-    const gLin = Math.pow(10, spec.targetGainDbi / 10);
-    const reqDiameterM = (lambdaM / Math.PI) * Math.sqrt(gLin / Math.max(0.05, spec.assumedEta));
-
-    // Reflector or Horn illumination efficiency
-    const refl = analyzeReflector(spec.fOverD, spec.feedN, spec.diameterM, spec.freqGhz, false);
-    const etaSpill = spec.arch === 'horn' ? 1.0 : refl.etaS;
-    const etaIllum = spec.arch === 'horn' ? 0.8106 : refl.etaT;
-    const effBlockRatio = spec.arch === 'offset' || spec.arch === 'horn' || spec.arch === 'reflectarray' ? 0 : spec.blockRatio;
-    const blk = blockageEfficiency(effBlockRatio);
-    const etaRuze = ruzeEfficiency(spec.epsMm, spec.freqGhz);
-    const ruzeLoss = ruzeLossDb(spec.epsMm, spec.freqGhz);
-
-    const etaTotal = etaSpill * etaIllum * spec.etaPhase * blk.etaB * etaRuze * spec.etaOhmic;
-    const finalGainDbi = areaLimitDbi + 10 * Math.log10(Math.max(1e-9, etaTotal));
-    const marginDb = finalGainDbi - spec.targetGainDbi;
-    const assumedDiffDb = 10 * Math.log10(Math.max(1e-9, etaTotal / Math.max(1e-6, spec.assumedEta)));
+    const measured = evaluateDesign(spec);
+    const { lambdaM, daLambda, areaLimitDbi, etaTotal, etaSpill, etaIllum, phase, blk, etaRuze, ruzeLoss, finalGainDbi, marginDb, refl } = measured;
+    const assumedDiffDb = finalGainDbi - areaLimitDbi - 10*Math.log10(spec.assumedEta);
 
     // Deterministic Physics Interceptors (Spec §10.7.2 & RT-01~06)
     const alerts: Array<{ level: 'error' | 'warn' | 'ok'; tool: string; msg: string }> = [];
 
-    // 1. em_aperture_limit: absolute thermodynamic/physical ceiling 4*pi*A/lambda^2
+    // 1. 口径上限: absolute thermodynamic/physical ceiling 4*pi*A/lambda^2
     if (spec.targetGainDbi > areaLimitDbi + 1e-4) {
       alerts.push({
         level: 'error',
-        tool: 'em_aperture_limit',
-        msg: `物理上限违背！口径 Dₐ = ${spec.diameterM.toFixed(2)} m 在 ${spec.freqGhz.toFixed(1)} GHz 的理论绝对上限（η=100%）仅为 ${areaLimitDbi.toFixed(2)} dBi，不可能达到目标 ${spec.targetGainDbi.toFixed(2)} dBi。至少需把口径放大到 ${reqDiameterM.toFixed(2)} m。`,
+        tool: '口径上限',
+        msg: '当前投影面积即使全部用上，增益也只有 '+areaLimitDbi.toFixed(2)+' dBi。请核对安装空间和任务指标。',
       });
     } else if (spec.assumedEta > 0.82) {
       alerts.push({
         level: 'warn',
-        tool: 'em_aperture_limit',
-        msg: `Node 2 假设口径效率 η = ${(spec.assumedEta * 100).toFixed(0)}% 过高！无反射面能在真实溢漏、遮挡与公差后突破 82%，建议设在 55%–70%。`,
+        tool: '口径上限',
+        msg: '初估效率超过了 82%。用实际照明、相位及损耗逐项核对这个较乐观的假设。',
       });
     }
 
-    // 2. em_ruze: surface RMS check
+    // 2. 表面公差: surface RMS check
     if (ruzeLoss > 2.5) {
       const epsMax15 = ruzeMaxEpsMm(1.5, spec.freqGhz);
       alerts.push({
         level: 'error',
-        tool: 'em_ruze',
+        tool: '表面公差',
         msg: `表面公差警报！在 ${spec.freqGhz.toFixed(1)} GHz（λ = ${(lambdaM * 1000).toFixed(2)} mm）下，ε = ${spec.epsMm.toFixed(2)} mm 将产生 −${ruzeLoss.toFixed(2)} dB 的 Ruze 损失（η_R = ${(etaRuze * 100).toFixed(1)}%）。若想把公差损失压进 1.5 dB，需 ε ≤ ${epsMax15.toFixed(3)} mm。`,
       });
     } else if (ruzeLoss > 1.0) {
       alerts.push({
         level: 'warn',
-        tool: 'em_ruze',
+        tool: '表面公差',
         msg: `Ruze 损失为 −${ruzeLoss.toFixed(2)} dB（ε = λ/${((lambdaM * 1000) / Math.max(1e-4, spec.epsMm)).toFixed(1)}），属于效率链中的主要薄弱环节。`,
       });
     }
@@ -187,27 +114,27 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
       alerts.push({
         level: 'warn',
         tool: 'M7 架构约束校验',
-        msg: `电口径仅 Dₐ = ${daLambda.toFixed(1)}λ（< 40λ），选卡塞格伦会导致副镜遮挡过大且副镜边缘衍射严重！建议改用偏置抛物面或前馈抛物面。`,
+        msg: `电口径仅 Dₐ = ${daLambda.toFixed(1)}λ（< 40λ），卡塞格伦副镜的遮挡和绕射可能变得明显。请与偏置、前馈方案对照。`,
       });
     }
 
-    // 4. Node 4 edge taper deviation check (for reflectors)
-    if (spec.arch === 'prime' || spec.arch === 'cassegrain' || spec.arch === 'offset') {
+    // 4. 步骤 4 edge taper deviation check (for reflectors)
+    if (isMirror(spec)) {
       if (Math.abs(refl.edgeTaperDb + 11) > 4) {
         alerts.push({
           level: 'warn',
-          tool: 'Node 4 边缘照射核验',
+          tool: '步骤 4 边缘照射核验',
           msg: `当前口面边缘总照射为 ${refl.edgeTaperDb.toFixed(1)} dB，偏离 −11 dB ± 4 dB 最佳折衷带（溢漏 η_s=${(refl.etaS * 100).toFixed(1)}%，照射 η_t=${(refl.etaT * 100).toFixed(1)}%），请调整馈源指数 n 或焦径比 F/Dₐ。`,
         });
       }
     }
 
-    // 5. Node 5 vs Node 2 reconciliation
+    // 5. 步骤 5 vs 步骤 2 reconciliation
     if (Math.abs(assumedDiffDb) > 0.6) {
       alerts.push({
         level: 'warn',
-        tool: 'Node 5 自洽核验',
-        msg: `六环连乘总效率 ${(etaTotal * 100).toFixed(1)}% 与 Node 2 初始假设 ${(spec.assumedEta * 100).toFixed(0)}% 相差 ${assumedDiffDb >= 0 ? '+' : ''}${assumedDiffDb.toFixed(2)} dB（超过 ±0.5 dB 容差），建议回写 Node 2 假设效率重新一致性。`,
+        tool: '步骤 5 自洽核验',
+        msg: `六环连乘总效率 ${(etaTotal * 100).toFixed(1)}% 与 步骤 2 初始假设 ${(spec.assumedEta * 100).toFixed(0)}% 相差 ${assumedDiffDb >= 0 ? '+' : ''}${assumedDiffDb.toFixed(2)} dB（差异超过 0.6 dB），试着用实际效率重新估算所需口径。`,
       });
     }
 
@@ -221,14 +148,14 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
       alerts.push({
         level: 'warn',
         tool: '增益缺口',
-        msg: `当前实得增益 ${finalGainDbi.toFixed(2)} dBi 距目标尚差 ${Math.abs(marginDb).toFixed(2)} dB：可增大口径 Dₐ、改善边缘照射、降低 ε 或改用无遮挡偏置结构。`,
+        msg: '还差 '+Math.abs(marginDb).toFixed(2)+' dB。'+(spec.arch==='horn'?'试着加长喇叭，或调整两边开口。':'先固定口径，检查焦点、照明、面误差和遮挡。'),
       });
     }
 
     const rings: EfficiencyRing[] = [
       { id: 'spill', label: '溢漏', symbol: 'η_s', eta: etaSpill, color: 'var(--c-warn)', enabled: true },
       { id: 'illum', label: '照射', symbol: 'η_t', eta: etaIllum, color: 'var(--c-amp)', enabled: true },
-      { id: 'phase', label: '相位', symbol: 'η_φ', eta: spec.etaPhase, color: 'var(--c-phase)', enabled: true },
+      { id: 'phase', label: '相位', symbol: 'η_φ', eta: phase, color: 'var(--c-phase)', enabled: true },
       { id: 'block', label: '遮挡', symbol: 'η_b', eta: blk.etaB, color: 'var(--c-geom)', enabled: true },
       { id: 'ruze', label: '公差', symbol: 'η_R', eta: etaRuze, color: '#9a3412', enabled: true },
       { id: 'ohmic', label: '欧姆', symbol: 'η_Ω', eta: spec.etaOhmic, color: 'var(--c-ink3)', enabled: true },
@@ -237,56 +164,54 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
     // Identify weakest link automatically
     const weakest = [...rings].sort((a, b) => a.eta - b.eta)[0];
 
-    return {
-      lambdaM,
-      daLambda,
-      areaLimitDbi,
-      reqDiameterM,
-      refl,
-      etaTotal,
-      finalGainDbi,
-      marginDb,
-      ruzeLoss,
-      hpbwEstDeg: summary.hpbwEstDeg,
-      farFieldM: summary.farFieldM,
-      rings,
-      alerts,
-      weakest,
-    };
+    return { ...measured, rings, alerts, weakest };
   }, [spec]);
 
   // Export Markdown 《口径天线设计论证单》
   const reportMarkdown = useMemo(() => {
+    const prior = reference && evaluateDesign(reference);
     return [
       `# 口径天线设计论证单（6.W Capstone）`,
       ``,
       `- **任务场景**：${spec.title}`,
       `- **工作频率与波长**：f = ${spec.freqGhz.toFixed(2)} GHz，λ = ${(audit.lambdaM * 1000).toFixed(2)} mm`,
       `- **目标增益**：${spec.targetGainDbi.toFixed(2)} dBi`,
-      `- **选定构型**：${spec.arch}（口径 Dₐ = ${spec.diameterM.toFixed(2)} m = ${audit.daLambda.toFixed(1)} λ）`,
-      `- **理论面积上限 (4πA/λ²)**：${audit.areaLimitDbi.toFixed(2)} dBi`,
-      `- **焦径比 / 馈源**：F/Dₐ = ${spec.fOverD.toFixed(2)}，n = ${spec.feedN.toFixed(1)}（边缘照射 ${audit.refl.edgeTaperDb.toFixed(1)} dB）`,
-      `- **表面公差**：ε = ${spec.epsMm.toFixed(2)} mm（Ruze 损失 −${audit.ruzeLoss.toFixed(2)} dB）`,
+      '- 选定构型　'+archLabels[spec.arch]+'，投影面积 '+areaText(audit.area)+'，所需有效面积 '+areaText(audit.required)+'，所得 '+areaText(audit.effective),
+      '- 口径效率取 100% 时的增益上限　'+audit.areaLimitDbi.toFixed(2)+' dBi',
+      ...(spec.arch==='horn' ? [
+        '- '+spec.guide+'，矩形开口 '+spec.hornA.toFixed(2)+' × '+spec.hornB.toFixed(2)+' mm，轴长 '+spec.hornP.toFixed(2)+' mm，按口面菲涅耳积分估算。',
+      ] : [
+        '- D = '+spec.diameterM+' m，F/D = '+spec.fOverD.toFixed(3)+'，n = '+spec.feedN.toFixed(2)+'，边缘照射 '+audit.refl.edgeTaperDb.toFixed(1)+' dB',
+        '- 遮挡直径比 '+spec.blockRatio.toFixed(3)+'，面误差 '+spec.epsMm.toFixed(3)+' mm，Ruze 损失 '+audit.ruzeLoss.toFixed(2)+' dB',
+        isMirror(spec) ? '- 轴移 '+spec.axialLambda+' λ，横移 '+spec.lateralLambda+' λ，指定方向聚焦效率 '+(100*audit.etaFocus).toFixed(2)+'%，其他相位效率 '+(100*spec.etaPhase).toFixed(1)+'%' : '- 平面反射阵只计等效照明和等效光程误差。',
+        '- 等效圆口径的一阶估算，忽略支杆散射与偏置像差。',
+      ]),
       ``,
       `## 六环口径效率连乘预算`,
       ...audit.rings.map(
-        (r) => `- ${r.label} (${r.symbol}): ${(r.eta * 100).toFixed(1)}% (−${(-10 * Math.log10(Math.max(1e-9, r.eta))).toFixed(2)} dB)`,
+        (r) => `- ${r.label} (${r.symbol}): ${(r.eta * 100).toFixed(1)}% (−${(r.id==='ruze'?audit.ruzeLoss:-10*Math.log10(r.eta)).toFixed(2)} dB)`,
       ),
-      `- **总口径效率 η_ap**：${(audit.etaTotal * 100).toFixed(1)}%（总损失 −${(-10 * Math.log10(Math.max(1e-9, audit.etaTotal))).toFixed(2)} dB）`,
+      `- **总口径效率 η_ap**：${(audit.etaTotal * 100).toFixed(1)}%（总损失 −${(audit.areaLimitDbi-audit.finalGainDbi).toFixed(2)} dB）`,
       `- **最终实得增益**：**${audit.finalGainDbi.toFixed(2)} dBi**（相对目标 ${audit.marginDb >= 0 ? '+' : ''}${audit.marginDb.toFixed(2)} dB）`,
       `- **估算波束宽 / 远场边界**：HPBW ≈ ${audit.hpbwEstDeg.toFixed(2)}°，2Dₐ²/λ = ${audit.farFieldM.toFixed(1)} m`,
       ``,
+      ...(reference && prior ? [
+        '## 保留方案对照',
+        '- '+nameOf(reference)+'，目标 '+reference.targetGainDbi+' dBi，增益 '+prior.finalGainDbi.toFixed(2)+' dBi，余量 '+signed(prior.marginDb)+' dB',
+        reference.arch==='horn' ? '- 开口 '+reference.hornA.toFixed(1)+' × '+reference.hornB.toFixed(1)+' mm，轴长 '+reference.hornP.toFixed(1)+' mm' :
+          '- 焦径比 '+reference.fOverD+'，馈源指数 '+reference.feedN.toFixed(2)+'，面误差 '+reference.epsMm+' mm，轴移 '+reference.axialLambda+' λ，横移 '+reference.lateralLambda+' λ，遮挡直径比 '+reference.blockRatio.toFixed(3),
+        '- 本次增益变化 '+signed(audit.finalGainDbi-prior.finalGainDbi)+' dB，验收余量变化 '+signed(audit.marginDb-prior.marginDb)+' dB','',
+      ] : []),
       `## 最脆弱的一环`,
       `- 自动识别最薄弱环：**${audit.weakest.label}（${audit.weakest.symbol} = ${(audit.weakest.eta * 100).toFixed(1)}%）**`,
       `- 工程师判断：${spec.fragileNote}`,
     ].join('\n');
-  }, [spec, audit]);
+  }, [spec, audit, reference]);
 
-  const handleCopyReport = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(reportMarkdown).catch(() => {});
-    }
-    setCopied(true);
+  const handleCopyReport = async () => {
+    const ok = await copyTextToClipboard(reportMarkdown);
+    copyFailed(!ok);
+    setCopied(ok);
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -327,6 +252,13 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
     return { ...res, passed, score };
   }, [c2A1Mm, c2B1Mm, c2PMm, c2Ref.pMm]);
 
+  // Loading an experiment or changing either mouth dimension counts just like dragging a slider.
+  useEffect(()=>{
+    if (tab!=='challenges') return;
+    if(c1Eval.passed) onChallengeScore('C1',c1Eval.score);
+    if(c2Eval.passed) onChallengeScore('C2',c2Eval.score);
+  },[tab,c1Eval,c2Eval,onChallengeScore]);
+
   const c3Eval = useMemo(() => {
     const items = [
       { fd: 0.4, n: c3N1 },
@@ -359,23 +291,25 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
     <div className="sb" id="sb-6W">
       <div className="sb-head">
         <span className="sb-id">6.W</span>
-        <span className="sb-title">综合设计实验：抛物面与口径天线设计（6 节点流程 · 物理约束校验 · 练习 C1–C4）</span>
+        <span className="sb-title">这副天线能交付吗？</span>
         <span className="sp" />
         <div className="seg" role="tablist">
           <button type="button" className={tab === 'canvas' ? 'on' : ''} onClick={() => setTab('canvas')}>
-            6 节点设计画布
+            验收与论证单
           </button>
           <button type="button" className={tab === 'challenges' ? 'on' : ''} onClick={() => setTab('challenges')}>
-            C1–C4 工程达标设计任务
+            C1–C4 独立挑战
           </button>
         </div>
       </div>
 
       {tab === 'canvas' ? (
         <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <PlanStrip keeper={keeper} here="6.W" />
+          {JSON.stringify(spec)!==JSON.stringify(keeper.book.current) && <div className="ap6-note" role="status">以下是独立试算，尚未写入我的设计。载入会替换这次试算，想留着比较可先保留对照。</div>}
           {/* Official Case Presets W1 / W2 / W3 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--c-ink2)' }}>官方基准案例：</span>
+            <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--c-ink2)' }}>从案例试算</span>
             {(['W1', 'W2', 'W3'] as const).map((cid) => (
               <button
                 key={cid}
@@ -390,37 +324,41 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
               type="button"
               className="ibtn sm"
               title="测试口径物理上限校验：0.6 m 口径在 12 GHz 下要求 38 dBi 增益"
-              onClick={() =>
-                setSpec({
-                  ...OFFICIAL_CASES.W1,
-                  caseId: 'TEST',
-                  title: '边界压力测试：0.6 m @ 12 GHz 强要 38 dBi（违背 4πA/λ² 上限）',
-                  diameterM: 0.6,
-                  targetGainDbi: 38.0,
-                })
-              }
+              onClick={()=>setSpec(pressure)}
             >
-              测试上限校验 (0.6m→38dBi)
+              0.60 m 能做到 38 dBi 吗？
             </button>
           </div>
 
+          <div className="ap6-actions">
+            <button type="button" onClick={()=>compare(spec)}>保留当前试算作对照</button>
+            {reference && <><button type="button" onClick={()=>setSpec(reference)}>恢复对照参数</button><button type="button" onClick={()=>compare(undefined)}>取消对照</button></>}
+            {spec.caseId==='W3' && <button type="button" aria-pressed={spec.feedN===2.5} onClick={()=>setSpec({...spec,feedN:2.5})}>只改馈源指数为 2.5</button>}
+            {!isHorn && [.4,.8,1].map(v=><button key={v} type="button" aria-pressed={spec.epsMm===v} onClick={()=>setSpec({...spec,epsMm:v})}>只改面误差 {v.toFixed(1)} mm</button>)}
+            {isMirror(spec) && (spec.axialLambda!==0 || spec.lateralLambda!==0) && <button type="button" onClick={()=>setSpec({...spec,axialLambda:0,lateralLambda:0})}>只把馈源放回焦点</button>}
+            <button type="button" className="ap6-strong" disabled={!canAdopt(spec)} onClick={()=>keeper.commit(spec,'6.7 验收')}>采用为我的设计</button>
+          </div>
+          {spec.caseId==='W3' && <p className="ap6-note">深空站的旧面板误差是 0.6 mm。把表面磨平就够了吗？保留原方案，先只改馈源指数，再查允许的面误差。</p>}
+          <Results plan={spec} reference={reference} />
+          <div className="ap6-note">按指定方向验收。{isHorn ? '溢漏、圆盘遮挡与反射面公差在此不参与预算。' : spec.arch==='reflectarray' ? '用等效圆口径和等效光程误差做粗估，未建模单元的频散和量化误差。' : '偏置和双反射面用等效圆口径估算，遮挡按投影直径比计算，忽略支杆散射和偏置像差。焦移相位与其余相位误差分别计一次。'}</div>
           <WorkshopVisualShowcase
             chapter={6}
             caseId={spec.caseId === 'W2' ? 'W2' : spec.caseId === 'W3' ? 'W3' : 'W1'}
             liveMetrics={[
               { label: '频率', value: `${spec.freqGhz.toFixed(1)} GHz` },
+              isHorn ? {label:'开口 / mm',value:spec.hornA.toFixed(1)+' × '+spec.hornB.toFixed(1)} :
               { label: '口径 D_a', value: `${spec.diameterM.toFixed(2)} m (${audit.daLambda.toFixed(1)}λ)` },
               { label: '实得增益', value: `${audit.finalGainDbi.toFixed(1)} dBi` },
               { label: '总口径效率', value: `${(audit.etaTotal * 100).toFixed(1)}%` },
             ]}
           />
 
-          {/* 6-Node Structured Engineering Canvas */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: 10 }}>
-            {/* Node 1: Requirements */}
+          {/* 6-步骤 Structured Engineering Canvas */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(270px, 100%), 1fr))', gap: 10 }}>
+            {/* 步骤 1: Requirements */}
             <div style={{ border: '1px solid var(--c-rule)', borderRadius: 6, padding: 10, background: 'var(--c-paper)' }}>
               <div style={{ fontSize: 11.5, fontFamily: 'var(--f-mono)', color: 'var(--c-beam)', fontWeight: 600 }}>
-                NODE 1 · 需求确认
+                步骤 1 · 需求确认
               </div>
               <div style={{ fontSize: 12.5, color: 'var(--c-ink)', margin: '4px 0 8px' }}>{spec.title}</div>
               <label className="sl" style={{ marginBottom: 6 }}>
@@ -429,9 +367,7 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
                 </span>
                 <input
                   type="range"
-                  min={2}
-                  max={40}
-                  step={0.5}
+                  min={isHorn?wg.freqRangeGhz[0]:1} max={isHorn?wg.freqRangeGhz[1]:100} step={.1}
                   value={spec.freqGhz}
                   onChange={(e) => setSpec((p) => ({ ...p, freqGhz: Number(e.target.value) }))}
                 />
@@ -442,8 +378,7 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
                 </span>
                 <input
                   type="range"
-                  min={15}
-                  max={88}
+                  min={isHorn?10:5} max={isHorn?25:95}
                   step={0.5}
                   value={spec.targetGainDbi}
                   onChange={(e) => setSpec((p) => ({ ...p, targetGainDbi: Number(e.target.value) }))}
@@ -451,13 +386,15 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
               </label>
             </div>
 
-            {/* Node 2: Physical Aperture Sizing */}
+            {/* 步骤 2: Physical Aperture Sizing */}
             <div style={{ border: '1px solid var(--c-rule)', borderRadius: 6, padding: 10, background: 'var(--c-paper)' }}>
               <div style={{ fontSize: 11.5, fontFamily: 'var(--f-mono)', color: 'var(--c-beam)', fontWeight: 600 }}>
-                NODE 2 · 口径反推 (4πA/λ²)
+                步骤 2 · 口径反推 (4πA/λ²)
               </div>
               <div className="num" style={{ fontSize: 11.5, color: 'var(--c-ink2)', margin: '4px 0 8px' }}>
+                {isHorn ? '按初估效率，所需开口面积 '+areaText(audit.required/spec.assumedEta) : <>
                 按 η={(spec.assumedEta * 100).toFixed(0)}% 反推需 Dₐ ≥ <strong>{audit.reqDiameterM.toFixed(2)} m</strong> · 理论上限 {audit.areaLimitDbi.toFixed(2)} dBi
+                </>}
               </div>
               <label className="sl" style={{ marginBottom: 6 }}>
                 <span className="lb">
@@ -472,25 +409,29 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
                   onChange={(e) => setSpec((p) => ({ ...p, assumedEta: Number(e.target.value) }))}
                 />
               </label>
+              {!isHorn && <>
               <label className="sl">
                 <span className="lb">
                   实际口径 Dₐ <b className="num">{spec.diameterM.toFixed(2)} m ({audit.daLambda.toFixed(1)}λ)</b>
                 </span>
                 <input
                   type="range"
-                  min={0.1}
-                  max={spec.diameterM > 15 ? 80 : 6}
-                  step={spec.diameterM > 15 ? 1 : 0.05}
+                  min={.3} max={spec.diameterM>10 ? 300 : 10} step={.05}
                   value={spec.diameterM}
                   onChange={(e) => setSpec((p) => ({ ...p, diameterM: Number(e.target.value) }))}
                 />
               </label>
+              <label>直径 / m <input type="number" min={.3} max={300} step={.05} key={spec.diameterM} defaultValue={spec.diameterM} onBlur={e=>{
+                const d=e.target.valueAsNumber;
+                if(d>=.3 && d<=300)setSpec({...spec,diameterM:d});
+                else e.target.value=String(spec.diameterM);
+              }}/></label></>}
             </div>
 
-            {/* Node 3: Architecture Selection */}
+            {/* 步骤 3: Architecture Selection */}
             <div style={{ border: '1px solid var(--c-rule)', borderRadius: 6, padding: 10, background: 'var(--c-paper)' }}>
               <div style={{ fontSize: 11.5, fontFamily: 'var(--f-mono)', color: 'var(--c-beam)', fontWeight: 600 }}>
-                NODE 3 · 天线构型选型
+                步骤 3 · 天线构型选型
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 8 }}>
                 {(
@@ -498,6 +439,7 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
                     ['horn', '角锥喇叭'],
                     ['prime', '前馈抛物面'],
                     ['cassegrain', '卡塞格伦'],
+                    ['gregorian', '格里高利'],
                     ['offset', '偏置抛物面'],
                     ['reflectarray', '平面反射阵'],
                   ] as const
@@ -506,13 +448,14 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
                     key={k}
                     type="button"
                     className={`ibtn sm${spec.arch === k ? ' pri' : ''}`}
-                    onClick={() =>
-                      setSpec((p) => ({
-                        ...p,
-                        arch: k,
-                        blockRatio: k === 'offset' || k === 'horn' || k === 'reflectarray' ? 0 : Math.max(0.1, p.blockRatio),
-                      }))
-                    }
+                    onClick={() => {
+                      if(k===spec.arch)return;
+                      if(k==='horn')return setSpec(OFFICIAL_CASES.W2);
+                      const s=isHorn ? OFFICIAL_CASES.W1 : spec;
+                      setSpec(k==='reflectarray' ? {...s,arch:k,blockRatio:0} : fromGeometry(s,{
+                        type:k,showEquivParabola:true,e:s.e,dsOverD:s.dsOverD,offsetClearance:s.offsetClearance,fOverD:s.fOverD
+                      }));
+                    }}
                   >
                     {lbl}
                   </button>
@@ -521,24 +464,34 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
               <div className="num" style={{ fontSize: 11, color: 'var(--c-ink3)', marginTop: 8 }}>
                 估算 HPBW ≈ {audit.hpbwEstDeg.toFixed(2)}° · 远场 2Dₐ²/λ ≈ {audit.farFieldM.toFixed(1)} m
               </div>
+              <p className="ap6-note">切换喇叭与反射面会载入相应的基准案例。要保留当前结果，请先存作对照。</p>
             </div>
 
-            {/* Node 4: Illumination & Geometry */}
+            {/* 步骤 4: Illumination & Geometry */}
             <div style={{ border: '1px solid var(--c-rule)', borderRadius: 6, padding: 10, background: 'var(--c-paper)' }}>
               <div style={{ fontSize: 11.5, fontFamily: 'var(--f-mono)', color: 'var(--c-beam)', fontWeight: 600 }}>
-                NODE 4 · 焦径比与馈源照射
+                04 · {isHorn?'矩形开口与轴长':'焦径比与馈源照射'}
               </div>
+              {isHorn ? <>
+                <p>{spec.guide} · {wg.aMm} × {wg.bMm} mm</p>
+                {(['hornA','hornB','hornP'] as const).map((key,i)=><label className="sl" key={key}>
+                  <span className="lb">{['宽 a₁','高 b₁','轴长 P'][i]} <b>{spec[key].toFixed(1)} mm</b></span>
+                  <input type="range" min={[wg.aMm+2,wg.bMm+2,10][i]} max={Math.max(100,Math.ceil(audit.lambdaM*[10000,8000,15000][i]),spec[key])} step="any" value={spec[key]} onChange={e=>{
+                    const n=+e.target.value;setSpec({...spec,[key]:n,diameterM:key==='hornA'?n/1000:spec.diameterM});
+                  }}/>
+                </label>)}
+              </> : <>
               <label className="sl" style={{ marginTop: 6, marginBottom: 6 }}>
                 <span className="lb">
                   焦径比 F/Dₐ <b className="num">{spec.fOverD.toFixed(2)}</b>
                 </span>
                 <input
                   type="range"
-                  min={0.3}
-                  max={0.9}
-                  step={0.02}
+                  min={0.2}
+                  max={1.2}
+                  step={0.01}
                   value={spec.fOverD}
-                  onChange={(e) => setSpec((p) => ({ ...p, fOverD: Number(e.target.value) }))}
+                  onChange={(e) => setSpec((p) => refit({ ...p, fOverD: Number(e.target.value) }))}
                 />
               </label>
               <label className="sl">
@@ -547,20 +500,22 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
                 </span>
                 <input
                   type="range"
-                  min={1}
+                  min={0.5}
                   max={18}
-                  step={0.2}
+                  step={0.01}
                   value={spec.feedN}
                   onChange={(e) => setSpec((p) => ({ ...p, feedN: Number(e.target.value) }))}
                 />
               </label>
+              </>}
             </div>
 
-            {/* Node 5: Tolerance & Blockage */}
+            {/* 步骤 5: Tolerance & Blockage */}
             <div style={{ border: '1px solid var(--c-rule)', borderRadius: 6, padding: 10, background: 'var(--c-paper)' }}>
               <div style={{ fontSize: 11.5, fontFamily: 'var(--f-mono)', color: 'var(--c-beam)', fontWeight: 600 }}>
-                NODE 5 · 表面公差与遮挡预算
+                05 · 损耗预算
               </div>
+              {!isHorn && <>
               <label className="sl" style={{ marginTop: 6, marginBottom: 6 }}>
                 <span className="lb">
                   面精度 ε <b className="num">{spec.epsMm.toFixed(2)} mm (−{audit.ruzeLoss.toFixed(2)} dB)</b>
@@ -568,7 +523,7 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
                 <input
                   type="range"
                   min={0}
-                  max={2.0}
+                  max={10}
                   step={0.05}
                   value={spec.epsMm}
                   onChange={(e) => setSpec((p) => ({ ...p, epsMm: Number(e.target.value) }))}
@@ -581,24 +536,30 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
                 <input
                   type="range"
                   min={0}
-                  max={0.3}
-                  step={0.01}
-                  disabled={spec.arch === 'offset' || spec.arch === 'horn' || spec.arch === 'reflectarray'}
+                  max={spec.arch==='prime' ? .475 : .95}
+                  step={0.001}
+                  disabled={isClear(spec)}
                   value={spec.blockRatio}
-                  onChange={(e) => setSpec((p) => ({ ...p, blockRatio: Number(e.target.value) }))}
+                  onChange={(e) => setSpec((p) => withBlock(p,Number(e.target.value)))}
                 />
               </label>
+              <label className="sl"><span className="lb">其余相位效率 <b>{(spec.etaPhase*100).toFixed(1)}%</b></span>
+                <input type="range" min={.5} max={1} step={.005} value={spec.etaPhase} onChange={e=>setSpec({...spec,etaPhase:+e.target.value})}/></label>
+              </>}
+              <label className="sl"><span className="lb">欧姆效率 <b>{(spec.etaOhmic*100).toFixed(1)}%</b></span>
+                <input type="range" min={.5} max={1} step={.005} value={spec.etaOhmic} onChange={e=>setSpec({...spec,etaOhmic:+e.target.value})}/></label>
             </div>
 
-            {/* Node 6: Most Fragile Ring & Export */}
+            {/* 步骤 6: Most Fragile Ring & Export */}
             <div style={{ border: '1px solid var(--c-rule)', borderRadius: 6, padding: 10, background: 'var(--c-paper)' }}>
               <div style={{ fontSize: 11.5, fontFamily: 'var(--f-mono)', color: 'var(--c-beam)', fontWeight: 600 }}>
-                NODE 6 · 最脆弱的一环与论证单
+                步骤 6 · 最脆弱的一环与论证单
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--c-warn)', margin: '4px 0 6px' }}>
                 系统识别最薄弱效率环节：{audit.weakest.label} ({audit.weakest.symbol} = {(audit.weakest.eta * 100).toFixed(1)}%)
               </div>
               <textarea
+                aria-label="验收理由" placeholder="最值得先改哪一项？写下对照数据和理由。"
                 rows={2}
                 value={spec.fragileNote}
                 onChange={(e) => setSpec((p) => ({ ...p, fragileNote: e.target.value }))}
@@ -615,15 +576,17 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
                 }}
               />
               <div className="row" style={{ gap: 6, marginTop: 6 }}>
-                <button type="button" className="ibtn sm pri" onClick={handleCopyReport}>
+                <button type="button" className="ibtn sm pri" disabled={!canAdopt(spec)} onClick={handleCopyReport}>
                   {copied ? <ClipboardCheck size={13} /> : <Copy size={13} />}
                   {copied ? '已复制 Markdown' : '复制论证单'}
                 </button>
-                <button type="button" className="ibtn sm" onClick={handleDownloadReport}>
+                <button type="button" className="ibtn sm" disabled={!canAdopt(spec)} onClick={handleDownloadReport}>
                   <Download size={13} />
                   导出 .md
                 </button>
               </div>
+              {failed && <span role="status">复制失败，可用导出按钮保存。</span>}
+              <div className="ap6-actions"><button type="button" disabled={!canAdopt(spec)} onClick={()=>keeper.commit(spec,'6.7 论证单')}>保存方案和理由</button></div>
             </div>
           </div>
 
@@ -685,8 +648,9 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
         <div style={{ padding: 14, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(330px, 1fr))', gap: 12 }}>
           {/* C1: Aperture Sculpting */}
           <div style={{ border: '1px solid var(--c-rule)', borderRadius: 6, padding: 12, background: 'var(--c-paper)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
               <strong style={{ fontSize: 13.5 }}>C1 · 口径锥削优化（10λ 圆形口径）</strong>
+              {edgeDb != null && <button className="ibtn sm" type="button" onClick={()=>setC1EdgeDb(edgeDb)}>载入 S2 边缘电平 {edgeDb.toFixed(1)} dB</button>}
               <span className="num" style={{ fontSize: 12, fontWeight: 600, color: c1Eval.passed ? 'var(--c-ok)' : 'var(--c-ink3)' }}>
                 <Trophy size={13} style={{ display: 'inline', marginRight: 3 }} />
                 {c1Eval.score} 分
@@ -701,7 +665,7 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
               </span>
               <input
                 type="range"
-                min={-24}
+                min={-40}
                 max={0}
                 step={0.2}
                 value={c1EdgeDb}
@@ -725,8 +689,9 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
 
           {/* C2: Shortest 20 dBi WR-90 Horn */}
           <div style={{ border: '1px solid var(--c-rule)', borderRadius: 6, padding: 12, background: 'var(--c-paper)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
               <strong style={{ fontSize: 13.5 }}>C2 · 最短的 20 dBi 角锥喇叭</strong>
+              {horn?.guide==='WR-90' && horn.freqGhz===10 && <button className="ibtn sm" type="button" onClick={()=>{setC2PMm(horn.hornP);setC2A1Mm(horn.hornA);setC2B1Mm(horn.hornB);}}>载入 S3 的 WR-90 尺寸</button>}
               <span className="num" style={{ fontSize: 12, fontWeight: 600, color: c2Eval.passed ? 'var(--c-ok)' : 'var(--c-ink3)' }}>
                 <Trophy size={13} style={{ display: 'inline', marginRight: 3 }} />
                 {c2Eval.score} 分
@@ -741,8 +706,8 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
               </span>
               <input
                 type="range"
-                min={140}
-                max={210}
+                min={Math.min(c2PMm,140)}
+                max={Math.max(c2PMm,210)}
                 step={0.5}
                 value={c2PMm}
                 onChange={(e) => {
@@ -763,8 +728,8 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
                 </span>
                 <input
                   type="range"
-                  min={90}
-                  max={170}
+                  min={Math.min(c2A1Mm,90)}
+                  max={Math.max(c2A1Mm,170)}
                   step={0.5}
                   value={c2A1Mm}
                   onChange={(e) => setC2A1Mm(Number(e.target.value))}
@@ -776,8 +741,8 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
                 </span>
                 <input
                   type="range"
-                  min={70}
-                  max={140}
+                  min={Math.min(c2B1Mm,70)}
+                  max={Math.max(c2B1Mm,140)}
                   step={0.5}
                   value={c2B1Mm}
                   onChange={(e) => setC2B1Mm(Number(e.target.value))}
@@ -808,7 +773,7 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
 
           {/* C3: Feed Matching for 3 Dishes */}
           <div style={{ border: '1px solid var(--c-rule)', borderRadius: 6, padding: 12, background: 'var(--c-paper)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
               <strong style={{ fontSize: 13.5 }}>C3 · 不同焦径比抛物面馈源匹配</strong>
               <span className="num" style={{ fontSize: 12, fontWeight: 600, color: c3Eval.passed ? 'var(--c-ok)' : 'var(--c-ink3)' }}>
                 <Trophy size={13} style={{ display: 'inline', marginRight: 3 }} />
@@ -864,7 +829,7 @@ export function Ch06Workshop({ onChallengeScore }: Ch06WorkshopProps) {
 
           {/* C4: Ruze Surface Tolerance Budget */}
           <div style={{ border: '1px solid var(--c-rule)', borderRadius: 6, padding: 12, background: 'var(--c-paper)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
               <strong style={{ fontSize: 13.5 }}>C4 · 表面公差经济预算</strong>
               <span className="num" style={{ fontSize: 12, fontWeight: 600, color: c4Eval.passed ? 'var(--c-ok)' : 'var(--c-ink3)' }}>
                 <Trophy size={13} style={{ display: 'inline', marginRight: 3 }} />

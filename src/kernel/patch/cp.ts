@@ -1,4 +1,4 @@
-// Two-mode degenerate perturbation circular polarization model (D6, S5, G-08, P7, C4).
+// Two-mode degenerate perturbation circular polarization model (D7, S5, G-08, P7, C4).
 
 export type CpSense = 'RHCP' | 'LHCP';
 export type CpFeedScheme = 'single' | 'dual-hybrid';
@@ -130,7 +130,7 @@ export function cpAxialRatio(params: {
 }
 
 /**
- * Geometry perturbation mapping from frequency split Δ (D6-s6, G-08).
+ * Geometry perturbation mapping from frequency split Δ (D7-s6, G-08).
  */
 export function cpGeometryFromSplit(splitFrac: number, Q: number): CpGeometryResult {
   return {
@@ -150,6 +150,7 @@ export function cpArBandwidth(params: {
   Q: number;
   splitFrac: number;
   imbalanceDb?: number;
+  sense?: CpSense;
   arThresholdDb?: number;
   feedScheme?: CpFeedScheme;
 }): {
@@ -161,12 +162,12 @@ export function cpArBandwidth(params: {
   fLowNorm: number | null;
   fHighNorm: number | null;
 } {
-  const { Q, splitFrac, imbalanceDb = 0, arThresholdDb = 3.0, feedScheme = 'single' } = params;
-  const center = cpAxialRatio({ fNorm: 1.0, Q, splitFrac, imbalanceDb, feedScheme });
+  const { Q, splitFrac, imbalanceDb = 0, sense, arThresholdDb = 3.0, feedScheme = 'single' } = params;
+  const center = cpAxialRatio({ fNorm: 1.0, Q, splitFrac, imbalanceDb, sense, feedScheme });
 
   if (feedScheme === 'dual-hybrid') {
     // Ideal hybrid: AR depends only on imbalance; bandwidth limited by impedance BW = 1/(sqrt(2)*Q)
-    const fbwFrac = center.arDb <= arThresholdDb ? 1 / (Math.SQRT2 * Q) : 0;
+    const fbwFrac = center.arDb <= arThresholdDb + 1e-10 ? 1 / (Math.SQRT2 * Q) : 0;
     return {
       arAtF0Db: center.arDb,
       phaseDiffAtF0Deg: center.phaseDiffDeg,
@@ -185,7 +186,7 @@ export function cpArBandwidth(params: {
   let bestAr = center.arDb;
   for (let i = 0; i < nGrid; i++) {
     const f = 1 - span + (2 * span * i) / (nGrid - 1);
-    const ar = cpAxialRatio({ fNorm: f, Q, splitFrac, imbalanceDb }).arDb;
+    const ar = cpAxialRatio({ fNorm: f, Q, splitFrac, imbalanceDb, sense }).arDb;
     if (ar < bestAr) {
       bestAr = ar;
       bestF = f;
@@ -207,12 +208,12 @@ export function cpArBandwidth(params: {
   // Bisect lower edge below bestF
   let lo = bestF - span;
   let hi = bestF;
-  while (cpAxialRatio({ fNorm: lo, Q, splitFrac, imbalanceDb }).arDb <= arThresholdDb && lo > 0.5) {
+  while (cpAxialRatio({ fNorm: lo, Q, splitFrac, imbalanceDb, sense }).arDb <= arThresholdDb && lo > 0.5) {
     lo -= span;
   }
   for (let k = 0; k < 40; k++) {
     const mid = 0.5 * (lo + hi);
-    if (cpAxialRatio({ fNorm: mid, Q, splitFrac, imbalanceDb }).arDb <= arThresholdDb) hi = mid;
+    if (cpAxialRatio({ fNorm: mid, Q, splitFrac, imbalanceDb, sense }).arDb <= arThresholdDb) hi = mid;
     else lo = mid;
   }
   const fLowNorm = 0.5 * (lo + hi);
@@ -220,12 +221,12 @@ export function cpArBandwidth(params: {
   // Bisect upper edge above bestF
   lo = bestF;
   hi = bestF + span;
-  while (cpAxialRatio({ fNorm: hi, Q, splitFrac, imbalanceDb }).arDb <= arThresholdDb && hi < 1.5) {
+  while (cpAxialRatio({ fNorm: hi, Q, splitFrac, imbalanceDb, sense }).arDb <= arThresholdDb && hi < 1.5) {
     hi += span;
   }
   for (let k = 0; k < 40; k++) {
     const mid = 0.5 * (lo + hi);
-    if (cpAxialRatio({ fNorm: mid, Q, splitFrac, imbalanceDb }).arDb <= arThresholdDb) lo = mid;
+    if (cpAxialRatio({ fNorm: mid, Q, splitFrac, imbalanceDb, sense }).arDb <= arThresholdDb) lo = mid;
     else hi = mid;
   }
   const fHighNorm = 0.5 * (lo + hi);

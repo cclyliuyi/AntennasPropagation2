@@ -263,7 +263,7 @@ export const SANDBOX_HARDWARE: Record<string, HardwareSpecimen> = {
     alt: '5G Massive MIMO 64T64R 有源天线单元（AAU）实物结构',
     componentName: '5G 64T64R Massive MIMO 有源天线阵与多端口射频前端',
     bandScale: '3.5 GHz / 28 GHz · 多端口并行空间流与端口隔离',
-    engineeringContext: '多副天线装在同一块面板上时，端口间距与互耦 S₂₁ 直接决定包络相关系数 ECC 与可用独立空间管道数。',
+    engineeringContext: '同一面板上有多个独立端口。端口耦合会影响效率，方向图与来波分布影响 ECC。分开几条消息还要看信道和噪声。',
     sceneTag: 'MIMO 多天线系统',
   },
   S3AdaptiveBeamBench: {
@@ -312,7 +312,7 @@ export const SANDBOX_HARDWARE: Record<string, HardwareSpecimen> = {
     alt: '铁塔微波视距链路跨越山脊地形的实景传播场景',
     componentName: '点对点微波中继铁塔与地形剖面净空实景',
     bandScale: '6–18 GHz 视距中继 · 保护第一菲涅耳区 60% 余隙',
-    engineeringContext: '即使两座铁塔肉眼互视无遮挡，只要山脊侵入肉眼看不见的第一菲涅耳椭球，绕射损耗就会让链路电平骤降。',
+    engineeringContext: '两座铁塔能互相看见，还要检查山顶上方的净空占当地第一菲涅耳半径的比例。再用地形和频率估计绕射损耗。',
     sceneTag: '视距与菲涅耳净空',
   },
   S4GroundReflection: {
@@ -320,7 +320,7 @@ export const SANDBOX_HARDWARE: Record<string, HardwareSpecimen> = {
     alt: '平坦海面与海岸雷达站近地双径与地表面波传播实景',
     componentName: '海岸/开阔地表近地传播与双径反射实验场景',
     bandScale: 'VHF / UHF / 微波 · 直射波与地面反射波相干干涉',
-    engineeringContext: '直射波与经地表/海面镜面反射的电波在接收天线处叠加，超过断点距离后传播衰减从 r⁻² 骤变为 r⁻⁴。',
+    engineeringContext: '直达波与地面反射波在接收天线处叠加。理想掠射且距离足够远时，接收功率逐渐接近按距离的四次方反比衰减。',
     sceneTag: '近地双径与地波',
   },
   // Chapter 10
@@ -506,7 +506,13 @@ export const LESSON_HARDWARE_OVERRIDES: Record<string, HardwareSpecimen> = {
   '9.3': SANDBOX_HARDWARE.S3FresnelProfile,
   '9.4': SANDBOX_HARDWARE.S4GroundReflection,
   '9.5': SANDBOX_HARDWARE.S3FresnelProfile,
-  '9.6': SANDBOX_HARDWARE.S4GroundReflection,
+  '9.6': {
+    ...SANDBOX_HARDWARE.S4GroundReflection,
+    componentName: '海岸电台与沿海传播路径',
+    bandScale: '中波广播 · 垂直极化',
+    engineeringContext: '观察海陆交界处的地表。保持频率、功率和距离不变，比较不同地面的电导率对场强的影响。图示海岸环境，选用中波电台参数试算。',
+    sceneTag: '中波地表面波',
+  },
   '9.7': SANDBOX_HARDWARE.S3FresnelProfile,
 
   // Ch 10

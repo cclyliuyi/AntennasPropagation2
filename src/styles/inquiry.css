@@ -1462,3 +1462,19 @@ body .inquiry .iq-evidence tr[data-changed="true"] td:last-child { font-weight: 
 .iq-evidence small { font-size: 12.5px; color: var(--c-caption); }
 .iq-evidence-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 body .inquiry .iq-evidence-actions .iq-util-btn { min-height: 34px; }
+
+/* Buttons remain legible on the same paper as the A/B readouts. */
+:root:not([data-theme="dark"]) body .iq-copy :is(.iq-options,.iq-pair) button:is([aria-pressed="true"],:hover) {
+  background: #deebf6;
+  border-color: #246292;
+  color: #16436b;
+}
+:root:not([data-theme="dark"]) :is(.hw-specimen-media,.hw-lightbox-card img) { background: #eef3f6; }
+:root:not([data-theme="dark"]) .hw-specimen-fallback { color: #34536c; }
+
+@media (max-width: 720px) {
+  [id="sec-1.7"] :is(#sb-workshop,#sb-challenges) .cols-2 {
+    grid-template-columns: minmax(0,1fr) !important;
+  }
+  [id="sec-1.7"] :is(#sb-workshop,#sb-challenges) .cols-2 > * { min-width: 0; }
+}

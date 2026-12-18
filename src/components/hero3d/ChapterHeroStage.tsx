@@ -1,3 +1,4 @@
+import carPhoto from '../../assets/images/monopole_scene_vehicle_1796736403757.webp';
 import { withBaseUrl } from '../../utils/assetUrl.ts';
 import { Formula } from '../Formula.tsx';
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -16,6 +17,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import {
+  CH11_RATIO_CONTROL,
   HERO_STAGE_SPECS,
   computeHeroStageReadouts,
   type HeroStageId,
@@ -116,7 +118,7 @@ function indexed(text: string) {
 export interface ChapterHeroStageProps {
   stageId: HeroStageId;
   controlledParam?: number;
-  onParamChange?: (nextVal: number) => void;
+  onParamChange?: (nextVal: number, mode: number) => void;
   compact?: boolean;
   viewportHeight?: number;
   portalDocument?: Document;
@@ -130,9 +132,10 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
   viewportHeight,
   portalDocument,
 }: ChapterHeroStageProps) {
-  const spec = HERO_STAGE_SPECS[stageId];
-  const [internalParam, setInternalParam] = useState<number>(spec.defaultParam);
-  const [mode, setMode] = useState<number>(spec.defaultMode);
+  const baseSpec = HERO_STAGE_SPECS[stageId];
+  const [internalParam, setInternalParam] = useState<number>(baseSpec.defaultParam);
+  const [mode, setMode] = useState<number>(baseSpec.defaultMode);
+  const spec = stageId === 'ch11' && mode < 2 ? { ...baseSpec, ...CH11_RATIO_CONTROL } : baseSpec;
   const [playing, setPlaying] = useState(() =>
     typeof window === 'undefined' || !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
   );
@@ -148,6 +151,12 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
   const [editingNumeric, setEditingNumeric] = useState<boolean>(false);
   const [numericDraft, setNumericDraft] = useState<string>('');
 
+  const roofMode = stageId === 'ch04' && mode >= 3;
+  const paramLabel = stageId === 'ch04' && !roofMode ? ['振子总长 / λ', '间距调节', '匝数调节'][mode] : spec.paramLabel;
+  // The physical whip length is independent of the other models’ dimensionless controls.
+  const whipLength = useRef(spec.defaultParam);
+  const parameterScale = roofMode ? 100 : 1;
+  const parameterStep = roofMode ? .001 : spec.paramStep;
   const param = controlledParam !== undefined ? controlledParam : internalParam;
   const rangePct = useMemo(() => {
     const span = Math.max(1e-9, spec.paramMax - spec.paramMin);
@@ -155,13 +164,15 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
   }, [param, spec.paramMax, spec.paramMin]);
 
   const setParam = (next: number) => {
-    const clamped = Math.max(spec.paramMin, Math.min(spec.paramMax, next));
+    // A chapter 11 preset can also change units before this render completes.
+    const bounds = stageId === 'ch11' && stateRef.current.mode < 2 ? CH11_RATIO_CONTROL : baseSpec;
+    const clamped = Math.max(bounds.paramMin, Math.min(bounds.paramMax, next));
     stateRef.current.param = clamped;
     runtimeRef.current?.requestRender();
     if (controlledParam === undefined) {
       setInternalParam(clamped);
     }
-    onParamChange?.(clamped);
+    onParamChange?.(clamped, stateRef.current.mode);
   };
 
   // Inject styles into active document (or Ch05 iframe document)
@@ -195,6 +206,7 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
 
   // Reset local defaults if stageId ever changes
   useEffect(() => {
+    whipLength.current = spec.defaultParam;
     setInternalParam(spec.defaultParam);
     setMode(spec.defaultMode);
     setAxesVisible(false);
@@ -358,7 +370,7 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
   const commitNumericDraft = () => {
     const parsed = Number.parseFloat(numericDraft);
     if (Number.isFinite(parsed)) {
-      setParam(parsed);
+      setParam((roofMode ? Math.round(parsed * 10) / 10 : parsed) / parameterScale);
     }
     setEditingNumeric(false);
   };
@@ -382,7 +394,9 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
             <span className="h3d-plate-code">{spec.plateCode}</span>
             <Formula className="h3d-formula-tag" tex={spec.modeFormulas?.[mode] ?? spec.formulaTex} annotateSymbols={false} />
           </div>
-          <p className="h3d-philosophy">{spec.philosophy}</p>
+          <p className="h3d-philosophy">{stageId === 'ch04' && !roofMode
+              ? ['拉长两臂，观察导线上的驻波和立体方向图。此处按各自最大场幅归一，4.1 再比较绝对读数。', '调整引向器间距，观察端射方向。示意图用于认结构，4.4 再用互耦模型计算前后比。', '调节圈数，观察轴向模的辐射方向。4.5 再比较相邻两圈的相位。'][mode]
+              : spec.philosophy}</p>
         </div>
 
         <div className="h3d-head-tools">
@@ -519,16 +533,21 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
             style={!expanded && viewportHeight ? { height: viewportHeight } : undefined}
           >
             {stageId === 'ch11' && <span className="h3d-map-credit">地表影像 · NASA Earth Observatory</span>}
-            {webglFailed ? (
+            {webglFailed && stageId === 'ch11' ? (
+              <div className="h3d-fallback">
+                <img src={withBaseUrl('/hero3d/ch11.webp')} alt="短波天波路径静态示意" decoding="async" />
+                <span>静态参考图。按当前设置，{computed.statusLine}。</span>
+              </div>
+            ) : webglFailed ? (
               <div className="h3d-fallback">
                 <img
-                  src={withBaseUrl(stageId === 'cover'
+                  src={roofMode ? carPhoto : withBaseUrl(stageId === 'cover'
                     ? '/field-engraving.webp'
                     : '/hero3d/' + stageId + '.webp')}
-                  alt={spec.title + '，默认参数下的静态示意图'}
+                  alt={roofMode ? '车顶竖直杆状天线实物' : spec.title + '，默认参数下的静态示意图'}
                   decoding="async"
                 />
-                <span>三维加速不可用，图示为默认状态。下方参数和读数仍可调节。</span>
+                <span>{roofMode ? computed.statusLine + '。静态实物图，下方可调杆长。' : '三维加速不可用，图示为默认状态。下方参数和读数仍可调节。'}</span>
               </div>
             ) : (
               <>
@@ -594,7 +613,7 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
             <div className="h3d-controls-col">
               <div className="h3d-slider-row">
                 <label className="h3d-slider-label" htmlFor={`h3d-range-${stageId}`}>
-                  {indexed(spec.paramLabel)}
+                  {indexed(paramLabel)}
                 </label>
                 <input
                   id={`h3d-range-${stageId}`}
@@ -603,7 +622,8 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
                   style={{ '--range-pct': `${rangePct.toFixed(1)}%` } as CSSProperties}
                   min={spec.paramMin}
                   max={spec.paramMax}
-                  step={spec.paramStep}
+                  step={parameterStep}
+                  aria-valuetext={spec.paramFormat(param, mode)}
                   value={param}
                   onChange={(e) => setParam(parseFloat(e.target.value))}
                 />
@@ -611,12 +631,12 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
                   <input
                     type="number"
                     className="h3d-num-input"
-                    min={spec.paramMin}
-                    max={spec.paramMax}
-                    step={spec.paramStep}
+                    min={spec.paramMin * parameterScale}
+                    max={spec.paramMax * parameterScale}
+                    step={parameterStep * parameterScale}
                     value={numericDraft}
                     autoFocus
-                    aria-label={`精确输入${spec.paramLabel}`}
+                    aria-label={`精确输入${paramLabel}`}
                     onChange={(e) => setNumericDraft(e.target.value)}
                     onBlur={commitNumericDraft}
                     onKeyDown={(e) => {
@@ -630,7 +650,7 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
                     className="h3d-slider-val h3d-slider-val-btn"
                     title="点击直接输入精确数值"
                     onClick={() => {
-                      setNumericDraft(String(Number(param.toFixed(4))));
+                      setNumericDraft(String(Number((param * parameterScale).toFixed(4))));
                       setEditingNumeric(true);
                     }}
                   >
@@ -641,38 +661,50 @@ export const ChapterHeroStage = memo(function ChapterHeroStage({
 
               <div className="h3d-presets-row">
                 {spec.modeLabels &&
-                  spec.modeLabels.map((mLabel, mIdx) => (
+                  (stageId === 'ch04' ? [3, 4, 0, 1, 2] :
+                    stageId === 'ch11' ? (mode < 2 ? [0, 1] : [2, 3]) :
+                    spec.modeLabels.map((_, i) => i)).map(mIdx => (
                     <button
-                      key={mLabel}
+                      key={mIdx}
+                      aria-pressed={mode === mIdx}
                       type="button"
                       className={`h3d-preset-btn is-mode-pill${mode === mIdx ? ' is-active' : ''}`}
                       onClick={() => {
+                        if (roofMode) whipLength.current = stateRef.current.param;
                         stateRef.current.mode = mIdx;
                         setMode(mIdx);
-                        runtimeRef.current?.requestRender();
+                        if (stageId === 'ch04' && !roofMode && mIdx >= 3) {
+                          setParam(whipLength.current);
+                        } else {
+                          runtimeRef.current?.requestRender();
+                        }
                       }}
                     >
-                      {mLabel}
+                      {spec.modeLabels![mIdx]}
                     </button>
                   ))}
 
-                {spec.modeLabels && spec.presets.length > 0 && (
+                {stageId !== 'ch04' && spec.modeLabels && spec.presets.length > 0 && (
                   <span className="h3d-preset-divider" aria-hidden="true" />
                 )}
 
-                {spec.presets.map((preset) => {
-                  const active =
-                    Math.abs(param - preset.param) <= spec.paramStep * 1.6 &&
-                    (preset.mode === undefined || preset.mode === mode);
+                {!roofMode && spec.presets.map((preset) => {
+                  const active = stageId === 'ch11'
+                    ? Math.abs(param - preset.param) < 1e-6 && (preset.id === 'fixed') === (mode >= 2)
+                    : Math.abs(param - preset.param) <= spec.paramStep * 1.6 &&
+                      (preset.mode === undefined || preset.mode === mode);
                   return (
                     <button
                       key={preset.id}
                       type="button"
                       className={`h3d-preset-btn${active ? ' is-active' : ''}`}
+                      aria-pressed={stageId === 'ch11' ? active : undefined}
                       onClick={() => {
                         if (preset.mode !== undefined) {
-                          stateRef.current.mode = preset.mode;
-                          setMode(preset.mode);
+                          const nextMode = stageId === 'ch11' && preset.id === 'fixed'
+                            ? 2 + mode % 2 : preset.mode;
+                          stateRef.current.mode = nextMode;
+                          setMode(nextMode);
                         }
                         setParam(preset.param);
                       }}

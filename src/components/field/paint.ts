@@ -6,18 +6,18 @@ type Painter = (c: C, x: number, mode: number, t: number, reference?: PlateSetti
 export const W = 780,
   H = 460;
 const { sin, cos, PI, hypot, abs } = Math;
-const gold = '#ffbf78',
-  mint = '#80ead9',
-  white = '#ecf6eb',
-  soft = '#a9c9c4',
-  blue = '#aebffe',
-  trace = '#e1c3ff',
-  grid = '#a5dbdb34';
+const gold = '#af5012',
+  mint = '#087979',
+  inkText = '#173853',
+  soft = '#4c677c',
+  blue = '#314f9a',
+  trace = '#77499b',
+  grid = '#96b2c47d';
 
 // Reference marks share the live diagram's scale and clock. Only compare the
 // quantity in view (a voltage curve with a voltage curve, never with power).
 function referenceLine(c: C, points: Point[]) {
-  path(c, points, '#0c243b99', 4, '', [7, 6]);
+  path(c, points, '#ffffffd0', 4, '', [7, 6]);
   path(c, points, trace, 2, '', [7, 6]);
 }
 function path(c: C, points: Point[], ink: string, width = 1, fill = '', dash: number[] = []) {
@@ -101,13 +101,12 @@ function samples(n: number, fn: (t: number) => Point): Point[] {
   return Array.from({ length: n + 1 }, (_, i) => fn(i / n));
 }
 function gridDots(c: C) {
-  c.fillStyle = '#c5ebde26';
+  c.fillStyle = '#adc5d16e';
   for (let y = 10; y < H; y += 20) for (let x = 10; x < W; x += 20) c.fillRect(x, y, 1.3, 1.3);
 }
 function back(c: C) {
-  c.fillStyle = '#08252c';
+  c.fillStyle = '#f2f7fb';
   c.fillRect(0, 0, W, H);
-  glow(c, 390, 172, 490, '#1f63616a');
   gridDots(c);
 }
 
@@ -119,7 +118,7 @@ function drawDipoleMini(c: C, cx: number, cy: number, sy: number) {
       [cx, cy - 30],
       [cx, cy - 5],
     ],
-    '#c8e5df',
+    '#486b84',
     4.2,
   );
   path(
@@ -128,7 +127,7 @@ function drawDipoleMini(c: C, cx: number, cy: number, sy: number) {
       [cx, cy + 5],
       [cx, cy + 30],
     ],
-    '#c8e5df',
+    '#486b84',
     4.2,
   );
   path(
@@ -137,7 +136,7 @@ function drawDipoleMini(c: C, cx: number, cy: number, sy: number) {
       [cx, cy - 30],
       [cx, cy - 5],
     ],
-    '#ffbf78',
+    '#af5012',
     1.6,
   );
   path(
@@ -146,16 +145,16 @@ function drawDipoleMini(c: C, cx: number, cy: number, sy: number) {
       [cx, cy + 5],
       [cx, cy + 30],
     ],
-    '#ffbf78',
+    '#af5012',
     1.6,
   );
-  dot(c, cx, cy, 4.2, '#08252c');
-  dot(c, cx, cy, 4.2, '#a9c9c4', 1.2);
+  dot(c, cx, cy, 4.2, '#f2f7fb');
+  dot(c, cx, cy, 4.2, '#4c677c', 1.2);
   // Oscillating charge +q
   glow(c, cx, sy, 38, '#ffd48a80');
-  dot(c, cx, sy, 7.2, white);
-  dot(c, cx, sy, 11.5, '#ffca88cc', 1.3);
-  pillText(c, '+q', cx + 22, sy, '#ffe7be', 'left', 14);
+  dot(c, cx, sy, 7.2, inkText);
+  dot(c, cx, sy, 11.5, '#a8550ccc', 1.3);
+  pillText(c, '+q', cx + 22, sy, '#93420a', 'left', 14);
 }
 
 function pillText(
@@ -174,7 +173,7 @@ function pillText(
   const h = size + 7;
   const rx = align === 'left' ? x - padX : align === 'right' ? x - tw - padX : x - tw / 2 - padX;
   const ry = y - h / 2;
-  c.fillStyle = 'rgba(8, 37, 44, 0.84)';
+  c.fillStyle = 'rgba(249, 252, 255, 0.94)';
   c.beginPath();
   c.roundRect(rx, ry, tw + padX * 2, h, 4);
   c.fill();
@@ -206,7 +205,7 @@ function radiationRenderer() {
       c.save();
       // 1) Straight axial lines (0° & 180° — zero kink)
       c.beginPath();
-      c.strokeStyle = 'rgba(195,228,223,0.48)';
+      c.strokeStyle = 'rgba(88,124,150,0.48)';
       c.lineWidth = 1.45;
       c.moveTo(cx, cy - 32);
       c.lineTo(cx, cy - maxR);
@@ -231,17 +230,17 @@ function radiationRenderer() {
         }
       }
       const radialFade = c.createRadialGradient(cx, cy, 24, cx, cy, maxR);
-      radialFade.addColorStop(0, 'rgba(128,234,217,0.88)');
-      radialFade.addColorStop(0.62, 'rgba(128,234,217,0.72)');
-      radialFade.addColorStop(1, 'rgba(128,234,217,0.06)');
+      radialFade.addColorStop(0, 'rgba(8,121,121,0.88)');
+      radialFade.addColorStop(0.62, 'rgba(8,121,121,0.72)');
+      radialFade.addColorStop(1, 'rgba(8,121,121,0.06)');
       c.strokeStyle = radialFade;
       c.lineWidth = 1.95;
       c.stroke(posPath);
 
       const radialFadeNeg = c.createRadialGradient(cx, cy, 24, cx, cy, maxR);
-      radialFadeNeg.addColorStop(0, 'rgba(255,191,120,0.88)');
-      radialFadeNeg.addColorStop(0.62, 'rgba(255,191,120,0.72)');
-      radialFadeNeg.addColorStop(1, 'rgba(255,191,120,0.06)');
+      radialFadeNeg.addColorStop(0, 'rgba(175,80,18,0.88)');
+      radialFadeNeg.addColorStop(0.62, 'rgba(175,80,18,0.72)');
+      radialFadeNeg.addColorStop(1, 'rgba(175,80,18,0.06)');
       c.strokeStyle = radialFadeNeg;
       c.lineWidth = 1.95;
       c.stroke(negPath);
@@ -251,7 +250,7 @@ function radiationRenderer() {
         if (abs(sin(deg * rad)) < 1e-6) continue;
         const qa = kinkFieldPoint(deg, 100, t, WL, 17, 13);
         const qb = kinkFieldPoint(deg, 112, t, WL, 17, 13);
-        arrow(c, cx + qa.x, cy + qa.y, cx + qb.x, cy + qb.y, qa.fieldSign >= 0 ? '#9cf2e4' : '#ffcb90', 1.6);
+        arrow(c, cx + qa.x, cy + qa.y, cx + qb.x, cy + qb.y, qa.fieldSign >= 0 ? '#007777' : '#b55109', 1.6);
       }
       c.restore();
     }
@@ -283,9 +282,9 @@ function radiationRenderer() {
         path(
           c,
           samples(256, (k) => at(k * tau, (R * sin(k * tau) ** 2 * i) / 7)),
-          i === 7 ? mint : '#8ddfc856',
+          i === 7 ? mint : '#14827762',
           i === 7 ? 2.6 : 1,
-          '#70d9b212',
+          '#70c9b212',
         );
       }
     }
@@ -344,10 +343,10 @@ function radiationRenderer() {
         const pt = kinkFieldPoint(x, 12 + k * 255, t, WL, 17, 13);
         return [cx + pt.x, cy + pt.y] as Point;
       });
-      path(c, probeLinePts, 'rgba(255, 240, 214, 0.72)', 2.1);
-      arrow(c, px, py, px + 62 * E * cos(a), py + 62 * E * sin(a), white, 3.2);
+      path(c, probeLinePts, 'rgba(159, 87, 24, 0.72)', 2.1);
+      arrow(c, px, py, px + 62 * E * cos(a), py + 62 * E * sin(a), inkText, 3.2);
       if (abs(E) > 0.14) {
-        pillText(c, 'Eθ', px + 76 * E * cos(a), py + 76 * E * sin(a), white, 'center', 15);
+        pillText(c, 'Eθ', px + 76 * E * cos(a), py + 76 * E * sin(a), inkText, 'center', 15);
       }
     }
     glow(c, px, py, 24, '#ffc67c80');
@@ -358,7 +357,7 @@ function radiationRenderer() {
     if (!m) drawDipoleMini(c, cx, cy, sy);
 
     // Corner legends
-    pillText(c, m ? '强度方向图' : '振动电荷的场线示意', 24, 34, white, 'left', 20);
+    pillText(c, m ? '强度方向图' : '振动电荷的场线示意', 24, 34, inkText, 'left', 20);
     pillText(
       c,
       m ? '半径 ∝ sin²θ' : '青 / Eθ 正向 · 橙 / Eθ 反向',
@@ -412,17 +411,17 @@ function drawReceivingDipole(
         [cx + dir * u * (gap + 1), cy - dir * v * (gap + 1)],
         [cx + dir * u * (armLen - 1), cy - dir * v * (armLen - 1)],
       ],
-      '#ffe1b5',
+      '#803508',
       2.1,
     );
     // Rounded dipole tip cap
-    dot(c, cx + dir * u * armLen, cy - dir * v * armLen, 3.6, '#ffcf96');
+    dot(c, cx + dir * u * armLen, cy - dir * v * armLen, 3.6, '#9c4415');
   }
   // Central insulating feed-gap block & twin port terminals
-  dot(c, cx, cy, 8.5, '#08252c');
-  dot(c, cx, cy, 8.5, '#ffbf78', 1.5);
-  dot(c, cx + u * (gap - 2), cy - v * (gap - 2), 2.5, white);
-  dot(c, cx - u * (gap - 2), cy + v * (gap - 2), 2.5, white);
+  dot(c, cx, cy, 8.5, '#f2f7fb');
+  dot(c, cx, cy, 8.5, '#af5012', 1.5);
+  dot(c, cx + u * (gap - 2), cy - v * (gap - 2), 2.5, inkText);
+  dot(c, cx - u * (gap - 2), cy + v * (gap - 2), 2.5, inkText);
   // Subtle balanced feeder drop connecting dipole feed port to the waveform meter below
   path(
     c,
@@ -498,7 +497,7 @@ function polarization(c: C, x: number, m: number, t: number, reference?: PlateSe
     for (let n = 1; n <= 4; n++) {
       c.beginPath();
       c.ellipse(cx, cy, (r * n) / 4, (r * n) / 8, 0, 0, tau);
-      c.strokeStyle = n === 4 ? ink : '#9ec9c837';
+      c.strokeStyle = n === 4 ? ink : '#8facc360';
       c.lineWidth = n === 4 ? 2 : 1;
       c.stroke();
     }
@@ -545,7 +544,7 @@ function polarization(c: C, x: number, m: number, t: number, reference?: PlateSe
         [ax, ay],
         [bx, by],
       ],
-      white,
+      inkText,
       1.4,
       '',
       [4, 4],
@@ -600,7 +599,7 @@ function polarization(c: C, x: number, m: number, t: number, reference?: PlateSe
           [cx - 144, avgY],
           [cx + 144, avgY],
         ],
-        white,
+        inkText,
         1.2,
         '',
         [6, 5],
@@ -643,7 +642,7 @@ function array(c: C, x: number, m: number, t: number, reference?: PlateSetting) 
   });
   if (reference) referenceLine(c, outline(sin(reference.x * rad), spacings[reference.mode]));
   const pts = outline(b.u, spacing);
-  path(c, [[cx, cy], ...pts, [cx, cy]], mint, 2.3, '#69e9cf3a');
+  path(c, [[cx, cy], ...pts, [cx, cy]], mint, 2.3, '#46b3af3a');
   for (const [a, color] of [
     [x, gold],
     [b.alias, blue],
@@ -681,7 +680,7 @@ function array(c: C, x: number, m: number, t: number, reference?: PlateSetting) 
   for (let i = 0; i < 12; i++) {
     const px = cx + (i - 5.5) * 64 * spacing,
       phi = -tau * i * spacing * b.u;
-    dot(c, px, 391, 13, '#8ce3cb77', 1.4);
+    dot(c, px, 391, 13, '#2489808a', 1.4);
     dot(c, px, 391, 2, soft);
     path(
       c,
@@ -742,9 +741,9 @@ function edgeRenderer() {
     for (let i = 0; i < re.length; i++) {
       const amp = m ? re[i] ** 2 + im[i] ** 2 : re[i] * u - im[i] * v;
       const w = Math.min(1, abs(amp) * 0.78);
-      pixels.data[4 * i] = 8 + (amp < 0 ? 221 : 82) * w;
-      pixels.data[4 * i + 1] = 36 + (amp < 0 ? 130 : 186) * w;
-      pixels.data[4 * i + 2] = 44 + (amp < 0 ? 50 : 150) * w;
+      pixels.data[4 * i] = 244 - (amp < 0 ? 8 : 148) * w;
+      pixels.data[4 * i + 1] = 248 - (amp < 0 ? 100 : 48) * w;
+      pixels.data[4 * i + 2] = 252 - (amp < 0 ? 172 : 44) * w;
       pixels.data[4 * i + 3] = 255;
     }
     ctx.putImageData(pixels, 0, 0);
@@ -756,7 +755,7 @@ function edgeRenderer() {
         [218, edge],
         [W, edge],
       ],
-      white,
+      inkText,
       1.5,
       '',
       [6, 6],
@@ -778,7 +777,7 @@ function edgeRenderer() {
         [218, H],
         [218, edge],
       ],
-      '#09212a',
+      '#ffffff',
       10,
     );
     path(
@@ -787,31 +786,35 @@ function edgeRenderer() {
         [218, H],
         [218, edge],
       ],
-      white,
+      inkText,
       2.5,
     );
-    dot(c, 218, edge, 5, white);
+    dot(c, 218, edge, 5, inkText);
     if (reference && reference.x !== x) {
       const top = 238 - 52 * reference.x;
       referenceLine(c, [[152, top], [306, top]]);
       dot(c, 218, top, 8, trace, 2);
       pillText(c, '原刃顶', 144, top, trace, 'right', 16);
     }
-    dot(c, 690, 238, 11, '#0b2633');
+    dot(c, 690, 238, 11, '#ffffff');
     dot(c, 690, 238, 5, gold);
     c.shadowBlur = 6;
-    c.shadowColor = '#051b21';
-    text(c, '刃顶', 201, edge + (edge > 238 && edge < 280 ? 20 : -18), white, 'right');
-    text(c, '接收点', 690, 209, white);
-    text(c, '入射方向', 29, 55, white, 'left');
-    arrow(c, 30, 82, 126, 82, white);
-    text(c, '几何影界', 575, edge + 19, white, 'right', 17);
-    text(c, m ? '相对功率　暗 / 低　亮 / 高' : '瞬时场　青 / 正　橙 / 负', 752, 428, white, 'right', 17);
+    c.shadowColor = '#ffffff';
+    text(c, '刃顶', 201, edge + (edge > 238 && edge < 280 ? 20 : -18), inkText, 'right');
+    text(c, '接收点', 690, 209, inkText);
+    text(c, '入射方向', 29, 55, inkText, 'left');
+    arrow(c, 30, 82, 126, 82, inkText);
+    text(c, '几何影界', 575, edge + 19, inkText, 'right', 17);
+    text(c, m ? '相对功率　浅 / 低　深 / 高' : '瞬时场　青 / 正　橙 / 负', 752, 428, inkText, 'right', 17);
     c.shadowBlur = 0;
   };
 }
 const frequencies = [8, 10, 14];
 function ion(c: C, x: number, m: number, t: number, reference?: PlateSetting) {
+  // Use the same colour key as the chapter's profile and ray probes.
+  const soft='#425e72', inkText='#123955', mint='#376d94', gold='#b54b13';
+  c.fillStyle='#f2f7fb';
+  c.fillRect(0,0,W,H);
   const r = ray(x, frequencies[m]);
   const base = reference && ray(reference.x, frequencies[reference.mode]);
   const ground = 405,
@@ -827,7 +830,7 @@ function ion(c: C, x: number, m: number, t: number, reference?: PlateSetting) {
   }
   for (let z = 100; z < 400; z++) {
     const n = 1 - ((z - 250) / 150) ** 2;
-    c.fillStyle = 'rgba(84,186,190,' + 0.37 * n + ')';
+    c.fillStyle = 'rgba(65,141,205,' + 0.37 * n + ')';
     c.fillRect(0, sy(z), W, h + 0.35);
   }
   for (let z = 100; z <= 400; z += 10) {
@@ -837,7 +840,7 @@ function ion(c: C, x: number, m: number, t: number, reference?: PlateSetting) {
         [63, sy(z)],
         [W, sy(z)],
       ],
-      z === 250 ? '#eed7a188' : '#bdffea21',
+      z === 250 ? '#22557ccc' : '#7eacce42',
       1,
       '',
       [2, 6],
@@ -853,7 +856,7 @@ function ion(c: C, x: number, m: number, t: number, reference?: PlateSetting) {
     ],
     soft,
   );
-  text(c, '电子密度峰', 755, sy(250) - 16, white, 'right', 17);
+  text(c, '电子密度峰', 755, sy(250) - 16, inkText, 'right', 17);
   const pt = (k: number, beam = r): Point => {
     const p = beam.position(k * beam.duration);
     return [sx(p.x), sy(p.z)];
@@ -861,9 +864,9 @@ function ion(c: C, x: number, m: number, t: number, reference?: PlateSetting) {
   path(
     c,
     samples(160, (k) => [k * W, ground + 6 + 3 * sin(70 * k) + 1.2 * sin(k * 132)]),
-    '#74bcb2',
+    '#ad8b69',
     1,
-    '#0e3038',
+    '#f4ebd9',
   );
   path(
     c,
@@ -884,20 +887,20 @@ function ion(c: C, x: number, m: number, t: number, reference?: PlateSetting) {
       'center',
       16,
     );
-  if (base) referenceLine(c, samples(300, k => pt(k, base)));
+  if (base) path(c, samples(300, k => pt(k, base)), '#7b58a1', 2, '', [7, 6]);
   path(c, samples(300, pt), gold, 2.7);
   for (let j = 1; j < 38; j++) {
     if (t - j * 0.002 < 0) break;
     c.globalAlpha = 1 - j / 38;
-    dot(c, ...pt(t - j * 0.002), 4, white);
+    dot(c, ...pt(t - j * 0.002), 4, inkText);
   }
   c.globalAlpha = 1;
-  glow(c, ...pt(t), 25, '#fff4b296');
-  dot(c, ...pt(t), 5.5, white);
+  glow(c, ...pt(t), 25, '#df8c3d80');
+  dot(c, ...pt(t), 5.5, inkText);
   if (r.turn !== null) {
     const [px, py] = pt(0.5);
-    dot(c, px, py, 5, white);
-    text(c, '转向 ' + r.turn.toFixed(0) + ' km', px, py - 23, white);
+    dot(c, px, py, 5, inkText);
+    text(c, '转向 ' + r.turn.toFixed(0) + ' km', px, py - 23, inkText);
   }
   dot(c, ...pt(0), 6, gold);
   dot(c, ...pt(1), 5, gold);
@@ -907,7 +910,7 @@ function ion(c: C, x: number, m: number, t: number, reference?: PlateSetting) {
     r.kind === 'return' ? '折返' : r.kind === 'escape' ? '穿透' : '临界',
     752,
     43,
-    white,
+    inkText,
     'right',
     21,
   );
@@ -926,11 +929,11 @@ export function renderer(id: string) {
     c.scale(c.canvas.width / W, c.canvas.height / H);
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    back(c);
+    if (id !== '11.3') back(c);
     fn(c, x, m, t, reference);
     c.restore();
   };
 }
 
-export {path,dot,glow,arrow,text,samples,back,gold,mint,white,soft,blue,grid};
+export {path,dot,glow,arrow,text,samples,back,gold,mint,inkText,soft,blue,grid};
 export type {C,Point};

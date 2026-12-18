@@ -26,8 +26,8 @@ export function Ch02KnowledgeGraph({ onJumpSection, onSelectChapter }: Ch02Knowl
         {/* 1. Opening 3-question recap */}
         <div className="card">
           <div className="card-h">
-            <span className="tag">2.R 回收开篇三问</span>
-            <span>合上第 2 章之前，把 2.0 的三个问题收口</span>
+            <span className="tag">回到章首实验</span>
+            <span>用同一个电流元检验三个结论</span>
           </div>
           <div
             className="card-b"
@@ -39,22 +39,22 @@ export function Ch02KnowledgeGraph({ onJumpSection, onSelectChapter }: Ch02Knowl
           >
             {[
               {
-                q: '① 给我一段电流，怎样算出它周围的场？',
-                a: '先做一次滞后积分求矢量位 A，再求两次旋度得 H 与 E；在远场直接跳旋度取横向分量 E_⊥ ≈ −jωA_⊥。',
+                q: '① 探针在电流元正侧面会测到什么？',
+                a: '取波长 1 m、长度 2 cm、峰值电流 1 A。先求滞后矢量位，再在源外求两次旋度。距中心 3 m 的正侧面，径向电场为零，横向电场和磁场的峰值约为 1.254 V/m 和 3.338 mA/m。',
                 tex: '\\mathbf J \\to \\T{Avec}{\\mathbf A} \\to \\mathbf H = \\frac{1}{\\mu}\\nabla\\times\\mathbf A \\to \\mathbf E',
-                sec: 's2-1',
-              },
-              {
-                q: '② “近”和“远”的分界线画在哪里？',
-                a: '点源以 kr = 1 (0.159λ) 分近/远；有限尺寸天线以 0.62√(D_a³/λ) 和 2D_a²/λ 分三区，电小天线须联用 max(2D_a²/λ, 1.6λ, 5D_a)。',
-                tex: 'r_{\\text{ff}}=\\max\\Big(\\frac{2D_a^2}{\\lambda},\\ 1.6\\lambda,\\ 5D_a\\Big)',
                 sec: 's2-3',
               },
               {
-                q: '③ 一共有多少能量真的走了？',
-                a: '复坡印廷矢量实部的球面积分 P_rad 与半径无关，折算到端口为辐射电阻 R_r = 789(ℓ/λ)² Ω；虚部 Q = −P_rad/(kr)³ 纯往返不损耗。',
+                q: '② 能用侧面的读数直接乘球面积吗？',
+                a: '侧面的平均功率密度约为 2.09 mW/m²，在各个方向中最大。按 sin²θ 加权后在球面上积分，得到 0.1578 W。把侧面读数当成球面平均值，会高估约 50%。',
                 tex: 'P_{\\mathrm{rad}}=\\eta\\frac{\\pi}{3}\\left|\\frac{I\\ell}{\\lambda}\\right|^2,\\quad D=1.5',
-                sec: 's2-5',
+                sec: 's2-4',
+              },
+              {
+                q: '③ 距离 3 m 时，能只保留辐射项吗？',
+                a: '轴线外，kr = 1 只表示极向电场的三项等幅。在 3 m 处，只保留辐射项的幅度偏差约 0.14%，但相量之差约为辐射项的 5.31%。能否省略取决于测量要求，有限口径还要核算路差。',
+                tex: '\\frac{|E_\\theta-E_{\\theta,\\mathrm{rad}}|}{|E_{\\theta,\\mathrm{rad}}|}=\\sqrt{(kr)^{-2}+(kr)^{-4}}',
+                sec: 's2-6',
               },
             ].map((item) => (
               <div

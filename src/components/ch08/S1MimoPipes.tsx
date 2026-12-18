@@ -18,14 +18,21 @@ export interface S1Preset {
   mode?: MimoChannelMode;
   kDb?: number;
   snrDb?: number;
+  losSpacingM?: number;
+  nRealizations?: number;
+  phaseDeg?: number;
   _nonce?: number;
 }
 
 interface S1MimoPipesProps {
   preset?: S1Preset | null;
+  onSnapshot?: (value: S1Preset) => void;
+  phase?: number;
+  onPhase?: (v: number) => void;
 }
 
 const MODE_LABELS: Array<{ id: MimoChannelMode; label: string; desc: string }> = [
+  { id: 'phase', label: '接着交换消息', desc: '四条路径等幅，只改 B 到端口 2 的相位' },
   { id: 'identity', label: '单位阵 I', desc: '满秩等粗管道' },
   { id: 'ones', label: '全 1 矩阵', desc: '秩亏 · 仅 1 条管' },
   { id: 'rician', label: '瑞利 / 莱斯', desc: '散射随机信道' },
@@ -34,10 +41,10 @@ const MODE_LABELS: Array<{ id: MimoChannelMode; label: string; desc: string }> =
 
 const SEED = 20261201;
 
-export function S1MimoPipes({ preset }: S1MimoPipesProps) {
+export function S1MimoPipes({ preset, phase = 0, onPhase, onSnapshot }: S1MimoPipesProps) {
   const [nt, setNt] = useState(2);
   const [nr, setNr] = useState(2);
-  const [mode, setMode] = useState<MimoChannelMode>('rician');
+  const [mode, setMode] = useState<MimoChannelMode>('phase');
   const [kDb, setKDb] = useState(-50); // <= -50 => pure Rayleigh
   const [snrDb, setSnrDb] = useState(20);
   const [nRealizations, setNRealizations] = useState(500);
@@ -45,12 +52,19 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
 
   useEffect(() => {
     if (!preset) return;
+    if (preset.losSpacingM !== undefined) setLosSpacingM(preset.losSpacingM);
+    if (preset.nRealizations !== undefined) setNRealizations(preset.nRealizations);
+    if (preset.mode && preset.mode === 'phase') { setNt(2); setNr(2); }
     if (preset.nt !== undefined) setNt(preset.nt);
     if (preset.nr !== undefined) setNr(preset.nr);
     if (preset.mode !== undefined) setMode(preset.mode);
     if (preset.kDb !== undefined) setKDb(preset.kDb);
     if (preset.snrDb !== undefined) setSnrDb(preset.snrDb);
   }, [preset]);
+
+  useEffect(() => {
+    onSnapshot?.({ nt, nr, mode, kDb, snrDb, losSpacingM, nRealizations, phaseDeg: phase });
+  }, [nt, nr, mode, kDb, snrDb, losSpacingM, nRealizations, phase, onSnapshot]);
 
   const optimalLosD = useMemo(() => losOptimalSpacingM(0.005, 100, Math.min(nt, nr)), [nt, nr]);
 
@@ -61,6 +75,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
         nr,
         snrDb,
         mode,
+        phaseDeg: phase,
         kDb,
         nRealizations,
         seed: SEED,
@@ -69,7 +84,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
         rangeM: 100,
         lambdaM: 0.005,
       }),
-    [nt, nr, snrDb, mode, kDb, nRealizations, losSpacingM],
+    [nt, nr, snrDb, mode, kDb, nRealizations, losSpacingM, phase],
   );
 
   // Run dual SVD + Determinant calculation on the representative channel sample H
@@ -77,7 +92,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
 
   // Capacity-vs-SNR curve (0..35 dB) for active config vs SISO 1x1 reference
   const snrCurve = useMemo(() => {
-    const snrs = [-5, 0, 5, 10, 15, 20, 25, 30, 35];
+    const snrs = [-10, -5, 0, 5, 10, 15, 20, 25, 30, 35];
     return snrs.map((s) => {
       const rho = Math.pow(10, s / 10);
       const siso = Math.log2(1 + rho);
@@ -89,7 +104,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
 
   const sMax = sampleDiag.singularValues[0] || 1;
   const detDiff = Math.abs(sampleDiag.capacityBpsHz - sampleDiag.capacityDetBpsHz);
-  const isDeterministic = mode === 'identity' || mode === 'ones' || mode === 'los_geom';
+  const isDeterministic = mode === 'phase' || mode === 'identity' || mode === 'ones' || mode === 'los_geom';
 
   return (
     <MathProse>
@@ -97,7 +112,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
       <div className="sb-h">
         <div className="sb-h-l">
           <span className="sb-tag">S1</span>
-          <span className="sb-title">MIMO 本征管道实验台（SVD 拆管道 · 瑞利 / 莱斯 / 视距正交）</span>
+          <span className="sb-title">MIMO 信道实验　每个模态能传多少信息？</span>
         </div>
         <div className="sb-h-r">
           {!isDeterministic && (
@@ -111,7 +126,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
             onClick={() => {
               setNt(2);
               setNr(2);
-              setMode('rician');
+              setMode('phase'); onPhase?.(0); setNRealizations(500);
               setKDb(-50);
               setSnrDb(20);
               setLosSpacingM(0.5);
@@ -126,8 +141,24 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
       <HardwareSpecimenStrip
         specimen={SANDBOX_HARDWARE.S1MimoPipes}
         variant="sandbox"
-        liveStatus={`${nt}×${nr} MIMO 端口配置 · 平均信噪比 ${snrDb} dB · ${mode === 'rician' ? `莱斯 K = ${kDb} dB` : '视距几何矩阵'}`}
+        liveStatus={`${nt}×${nr} MIMO 端口配置 · 平均信噪比 ${snrDb} dB · ${mode === 'rician' ? `莱斯 K = ${kDb} dB` : MODE_LABELS.find(m => m.id === mode)?.desc}`}
       />
+
+      <div className="e8-action">
+        {mode === 'phase' ? <>
+          <strong>还是刚才那两条消息。把信噪比从 20 dB 调低，弱的一路还能贡献多少？</strong>
+          <div className="e8-row">
+            {[0,5,90,180].map(d => <button type="button" key={d} aria-pressed={phase === d}
+              onClick={() => onPhase?.(d)}>{d}°</button>)}
+            <input type="range" min={0} max={180} value={phase} aria-label="信道相位" onChange={e=>onPhase?.(+e.target.value)}/>
+            <b>φ = {phase}°</b>
+          </div>
+          <output>第二路 σ₂ = {sampleDiag.singularValues[1].toFixed(4)}，贡献 {sampleDiag.pipeCapacities[1].toFixed(3)} bit/s/Hz。在 {snrDb} dB 下，{sampleDiag.singularValues[1] < 1e-7
+            ? '两路输入只能读到同一个和。'
+            : sampleDiag.pipeCapacities[1] < 1 ? '能列出两个独立方程，第二路仍达不到 1 bit/s/Hz。'
+            : '第二路也达到 1 bit/s/Hz。'}四格幅度都没变，观察下方方格内的相位箭头。</output>
+        </> : <span>留意归一化。单位阵和全 1 阵的总能量不同。要单独比较相位，请切回「接着交换消息」。视距几何模式可试最优间距，直达波也能带来可分辨的相位差。</span>}
+      </div>
 
       {/* Controls */}
       <div className="sb-ctrl" style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'center' }}>
@@ -139,7 +170,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
               type="button"
               className={`ibtn sm${nt === v ? ' on' : ''}`}
               style={{ minWidth: 28, padding: '0 8px' }}
-              onClick={() => setNt(v)}
+              onClick={() => { if (mode === 'phase' && v !== 2) setMode('rician'); setNt(v); }}
             >
               {v}
             </button>
@@ -154,7 +185,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
               type="button"
               className={`ibtn sm${nr === v ? ' on' : ''}`}
               style={{ minWidth: 28, padding: '0 8px' }}
-              onClick={() => setNr(v)}
+              onClick={() => { if (mode === 'phase' && v !== 2) setMode('rician'); setNr(v); }}
             >
               {v}
             </button>
@@ -167,7 +198,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
               key={m.id}
               type="button"
               className={`ibtn sm${mode === m.id ? ' on' : ''}`}
-              onClick={() => setMode(m.id)}
+              onClick={() => { if (m.id === 'phase') { setNt(2); setNr(2); } setMode(m.id); }}
               title={m.desc}
             >
               {m.label}
@@ -187,7 +218,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
         }}
       >
         <label className="ctrl-item">
-          <div className="ctrl-top">
+          <div className="ctrl-top" data-no-math="true">
             <span>信噪比 ρ (SNR)</span>
             <span className="num">{snrDb} dB</span>
           </div>
@@ -203,7 +234,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
 
         {mode === 'rician' && (
           <label className="ctrl-item">
-            <div className="ctrl-top">
+            <div className="ctrl-top" data-no-math="true">
               <span>莱斯 K 因子（−50 dB = 纯瑞利）</span>
               <span className="num">{kDb <= -50 ? '纯瑞利 (K=0)' : `${kDb} dB`}</span>
             </div>
@@ -220,7 +251,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
 
         {mode === 'los_geom' && (
           <label className="ctrl-item">
-            <div className="ctrl-top">
+            <div className="ctrl-top" data-no-math="true">
               <span>视距天线间距 d (最优 {optimalLosD.toFixed(2)} m)</span>
               <span className="num">{losSpacingM.toFixed(2)} m</span>
             </div>
@@ -238,7 +269,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
         {mode === 'rician' && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ fontSize: 12, color: 'var(--c-ink2)' }}>蒙特卡洛抽样</span>
-            {[400, 1000].map((n) => (
+            {[400, 500, 1000].map((n) => (
               <button
                 key={n}
                 type="button"
@@ -265,10 +296,10 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
           <div style={{ background: 'var(--c-bg2)', border: '1px solid var(--c-rule)', borderRadius: 10, padding: 14 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--c-ink)' }}>
-                本征管道视图（管径 ∝ σᵢ²）
+                各路相对强度（按 σᵢ² 示意）
               </span>
               <span className="num" style={{ fontSize: 11.5, color: 'var(--c-ink3)' }}>
-                有效秩 {sampleDiag.rank} / {Math.min(nt, nr)}
+                相对阈值 10⁻³ 下的秩 {sampleDiag.rank} / {Math.min(nt, nr)}
               </span>
             </div>
 
@@ -292,7 +323,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
 
               {/* Right Rx array */}
               <text x="292" y="16" fontSize="10.5" fill="var(--c-ink3)" fontFamily="var(--font-sans)">
-                接收端 U ({nr})
+                接收端 Uᴴ ({nr})
               </text>
               {Array.from({ length: nr }, (_, i) => {
                 const y = 34 + ((i + 0.5) * 140) / nr;
@@ -310,7 +341,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
               {/* SVD mixing boxes */}
               <rect x="46" y="28" width="26" height="148" rx="4" fill="var(--c-panel)" stroke="var(--c-rule)" />
               <text x="59" y="106" textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--c-ink2)" fontFamily="var(--font-serif)">
-                Vᴴ
+                V
               </text>
               <rect x="288" y="28" width="26" height="148" rx="4" fill="var(--c-panel)" stroke="var(--c-rule)" />
               <text x="301" y="106" textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--c-ink2)" fontFamily="var(--font-serif)">
@@ -357,7 +388,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
                       fontFamily="var(--font-mono)"
                     >
                       {choked
-                        ? `σ${idx + 1} = ${sv.toFixed(3)}（管道被掐死）`
+                        ? `σ${idx + 1} = ${sv.toFixed(3)} · ${capI.toFixed(3)} bit/s/Hz`
                         : `σ${idx + 1} = ${sv.toFixed(2)} · ${capI.toFixed(2)} bit/s/Hz`}
                     </text>
                   </g>
@@ -425,16 +456,16 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
             <div style={{ background: 'var(--c-bg2)', border: '1px solid var(--c-rule)', borderRadius: 10, padding: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                 <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink)' }}>
-                  容量–信噪比曲线（斜率 = 有效秩）
+                  样本容量与信噪比
                 </span>
                 <span className="num" style={{ fontSize: 11, color: 'var(--c-ink3)' }}>
-                  虚线 = 1×1 单天线
+                  虚线为单天线
                 </span>
               </div>
               <svg viewBox="0 0 320 120" style={{ width: '100%', height: 'auto', display: 'block' }}>
                 {(() => {
                   const maxC = Math.max(18, ...snrCurve.map((p) => p.cur)) * 1.08;
-                  const xOf = (s: number) => 34 + ((s + 5) / 40) * 272;
+                  const xOf = (s: number) => 34 + ((s + 10) / 45) * 272;
                   const yOf = (c: number) => 98 - (c / maxC) * 84;
                   const curPts = snrCurve.map((p) => `${xOf(p.snr).toFixed(1)},${yOf(p.cur).toFixed(1)}`).join(' ');
                   const sisoPts = snrCurve.map((p) => `${xOf(p.snr).toFixed(1)},${yOf(p.siso).toFixed(1)}`).join(' ');
@@ -452,7 +483,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
                           </g>
                         );
                       })}
-                      {[-5, 5, 15, 25, 35].map((s) => (
+                      {[-10, 0, 10, 20, 30].map((s) => (
                         <text key={s} x={xOf(s)} y="112" textAnchor="middle" fontSize="9" fill="var(--c-ink3)" fontFamily="var(--font-mono)">
                           {s} dB
                         </text>
@@ -490,7 +521,7 @@ export function S1MimoPipes({ preset }: S1MimoPipesProps) {
             </div>
           </div>
           <div className="ro">
-            <div className="ro-k">有效秩 / 自由度</div>
+            <div className="ro-k">数值秩 / 最大秩</div>
             <div className="ro-v num">
               {sampleDiag.rank} <span style={{ fontSize: 11, fontWeight: 400 }}>/ {Math.min(nt, nr)}</span>
             </div>

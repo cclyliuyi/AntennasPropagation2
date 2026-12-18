@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  C0,
   fieldZoneBoundaries,
   ZONE_PRESETS,
   formatDistanceM,
@@ -10,9 +11,16 @@ interface S5FieldZonesProps {
   externalPreset?: Record<string, unknown> | null;
 }
 
+export function apertureReading(daM: number, lambdaM: number, rangeM: number) {
+  const radiusSq = (daM / 2) ** 2;
+  const extraM = radiusSq / (Math.hypot(rangeM, daM / 2) + rangeM);
+  return { extraM, degrees: 360 * extraM / lambdaM };
+}
+
 export function S5FieldZones({ externalPreset }: S5FieldZonesProps) {
-  const [daM, setDaM] = useState(1.0); // 1 m dish default
-  const [freqHz, setFreqHz] = useState(10e9); // 10 GHz default
+  const [rangeM, setRangeM] = useState(6);
+  const [daM, setDaM] = useState(.3);
+  const [freqHz, setFreqHz] = useState(C0/.03);
 
   useEffect(() => {
     if (!externalPreset) return;
@@ -21,6 +29,8 @@ export function S5FieldZones({ externalPreset }: S5FieldZonesProps) {
   }, [externalPreset]);
 
   const z = fieldZoneBoundaries(daM, freqHz);
+  const { extraM, degrees } = apertureReading(daM, z.lambdaM, rangeM);
+  const ok = rangeM >= z.farStartM - 1e-10;
 
   // Log distance axis: 1 mm (1e-3 m) to 1000 km (1e6 m) -> 9 decades
   const W = 740;
@@ -61,9 +71,23 @@ export function S5FieldZones({ externalPreset }: S5FieldZonesProps) {
         </span>
       </div>
 
+      <div className="r2-presets" data-no-math="true">
+        {[.3, .6].map(d => <button key={d} type="button" className="ibtn sm"
+          aria-pressed={daM === d && freqHz === C0/.03}
+          onClick={() => { setDaM(d); if (d === .3) setRangeM(6); setFreqHz(C0/.03); }}>
+          {d === .3 ? '复位到 30 cm' : '加宽到 60 cm'}
+        </button>)}
+        <span>λ = {formatDistanceM(z.lambdaM)}　·　按三项判据取 {formatDistanceM(z.farStartM)}</span>
+      </div>
+        <div className="r2-presets" data-no-math="true" role="group" aria-label="固定测轨长度，比较边缘相位差">
+          <span>测距</span>
+          {[6, 12, 24].map(m => <button key={m} type="button" className="ibtn sm" aria-pressed={m === rangeM} onClick={() => setRangeM(m)}>{m} m</button>)}
+          <span>边缘多走 {(extraM * 1000).toPrecision(4)} mm　相位落后 {degrees.toPrecision(4)}°</span>
+          <span>{ok ? '测距满足三项判据' : degrees > 22.5 ? '相位差超过 22.5°' : '几何相位差合格，测距仍未满足三项判据'}</span>
+        </div>
       {/* Presets bar */}
       <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--c-rule)', background: 'var(--c-sunk)', display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-        <span style={{ fontSize: 12, color: 'var(--c-ink3)', marginRight: 4 }}>典型工程预设：</span>
+        <span style={{ fontSize: 12, color: 'var(--c-ink3)', marginRight: 4 }}>换一副天线</span>
         {ZONE_PRESETS.map((p) => {
           const active = Math.abs(daM - p.daM) / p.daM < 0.02 && Math.abs(freqHz - p.freqHz) / p.freqHz < 0.02;
           return (
@@ -152,6 +176,10 @@ export function S5FieldZones({ externalPreset }: S5FieldZonesProps) {
             远场起点 = {formatDistanceM(z.farStartM)}
           </text>
 
+              <g transform={`translate(${dToX(rangeM)} ${axisY+12})`} fill="var(--c-copper)">
+                <path d="M0 0l-5 8h10Z" />
+                <text y="41" textAnchor="middle" fontSize="12">测距 {rangeM} m</text>
+              </g>
           {/* Zone names inside bands */}
           <text x={Math.max(padL + 36, (padL + reactiveEndX) / 2)} y={axisY - 1} textAnchor="middle" fontSize={10.5} fill="var(--c-ink)">
             感应近场
@@ -225,7 +253,7 @@ export function S5FieldZones({ externalPreset }: S5FieldZonesProps) {
               key: 'amp_5D',
               title: '判据 ③ 幅度一致性 5D_a',
               val: formatDistanceM(z.rDM),
-              desc: '保证 1/R 与 1/r 幅度差可忽略（A8）',
+              desc: '限制不同源点的幅度加权差异（A8）',
             },
           ].map((c) => {
             const win = z.governingCriterion === c.key;

@@ -258,6 +258,11 @@
     for (let n = 0; n < x.length; n++) { const R = Math.sqrt(r * r - 2 * r * x[n] * st + x[n] * x[n]), p = -TAU * (R - r), c = Math.cos(p) / R, q = Math.sin(p) / R; re += w.re[n] * c - w.im[n] * q; im += w.re[n] * q + w.im[n] * c; s += Math.hypot(w.re[n], w.im[n]); }
     return Math.hypot(re, im) * r / s;
   }
+  // Point elements end at the outer centres. The two end cells extend another d/2 each.
+  function lineDistances(N, d) {
+    const span = (N - 1) * d, sampled = N * d;
+    return { span, sampled, rff: farFieldDistance(span), firstNullDeg: deg(Math.asin(Math.min(1, 1 / sampled))) };
+  }
   const farFieldDistance = (L) => 2 * L * L, edgePhaseErrDeg = (L, r) => deg(PI * L * L / (4 * r));
 
   /* ---------- planar（矩形栅格、可分离加权） ---------- */
@@ -295,6 +300,15 @@
   function gratingOrders(ratio, sinThetaI) { const out = []; for (let m = -40; m <= 40; m++) { const s = sinThetaI + m / ratio; if (Math.abs(s) <= 1) out.push({ m, theta: deg(Math.asin(s)), u: s }); } return out; }
 
   /* ---------- 便捷：线阵一站式评估（工具与沙盒共用） ---------- */
+  // 把探针固定在设计方向。目标 / 本次峰值可跨频率比较，其余两项以同样 N 路单位等幅半波阵为参照。
+  function targetPower(r, theta0) {
+    const n = r.x.length, power = afAbs(r.w, r.x, Math.sin(rad(theta0))) ** 2;
+    const total = r.mt.peak ** 2 / (n * r.D);
+    return { relative: power / (r.mt.peak ** 2), total, sameTotal: power / (n * n * total) };
+  }
+  function hasZeroPair(r) {
+    return Number.isFinite(r.mt.fnbw) && r.mt.uNull.every(u => afAbs(r.w, r.x, u) < r.mt.peak * 1e-6);
+  }
   function evalLinear(cfg) {
     const N = cfg.N, d = cfg.d, u0 = Math.sin(rad(cfg.theta0 || 0)), x = pos(N, d), a = cfg.amp || weights(cfg.weight || 'uniform', N, cfg);
     let ph = steerPhase0(N, d, u0); if (cfg.P != null && isFinite(cfg.P)) ph = quantize(ph, cfg.P, { dither: cfg.dither, seed: cfg.seed });
@@ -303,7 +317,9 @@
     if (cfg.sigAdB || cfg.sigPhiDeg || cfg.pFail) w = randomErrors(w, (cfg.sigAdB || 0) * Math.LN10 / 20, rad(cfg.sigPhiDeg || 0), cfg.pFail || 0, mulberry32(cfg.seed || 1));
     if (cfg.failed && cfg.failed.length) { w = { re: Float64Array.from(w.re), im: Float64Array.from(w.im) }; cfg.failed.forEach((i) => { if (i >= 0 && i < N) { w.re[i] = 0; w.im[i] = 0; } }); }
     let xe = x; if (cfg.fRatio && cfg.fRatio !== 1) { xe = Float64Array.from(x, (v) => v * cfg.fRatio); if (cfg.ttd) { const p2 = new Float64Array(N); for (let n = 0; n < N; n++) p2[n] = -TAU * n * d * u0 * (cfg.fRatio - 1); w = mulPhase(w, p2); } }
-    const mt = metrics(w, xe, { near: cfg.near != null ? cfg.near : u0, d: d * (cfg.fRatio || 1), u0: cfg.ttd ? u0 : u0 / (cfg.fRatio || 1) });
+    // 固定相移的主分支随频率移动。若仍以设计角为搜索中心，窄波束可能已移出局部窗口。
+    const ratio = cfg.fRatio || 1, steering = cfg.ttd ? u0 : u0 / ratio;
+    const mt = metrics(w, xe, { near: cfg.near ?? steering, d: d * ratio, u0: steering });
     const D = directivity(w, xe, mt.uPeak);
     let p2 = 0; for (let i = 0; i < N; i++) p2 += w.re[i] * w.re[i] + w.im[i] * w.im[i];
     return { x: xe, w, a, mt, D, DdBi: dB10(D), etaT: mt.peak * mt.peak / (N * p2), frac: lobeFractions(mt), nullInfo };
@@ -314,8 +330,8 @@
     chebT, chebX0, chebyshev, taylor, binomial, weights, taperEff, taperEffC,
     afAt, afAbs, afGrid, afUniform, elementPower, metrics, directivity, lobeFractions, dMax,
     mulberry32, gauss, steerPhase0, quantize, randomErrors, meanSidelobeDb, squintAngle, instBandwidth,
-    nullProject, zerosFromWeights, weightsFromZeros, finiteRange, farFieldDistance, edgePhaseErrDeg,
-    planarDirectivity, gratingPoints, latticeClear, gratingOrders, evalLinear, golden, bisect
+    nullProject, zerosFromWeights, weightsFromZeros, finiteRange, farFieldDistance, edgePhaseErrDeg, lineDistances,
+    planarDirectivity, gratingPoints, latticeClear, gratingOrders, evalLinear, targetPower, hasZeroPair, golden, bisect
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = K; else root.EM = K;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -590,8 +606,21 @@
     };
     function sideUpdate() {
       const x = xs(), w = wts(), N = st.N, u = Math.sin(K.rad(S.probe)), psi = 360 * st.d * u + st.beta, af = K.afAbs(w, x, u) / N;
-      ro.set('pd', f2(st.d * u, 3) + ' <small>λ</small>'); ro.set('psi', '<span class="c-phase">' + f2(psi, 1) + '°</span>'); ro.set('af', f2(af, 3), f2(K.dB20(af), 1) + ' dB');
-      const nl = []; for (let m = -8; m <= 8; m++) { if (m % N === 0) continue; const uu = (m / N - st.beta / 360) / st.d; if (Math.abs(uu) <= 1) nl.push(f2(K.deg(Math.asin(uu)), 1) + '°'); } ro.set('nulls', nl.length ? (nl.length > 4 ? nl.length + ' 个' : nl.join(' ')) : '无');
+      ro.set('pd', f2(st.d * u, 3) + ' <small>λ</small>');
+      ro.set('psi', '<span class="c-phase">' + f2(psi, 1) + '°</span>');
+      // 理想等幅阵的解析零点。不要把浮点残差解释成可测的动态范围。
+      const turns = N * psi / 360;
+      const exactNull = Math.abs(turns - Math.round(turns)) < 1e-12 && Math.round(turns) % N !== 0;
+      ro.set('af', f2(af, 3), exactNull ? '理想零点 · −∞ dB' : f2(K.dB20(af), 1) + ' dB');
+      const nl = [];
+      const minOrder = Math.ceil(N * (st.beta / 360 - st.d) - 1e-10);
+      const maxOrder = Math.floor(N * (st.beta / 360 + st.d) + 1e-10);
+      for (let m = minOrder; m <= maxOrder; m++) {
+        if (m % N === 0) continue;
+        const uu = K.clamp((m / N - st.beta / 360) / st.d, -1, 1);
+        nl.push(f2(K.deg(Math.asin(uu)), 1) + '°');
+      }
+      ro.set('nulls', nl.length ? (nl.length > 4 ? nl.length + ' 个' : nl.join(' ')) : '无');
     }
     function upd(p, silent) { for (const k in p) { if (k === 'probeTheta') { S.setProbe(p[k], 'S1'); continue; } st[k] = p[k]; if (sl[k]) sl[k].set(p[k]); } if (p.view) segView.set(p.view); if ('show_rays' in p) ckRay.set(p.show_rays); needField = true; cv.dirty(); pcv.dirty(); if (!silent) S.emit('sb', api); }
     UI.drag(cv.el, {
@@ -640,8 +669,11 @@
       eq.innerHTML = 'θ = ' + f2(S.probe, 1) + '°　　' + (lin ? '<b class="c-efield" style="color:var(--c-efield)">' + f2(a, 3) + '</b> × <b>' + f2(b, 3) + '</b> = <b class="c-beam">' + f2(a * b, 3) + '</b>' : '<b style="color:var(--c-efield)">' + dB(a) + ' dB</b> + <b>' + dB(b) + ' dB</b> = <b class="c-beam">' + dB(a * b) + ' dB</b>');
     };
     UI.drag(cv.el, { start: () => 1, move(hd, x, y) { let best = 0, bd = 1e9; for (let i = 0; i < 3; i++) { const p = st['_p' + i], dd = Math.hypot(x - p[0], y - p[1]); if (dd < bd) { bd = dd; best = i; } } const p = st['_p' + best]; S.setProbe(K.deg(Math.atan2(x - p[0], p[1] - y)), 'S2'); }, hover: () => 'crosshair' });
-    S.on('probe', cv.dirty);
-    function upd(p) { for (const k in p) { st[k] = p[k]; if (sl[k]) sl[k].set(p[k]); } selEl.set(st.element); segCut.set(st.cut); segSc.set(st.scale); cv.dirty(); }
+    const probe = UI.slider({ label: '探针方向 θ', min: -90, max: 90, step: .5, value: S.probe,
+      fmt: v => f2(v, 1) + '°', on: v => S.setProbe(v, 'S2') });
+    side.appendChild(UI.group('三图共用的探针', probe));
+    S.on('probe', () => { probe.set(S.probe); cv.dirty(); });
+    function upd(p) { for (const k in p) { if (k === 'probeTheta') { S.setProbe(p[k], 'S2'); continue; } st[k] = p[k]; if (sl[k]) sl[k].set(p[k]); } selEl.set(st.element); segCut.set(st.cut); segSc.set(st.scale); cv.dirty(); }
     return { set: upd, get: () => Object.assign({}, st), canvas: cv.el, focus() { UI.flash(root); }, metrics: () => ({ elementAtProbe: fe(S.probe), afAtProbe: af(S.probe), totalAtProbe: fe(S.probe) * af(S.probe) }) };
   };
 })();
@@ -666,7 +698,7 @@
     const ro = UI.readouts([{ k: 'af', label: '游标处 |AF| / N' }, { k: 'hp', label: 'HPBW（半功率宽度）' }, { k: 'fn', label: 'FNBW（零点间宽度）' }, { k: 'sl', label: '第一副瓣' }]); ro.el.classList.add('ro-grid'); main.appendChild(ro.el);
     const myD = UI.slider({ label: '<i>d</i>/λ', tok: 'geom', min: 0.25, max: 1, step: 0.05, value: S.my.d, fmt: (v) => v.toFixed(2), on: (v) => { S.setMy({ d: v }); cv.dirty(); } });
     const myMsg = h('div', { class: 'lockmsg' }), setMy = UI.btn('把它设为我的阵列', () => { S.setMy({ N: st.N, weight: 'uniform' }); myNote(); UI.flash(root); });
-    const myNote = () => { myMsg.innerHTML = '我的阵列：<b>' + S.myLabel() + '</b>。后续各节仿真实验默认沿用该配置。'; };
+    const myNote = () => { myMsg.innerHTML = '我的阵列：<b>' + S.myLabel() + '</b>。后续实验若另有起始条件，点“用我的阵列”即可载入。'; };
     side.appendChild(UI.group('我的阵列', myD, UI.row(null, setMy), myMsg)); myNote(); S.on('my', () => { myD.set(S.my.d); myNote(); cv.dirty(); });
     fr.tools.appendChild(UI.btn('用我的阵列', () => upd({ N: Math.min(32, S.my.N) }), 'sm ghost')); fr.tools.appendChild(UI.btn(UI.icon('rotate-ccw') + '本节预设', () => upd(JSON.parse(JSON.stringify(preset))), 'sm ghost'));
     const amps = () => K.weights(st.weight, st.N, { sll: S.my.sll, nbar: S.my.nbar });
@@ -841,14 +873,78 @@
     hw: { label: '密排端射', note: '10 元、间距 0.25λ、扫到 90°：圆锥收成了一根"铅笔"。', get: () => ({ mode: 'linear', N: 10, d: 0.25, theta0: 90, weight: 'uniform', view3d: true, P: 0, nulls: [] }) },
     mmw: { label: '5G 毫米波阵列', note: '8×8、半波长间距、贴片单元、6 位移相器（28 GHz 时整块板约 4.3 cm 见方）。', get: () => ({ mode: 'planar', Nx: 8, Ny: 8, d: 0.5, theta0: 30, phi0: 0, weight: 'uniform', element: 'patch', q: 1.2, P: 6 }) },
     aesa: { label: '机载有源相控阵（一个切面）', note: '40 元、泰勒 −35 dB、n̄=5。这是 W3 的参考解。', get: () => ({ mode: 'linear', N: 40, d: 0.5, theta0: 0, weight: 'taylor', sll: 35, nbar: 5, P: 0, nulls: [] }) },
-    ris: { label: '一比特反射面', note: '相位只有 0 和 π 时权值是实数，方向图必然关于法线对称：−θ₀ 处有一个与主瓣等高的镜像瓣，主瓣比理想值低约 3 dB。', get: () => ({ mode: 'linear', N: 16, d: 0.5, theta0: 30, weight: 'uniform', P: 1, nulls: [] }) },
+    ris: { label: '一比特反射面', note: '本例为正入射，单元同相受照、反射相位只取 0 或 π。比较 +30° 与 −30° 两个等高峰。第 7.6 节把入射角改到 10°，再看两个峰的位置。', get: () => ({ mode: 'linear', N: 16, d: 0.5, theta0: 30, weight: 'uniform', element: 'isotropic', P: 1, nulls: [], dual: 0, f_ratio: 1, ttd: false, fail_pct: 0, failed: [], sigma_a_db: 0, sigma_phi_deg: 0 }) },
     dual: { label: '双波束', note: '数字波束成形：把指向 +20° 与 −20° 的两组权值相加，同一时刻两个波束。', get: () => ({ mode: 'linear', N: 32, d: 0.5, theta0: 0, weight: 'uniform', P: 0, nulls: [], dual: 20 }) },
     dense: { label: '密排阵', note: '64 元、间距 0.1λ：阵列退化成一段连续口径，窗口只截到主瓣附近的一小段。', get: () => ({ mode: 'linear', N: 64, d: 0.1, theta0: 0, weight: 'uniform', P: 0, nulls: [] }) },
     plane16: { label: '16×16 平板', note: '开篇那块平板：贴片单元、单侧辐射。', get: () => ({ mode: 'planar', Nx: 16, Ny: 16, d: 0.5, theta0: 0, phi0: 0, weight: 'uniform', element: 'patch', q: 1.2, P: 0 }) }
   };
+  /* 5.11 的可编辑线阵。坐标单位为设计波长，offset 以标称间距 d 计。
+     先合成连续复权，再施加逐元修改、量化、误差和故障。因而量化能填平理论零陷。 */
+  function synthesize(s) {
+    const { N, d, theta0, trims, f_ratio: ratio } = s, u0 = Math.sin(K.rad(theta0));
+    const nominal = K.pos(N, d), x0 = Float64Array.from(nominal, (v, i) => v + (trims[i]?.offset || 0) * d);
+    const nonuniform = x0.some((v, i) => Math.abs(v - nominal[i] - (x0[0] - nominal[0])) > 1e-10);
+    const x = Float64Array.from(x0, v => v * ratio);
+    const a = K.weights(s.weight, N, s), base = K.steerPhase0(N, d, u0);
+    const initial = K.withPhase(a, base);
+    const nullInfo = s.nulls.length ? K.nullProject(initial, x0, s.nulls.map(t => Math.sin(K.rad(t)))) : null;
+    const design = nullInfo ? nullInfo.w : initial;
+    const amp = new Float64Array(N), phase = new Float64Array(N), offsetPhase = new Float64Array(N);
+    for (let n = 0; n < N; n++) {
+      amp[n] = trims[n]?.amp ?? Math.hypot(design.re[n], design.im[n]);
+      const p = nullInfo ? Math.atan2(design.im[n], design.re[n]) : base[n];
+      phase[n] = p + K.rad(trims[n]?.phase || 0);
+      offsetPhase[n] = s.ttd ? base[n] * (ratio - 1) : 0;
+    }
+    const hardware = s.P ? K.quantize(phase, s.P, s) : phase;
+    let w = K.withPhase(amp, hardware);
+    if (s.sigma_a_db || s.sigma_phi_deg || s.fail_pct) {
+      w = K.randomErrors(w, s.sigma_a_db * Math.LN10 / 20, K.rad(s.sigma_phi_deg), s.fail_pct / 100, K.mulberry32(s.seed || 1));
+    }
+    if (s.ttd && ratio !== 1) w = K.mulPhase(w, offsetPhase);
+    for (const i of s.failed) { w.re[i] = 0; w.im[i] = 0; }
+    const active = Array.from(w.re, (re, i) => Math.hypot(re, w.im[i])).filter(v => v > 1e-10);
+    const p2 = active.reduce((sum, v) => sum + v * v, 0);
+    const invalid = nullInfo && !nullInfo.ok ? '零陷约束重复或方向等效，请移开或删除一个零陷。'
+      : active.length < 2 ? '有效阵元不足两个，无法确定主瓣。请恢复馈电或移开零陷。' : '';
+    const result = { x, x0, w, a, amp, phase, nullInfo, invalid, nonuniform, sparse: active.length < N, glIn: [], skirt: [] };
+    if (invalid) return result;
+
+    // 任意复权可能使最高峰移出目标附近，不能继续在 θ₀ 附近强认主瓣。
+    const near = s.ttd ? u0 : u0 / ratio, spacing = nonuniform || result.sparse ? undefined : d * ratio;
+    let mt = K.metrics(w, x, { near, d: spacing, u0: near });
+    if (mt.grid.some(v => v > mt.peak * (1 + 1e-7))) mt = K.metrics(w, x);
+    if (spacing && Math.abs(mt.uPeak - near) > 1e-6) mt = K.metrics(w, x, { d: spacing, near: mt.uPeak, u0: mt.uPeak });
+    const D = K.directivity(w, x, mt.uPeak);
+    const glIn = mt.grating.filter(g => g.peakInside && g.levelDb > -6);
+    const skirt = mt.grating.filter(g => !g.peakInside && g.levelDb > -13);
+    const tied = glIn.length > 0 || mt.sllDb >= -0.005;
+    return Object.assign(result, {
+      mt, D, DdBi: K.dB10(D), targetD: K.directivity(w, x, u0), etaT: active.reduce((sum, v) => sum + v, 0) ** 2 / (N * p2), frac: K.lobeFractions(mt),
+      glIn, skirt, tied,
+    });
+  }
+
+  function designCheck(s, current) {
+    const broad = s.theta0 === 0 && s.f_ratio === 1 ? current : synthesize({ ...s, theta0: 0, f_ratio: 1 });
+    const limit = K.dMax(60).center;
+    const regular = !broad.invalid && !broad.nonuniform && !broad.sparse;
+    const centered = !broad.invalid && !broad.tied && Math.abs(broad.mt.thetaPeak) <= 0.05;
+    const hpbw = centered && !broad.mt.clipped ? broad.mt.hpbw : null;
+    const sll = centered && isFinite(broad.mt.sllDb) ? broad.mt.sllDb : null;
+    return { hpbw, sll, limit, clear: regular ? s.d < limit : null, centered, invalid: broad.invalid };
+  }
+
+
   UI.SB.S5 = function (root, opts) {
+    const clean = { trims: {}, failed: [], fail_pct: 0, sigma_a_db: 0, sigma_phi_deg: 0, seed: 1, f_ratio: 1, ttd: false, dual: 0, dither: false };
     const st = Object.assign({ mode: 'linear', N: S.my.N, d: S.my.d, theta0: 0, phi0: 0, x_axis: 'theta', view3d: false, weight: S.my.weight, sll: S.my.sll, nbar: S.my.nbar, element: 'isotropic', q: 1.2, e_rad: 1, P: 0, dither: false, seed: 1, sigma_a_db: 0, sigma_phi_deg: 0, fail_pct: 0, failed: [], f_ratio: 1, ttd: false, nulls: [], show_energy_pie: false, show_ideal: true, Nx: 16, Ny: 16, dual: 0 }, opts.state || {});
-    const open = {}; (opts.groups || ['scan']).forEach((g) => { open[g] = 1; }); if (!open.read && !(opts.state && 'view3d' in opts.state)) st.view3d = true; const preset0 = JSON.parse(JSON.stringify(st)); let follow = !(opts.state && ('N' in opts.state || 'mode' in opts.state));
+    const studio = (opts.groups || []).includes('nulls');
+    st.trims = {};
+    if (studio && root.closest('.sec')?.querySelector('[data-array-reading="design"]')) {
+      Object.assign(st, { mode: 'linear', N: 16, d: .5, theta0: 0, weight: 'uniform', task: null });
+    }
+    const open = {}; (opts.groups || ['scan']).forEach((g) => { open[g] = 1; }); if (!open.read && !(opts.state && 'view3d' in opts.state)) st.view3d = true; const preset0 = JSON.parse(JSON.stringify(st)); let follow = !studio && !(opts.state && ('N' in opts.state || 'mode' in opts.state));
     const fr = UI.frame(root, { id: 'S5', title: '波束成形主控台', sub: opts.sub || '', cols: 'cols-3' }), left = h('div', { class: 'sb-side' }), main = h('div', { class: 'sb-main' }), right = h('div', { class: 'sb-side' }); fr.body.appendChild(left); fr.body.appendChild(main); fr.body.appendChild(right);
     const c1w = h('div'), c2w = h('div'), c3w = h('div'); main.appendChild(c1w); main.appendChild(c2w); main.appendChild(c3w);
     const cv1 = UI.canvas(c1w, { h: 268, label: '直角坐标方向图' }), cv2 = UI.canvas(c2w, { h: (w) => (w < 520 ? 400 : 196), label: '极坐标与三维视图' }), cv3 = UI.canvas(c3w, { h: () => (st.mode === 'planar' ? 8 : 62), label: '阵列几何：方块大小为幅度，颜色为相位' });
@@ -877,15 +973,232 @@
     C.P = UI.select([{ v: 0, label: '理想（连续相位）' }].concat([1, 2, 3, 4, 5, 6, 7, 8].map((p) => ({ v: p, label: p + ' 位移相器' }))), st.P, (v) => upd({ P: +v }), '移相器位数');
     C.sa = UI.slider({ label: '幅度误差 σ', tok: 'amp', min: 0, max: 2, step: 0.05, value: st.sigma_a_db, fmt: (v) => v.toFixed(2) + ' dB', on: (v) => upd({ sigma_a_db: v }) });
     C.sp = UI.slider({ label: '相位误差 σ', tok: 'phase', min: 0, max: 20, step: 0.5, value: st.sigma_phi_deg, fmt: (v) => v.toFixed(1) + '°', on: (v) => upd({ sigma_phi_deg: v }) });
-    C.fr = UI.slider({ label: '<i>f</i>/<i>f</i>₀', tok: 'geom', min: 0.8, max: 1.2, step: 0.005, value: st.f_ratio, fmt: (v) => v.toFixed(3), on: (v) => upd({ f_ratio: v }) });
+    C.fr = UI.slider({ label: '<i>f</i>/<i>f</i>₀', tok: 'geom', min: 0.8, max: 1.25, step: 0.005, value: st.f_ratio, fmt: (v) => v.toFixed(3), on: (v) => upd({ f_ratio: v }) });
     C.ttd = UI.check('真时延导向', st.ttd, (v) => upd({ ttd: v }));
     mkGroup('nonideal', '非理想', [UI.row(null, C.P), C.sa, C.sp, UI.row(null, UI.btn('换一组随机误差', () => upd({ seed: st.seed + 1 })), UI.btn('清除失效阵元', () => upd({ failed: [] }))), C.fr, C.ttd]);
     const nullBox = h('div', { class: 'grp' }); mkGroup('nulls', '零陷', [nullBox, UI.btn(UI.icon('plus') + '加一个零陷', () => { if (st.nulls.length < 3) upd({ nulls: st.nulls.concat([st.theta0 + 20 > 85 ? st.theta0 - 20 : st.theta0 + 20]) }); })]);
     function paintNulls() { nullBox.innerHTML = ''; st.nulls.forEach((t, i) => { const s = UI.slider({ label: '零陷 ' + (i + 1), tok: 'grating', min: -90, max: 90, step: 0.5, value: t, fmt: (v) => v.toFixed(1) + '°', on: (v) => { st.nulls[i] = v; upd({}); } }); const row = h('div', { style: 'display:grid;grid-template-columns:1fr auto;gap:4px;align-items:center' }, s.el, Object.assign(UI.btn(UI.icon('x'), () => { st.nulls.splice(i, 1); upd({ nulls: st.nulls.slice() }); }, 'sm ghost sq'), { title: '删除这个零陷' })); nullBox.appendChild(row); }); }
-    if (opts.presets) { const pb = h('div', { class: 'presets' }); opts.presets.forEach((k) => { const p = PRESETS[k]; if (p) pb.appendChild(UI.btn(p.label, () => { follow = k === 'my'; const o = p.get(); if (!('dual' in o)) o.dual = 0; if (!('failed' in o)) o.failed = []; if (o.mode === 'linear') Object.assign(o, { sigma_a_db: o.sigma_a_db || 0, sigma_phi_deg: o.sigma_phi_deg || 0, f_ratio: o.f_ratio || 1 }); upd(o); note(p.note); })); }); const g = UI.group('预设', pb); left.appendChild(g); }
+    if (opts.presets) { const pb = h('div', { class: 'presets' }); opts.presets.forEach((k) => { const p = PRESETS[k]; if (p) pb.appendChild(UI.btn(p.label, () => { follow = k === 'my'; const o = { ...clean, nulls: [], ...p.get() }; if (!('dual' in o)) o.dual = 0; if (!('failed' in o)) o.failed = []; if (o.mode === 'linear') Object.assign(o, { sigma_a_db: o.sigma_a_db || 0, sigma_phi_deg: o.sigma_phi_deg || 0, f_ratio: o.f_ratio || 1 }); upd(o); note(p.note); })); }); const g = UI.group('预设', pb); left.appendChild(g); }
     const note = (t) => { noteEl.style.display = t ? '' : 'none'; noteEl.textContent = t || ''; };
     const RO = [['pk', '主瓣方向'], ['hp', 'HPBW'], ['fn', 'FNBW'], ['sl', '最高副瓣'], ['D', '方向性系数 D'], ['eta', '锥削效率 η<sub>t</sub>'], ['frac', '主瓣占辐射功率'], ['loss', '扫描损失（单元）'], ['gl', '栅瓣'], ['nu', '零陷'], ['bw', '瞬时带宽（移相器）']], ro = UI.readouts(RO.map((r) => ({ k: r[0], label: r[1] }))); right.appendChild(ro.el);
-    fr.tools.appendChild(UI.btn('用我的阵列', () => { follow = true; upd(PRESETS.my.get()); note(''); }, 'sm ghost')); fr.tools.appendChild(UI.btn(UI.icon('rotate-ccw') + '本节预设', () => { follow = false; upd(JSON.parse(JSON.stringify(preset0))); note(''); }, 'sm ghost'));
+    const powerAudit = !!root.closest('#s5-7'), squintAudit = !!root.closest('#s5-12');
+    const auditLine = h('div', { class: 'sb-foot' });
+    if (powerAudit || squintAudit) main.prepend(auditLine);
+    function updatePowerLine() {
+      if (!powerAudit && !squintAudit) return;
+      auditLine.hidden = !!(R.planar || R.invalid || st.dual || !(R.mt.peak > 0 && R.D > 0));
+      if (auditLine.hidden) return;
+      const m = K.targetPower(R, st.theta0);
+      if (powerAudit) {
+        auditLine.textContent = '与 ' + st.N + ' 路单位等幅半波阵相比，当前总辐射功率为 ' + f2(m.total * 100, 1) +
+          '%。若将总功率调回参照值，' + f2(st.theta0, 1) + '° 处的强度为参照阵目标强度的 ' + f2(m.sameTotal * 100, 1) + '%。';
+      } else {
+        auditLine.textContent = st.N + ' 元 · ' + f2(10 * st.f_ratio, 2) + ' GHz · ' + (st.ttd ? '真时延' : '固定相移') +
+          '　' + f2(st.theta0, 1) + '° 处强度为本次峰值的 ' + f2(100 * m.relative, 2) + '%' + (m.relative < 1e-12 ? '（零点）' : '');
+      }
+    }
+    fr.tools.appendChild(UI.btn('用我的阵列', () => { follow = true; upd({ ...clean, ...PRESETS.my.get() }); note(''); }, 'sm ghost')); fr.tools.appendChild(UI.btn(UI.icon('rotate-ccw') + '本节预设', () => { follow = false; upd(JSON.parse(JSON.stringify(preset0))); note(''); }, 'sm ghost'));
+    /* 5.11 在原仪器中进行核验、逐元实验与对照。其余五处 S5 仍按各节解锁。 */
+    let current = 0, reference = null, controls = null, audit = null;
+    const wrap = deg => {
+      const value = deg - 360 * Math.floor((deg + 180) / 360);
+      return Math.abs(value) < 1e-8 ? 0 : value;
+    };
+    const phi = (w, i) => K.deg(Math.atan2(w.im[i], w.re[i]));
+    function setupStudio() {
+      root.classList.add('s5-lab'); left.classList.add('s5-array');
+      const line = h('div', { class: 's5-bench' });
+      const checkpoint = h('div', { class: 's5-conditions' });
+      const design = h('div', { class: 's5-criteria', 'aria-live': 'polite' });
+      const guide = h('div', { class: 's5-guide' });
+      const compare = h('div', { class: 's5-compare' });
+      const snapText = h('span');
+      const angles = UI.seg([-60, 0, 60].map(v => ({ v, label: (v > 0 ? '+' : '') + f2(v, 0) + '°' })), st.theta0, v => upd({ theta0: v, f_ratio: 1 }), '在 10 GHz 切换扫描角');
+      const save = UI.btn('留作对照', () => {
+        reference = { state: api.get(), result: R };
+        sync(); cv1.dirty();
+      });
+      const restore = UI.btn('恢复方案', () => { follow = false; upd(JSON.parse(JSON.stringify(reference.state))); note(''); });
+      const clear = UI.btn('清除对照', () => { reference = null; sync(); cv1.dirty(); }, 'sm ghost');
+      const heading = h('strong'), goal = h('span');
+      const stop = UI.btn('退出任务', () => upd({ task: null }));
+      checkpoint.append(heading, goal, angles.el, stop, save);
+      compare.append(snapText, restore, clear);
+      line.append(checkpoint, design, guide, compare);
+      root.insertBefore(line, fr.body);
+
+      const tabs = UI.seg([{ v: 'all', label: '调阵列' }, { v: 'one', label: '逐元调节' }, { v: 'read', label: '读数' }], 'all', v => { root.dataset.view = v; }, '控制台视图');
+      tabs.el.classList.add('s5-tabs'); fr.body.prepend(tabs.el); root.dataset.view = 'all';
+      c1w.className = 's5-pattern'; c2w.className = 's5-polar';
+      const chart = h('div', { class: 's5-chart' });
+      const holder = h('div');
+      const trace = h('div', { class: 's5-trace' });
+      const canvas = UI.canvas(holder, { h: 186, label: '逐元幅相分布。拖动上排幅度柱或下排相位点，也可选阵元后用滑块调节。' });
+      const legend = h('span');
+      const phaseView = UI.seg([{ v: 'feed', label: '馈电相位' }, { v: 'arrival', label: '到达相位' }], 'feed', () => canvas.dirty(), '相位点含义');
+      const travel = i => 360 * (R.x[i] + (st.N - 1) * st.d * st.f_ratio / 2) * Math.sin(K.rad(S.probe));
+      const head = h('div', { class: 's5-chart-title' }, h('strong', { text: '逐元调节' }), phaseView.el, legend,
+        Object.assign(UI.btn('探针对准 θ₀', () => { phaseView.set('arrival'); S.setProbe(st.theta0, 'S5'); }), { ariaLabel: '探针对准 θ₀' }));
+      cv1.el.tabIndex = 0;
+      cv1.el.setAttribute('role', 'slider');
+      cv1.el.setAttribute('aria-label', '方向图探针角，左右方向键每次改变半度');
+      cv1.el.setAttribute('aria-valuemin', '-90');
+      cv1.el.setAttribute('aria-valuemax', '90');
+      cv1.el.addEventListener('keydown', e => {
+        const steps = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
+        if (!(e.key in steps)) return;
+        e.preventDefault();
+        S.setProbe(S.probe + steps[e.key] * (e.shiftKey ? 5 : .5), 'S5');
+      });
+      chart.append(head, holder, trace);
+      main.insertBefore(chart, c2w);
+      const index = UI.select([], 0, v => select(+v), '选取阵元');
+      const trim = change => upd({ trims: { ...st.trims, [current]: { ...st.trims[current], ...change } } });
+      const gain = UI.slider({ label: '幅度', tok: 'amp', min: 0, max: 1.5, step: .01, exact: true, value: 1, fmt: v => f2(v, 2), on: amp => trim({ amp }) });
+      const delay = UI.slider({ label: '附加相位', tok: 'phase', min: -180, max: 180, step: 1, value: 0, fmt: v => UI.sgn(v, 0) + '°', on: phase => trim({ phase }) });
+      const shift = UI.slider({ label: '位置偏移', tok: 'geom', min: -.4, max: .4, step: .01, value: 0, fmt: v => UI.sgn(v, 2) + 'd', on: offset => trim({ offset }) });
+      const toggle = UI.btn('模拟失效', () => {
+        const failed = st.failed.filter(i => i !== current);
+        if (failed.length === st.failed.length) failed.push(current);
+        upd({ failed });
+      });
+      const reset = UI.btn('复位本元', () => {
+        const trims = { ...st.trims }; delete trims[current];
+        upd({ trims, failed: st.failed.filter(i => i !== current) });
+      });
+      const resetAll = UI.btn('复位全部阵元', () => upd({ trims: {}, failed: [] }), 'sm ghost');
+      const info = h('div', { class: 's5-info' });
+      const select = i => { current = i; syncOne(); canvas.dirty(); };
+      const pane = UI.group('单个阵元', UI.row(null, index, toggle), gain, delay, shift, UI.row(null, reset, resetAll), info);
+      pane.classList.add('s5-element'); right.prepend(pane);
+      const explain = h('details', { class: 's5-methods' }, h('summary', { text: '幅相和位置怎样计入？' }),
+        h('div', { text: '从左起 n = 0。先按标称位置导向、施加零陷，再覆盖选中阵元的相对幅度、叠加相位，最后计入量化、随机误差和失效。幅度 1 取均匀阵单元的激励幅度。' }),
+        h('div', { text: '位置偏移按间距 d 计，改变传播路程，保持标称导向相位。附加相位取正表示超前。到达相位要再加上传播相位，以 0 号阵元的标称位置为参考。图中实心为设定值，空心为有偏差的实际值，叉号表示无电流。' }),
+        h('div', { text: '方向图按各自峰值归一。锥削效率只看有效幅度分布。单元取各向同性，忽略互耦、馈线和安装损耗。非等距或缺元时，逐点算方向图，不套用等距阵的栅瓣上限。' }));
+      pane.append(explain);
+      let bars;
+      canvas.draw = (ctx, width) => {
+        if (!R || R.planar) return;
+        const c = UI.C(), pitch = (width - 58) / st.N, maxAmp = Math.max(1.2, ...R.amp, ...R.w.re.map((v, i) => Math.hypot(v, R.w.im[i])));
+        const xs = Array.from(R.x0, v => 42 + pitch * (v / st.d + st.N / 2));
+        const yA = a => 75 - 63 * a / maxAmp, yP = a => 129 - 33 * a / 180;
+        bars = { xs, maxAmp };
+        ctx.fillStyle = UI.a(c.beam, .09); ctx.fillRect(xs[current] - pitch * .44, 3, pitch * .88, 161);
+        ctx.font = UI.font(11, true); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        for (const [y, text] of [[yA(1), '1'], [75, '0'], [96, '+180°'], [129, '0°'], [162, '−180°']]) {
+          ctx.fillStyle = y <= 75 ? c.amp : c.phase; ctx.fillText(text, 36, y);
+          ctx.strokeStyle = c.rule; ctx.beginPath(); ctx.moveTo(42, y); ctx.lineTo(width - 16, y); ctx.stroke();
+        }
+        const dot = (x, y, hollow = false) => {
+          ctx.beginPath(); ctx.arc(x, y, Math.min(4, Math.max(1.6, pitch * .25)), 0, TAU);
+          ctx.fillStyle = hollow ? c.panel : c.phase; ctx.fill();
+          if (hollow) { ctx.strokeStyle = c.ink; ctx.lineWidth = 1.3; ctx.stroke(); }
+        };
+        const skip = Math.ceil(24 / pitch);
+        ctx.textAlign = 'center';
+        xs.forEach((x, n) => {
+          const bw = Math.min(24, pitch * .56), y = yA(R.amp[n]);
+          const actual = Math.hypot(R.w.re[n], R.w.im[n]);
+          ctx.fillStyle = UI.a(c.amp, n === current ? .8 : .43);
+          ctx.fillRect(x - bw / 2, y, bw, 75 - y);
+          ctx.fillStyle = c.amp; ctx.fillRect(x - bw / 2, y - 1.5, bw, 3);
+          if (actual < 1e-10) {
+            ctx.fillStyle = c.grating; ctx.font = UI.font(17, true, true); ctx.fillText('×', x, 129);
+          } else {
+            const p = K.deg(R.phase[n]), path = phaseView.get() === 'arrival' ? travel(n) : 0;
+            dot(x, yP(wrap(p + path)));
+            if (Math.abs(actual - R.amp[n]) > .005) dot(x, yA(actual), true);
+            if (Math.abs(wrap(phi(R.w, n) - p)) > .1) dot(x, yP(wrap(phi(R.w, n) + path)), true);
+          }
+          if (n === current || (!(n % skip) && Math.abs(x - xs[current]) > 18)) {
+            ctx.fillStyle = n === current ? c.beam : c.ink2; ctx.font = UI.font(11, true, n === current);
+            ctx.fillText(String(n), x, 177);
+          }
+        });
+        ctx.fillStyle = c.ink2; ctx.fillText('n', 31, 177);
+      };
+      UI.drag(canvas.el, {
+        start(x, y) {
+          if (!bars || x < 40 || y > 184) return null;
+          const best = bars.xs.reduce((a, b, n) => Math.abs(b - x) < Math.abs(bars.xs[a] - x) ? n : a, 0);
+          select(best);
+          return { y, amp: R.amp[best], phase: st.trims[best]?.phase || 0, maxAmp: bars.maxAmp };
+        },
+        move(hd, x, y) {
+          if (Math.abs(hd.y - y) < 2 || hd.y >= 168) return;
+          if (hd.y < 85) trim({ amp: K.clamp(Math.round(100 * (hd.amp + (hd.y - y) * hd.maxAmp / 63)) / 100, 0, 1.5) });
+          else trim({ phase: Math.round(wrap(hd.phase + 180 * (hd.y - y) / 33)) });
+        }, hover: (x, y) => x < 40 ? '' : y >= 168 ? 'pointer' : 'ns-resize'
+      });
+      function updateTrace() {
+        if (!R || R.planar) return;
+        cv1.el.setAttribute('aria-valuenow', String(S.probe));
+        const i = current, a = Math.hypot(R.w.re[i], R.w.im[i]), p = phi(R.w, i);
+        const phase = wrap(p + travel(i));
+        if (phaseView.get() === 'arrival') canvas.dirty();
+        const feed = a < 1e-10 ? '无电流' : '实际幅度 ' + f2(a, 2) + '，相位 ' + f2(wrap(p), 1) + '°';
+        trace.textContent = 'n = ' + i + '　' + feed + (a < 1e-10 ? '' : '　→　' + f2(S.probe, 1) + '° 探针处相位 ' + f2(phase, 1) + '°');
+      }
+      function syncOne() {
+        current = Math.min(current, st.N - 1);
+        if (index.el.options.length !== st.N) {
+          index.el.replaceChildren(...Array.from({ length: st.N }, (_, i) => h('option', { value: i, text: 'n = ' + i })));
+        }
+        const t = st.trims[current] || {}, off = st.failed.includes(current);
+        index.set(current); gain.range(0, Math.max(1.5, Math.ceil(R.amp[current] * 100) / 100));
+        gain.set(R.amp[current]); delay.set(t.phase || 0); shift.set(t.offset || 0);
+        toggle.textContent = off ? '恢复馈电' : '模拟失效';
+        toggle.setAttribute('aria-pressed', String(off));
+        const position = '位置 ' + f2(R.x0[current], 3) + ' λ₀';
+        const phase = '设定相位 ' + f2(wrap(K.deg(R.phase[current])), 1) + '°';
+        info.textContent = position + '，' + phase + '。' + (off ? '本元失效，调整要等恢复馈电后才生效。' : '');
+        updateTrace();
+      }
+      function sync() {
+        line.hidden = pane.hidden = chart.hidden = R.planar;
+        if (R.planar) return;
+        syncOne(); canvas.dirty();
+        legend.textContent = st.P || st.sigma_a_db || st.sigma_phi_deg || (st.ttd && st.f_ratio !== 1)
+          ? '拖动实心标记，空心为实际值' : '上下拖动幅度柱或相位点';
+        audit = designCheck(st, R);
+        angles.set(st.f_ratio === 1 ? st.theta0 : null);
+        heading.textContent = st.task ? '工作坊 · ' + st.task : '核验 ±60°';
+        goal.textContent = st.task ? '下方实时核验' : '10 GHz 屋顶终端';
+        stop.hidden = !st.task; angles.el.hidden = design.hidden = !!st.task;
+        const pass = (label, value, ok) => h('div', { class: ok === null ? 'uncertain' : ok ? 'met' : 'miss' },
+          h('span', { text: label }), h('b', { text: (ok === null ? '' : ok ? '✓ ' : '× ') + value }));
+        const { hpbw, sll, clear, limit } = audit;
+        design.replaceChildren(
+          pass('±60° 等距阵无栅瓣', clear === null ? '需复核' : f2(st.d, 3) + ' λ₀', clear),
+          pass('法向 HPBW ≤ 8°', hpbw === null ? '未判定' : f2(hpbw, 2) + '°', hpbw === null ? null : hpbw <= 8),
+          pass('法向最高副瓣 ≤ −25 dB', sll === null ? '未判定' : f2(sll, 2) + ' dB', sll === null ? null : sll <= -25 + 1e-7)
+        );
+        const scan = R.invalid ? R.invalid : R.tied ? '存在多个近等高峰，不能唯一确定指向。'
+          : '当前指向偏差 ' + (Math.abs(R.mt.thetaPeak - st.theta0) < .005 ? '0.00' : UI.sgn(R.mt.thetaPeak - st.theta0, 2)) + '°。';
+        const rule = clear === null ? '非等距、缺元或约束冲突，等距阵判据不适用。'
+          : '间距须小于 ' + f2(limit, 5) + ' λ₀。';
+        const span = (R.x0[st.N - 1] - R.x0[0]) * K.C0 / 1e7;
+        guide.textContent = '首尾跨度 ' + f2(span, 1) + ' mm（' + f2(span / (K.C0 / 1e7), 2) + ' λ₀）。' + rule + (st.f_ratio !== 1 ? '上方按设计频率核验。' : '') + scan +
+          (!audit.centered && !R.invalid ? '法向设置未得到唯一的居中主瓣。' : '');
+        if (st.task) guide.textContent = scan;
+        if (!R.invalid) {
+          const target = R.targetD < 1e-12 ? '< −120' : f2(K.dB10(R.targetD), 2);
+          guide.textContent += ' 方向性系数（dBi）　目标方向 ' + target + '　峰值 ' + f2(R.DdBi, 2) + '。';
+        }
+        compare.hidden = !reference; save.disabled = !!R.invalid;
+        save.textContent = reference ? '更新对照' : '留作对照';
+        if (reference) {
+          const s = reference.state, mt = reference.result.mt;
+          snapText.textContent = '虚线对照　' + s.N + ' 元 · ' + f2(s.d, 3) + ' λ₀ · ' + (s.P ? s.P + ' 位' : '连续') +
+            '　峰值 ' + f2(mt.thetaPeak, 2) + '° · HPBW ' + (mt.clipped ? '不完整' : f2(mt.hpbw, 2) + '°') +
+            ' · 副瓣 ' + (isFinite(mt.sllDb) ? f2(mt.sllDb, 2) + ' dB' : '未测得');
+        }
+      }
+      return { sync, updateTrace, select };
+    }
+    if (studio) controls = setupStudio();
+
+
     function layout() {
       const pl = st.mode === 'planar'; for (const k in G) { const on = !!open[k]; G[k].classList.toggle('locked', !on); G[k]._lm.style.display = on ? 'none' : ''; }
       C.phi0.el.style.display = pl ? '' : 'none'; C.N.el.style.display = pl ? 'none' : ''; C.Nx.el.style.display = pl ? '' : 'none'; C.axis.el.parentNode.style.display = pl ? 'none' : '';
@@ -897,6 +1210,12 @@
     /* ---------- 计算 ---------- */
     function amps(N) { return K.weights(st.weight, N, { sll: st.sll, nbar: st.nbar }); }
     function calcLinear() {
+      if (studio) {
+        const r = synthesize(st);
+        const dirty = st.P || st.sigma_a_db || st.sigma_phi_deg || st.fail_pct || st.failed.length || st.f_ratio !== 1 || st.nulls.length || Object.keys(st.trims).length;
+        r.ideal = dirty ? K.evalLinear({ N: st.N, d: st.d, theta0: st.theta0, amp: r.a }) : null;
+        return r;
+      }
       const N = st.N, cfg = { N, d: st.d, theta0: st.theta0, amp: amps(N), P: st.P || null, dither: st.dither, seed: st.seed, nulls: st.nulls, sigAdB: st.sigma_a_db, sigPhiDeg: st.sigma_phi_deg, pFail: st.fail_pct / 100, failed: st.failed, fRatio: st.f_ratio, ttd: st.ttd };
       let r; if (st.dual) { const x = K.pos(N, d_()), u = Math.sin(K.rad(st.dual)), a = amps(N), w1 = K.steer(a, x, u), w2 = K.steer(a, x, -u), w = K.cvec(N); for (let i = 0; i < N; i++) { w.re[i] = w1.re[i] + w2.re[i]; w.im[i] = w1.im[i] + w2.im[i]; } const mt = K.metrics(w, x, { near: u, d: st.d, u0: u }); r = { x, w, a, mt, D: K.directivity(w, x, mt.uPeak), etaT: K.taperEff(a), frac: K.lobeFractions(mt), nullInfo: null }; r.DdBi = K.dB10(r.D); } else r = K.evalLinear(cfg);
       const dirty = st.P || st.sigma_a_db || st.sigma_phi_deg || st.fail_pct || st.failed.length || st.f_ratio !== 1 || st.nulls.length; r.ideal = dirty && !st.dual ? K.evalLinear({ N, d: st.d, theta0: st.theta0, amp: cfg.amp }) : null;
@@ -920,7 +1239,12 @@
     function calc() { R = st.mode === 'planar' ? calcPlanar() : calcLinear(); return R; }
     /* ---------- 图 1：直角坐标 ---------- */
     cv1.draw = function (ctx, w, hh) {
-      if (!R) calc(); const c = UI.C(), floor = (st.weight === 'cheb' || st.weight === 'taylor') && st.sll > 33 ? -60 : -40, b = { x: 44, y: 18, w: w - 60, h: hh - 60 }, yt = []; for (let v = 0; v >= floor; v -= 10) yt.push(v);
+      if (!R) calc();
+      if (R.invalid) {
+        UI.label(ctx, '暂无可判读的方向图', w / 2, hh / 2, { align: 'center', mono: false, color: UI.C().ink, bg: false });
+        st._b1 = null; return;
+      }
+      const c = UI.C(), floor = (st.weight === 'cheb' || st.weight === 'taylor') && st.sll > 33 ? -60 : -40, b = { x: 44, y: 18, w: w - 60, h: hh - 60 }, yt = []; for (let v = 0; v >= floor; v -= 10) yt.push(v);
       const Xm = (u) => { const t = K.deg(Math.asin(K.clamp(u, -1, 1))) / 90; return b.x + ((t * (1 - morph) + u * morph) + 1) / 2 * b.w; };
       const A = UI.rect(ctx, b, { xmin: -1, xmax: 1, ymin: floor, ymax: 0, yticks: yt, ylabel: R.planar ? '总方向图（dB），过主瓣的切面 φ = ' + f2(st.phi0, 0) + '°' : '|AF|（dB，对峰值归一）' }), Y = (v) => A.Y(Math.max(floor, v));
       // 两套刻度交叉淡入
@@ -937,7 +1261,8 @@
         const g = R.mt.grid, M = g.length, pk = R.mt.peak, path = (gr, p0) => { ctx.beginPath(); for (let k = 0; k < M; k += 2) { const u = -1 + 2 * k / (M - 1), y = Y(K.dB20(gr[k] / p0)), x = Xm(u); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } };
         // 栅瓣区
         R.mt.grating.forEach((q) => { if (!q.peakInside && q.levelDb < -13) return; const e = R.mt.excl[1 + R.mt.grating.indexOf(q)]; if (!e) return; const xa = Xm(e[0]), xb = Xm(e[1]); ctx.fillStyle = UI.a(c.grating, 0.07); ctx.fillRect(xa, b.y, xb - xa, b.h); UI.hatch(ctx, xa, b.y, xb - xa, b.h, UI.a(c.grating, 0.16)); });
-        if (R.ideal && st.show_ideal) { path(R.ideal.mt.grid, R.ideal.mt.peak); ctx.strokeStyle = c.approx; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.2; ctx.stroke(); ctx.setLineDash([]); }
+        const baseline = reference ? reference.result : R.ideal;
+        if (baseline && (reference || st.show_ideal)) { path(baseline.mt.grid, baseline.mt.peak); ctx.strokeStyle = c.approx; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.2; ctx.stroke(); ctx.setLineDash([]); }
         path(g, pk); ctx.strokeStyle = c.beam; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke(); ctx.lineTo(b.x + b.w, b.y + b.h); ctx.lineTo(b.x, b.y + b.h); ctx.closePath(); ctx.fillStyle = UI.a(c.beam, 0.07); ctx.fill();
       }
       ctx.restore();
@@ -950,8 +1275,8 @@
         R.glIn.forEach((q) => { UI.label(ctx, 'GL ' + f2(q.theta, 1) + '°', Xm(q.u), b.y + 10, { align: 'center', color: c.grating, bold: true }); });
         st.nulls.forEach((t) => { const x = Xm(Math.sin(K.rad(t))); ctx.fillStyle = c.grating; ctx.beginPath(); ctx.moveTo(x, b.y + b.h); ctx.lineTo(x - 5, b.y + b.h + 9); ctx.lineTo(x + 5, b.y + b.h + 9); ctx.closePath(); ctx.fill(); ctx.strokeStyle = UI.a(c.grating, 0.5); ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(x, b.y); ctx.lineTo(x, b.y + b.h); ctx.stroke(); ctx.setLineDash([]); });
         const x0 = Xm(Math.sin(K.rad(st.theta0))); if (!st.dual) { ctx.strokeStyle = UI.a(c.geom, 0.7); ctx.setLineDash([5, 3]); ctx.beginPath(); ctx.moveTo(x0, b.y); ctx.lineTo(x0, b.y + b.h); ctx.stroke(); ctx.setLineDash([]); }
-        const px = Xm(Math.sin(K.rad(S.probe))), pv = K.dB20(UI.gridAt(mt.grid, Math.sin(K.rad(S.probe))) / mt.peak); UI.probeLine(ctx, px, b.y + b.h, px, b.y, false); ctx.fillStyle = c.geom; ctx.beginPath(); ctx.arc(px, Y(pv), 3.5, 0, 7); ctx.fill(); UI.label(ctx, f2(S.probe, 1) + '° · ' + (pv < -60 ? '< −60' : f2(pv, 1)) + ' dB', px + (px > b.x + b.w - 120 ? -8 : 8), b.y + b.h - 12, { align: px > b.x + b.w - 120 ? 'right' : 'left', color: c.geom });
-        if (R.ideal && st.show_ideal) UI.label(ctx, '--- 理想设计', b.x + b.w - 6, b.y + 10, { align: 'right', color: c.ink3, mono: false, bg: false });
+        const px = Xm(Math.sin(K.rad(S.probe))), pv = K.dB20(K.afAbs(R.w, R.x, Math.sin(K.rad(S.probe))) / mt.peak); UI.probeLine(ctx, px, b.y + b.h, px, b.y, false); ctx.fillStyle = c.geom; ctx.beginPath(); ctx.arc(px, Y(pv), 3.5, 0, 7); ctx.fill(); UI.label(ctx, f2(S.probe, 1) + '° · ' + (pv < -60 ? '< −60' : f2(pv, 1)) + ' dB', px + (px > b.x + b.w - 120 ? -8 : 8), b.y + b.h - 12, { align: px > b.x + b.w - 120 ? 'right' : 'left', color: c.geom });
+        if (reference || (R.ideal && st.show_ideal)) UI.label(ctx, reference ? '--- 对照' : '--- 理想设计', b.x + b.w - 6, b.y + 10, { align: 'right', color: c.ink3, mono: false, bg: false });
       } else if (st.element === 'patch') UI.label(ctx, '--- 单元包络 cos^q θ', b.x + b.w - 6, b.y + 10, { align: 'right', color: c.efield, mono: false, bg: false });
       st._b1 = b; st._Xm = Xm;
     };
@@ -974,9 +1299,16 @@
       // 能量环
       const fr2 = R.frac, cx = x0 + 62, cy = y0 + hh / 2 + 4, r1 = 46, r0 = 30; let a = -PI / 2; [[fr2.main, c.beam], [fr2.grating, c.grating], [fr2.side, c.approx]].forEach((s) => { if (s[0] <= 0) return; const b2 = a + TAU * s[0]; ctx.beginPath(); ctx.arc(cx, cy, r1, a, b2); ctx.arc(cx, cy, r0, b2, a, true); ctx.closePath(); ctx.fillStyle = s[1]; ctx.fill(); a = b2; });
       ctx.fillStyle = c.ink; ctx.font = UI.font(13, true, true); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('D=' + f2(R.D, 1), cx, cy); ctx.font = UI.font(10.5); ctx.textBaseline = 'alphabetic';
-      ctx.textAlign = 'left'; const lg = [['主瓣 ' + f2(fr2.main * 100, 1) + '%', c.beam], ['副瓣 ' + f2(fr2.side * 100, 1) + '%', c.approx]]; if (fr2.grating > 0.001) lg.push(['栅瓣 ' + f2(fr2.grating * 100, 1) + '%', c.grating]); let lx = x0 + 6; ctx.font = UI.font(10.5); lg.forEach((l) => { ctx.fillStyle = l[1]; ctx.fillRect(lx, y0 + hh - 13, 8, 8); ctx.fillStyle = c.ink2; ctx.fillText(l[0], lx + 11, y0 + hh - 5); lx += ctx.measureText(l[0]).width + 22; });
+      ctx.textAlign = 'left'; const lg = [['主瓣 ' + f2(fr2.main * 100, 1) + '%', c.beam], ['副瓣 ' + f2(fr2.side * 100, 1) + '%', c.approx]]; if (fr2.grating > 0.001) lg.push([(R.glIn.length ? '栅瓣 ' : '裙边 ') + f2(fr2.grating * 100, 1) + '%', c.grating]); let lx = x0 + 6; ctx.font = UI.font(10.5); lg.forEach((l) => { ctx.fillStyle = l[1]; ctx.fillRect(lx, y0 + hh - 13, 8, 8); ctx.fillStyle = c.ink2; ctx.fillText(l[0], lx + 11, y0 + hh - 5); lx += ctx.measureText(l[0]).width + 22; });
       UI.label(ctx, '辐射功率的去向', x0 + 6, y0 + 10, { mono: false, bg: false, color: c.ink3 });
       // D–d 曲线
+      if (studio && (R.nonuniform || R.sparse || Object.keys(st.trims).length || st.P || st.nulls.length || st.f_ratio !== 1 || st.sigma_a_db || st.sigma_phi_deg)) {
+        if (w > 266) {
+          UI.label(ctx, '改变馈电或位置后，', x0 + 131, y0 + 74, { color: c.ink2, mono: false, bg: false });
+          UI.label(ctx, '按实际权值积分。', x0 + 131, y0 + 94, { color: c.ink2, mono: false, bg: false });
+        }
+        return;
+      }
       const key = [st.N, st.theta0, st.weight, st.sll, st.nbar].join('|'); if (!ddCache || ddCache.key !== key) { const pts = [], a2 = amps(st.N), u0 = Math.sin(K.rad(st.theta0)); for (let d = 0.2; d <= 1.3001; d += 0.02) { const x = K.pos(st.N, d), wv = K.steer(a2, x, u0); pts.push([d, K.directivity(wv, x, u0)]); } ddCache = { key, pts, mx: Math.max.apply(null, pts.map((p) => p[1])) }; }
       const b = { x: x0 + 150, y: y0 + 22, w: w - 166, h: hh - 58 }; if (b.w < 90) return; const ym = Math.ceil(ddCache.mx * 1.1 / 5) * 5, A = UI.rect(ctx, b, { xmin: 0.2, xmax: 1.3, ymin: 0, ymax: ym, xticks: [0.25, 0.5, 0.75, 1.0, 1.25], yticks: [0, ym / 2, ym], ylabel: 'D 随间距 d/λ 的变化（N、θ₀ 同当前）' });
       ctx.beginPath(); ddCache.pts.forEach((p, i) => { i ? ctx.lineTo(A.X(p[0]), A.Y(p[1])) : ctx.moveTo(A.X(p[0]), A.Y(p[1])); }); ctx.strokeStyle = c.ink2; ctx.lineWidth = 1.5; ctx.stroke();
@@ -993,7 +1325,7 @@
       UI.label(ctx, 'u-v 平面：圆内是可见区；拖动金色圆点扫描', x0 + 8, y0 + 10, { mono: false, bg: false, color: c.ink3 }); st._uv = { cx, cy, sc };
     }
     cv2.draw = function (ctx, w, hh) {
-      if (!R) calc(); const c = UI.C(), stack = w < 520, pw = stack ? w : Math.round(w * 0.46), ph = stack ? 200 : hh;
+      if (!R) calc(); if (R.invalid) { st._c2 = null; return; } const c = UI.C(), stack = w < 520, pw = stack ? w : Math.round(w * 0.46), ph = stack ? 200 : hh;
       ctx.strokeStyle = c.rule; ctx.beginPath(); ctx.moveTo(0, 0.5); ctx.lineTo(w, 0.5); if (!stack) { ctx.moveTo(pw + 0.5, 0); ctx.lineTo(pw + 0.5, hh); } ctx.stroke();
       if (R.planar) drawUV(ctx, 0, 0, pw, ph); else { const Rr = Math.min(ph - 44, pw / 2 - 30), cx = pw / 2, cy = ph - 14, Pp = UI.polar(ctx, cx, cy, Rr, { floor: -40 }), g = R.mt.grid, pk = R.mt.peak; UI.polarCurve(ctx, Pp, (t) => UI.gridAt(g, Math.sin(K.rad(t))) / pk, { stroke: c.beam, fill: UI.a(c.beam, 0.08) }); R.glIn.forEach((q) => { const p = Pp.pt(q.theta, 0); ctx.strokeStyle = c.grating; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(p[0], p[1]); ctx.stroke(); UI.label(ctx, 'GL', p[0], p[1] - 9, { align: 'center', color: c.grating, bold: true, bg: false }); }); const p = Pp.pt(S.probe, 0); UI.probeLine(ctx, cx, cy, p[0], p[1], false); st._pol = { cx, cy }; }
       const x0 = stack ? 0 : pw + 1, y0 = stack ? ph : 0, ww = stack ? w : w - pw - 1, h2 = stack ? hh - ph : hh; if (st.view3d) draw3d(ctx, x0, y0, ww, h2); else drawLedger(ctx, x0, y0, ww, h2); st._c2 = { pw, ph, stack };
@@ -1002,24 +1334,31 @@
     cv3.draw = function (ctx, w, hh) {
       if (!R || R.planar) return; const c = UI.C(), N = st.N, cell = Math.min(26, (w - 40) / N), x0 = (w - cell * N) / 2, y0 = hh / 2 + 2; let mx = 0; for (let n = 0; n < N; n++) mx = Math.max(mx, Math.hypot(R.w.re[n], R.w.im[n]));
       ctx.strokeStyle = c.rule; ctx.beginPath(); ctx.moveTo(0, 0.5); ctx.lineTo(w, 0.5); ctx.stroke(); const ph0 = Math.atan2(R.w.im[0], R.w.re[0]), pcol = UI.rgb(c.phase), bg = UI.rgb(c.panel);
-      for (let n = 0; n < N; n++) { const a = Math.hypot(R.w.re[n], R.w.im[n]) / (mx || 1), xc = x0 + (n + 0.5) * cell, sz = Math.max(3, (cell - 3) * Math.sqrt(a)); if (a < 1e-6) { ctx.strokeStyle = c.grating; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(xc - 4, y0 - 4); ctx.lineTo(xc + 4, y0 + 4); ctx.moveTo(xc + 4, y0 - 4); ctx.lineTo(xc - 4, y0 + 4); ctx.stroke(); continue; } const p = Math.atan2(R.w.im[n], R.w.re[n]), t = 0.25 + 0.75 * (0.5 + 0.5 * Math.cos(p)); ctx.fillStyle = 'rgb(' + Math.round(bg[0] + (pcol[0] - bg[0]) * t) + ',' + Math.round(bg[1] + (pcol[1] - bg[1]) * t) + ',' + Math.round(bg[2] + (pcol[2] - bg[2]) * t) + ')'; ctx.fillRect(xc - sz / 2, y0 - sz / 2, sz, sz); ctx.strokeStyle = c.phase; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(xc, y0); ctx.lineTo(xc + (sz / 2) * Math.cos(p), y0 - (sz / 2) * Math.sin(p)); ctx.stroke(); }
+      for (let n = 0; n < N; n++) { const a = Math.hypot(R.w.re[n], R.w.im[n]) / (mx || 1), xc = x0 + (studio ? R.x0[n] / st.d + N / 2 : n + 0.5) * cell, sz = Math.max(3, (cell - 3) * Math.sqrt(a)); if (a < 1e-6) { ctx.strokeStyle = c.grating; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(xc - 4, y0 - 4); ctx.lineTo(xc + 4, y0 + 4); ctx.moveTo(xc + 4, y0 - 4); ctx.lineTo(xc - 4, y0 + 4); ctx.stroke(); continue; } const p = Math.atan2(R.w.im[n], R.w.re[n]), t = 0.25 + 0.75 * (0.5 + 0.5 * Math.cos(p)); ctx.fillStyle = 'rgb(' + Math.round(bg[0] + (pcol[0] - bg[0]) * t) + ',' + Math.round(bg[1] + (pcol[1] - bg[1]) * t) + ',' + Math.round(bg[2] + (pcol[2] - bg[2]) * t) + ')'; ctx.fillRect(xc - sz / 2, y0 - sz / 2, sz, sz); ctx.strokeStyle = c.phase; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(xc, y0); ctx.lineTo(xc + (sz / 2) * Math.cos(p), y0 - (sz / 2) * Math.sin(p)); ctx.stroke(); }
       ctx.font = UI.font(10.5); ctx.fillStyle = c.ink3; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('阵元：方块大小 = 幅度，短线与深浅 = 相位' + (open.nonideal ? '；点击阵元让它失效' : ''), 10, 5); st._g3 = { x0, cell, y0 };
     };
     /* ---------- 读数 ---------- */
     function readouts() {
+      updatePowerLine();
+      if (R.invalid) { RO.forEach(([key]) => ro.set(key, '—')); return; }
       if (R.planar) {
         ro.set('pk', f2(R.thetaPeak, 1) + '°', '目标 θ₀ = ' + f2(st.theta0, 1) + '°，φ₀ = ' + f2(st.phi0, 0) + '°'); ro.set('hp', f2(R.hpbw, 2) + '°', '过主瓣的切面'); ro.set('sl', f2(R.sllDb, 2) + ' <small>dB</small>', '该切面内（含栅瓣）');
         ro.set('D', R.D == null ? '—' : f2(K.dB10(R.D * st.e_rad), 2) + ' <small>dBi</small>', R.D == null ? '量化时不做全空间积分' : 'D = ' + f2(R.D, 1) + '（数值积分，' + (st.element === 'patch' ? '单侧' : '双侧') + '辐射）');
-        ro.set('loss', st.element === 'patch' ? f2(K.dB10(R.ep(K.rad(st.theta0)) + 1e-12), 2) + ' <small>dB</small>' : '0.00 <small>dB</small>', st.element === 'patch' ? 'cos^' + st.q.toFixed(1) + ' θ₀' : '各向同性单元没有扫描损失'); ro.set('gl', R.glIn.length ? '<span class="pill gl">已进入可见区</span>' : '<span class="pill ok">无</span>', R.quantSkipped ? '阵元数超过 400，平面模式不计算量化' : (st.P ? st.P + ' 位量化（逐元计算）' : null), R.glIn.length ? 'bad' : ''); return;
+        ro.set('loss', st.element === 'patch' ? f2(K.dB10(R.ep(K.rad(st.theta0)) + 1e-12), 2) + ' <small>dB</small>' : '0.00 <small>dB</small>', st.element === 'patch' ? 'cos^' + st.q.toFixed(1) + ' θ₀' : '各向同性单元没有扫描损失'); ro.set('gl', R.glIn.length ? '<span class="pill gl">已进入可见区</span>' : '<span class="pill ok">无</span>', R.quantSkipped ? '阵元数超过 400，平面模式不计算量化' : (st.P ? st.P + ' 位量化（逐元计算）' :
+            Math.abs(R.v0) < 1e-10 && st.phi0 === 0 && R.u0 >= 0 ? '左侧副本 u = ' + f2(R.u0 - 1 / st.d, 3) +
+              (Math.abs(R.u0 - 1 / st.d) <= 1 ? '，约 ' + f2(K.deg(Math.asin(R.u0 - 1 / st.d)), 1) + '°' : '，中心在圆外') : null), R.glIn.length ? 'bad' : ''); return;
       }
       const mt = R.mt, L = st.N * st.d, off = mt.thetaPeak - st.theta0, apx = 50.76 / (L * Math.cos(K.rad(st.theta0))), err = Math.abs(apx - mt.hpbw) / mt.hpbw;
-      ro.set('pk', f2(mt.thetaPeak, 2) + '°', st.dual ? '另一个波束在 ' + f2(-mt.thetaPeak, 1) + '°' : (Math.abs(off) > 0.02 ? '偏离目标 ' + UI.sgn(off, 2) + '°' : '与目标 θ₀ 一致'), null, Math.abs(off) > 0.5 && !st.dual);
-      ro.set('hp', (mt.clipped ? f2(mt.hpbw, 1) + '° <small>单侧</small>' : f2(mt.hpbw, 2) + '°'), st.weight === 'uniform' && Math.abs(st.theta0) < 85 ? '0.886λ/(L·cosθ₀) = ' + f2(apx, 2) + '°（差 ' + f2(err * 100, 1) + '%）' : null, null, err > 0.05);
-      ro.set('fn', isFinite(mt.fnbw) ? f2(mt.fnbw, 2) + '°' : '—'); ro.set('sl', isFinite(mt.sllDb) ? f2(mt.sllDb, 2) + ' <small>dB</small>' : '无', isFinite(mt.sllDb) ? '在 ' + f2(mt.thetaSll, 1) + '°' + (R.glIn.length ? '（栅瓣不计入）' : '') : null);
-      ro.set('D', f2(R.D, 2), f2(R.DdBi, 2) + ' dBi · 闭式（D8）' + (Math.abs(st.d - 0.5) < 1e-9 && !st.dual ? ' · N·η = ' + f2(st.N * R.etaT, 2) : '')); ro.set('eta', f2(R.etaT, 4)); ro.set('frac', f2(R.frac.main * 100, 1) + '<small>%</small>', R.frac.grating > 0.001 ? '栅瓣拿走 ' + f2(R.frac.grating * 100, 1) + '%' : null, null, R.frac.grating > 0.2);
-      ro.set('gl', R.glIn.length ? '<span class="pill gl">GL ' + R.glIn.map((g) => f2(g.theta, 1) + '°').join('、') + '</span>' : (R.skirt.length ? '<span class="pill gl">裙边 ' + f2(R.skirt[0].levelDb, 1) + ' dB</span>' : '<span class="pill ok">无</span>'), '间距上限 ' + f2(K.dMax(st.theta0).center, 3) + 'λ（θ₀ = ' + f2(Math.abs(st.theta0), 0) + '°）', R.glIn.length ? 'bad' : '');
+      ro.set('pk', f2(mt.thetaPeak, 2) + '°', R.tied ? '多个近等高峰，方向不唯一' : st.dual ? '另一个波束在 ' + f2(-mt.thetaPeak, 1) + '°' : (Math.abs(off) > 0.02 ? '偏离目标 ' + UI.sgn(off, 2) + '°' : '与目标 θ₀ 一致'), null, Math.abs(off) > 0.5 && !st.dual);
+      ro.set('hp', (mt.clipped ? f2(mt.hpbw, 1) + '° <small>单侧</small>' : f2(mt.hpbw, 2) + '°'), !R.ideal && st.weight === 'uniform' && Math.abs(st.theta0) < 85 ? '0.886λ/(L·cosθ₀) = ' + f2(apx, 2) + '°（差 ' + f2(err * 100, 1) + '%）' : null, null, err > 0.05);
+      const deep = K.hasZeroPair(R);
+      ro.set('fn', isFinite(mt.fnbw) && deep ? f2(mt.fnbw, 2) + '°' : '—', !deep ? '未找到两个可辨零点' : null); ro.set('sl', isFinite(mt.sllDb) ? f2(mt.sllDb, 2) + ' <small>dB</small>' : '无', isFinite(mt.sllDb) ? '在 ' + f2(mt.thetaSll, 1) + '°' + (R.glIn.length ? '（栅瓣不计入）' : '') : null);
+      ro.set('D', f2(R.D, 2), f2(R.DdBi, 2) + ' dBi · 闭式（D8）' + (Math.abs(st.d - 0.5) < 1e-9 && !st.dual && !R.ideal ? ' · N·η = ' + f2(st.N * R.etaT, 2) : '')); ro.set('eta', f2(R.etaT, 4)); ro.set('frac', f2(R.frac.main * 100, 1) + '<small>%</small>', R.frac.grating > 0.001 ? (R.glIn.length ? '栅瓣占 ' : '栅瓣裙边占 ') + f2(R.frac.grating * 100, 1) + '%' : null, null, R.frac.grating > 0.2);
+      ro.set('gl', R.glIn.length ? '<span class="pill gl">GL ' + R.glIn.map((g) => f2(g.theta, 1) + '°').join('、') + '</span>' : (R.skirt.length ? '<span class="pill gl">裙边 ' + f2(R.skirt[0].levelDb, 1) + ' dB</span>' : '<span class="pill ok">无</span>'), studio || st.f_ratio !== 1 ? '当前电间距 ' + f2(st.d * st.f_ratio, 3) + 'λ，按峰值方向须小于 ' + f2(K.dMax(mt.thetaPeak).center, 4) + 'λ' : '间距上限 ' + f2(K.dMax(st.theta0).center, 3) + 'λ（θ₀ = ' + f2(Math.abs(st.theta0), 0) + '°）', R.glIn.length ? 'bad' : '');
+      if (R.nonuniform || R.sparse) ro.set('gl', '需复核', '非等距或缺元，请查方向图中的峰');
       if (st.nulls.length) { const dep = st.nulls.map((t) => { const v = K.dB20(K.afAbs(R.w, R.x, Math.sin(K.rad(t))) / mt.peak); return v < -120 ? '< −120' : f2(v, 0); }), ch = R.nullInfo ? R.nullInfo.change : 0; ro.set('nu', dep.join(' / ') + ' <small>dB</small>', '‖Δw‖/‖w‖ = ' + f2(ch, 3) + (ch > 0.3 ? ' —— 零陷在主瓣内，代价很大' : ''), ch > 0.3 ? 'bad' : '', ch > 0.3); }
-      ro.set('bw', st.ttd ? '不受限' : (Math.abs(st.theta0) < 1 ? '—' : '±' + f2(K.instBandwidth(L, st.theta0) * 100, 2) + '<small>%</small>'), st.ttd ? '真时延：指向与频率无关' : '0.443λ/(L·sinθ₀)');
+      if (R.nonuniform || R.sparse || (studio && (Object.keys(st.trims).length || st.weight !== 'uniform' || st.nulls.length))) ro.set('bw', '—', '均匀阵近似不适用');
+      else ro.set('bw', st.ttd ? '无斜视限制' : (Math.abs(st.theta0) < 1 ? '—' : '±' + f2(K.instBandwidth(L, st.theta0) * 100, 2) + '<small>%</small>'), st.ttd ? '真时延保持指向，仍须检查栅瓣' : '0.443λ/(L·sinθ₀)');
     }
     function upd(p) {
       if (p) { delete p._my; for (const k in p) { if (k === 'probeTheta') S.setProbe(p[k], 'S5'); else st[k] = p[k]; } }
@@ -1027,7 +1366,19 @@
       if (st.weight === 'custom' || st.weight === 'binomial') st.weight = 'uniform';
       C.theta0.set(st.theta0); C.phi0.set(st.phi0); C.axis.set(st.x_axis); C.v3.set(st.view3d); C.mode.set(st.mode); C.N.set(st.N); C.Nx.set(st.Nx); C.d.set(st.d); C.weight.set(st.weight); C.sll.set(st.sll); C.nbar.set(st.nbar); C.elem.set(st.element); C.q.set(st.q); C.P.set(st.P); C.sa.set(st.sigma_a_db); C.sp.set(st.sigma_phi_deg); C.fr.set(st.f_ratio); C.ttd.set(st.ttd);
       if (!p || 'nulls' in p) paintNulls(); if (p && 'weight' in p && (st.weight !== 'uniform')) open.taper = 1; if (p && ('P' in p) && st.P) open.nonideal = 1; if (p && p.nulls && p.nulls.length) open.nulls = 1; if (p && p.mode === 'planar') open.planar = 1; if (p && ('d' in p)) open.array = 1;
-      calc(); layout(); readouts(); const tgt = st.x_axis === 'u' ? 1 : 0; if (Math.abs(tgt - morph) > 0.01 && !UI.reduced()) animMorph(tgt); else morph = tgt; cv1.dirty(); cv2.dirty(); cv3.dirty(); S.emit('sb', api);
+      if (studio) {
+        const trims = {};
+        for (const [key, v] of Object.entries(st.trims)) {
+          if (!Number.isInteger(+key) || +key < 0 || +key >= st.N || !v) continue;
+          const t = {};
+          if (Number.isFinite(v.amp)) t.amp = K.clamp(v.amp, 0, 1.5);
+          if (Number.isFinite(v.phase) && v.phase) t.phase = K.clamp(v.phase, -180, 180);
+          if (Number.isFinite(v.offset) && v.offset) t.offset = K.clamp(v.offset, -.4, .4);
+          if (Object.keys(t).length) trims[key] = t;
+        }
+        st.trims = trims;
+      }
+      calc(); layout(); readouts(); if (controls) controls.sync(); const tgt = st.x_axis === 'u' ? 1 : 0; if (Math.abs(tgt - morph) > 0.01 && !UI.reduced()) animMorph(tgt); else morph = tgt; cv1.dirty(); cv2.dirty(); cv3.dirty(); S.emit('sb', api);
     }
     let anim = 0; function animMorph(tgt) { cancelAnimationFrame(anim); const m0 = morph, t0 = performance.now(); (function step(ts) { const t = Math.min(1, (ts - t0) / 450), e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; morph = m0 + (tgt - m0) * e; cv1.dirty(); if (t < 1) anim = requestAnimationFrame(step); })(t0); }
     UI.drag(cv1.el, { start: (x, y) => (st._b1 && !R.planar && y < st._b1.y + st._b1.h + 16) ? 1 : null, move(hd, x) { const b = st._b1, t = (K.clamp(x, b.x, b.x + b.w) - b.x) / b.w * 2 - 1; let lo = -1, hi = 1; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2, tm = (K.deg(Math.asin(m)) / 90) * (1 - morph) + m * morph; if (tm < t) lo = m; else hi = m; } S.setProbe(K.deg(Math.asin((lo + hi) / 2)), 'S5'); }, hover: () => (R && !R.planar ? 'crosshair' : '') });
@@ -1036,13 +1387,18 @@
       move(hd, x, y) { if (hd.t === 'rot') { view.az = hd.az - (x - hd.x) * 0.012; view.el = K.clamp(hd.el + (y - hd.y) * 0.01, -0.2, 1.4); cv2.dirty(); } else if (hd.t === 'uv') { const g = st._uv; let u = (x - g.cx) / g.sc, v = (g.cy - y) / g.sc; const m = Math.hypot(u, v), mx = Math.sin(K.rad(85)); if (m > mx) { u *= mx / m; v *= mx / m; } upd({ theta0: Math.round(K.deg(Math.asin(Math.min(1, Math.hypot(u, v)))) * 2) / 2, phi0: Math.round((K.deg(Math.atan2(v, u)) + 360) % 360) }); } else { const g = st._pol; S.setProbe(K.clamp(K.deg(Math.atan2(x - g.cx, g.cy - y)), -90, 90), 'S5'); } },
       hover(x, y) { const c2 = st._c2; if (!c2) return ''; const in3 = c2.stack ? y > c2.ph : x > c2.pw; return in3 ? (st.view3d ? 'grab' : '') : 'crosshair'; }
     });
-    cv3.el.addEventListener('click', (e) => { if (!open.nonideal || !st._g3 || R.planar) return; const r = cv3.el.getBoundingClientRect(), i = Math.floor((e.clientX - r.left - st._g3.x0) / st._g3.cell); if (i < 0 || i >= st.N) return; const f = st.failed.slice(), k = f.indexOf(i); if (k >= 0) f.splice(k, 1); else f.push(i); upd({ failed: f }); });
-    S.on('probe', () => { if (R && !R.planar) { cv1.dirty(); cv2.dirty(); } });
+    cv3.el.addEventListener('click', (e) => { if (!open.nonideal || !st._g3 || R.planar) return; const r = cv3.el.getBoundingClientRect(), i = Math.floor((e.clientX - r.left - st._g3.x0) / st._g3.cell); if (i < 0 || i >= st.N) return; if (controls) controls.select(i); const f = st.failed.slice(), k = f.indexOf(i); if (k >= 0) f.splice(k, 1); else f.push(i); upd({ failed: f }); });
+    S.on('probe', () => { if (R && !R.planar) { cv1.dirty(); cv2.dirty(); if (controls) controls.updateTrace(); } });
     S.on('my', () => { if (follow) upd(Object.assign({ _my: 1 }, { N: S.my.N, d: S.my.d, weight: S.my.weight, sll: S.my.sll, nbar: S.my.nbar })); });
     const api = {
-      set(p) { p = Object.assign({}, p); if ('N' in p || 'd' in p) follow = false; if (p.weights && !p.weight) p.weight = p.weights; if (p.P == null && 'P' in p) p.P = 0; upd(p); }, get: () => JSON.parse(JSON.stringify(st)), result: () => R || calc(), canvas: cv1.el,
+      set(p) {
+        if (studio && 'N' in p && 'd' in p && 'theta0' in p && 'weight' in p) {
+          p = { ...clean, P: 0, task: null, nulls: [], ...p }; note('');
+        }
+        p = Object.assign({}, p); if ('N' in p || 'd' in p) follow = false; if (p.weights && !p.weight) p.weight = p.weights; if (p.P == null && 'P' in p) p.P = 0; upd(p); }, get: () => JSON.parse(JSON.stringify(st)), result: () => R || calc(), canvas: cv1.el,
       focus(k) { hl = k; if (k === 'cone') upd({ view3d: true }); if (k === 'energy_pie') { open.read = 1; upd({ view3d: false }); } UI.flash(root); }, lock(keys) { lock = keys; },
-      metrics() { const r = R || calc(); if (r.planar) return { mode: 'planar', peakThetaDeg: r.thetaPeak, hpbwDeg: r.hpbw, maxSllDb: r.sllDb, directivityDbi: r.D ? K.dB10(r.D) : null, hasGratingLobe: r.glIn.length > 0 }; return { peakThetaDeg: r.mt.thetaPeak, hpbwDeg: r.mt.hpbw, fnbwDeg: r.mt.fnbw, maxSllDb: r.mt.sllDb, directivity: r.D, directivityDbi: r.DdBi, taperEfficiency: r.etaT, mainLobeFraction: r.frac.main, gratingFraction: r.frac.grating, gratingLobes: r.glIn.map((g) => ({ thetaDeg: g.theta, levelDb: g.levelDb })) }; }
+      review: () => audit,
+      metrics() { const r = R || calc(); if (r.invalid) return { invalid: r.invalid }; if (r.planar) return { mode: 'planar', peakThetaDeg: r.thetaPeak, hpbwDeg: r.hpbw, maxSllDb: r.sllDb, directivityDbi: r.D ? K.dB10(r.D) : null, hasGratingLobe: r.glIn.length > 0 }; return { peakThetaDeg: r.mt.thetaPeak, hpbwDeg: r.mt.hpbw, fnbwDeg: r.mt.fnbw, maxSllDb: r.mt.sllDb, directivity: r.D, directivityDbi: r.DdBi, taperEfficiency: r.etaT, mainLobeFraction: r.frac.main, gratingFraction: r.frac.grating, gratingApplicable: !r.nonuniform && !r.sparse, gratingLobes: r.glIn.map((g) => ({ thetaDeg: g.theta, levelDb: g.levelDb })) }; }
     };
     upd(null); if (opts.note) note(opts.note);
     return api;
@@ -1075,7 +1431,7 @@
     };
     const gW = UI.group('加权', UI.row(null, C.weight), C.sll, C.nbar, C.N, C.sym); side.appendChild(gW);
     side.appendChild(UI.group('视图', UI.row(null, C.view), C.map));
-    const ro = UI.readouts([{ k: 'hp', label: 'HPBW' }, { k: 'sl', label: '最高副瓣' }, { k: 'eta', label: '锥削效率 η<sub>t</sub>' }, { k: 'D', label: '方向性系数 D' }, { k: 'gap', label: '离切比雪夫前沿' }]); side.appendChild(ro.el);
+    const ro = UI.readouts([{ k: 'hp', label: '● 半功率宽度 HPBW' }, { k: 'fn', label: '□ 首零点间宽度' }, { k: 'sl', label: '最高副瓣' }, { k: 'eta', label: '锥削效率 η<sub>t</sub>' }, { k: 'D', label: '方向性系数 D' }, { k: 'gap', label: '离切比雪夫前沿' }]); side.appendChild(ro.el);
     fr.tools.appendChild(UI.btn('用我的阵列', () => upd({ N: K.clamp(S.my.N, 4, 32) }), 'sm ghost')); fr.tools.appendChild(UI.btn(UI.icon('rotate-ccw') + '本节预设', () => { dragged = false; trail = []; upd(JSON.parse(JSON.stringify(preset))); }, 'sm ghost'));
     function amps() { if (st.weight === 'custom') { if (!st.custom || st.custom.length !== st.N) st.custom = Array.from(new Float64Array(st.N).fill(1)); return Float64Array.from(st.custom); } return K.weights(st.weight, st.N, { sll: st.sll, nbar: st.nbar }); }
     function frontier() { const key = st.N + '|' + st.d; if (front && front.key === key) return front; const ch = [], ty = []; for (let s = 14; s <= 60; s += 2) { const r = K.evalLinear({ N: st.N, d: st.d, weight: 'cheb', sll: s }); ch.push([-s, r.mt.hpbw, r.etaT]); const t = K.evalLinear({ N: st.N, d: st.d, weight: 'taylor', sll: s, nbar: 4 }); ty.push([t.mt.sllDb, t.mt.hpbw]); } const u = K.evalLinear({ N: st.N, d: st.d }); front = { key, ch, ty, u: [u.mt.sllDb, u.mt.hpbw] }; return front; }
@@ -1111,6 +1467,29 @@
       const A = UI.rect(ctx, b, { xmin: -90, xmax: 90, ymin: floor, ymax: 0, xticks: [-90, -60, -30, 0, 30, 60, 90], yticks: yt, xfmt: (t) => t + '°', ylabel: '|AF|（dB）' });
       const curve = (r, col, dash, lw) => { ctx.save(); UI.clipBox(ctx, b); ctx.beginPath(); const g = r.mt.grid, M = g.length; for (let k = 0; k < M; k += 2) { const u = -1 + 2 * k / (M - 1), x = A.X(K.deg(Math.asin(u))), y = A.Y(Math.max(floor, K.dB20(g[k] / r.mt.peak))); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.strokeStyle = col; ctx.lineWidth = lw; if (dash) ctx.setLineDash(dash); ctx.lineJoin = 'round'; ctx.stroke(); ctx.restore(); };
       if (st.weight !== 'uniform') curve(R.uni, c.approx, [4, 3], 1.2); curve(R, c.beam, null, 2);
+      ctx.save();
+      if (!R.mt.clipped) {
+        ctx.fillStyle = c.phase;
+        R.mt.uHalf.forEach(u => {
+          ctx.beginPath(); ctx.arc(A.X(K.deg(Math.asin(u))), A.Y(-10 * Math.log10(2)), 3.3, 0, TAU); ctx.fill();
+        });
+      }
+      if (st.weight !== 'uniform' && K.hasZeroPair(R.uni)) {
+        ctx.strokeStyle = c.approx; ctx.lineWidth = 1.7;
+        R.uni.mt.uNull.forEach(u => {
+          const x = A.X(K.deg(Math.asin(u))), y = A.Y(floor);
+          ctx.beginPath(); ctx.moveTo(x - 3, y - 2); ctx.lineTo(x, y - 6);
+          ctx.lineTo(x + 3, y - 2); ctx.closePath(); ctx.stroke();
+        });
+      }
+      if (K.hasZeroPair(R)) {
+        ctx.strokeStyle = c.geom; ctx.fillStyle = c.panel; ctx.lineWidth = 1.8;
+        R.mt.uNull.forEach(u => {
+          const x = A.X(K.deg(Math.asin(u))) - 3, y = A.Y(floor) - 3;
+          ctx.fillRect(x, y, 6, 6); ctx.strokeRect(x, y, 6, 6);
+        });
+      }
+      ctx.restore();
       if (isFinite(R.mt.sllDb) && R.mt.sllDb > floor) { const y = A.Y(R.mt.sllDb); ctx.strokeStyle = c.ink3; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(b.x, y); ctx.lineTo(b.x + b.w, y); ctx.stroke(); ctx.setLineDash([]); UI.label(ctx, '最高副瓣 ' + f2(R.mt.sllDb, 1) + ' dB', b.x + 6, y - 10, { color: c.ink2 }); }
       if (st.weight !== 'uniform') UI.label(ctx, '--- 均匀加权', b.x + b.w - 6, b.y + 10, { align: 'right', color: c.ink3, mono: false, bg: false });
       const px = A.X(S.probe); UI.probeLine(ctx, px, b.y + b.h, px, b.y, false); st._bw = bw; st._bh = bh; st._pb = b;
@@ -1140,7 +1519,10 @@
     };
     function readouts() {
       const g = isFinite(R.mt.sllDb) ? R.mt.hpbw - chebAt(R.mt.sllDb) : null, u = R.uni;
-      ro.set('hp', f2(R.mt.hpbw, 2) + '°', '均匀加权 ' + f2(u.mt.hpbw, 2) + '°（×' + f2(R.mt.hpbw / u.mt.hpbw, 2) + '）'); ro.set('sl', isFinite(R.mt.sllDb) ? f2(R.mt.sllDb, 2) + ' <small>dB</small>' : '无副瓣'); ro.set('eta', f2(R.etaT, 4)); ro.set('D', f2(R.D, 2), f2(R.DdBi, 2) + ' dBi');
+      ro.set('fn', K.hasZeroPair(R) ? f2(R.mt.fnbw, 2) + '°' : '—', K.hasZeroPair(R)
+        ? (st.weight !== 'uniform' && K.hasZeroPair(u) ? '△ 等幅 ' + f2(u.mt.fnbw, 2) + '°，□ 当前。图底符号只标角度' : '零点低于图底，方框只标角度')
+        : '没有找到两个零点');
+      ro.set('hp', R.mt.clipped ? '超出可见区' : f2(R.mt.hpbw, 2) + '°', R.mt.clipped ? null : '均匀加权 ' + f2(u.mt.hpbw, 2) + '°（×' + f2(R.mt.hpbw / u.mt.hpbw, 2) + '）'); ro.set('sl', isFinite(R.mt.sllDb) ? f2(R.mt.sllDb, 2) + ' <small>dB</small>' : '无副瓣'); ro.set('eta', f2(R.etaT, 4)); ro.set('D', f2(R.D, 2), f2(R.DdBi, 2) + ' dBi');
       ro.set('gap', g == null ? '—' : (g < 0.02 ? '<span class="pill ok">在前沿上</span>' : '+' + f2(g, 2) + '°'), g != null && g >= 0.02 ? '同样的副瓣，主瓣本可以再窄这么多' : null);
     }
     function upd(p) {
@@ -1193,7 +1575,7 @@
     };
     side.appendChild(UI.group('栅格', UI.row(null, C.lat), C.s, C.tm, C.heat));
     const lat = h('div'); side.appendChild(UI.group('阵面上的排法', lat)); const lcv = UI.canvas(lat, { h: 108, label: '栅格示意' });
-    const ro = UI.readouts([{ k: 'ok', label: '扫描锥内有无栅瓣' }, { k: 'dm', label: '这种栅格的间距上限' }, { k: 'den', label: '每平方波长的阵元数' }, { k: 'save', label: '三角栅格比正方栅格省' }, { k: 'dir', label: '主波束方向' }]); side.appendChild(ro.el);
+    const ro = UI.readouts([{ k: 'ok', label: '扫描锥内有无栅瓣' }, { k: 'dm', label: '临界间距（须严格小于）' }, { k: 'den', label: '每平方波长的阵元数' }, { k: 'save', label: '三角栅格比正方栅格省' }, { k: 'dir', label: '主波束方向' }]); side.appendChild(ro.el);
     fr.tools.appendChild(UI.btn(UI.icon('rotate-ccw') + '本节预设', () => upd(Object.assign({}, preset)), 'sm ghost'));
     const dxy = () => st.lattice === 'tri' ? [st.s / 2, st.s * Math.sqrt(3) / 2] : [st.s, st.s], uv0 = () => { const t = Math.sin(K.rad(st.theta0)); return [t * Math.cos(K.rad(st.phi0)), t * Math.sin(K.rad(st.phi0))]; };
     cv.draw = function (ctx, w, hh) {
@@ -1207,7 +1589,7 @@
       ctx.strokeStyle = c.geom; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(cx, cy, sc * sm, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
       // 副本的"活动范围"与当前位置
       const base = K.gratingPoints(st.lattice, d[0], d[1], 0, 0, RNG + 1); let enter = false;
-      base.forEach((g) => { const dist = Math.hypot(g.u, g.v), hit = dist - sm < 1; if (hit) enter = true; ctx.beginPath(); ctx.arc(X(g.u), Y(g.v), sc * sm, 0, TAU); ctx.fillStyle = UI.a(c.grating, hit ? 0.09 : 0.03); ctx.fill(); ctx.strokeStyle = UI.a(c.grating, hit ? 0.7 : 0.22); ctx.lineWidth = hit ? 1.5 : 1; ctx.stroke(); });
+      base.forEach((g) => { const dist = Math.hypot(g.u, g.v), hit = dist - sm <= 1 + 1e-12; if (hit) enter = true; ctx.beginPath(); ctx.arc(X(g.u), Y(g.v), sc * sm, 0, TAU); ctx.fillStyle = UI.a(c.grating, hit ? 0.09 : 0.03); ctx.fill(); ctx.strokeStyle = UI.a(c.grating, hit ? 0.7 : 0.22); ctx.lineWidth = hit ? 1.5 : 1; ctx.stroke(); });
       base.forEach((g) => { const u = g.u + o[0], v = g.v + o[1], ins = u * u + v * v <= 1; ctx.beginPath(); ctx.arc(X(u), Y(v), hl === 'gl_lattice' ? 7 : 5, 0, TAU); ctx.strokeStyle = c.grating; ctx.lineWidth = 2; ctx.fillStyle = ins ? c.grating : c.panel; ctx.fill(); ctx.stroke(); if (ins) UI.label(ctx, 'GL', X(u), Y(v) - 13, { align: 'center', color: c.grating, bold: true }); });
       ctx.fillStyle = c.panel; ctx.strokeStyle = c.geom; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(X(o[0]), Y(o[1]), hl === 'beam_point' ? 9 : 7, 0, TAU); ctx.fill(); ctx.stroke(); ctx.fillStyle = c.geom; ctx.beginPath(); ctx.arc(X(o[0]), Y(o[1]), 2.5, 0, TAU); ctx.fill();
       UI.label(ctx, '可见区（u² + v² ≤ 1）', cx, Y(1) - 11, { align: 'center', color: c.ink, mono: false }); UI.label(ctx, '扫描锥 θmax', X(sm * 0.71) + 6, Y(-sm * 0.71) + 8, { color: c.geom, mono: false, bg: false, px: 10.5 });
@@ -1215,8 +1597,9 @@
       if (hov) { const r2 = hov[0] * hov[0] + hov[1] * hov[1]; UI.label(ctx, r2 <= 1 ? 'θ = ' + f2(K.deg(Math.asin(Math.sqrt(r2))), 1) + '°，φ = ' + f2((K.deg(Math.atan2(hov[1], hov[0])) + 360) % 360, 0) + '°' : '圆外：没有任何真实方向与之对应', 10, hh - 12, { color: r2 <= 1 ? c.ink : c.ink3, mono: r2 <= 1 }); }
       st._g = { cx, cy, sc }; st._enter = enter;
       const lim = st.lattice === 'tri' ? 2 / (Math.sqrt(3) * (1 + sm)) : 1 / (1 + sm), den = st.lattice === 'tri' ? 2 / (Math.sqrt(3) * st.s * st.s) : 1 / (st.s * st.s), cur = base.some((g) => { const u = g.u + o[0], v = g.v + o[1]; return u * u + v * v <= 1; });
-      ro.set('ok', enter ? '<span class="pill gl">会进来</span>' : '<span class="pill ok">不会</span>', cur ? '此刻就有一个副本在圆内' : (enter ? '扫到锥的边缘时，副本会碰到单位圆' : '所有红圈都碰不到单位圆'), enter ? 'bad' : 'good'); ro.set('dm', f2(lim, 4) + ' <small>λ</small>', '当前 ' + f2(st.s, 3) + ' λ，余量 ' + UI.sgn(lim - st.s, 3)); ro.set('den', f2(den, 2), '在各自的间距上限处：正方 ' + f2(Math.pow(1 + sm, 2), 2) + '，三角 ' + f2(Math.sqrt(3) / 2 * Math.pow(1 + sm, 2), 2));
-      ro.set('save', '13.4<small>%</small>', '阵元数之比 √3/2 = 0.866，与 θmax 无关'); ro.set('dir', 'θ₀ ' + f2(st.theta0, 1) + '°　φ₀ ' + f2(st.phi0, 0) + '°');
+      ro.set('ok', enter ? '<span class="pill gl">会进来</span>' : '<span class="pill ok">不会</span>', cur ? '此刻就有一个副本在圆内' : (enter ? '扫到锥的边缘时，副本会碰到单位圆' : '所有红圈都碰不到单位圆'), enter ? 'bad' : 'good'); ro.set('dm', '≈ ' + f2(lim, 6) + ' <small>λ</small>', '当前 ' + f2(st.s, 3) + ' λ，余量 ' + UI.sgn(lim - st.s, 6)); ro.set('den', f2(den, 2), '在各自的间距上限处：正方 ' + f2(Math.pow(1 + sm, 2), 2) + '，三角 ' + f2(Math.sqrt(3) / 2 * Math.pow(1 + sm, 2), 2));
+      ro.set('save', '13.4<small>%</small>', '阵元数之比 √3/2 = 0.866，与 θmax 无关'); ro.set('dir', 'θ₀ ' + f2(st.theta0, 1) + '°　φ₀ ' + f2(st.phi0, 0) + '°',
+        st.lattice === 'rect' && Math.abs(o[1]) < 1e-10 ? 'u₀ = ' + f2(o[0], 3) + '，左侧副本 u = ' + f2(o[0] - 1 / st.s, 3) : 'u₀ = ' + f2(o[0], 3) + '，v₀ = ' + f2(o[1], 3));
     };
     lcv.draw = function (ctx, w, hh) { const c = UI.C(), d = dxy(), sc = 22; ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, hh); ctx.clip(); for (let m = -12; m <= 12; m++) for (let n = -6; n <= 6; n++) { if (st.lattice === 'tri' && ((m + n) & 1)) continue; const x = w / 2 + m * d[0] * sc * 2, y = hh / 2 + n * d[1] * sc * 2; if (x < -6 || x > w + 6 || y < -6 || y > hh + 6) continue; ctx.fillStyle = c.amp; ctx.fillRect(x - 3.5, y - 3.5, 7, 7); } ctx.restore(); const x0 = w / 2, x1 = st.lattice === 'tri' ? w / 2 + 2 * d[0] * sc * 2 : w / 2 + d[0] * sc * 2; ctx.strokeStyle = c.geom; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0, hh / 2 - 9); ctx.lineTo(x1, hh / 2 - 9); ctx.stroke(); UI.label(ctx, 's', (x0 + x1) / 2, hh / 2 - 18, { align: 'center', color: c.geom, mono: false, px: 12 }); };
     function upd(p) { p = Object.assign({}, p); if ('dx' in p) { const lt = p.lattice || st.lattice; p.s = lt === 'tri' ? 2 * p.dx : p.dx; delete p.dx; delete p.dy; } for (const k in p) st[k] = p[k]; st.theta0 = K.clamp(st.theta0, 0, 89); C.lat.set(st.lattice); C.s.set(st.s); C.tm.set(st.theta_max); C.heat.set(st.show_heatmap); cv.dirty(); lcv.dirty(); S.emit('sb', api); }
@@ -1255,7 +1638,7 @@
       ttd: UI.seg([{ v: false, label: '移相器' }, { v: true, label: '真时延' }], st.ttd, (v) => upd({ ttd: v })),
       q: UI.slider({ label: '单元指数 <i>q</i>', tok: 'efield', min: 0.5, max: 2, step: 0.1, value: st.q, fmt: (v) => v.toFixed(1), on: (v) => upd({ q: v }) })
     };
-    const G = { quant: UI.group('量化', C.P, C.dither.el, UI.row(null, UI.btn('找"魔术角" 14.48°', () => upd({ theta0: 14.4775 })), UI.btn('换一组随机偏置', () => upd({ seed: st.seed + 1 })))), errors: UI.group('误差', C.sa, C.sp, C.fail, C.trials, UI.row(null, UI.btn('换一组', () => upd({ seed: st.seed + 1 })), UI.btn('阵元数 ×4', () => upd({ N: Math.min(256, st.N * 4) })))), squint: UI.group('频率', C.fr, UI.row('导向方式', C.ttd)), scanloss: UI.group('单元', C.q) };
+    const G = { quant: UI.group('量化', C.P, C.dither.el, UI.row(null, UI.btn('找"魔术角" 14.48°', () => upd({ theta0: K.deg(Math.asin(.25)) })), UI.btn('换一组随机偏置', () => upd({ seed: st.seed + 1 })))), errors: UI.group('误差', C.sa, C.sp, C.fail, C.trials, UI.row(null, UI.btn('换一组', () => upd({ seed: st.seed + 1 })), UI.btn('阵元数 ×4', () => upd({ N: Math.min(256, st.N * 4) })))), squint: UI.group('频率', C.fr, UI.row('导向方式', C.ttd)), scanloss: UI.group('单元', C.q) };
     const common = UI.group('阵列', C.N, C.theta0); side.appendChild(common); for (const k in G) side.appendChild(G[k]);
     const ro = UI.readouts([{ k: 'a', label: '' }, { k: 'b', label: '' }, { k: 'c', label: '' }, { k: 'd', label: '' }]), lab = (k, t) => { ro.el.children[['a', 'b', 'c', 'd'].indexOf(k)].firstChild.innerHTML = t; }; side.appendChild(ro.el);
     const concept = h('div', { style: 'padding:16px;display:none;font-size:14px;line-height:24px;color:var(--c-ink2)' }); main.appendChild(concept);
@@ -1327,23 +1710,23 @@
     const fr = UI.frame(root, { id: 'S9', title: '近场 / 远场近似误差计', sub: '把观察距离往近处拖，看远场近似从哪里开始失效', cols: 'cols-2' }), main = h('div', { class: 'sb-main' }), side = h('div', { class: 'sb-side' }); fr.body.appendChild(main); fr.body.appendChild(side);
     const cv = UI.canvas(main, { h: 380, label: '有限距离方向图与口径相位误差' });
     const C = { r: UI.slider({ label: '距离 <i>r</i> / <i>r</i><sub>ff</sub>', tok: 'geom', min: -1.3, max: 0.9, step: 0.01, value: Math.log10(st.r_ratio), fmt: (v) => { const x = Math.pow(10, v); return x < 1 ? x.toFixed(3) : x.toFixed(2); }, on: (v) => { let x = Math.pow(10, v); if (Math.abs(v) < 0.02) x = 1; upd({ r_ratio: x }); } }), N: UI.slider({ label: '<i>N</i>', tok: 'index', min: 4, max: 64, step: 1, value: st.N, on: (v) => upd({ N: v }) }), d: UI.slider({ label: '<i>d</i>/λ', tok: 'geom', min: 0.25, max: 1, step: 0.05, value: st.d, fmt: (v) => v.toFixed(2), on: (v) => upd({ d: v }) }) };
-    side.appendChild(UI.group('参数', C.r, C.N, C.d)); const ro = UI.readouts([{ k: 'r', label: '观察距离' }, { k: 'e', label: '口径边缘的相位误差' }, { k: 'p', label: '主瓣峰值（相对远场）' }, { k: 'n', label: '理想第一零点处的电平' }]); side.appendChild(ro.el);
+    side.appendChild(UI.group('参数', C.r, C.N, C.d)); const ro = UI.readouts([{ k: 'r', label: '观察距离' }, { k: 'e', label: '端点二次相位误差估计' }, { k: 'p', label: '正侧向电平（远场峰值为 0 dB）' }, { k: 'n', label: '第一零点处（远场峰值为 0 dB）' }]); side.appendChild(ro.el);
     cv.draw = function (ctx, w, hh) {
-      const c = UI.C(), N = st.N, L = N * st.d, rff = K.farFieldDistance(L), r = st.r_ratio * rff, x = K.pos(N, st.d), wv = K.steer(new Float64Array(N).fill(1), x, Math.sin(K.rad(st.scan))), tn = K.deg(Math.asin(Math.min(1, 1 / L))), span = Math.min(90, Math.max(20, Math.ceil(tn * 5 / 5) * 5));
+      const c = UI.C(), N = st.N, { span: L, sampled, rff, firstNullDeg: tn } = K.lineDistances(N, st.d), r = st.r_ratio * rff, x = K.pos(N, st.d), wv = K.steer(new Float64Array(N).fill(1), x, Math.sin(K.rad(st.scan))), span = Math.min(90, Math.max(20, Math.ceil(tn * 5 / 5) * 5));
       const b = { x: 46, y: 20, w: w - 62, h: 190 }, xt = []; for (let t = -span; t <= span; t += span / 4) xt.push(t); const A = UI.rect(ctx, b, { xmin: -span, xmax: span, ymin: -40, ymax: 0, xticks: xt, yticks: [-40, -30, -20, -10, 0], xfmt: (t) => f2(t, 0) + '°', ylabel: '|E|（dB，对远场峰值归一）' });
       const fin = [], far = []; for (let i = 0; i <= 480; i++) { const t = -span + 2 * span * i / 480; fin.push([t, K.finiteRange(wv, x, r, t)]); far.push([t, K.afAbs(wv, x, Math.sin(K.rad(t))) / N]); }
       const pth = (arr, col, lw, dash) => { ctx.save(); UI.clipBox(ctx, b); ctx.beginPath(); arr.forEach((p, i) => { const y = A.Y(Math.max(-40, K.dB20(p[1]))); i ? ctx.lineTo(A.X(p[0]), y) : ctx.moveTo(A.X(p[0]), y); }); ctx.strokeStyle = col; ctx.lineWidth = lw; if (dash) ctx.setLineDash(dash); ctx.lineJoin = 'round'; ctx.stroke(); ctx.restore(); };
       pth(far, c.approx, 1.4, [5, 3]); pth(fin, c.beam, 2); UI.label(ctx, '— 有限距离（精确，球面波逐元求和）', b.x + b.w - 6, b.y + 10, { align: 'right', color: c.beam, mono: false, bg: false }); UI.label(ctx, '--- 远场近似', b.x + b.w - 6, b.y + 26, { align: 'right', color: c.ink3, mono: false, bg: false });
-      const pk = K.finiteRange(wv, x, r, st.scan), nf = K.finiteRange(wv, x, r, st.scan + tn) / pk; ctx.fillStyle = c.grating; ctx.beginPath(); ctx.arc(A.X(tn), A.Y(Math.max(-40, K.dB20(nf * pk))), 4, 0, TAU); ctx.fill(); UI.label(ctx, '零点被填到 ' + f2(K.dB20(nf), 1) + ' dB', A.X(tn) + 8, A.Y(Math.max(-40, K.dB20(nf * pk))) - 2, { color: c.grating });
+      const pk = K.finiteRange(wv, x, r, st.scan), nf = K.finiteRange(wv, x, r, st.scan + tn); ctx.fillStyle = c.grating; ctx.beginPath(); ctx.arc(A.X(tn), A.Y(Math.max(-40, K.dB20(nf))), 4, 0, TAU); ctx.fill(); UI.label(ctx, '零点被填到 ' + f2(K.dB20(nf), 1) + ' dB', A.X(tn) + 8, A.Y(Math.max(-40, K.dB20(nf))) - 2, { color: c.grating });
       // 口径上的二次相位误差
       const b2 = { x: 46, y: b.y + b.h + 62, w: w - 62, h: hh - b.h - 108 }, em = K.edgePhaseErrDeg(L, r), ym = Math.max(45, Math.ceil(em / 45) * 45), A2 = UI.rect(ctx, b2, { xmin: -L / 2, xmax: L / 2, ymin: 0, ymax: ym, xticks: [-L / 2, -L / 4, 0, L / 4, L / 2], yticks: [0, ym / 2, ym], xfmt: (t) => f2(t, 1) + 'λ', yfmt: (t) => f2(t, 0) + '°', ylabel: '口径上被丢掉的二次相位（近似 A2）' });
       ctx.save(); UI.clipBox(ctx, b2); ctx.beginPath(); for (let i = 0; i <= 100; i++) { const xx = -L / 2 + L * i / 100, e = 180 * xx * xx / r; i ? ctx.lineTo(A2.X(xx), A2.Y(e)) : ctx.moveTo(A2.X(xx), A2.Y(e)); } ctx.strokeStyle = c.phase; ctx.lineWidth = 2; ctx.stroke(); ctx.lineTo(A2.X(L / 2), A2.Y(0)); ctx.lineTo(A2.X(-L / 2), A2.Y(0)); ctx.closePath(); ctx.fillStyle = UI.a(c.phase, 0.08); ctx.fill(); ctx.restore();
       const y22 = A2.Y(22.5); ctx.strokeStyle = c.ink3; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(b2.x, y22); ctx.lineTo(b2.x + b2.w, y22); ctx.stroke(); ctx.setLineDash([]); UI.label(ctx, 'π/8 = 22.5°（远场判据）', b2.x + 8, y22 - 10, { color: c.ink2, mono: false });
       for (let n = 0; n < N; n++) { ctx.fillStyle = c.ink; ctx.fillRect(A2.X(x[n]) - 1.5, b2.y + b2.h - 3, 3, 6); }
-      ro.set('r', f2(r, r < 10 ? 1 : 0) + ' <small>λ</small>', 'r_ff = 2L²/λ = ' + f2(rff, 0) + ' λ（L = ' + f2(L, 1) + ' λ）'); ro.set('e', '<span class="c-phase">' + f2(em, 2) + '°</span>', null, em > 22.6 ? 'bad' : 'good'); ro.set('p', f2(K.dB20(pk), 3) + ' <small>dB</small>'); ro.set('n', f2(K.dB20(nf), 2) + ' <small>dB</small>', '远场里这里是零点（−∞）');
+      ro.set('r', f2(r, 2) + ' <small>λ</small>', '首尾跨度 D = ' + f2(L, 2) + ' λ，2D²/λ = ' + f2(rff, 2) + ' λ'); ro.set('e', '<span class="c-phase">' + f2(em, 2) + '°</span>', null, em > 22.6 ? 'bad' : 'good'); ro.set('p', f2(K.dB20(pk), 3) + ' <small>dB</small>'); ro.set('n', f2(K.dB20(nf), 2) + ' <small>dB</small>', '按 Nd = ' + f2(sampled, 2) + ' λ 求方向 ' + f2(tn, 2) + '°，远场为 −∞ dB');
     };
     function upd(p) { p = Object.assign({}, p); if ('r_ratio' in p) p.r_ratio = K.clamp(p.r_ratio, 0.05, 8); for (const k in p) st[k] = p[k]; C.r.set(Math.log10(st.r_ratio)); C.N.set(st.N); C.d.set(st.d); cv.dirty(); S.emit('sb', api); }
-    const api = { set: upd, get: () => Object.assign({}, st), canvas: cv.el, focus() { UI.flash(root); }, metrics() { const L = st.N * st.d; return { rOverRff: st.r_ratio, edgePhaseErrDeg: K.edgePhaseErrDeg(L, st.r_ratio * K.farFieldDistance(L)) }; } };
+    const api = { set: upd, get: () => Object.assign({}, st), canvas: cv.el, focus() { UI.flash(root); }, metrics() { const { span, sampled, rff } = K.lineDistances(st.N, st.d); return { spanLambda: span, sampledLambda: sampled, rffLambda: rff, rOverRff: st.r_ratio, edgePhaseErrDeg: K.edgePhaseErrDeg(span, st.r_ratio * rff) }; } };
     upd({}); return api;
   };
 
@@ -1357,13 +1740,17 @@
     const C = {
       N: UI.slider({ label: '<i>N</i> 项数', tok: 'index', min: 2, max: 64, step: 1, value: st.N, on: (v) => upd({ N: v }) }),
       ratio: UI.slider({ label: '间距比 <i>d</i>/λ', tok: 'geom', min: 0.1, max: 5, step: 0.01, value: st.ratio, fmt: (v) => v.toFixed(2), on: (v) => upd({ ratio: v }) }),
-      lp: UI.slider({ label: '线性相位 <i>β</i>', tok: 'phase', min: -180, max: 180, step: 1, value: st.lin_phase, fmt: (v) => v + '°', on: (v) => upd({ lin_phase: v }) }),
+      lp: UI.slider({ label: '线性相位 <i>β</i>', tok: 'phase', min: -216, max: 216, step: 1, value: st.lin_phase, fmt: (v) => f2(v, 2) + '°', on: (v) => upd({ lin_phase: v }) }),
       ls: UI.slider({ label: '波长 λ/λ₀', tok: 'geom', min: 0.8, max: 1.25, step: 0.005, value: st.lambda_scale, fmt: (v) => v.toFixed(3), on: (v) => upd({ lambda_scale: v }) }),
       weight: UI.select([{ v: 'uniform', label: '均匀 / 矩形窗 / 等透过率' }, { v: 'cheb', label: '切比雪夫（−30 dB）' }, { v: 'taylor', label: '泰勒（−30 dB）' }, { v: 'hann', label: '汉宁' }, { v: 'notch', label: '三项陷波 [1, −√2, 1]' }], st.weight, (v) => upd(v === 'notch' ? { weight: v, N: 3 } : { weight: v }), '加权'),
       white: UI.check('白光（450 / 532 / 650 nm）', st.white_light, (v) => upd({ white_light: v })), align: UI.check('特征对齐（滤波器的频率轴反向画）', st.align, (v) => upd({ align: v }))
     };
     const ctl = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px 24px;padding:12px 14px;border-top:1px solid var(--c-rule)' }, C.N.el, C.ratio.el, C.lp.el, C.ls.el, UI.row('系数', C.weight), h('div', { class: 'row' }, C.white.el, C.align.el)); main.appendChild(ctl);
-    const PRE = [['16 抽头低通', { N: 16, ratio: 0.5, lin_phase: 0, weight: 'uniform', lambda_scale: 1, white_light: false }, '滤波器 −3 dB 全宽 0.0554 fs，第一零点 fs/16，第一旁瓣 −13.15 dB——与阵列的数字一一对应。'], ['切比雪夫窗', { N: 16, ratio: 0.5, lin_phase: 0, weight: 'cheb', lambda_scale: 1 }, '滤波器阻带等波纹。你在 5.8 学的，就是窗函数设计。'], ['带通', { N: 16, ratio: 0.5, lin_phase: -90, weight: 'uniform', lambda_scale: 1 }, '同一个 β：阵列的波束转到 +30°，滤波器的通带搬到 fs/4，光栅相当于 30° 斜入射。'], ['稀疏阵 / 光栅', { N: 16, ratio: 2.5, lin_phase: 0, weight: 'uniform', lambda_scale: 1, white_light: false }, '阵列视图里栅瓣林立；光栅视图里它们是 ±1、±2 级衍射：23.58°、53.13°。同一个方程。'], ['光盘', { N: 64, ratio: 3.008, lin_phase: 0, weight: 'uniform', lambda_scale: 1, white_light: false }, '轨距 1.6 μm、绿光 532 nm：每侧三级衍射，19.42°、41.68°、85.95°。'], ['光盘 + 白光', { N: 64, ratio: 3.008, lin_phase: 0, weight: 'uniform', lambda_scale: 1, white_light: true }, '一级衍射里，蓝 16.33°、绿 19.42°、红 23.97°——彩虹。在阵列里，这叫波束斜视。'], ['陷波', { N: 3, ratio: 0.5, lin_phase: 0, weight: 'notch', lambda_scale: 1 }, '零点放在 ψ = ±45°：滤波器在 fs/8 处陷波（fs = 8 kHz 时是 1 kHz），阵列在 ±14.48° 处零陷。'], ['两个望远镜', { N: 2, ratio: 5, lin_phase: 0, weight: 'uniform', lambda_scale: 1 }, '基线越长，条纹越密（间隔 λ/B）。满天都是"栅瓣"——射电干涉靠单个天线的波束先圈定范围。']];
+    const scanCase = ratio => ({ N: 14, ratio, lin_phase: -360 * ratio * Math.sin(K.rad(60)), weight: 'cheb', lambda_scale: 1, white_light: false });
+    const PRE = [
+      ['5.11 · 14 元 · 0.60λ', scanCase(0.6), 'T3　+60° 与约 −53.2° 都在可见区。再看光栅的 0 级与 −1 级。'],
+      ['仍扫 60° · 0.50λ', scanCase(0.5), 'T4　采样更密后，副本离目标更远。左边的峰心已越过 −90° 对应的边界。'],
+      ['16 抽头低通', { N: 16, ratio: 0.5, lin_phase: 0, weight: 'uniform', lambda_scale: 1, white_light: false }, '滤波器 −3 dB 全宽 0.0554 fs，第一零点 fs/16，第一旁瓣 −13.15 dB——与阵列的数字一一对应。'], ['切比雪夫窗', { N: 16, ratio: 0.5, lin_phase: 0, weight: 'cheb', lambda_scale: 1 }, '滤波器阻带等波纹。你在 5.8 学的，就是窗函数设计。'], ['带通', { N: 16, ratio: 0.5, lin_phase: -90, weight: 'uniform', lambda_scale: 1 }, '同一个 β：阵列的波束转到 +30°，滤波器的通带搬到 fs/4，光栅相当于 30° 斜入射。'], ['稀疏阵 / 光栅', { N: 16, ratio: 2.5, lin_phase: 0, weight: 'uniform', lambda_scale: 1, white_light: false }, '阵列视图里栅瓣林立；光栅视图里它们是 ±1、±2 级衍射：23.58°、53.13°。同一个方程。'], ['光盘', { N: 64, ratio: 3.008, lin_phase: 0, weight: 'uniform', lambda_scale: 1, white_light: false }, '轨距 1.6 μm、绿光 532 nm：每侧三级衍射，19.42°、41.68°、85.95°。'], ['光盘 + 白光', { N: 64, ratio: 3.008, lin_phase: 0, weight: 'uniform', lambda_scale: 1, white_light: true }, '一级衍射里，蓝 16.33°、绿 19.42°、红 23.97°——彩虹。在阵列里，这叫波束斜视。'], ['陷波', { N: 3, ratio: 0.5, lin_phase: 0, weight: 'notch', lambda_scale: 1 }, '零点放在 ψ = ±45°：滤波器在 fs/8 处陷波（fs = 8 kHz 时是 1 kHz），阵列在 ±14.48° 处零陷。'], ['两个望远镜', { N: 2, ratio: 5, lin_phase: 0, weight: 'uniform', lambda_scale: 1 }, '基线越长，条纹越密（间隔 λ/B）。满天都是"栅瓣"——射电干涉靠单个天线的波束先圈定范围。']];
     const pb = h('div', { class: 'presets', style: 'padding:0 14px 12px' }), noteEl = h('div', { class: 'sb-foot' }); PRE.forEach((p) => pb.appendChild(UI.btn(p[0], () => { upd(p[1]); noteEl.textContent = p[2]; noteEl.style.display = ''; }))); main.appendChild(pb); main.appendChild(noteEl); noteEl.style.display = 'none';
     // 对应表与"不对应之处"
     const tbl = h('table', { class: 'iso-dict' }); tbl.innerHTML = '<thead><tr><th>这个求和里的……</th><th style="color:var(--c-beam)">天线阵</th><th style="color:var(--c-phase)">数字滤波器</th><th style="color:var(--c-hfield)">衍射光栅</th></tr></thead>'; const tbd = h('tbody'); tbl.appendChild(tbd); const HK = ['', '', 'window', 'window', 'main', 'copies', 'width', '', 'nulls', 'disp', ''];
@@ -1404,7 +1791,7 @@
         const lams = st.white_light ? [[450 / 532, '#3B6BE0'], [1, '#2E9E55'], [650 / 532, '#D94A3A']] : [[1, col[2]]];
         lams.forEach((L) => { const rho = st.ratio / (st.lambda_scale * L[0]); ctx.save(); UI.clipBox(ctx, b); ctx.beginPath(); for (let i = 0; i <= b.w * 2; i++) { const t = -90 + 180 * i / (b.w * 2), v = S_(TAU * rho * (Math.sin(K.rad(t)) - R.sinI), R.a, R.sum) / R.norm, y = A.Y(v * v); i ? ctx.lineTo(A.X(t), y) : ctx.moveTo(A.X(t), y); } ctx.strokeStyle = L[1]; ctx.lineWidth = st.white_light ? 1.5 : 2; ctx.stroke(); ctx.restore(); });
         R.orders.forEach((q) => { if (R.orders.length <= 13) UI.label(ctx, 'm=' + String(q.m).replace('-', '−'), A.X(q.theta), b.y + 9, { align: 'center', color: q.m ? (hl === 'copies' ? c.grating : c.ink2) : (hl === 'main' ? c.ok : c.ink), px: 10, bg: true }); });
-        const o1 = R.orders.filter((q) => q.m > 0).slice(0, 3).map((q) => f2(q.theta, 2) + '°'); ctx.font = UI.font(11, true); ctx.fillStyle = c.ink2; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('入射角 ' + f2(K.deg(Math.asin(R.sinI)), 1) + '°　' + R.orders.length + ' 个级次', o[0] + 12, o[1] + ph - 26); ctx.fillStyle = c.ink3; ctx.fillText(o1.length ? '正级次：' + o1.join('、') + (R.orders.filter((q) => q.m > 0).length > 3 ? ' …' : '') : '只有零级（d < λ：没有"栅瓣"）', o[0] + 12, o[1] + ph - 11); }
+        const o1 = R.orders.filter((q) => q.m !== 0).slice(0, 3).map((q) => f2(q.theta, 2) + '°'); ctx.font = UI.font(11, true); ctx.fillStyle = c.ink2; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('入射角 ' + f2(K.deg(Math.asin(R.sinI)), 1) + '°　' + R.orders.length + ' 个级次', o[0] + 12, o[1] + ph - 26); ctx.fillStyle = c.ink3; ctx.fillText(o1.length ? '其他级次 ' + o1.join('、') + (R.orders.length > 4 ? ' …' : '') : '只有零级', o[0] + 12, o[1] + ph - 11); }
     };
     function upd(p) { p = Object.assign({}, p); if (p.weight && p.weight !== 'notch' && st.weight === 'notch' && !('N' in p)) p.N = 16; for (const k in p) st[k] = p[k]; if (st.weight === 'notch') st.N = 3; C.N.set(st.N); C.ratio.set(st.ratio); C.lp.set(st.lin_phase); C.ls.set(st.lambda_scale); C.weight.set(st.weight); C.white.set(st.white_light); C.align.set(st.align); C.N.enable(st.weight !== 'notch'); calc(); cv1.dirty(); cv2.dirty(); S.emit('sb', api); }
     const api = { set: upd, get: () => Object.assign({}, st), canvas: cv2.el, focus(k) { if (k === 'mismatch_panel') UI.flash(root.querySelector('.mismatch')); else UI.flash(root); }, metrics() { const r = R || calc(); let nc = r.be / TAU; nc -= Math.round(nc); return { array: { peakDeg: Math.abs(r.uPk) <= 1 ? K.deg(Math.asin(r.uPk)) : null, widthDeg: r.arr.mt.hpbw }, fir: { centerOverFs: nc, bw3dbOverFs: r.eq.mt.hpbwU / 2 }, grating: { ordersDeg: r.orders.map((q) => +q.theta.toFixed(2)), maxOrder: Math.max.apply(null, r.orders.map((q) => q.m)) } }; } };
@@ -1418,26 +1805,49 @@
   'use strict';
   const K = window.EM, UI = window.UI, h = UI.h, f2 = UI.fmt, TAU = 2 * Math.PI;
   UI.SB.SA = function (root) {
-    const st = { s: 0.5, u0: 0.5 };
+    const st = { s: 0.5, u0: 0.5, angle: 30, component: "real" };
     const fr = UI.frame(root, { id: '类比', title: '采样太稀，就会认错', sub: '同一组采样点，两种解释' }); fr.body.className = 'sb-body'; const main = h('div', { class: 'sb-main' }); fr.body.appendChild(main);
     const cv = UI.canvas(main, { h: (w) => (w < 700 ? 400 : 220), label: '时间采样与空间采样的并排对比' });
-    const sl = UI.slider({ label: '采样间隔 <i>T</i>　=　阵元间距 <i>d</i>/λ', tok: 'geom', min: 0.3, max: 1.2, step: 0.01, value: st.s, fmt: (v) => v.toFixed(2), on: (v) => { st.s = v; cv.dirty(); } });
-    main.appendChild(h('div', { style: 'padding:12px 16px;border-top:1px solid var(--c-rule);max-width:520px' }, sl.el));
+    const sl = UI.slider({ label: '归一化间隔 <i>BT</i> = <i>d</i>/λ', tok: 'geom', min: 0.3, max: 1.2, step: 0.001, value: st.s, fmt: (v) => Math.abs(v - 2 / 3) < 1e-10 ? '2/3' : v.toFixed(3), on: (v) => { st.s = v; cv.dirty(); } });
+    const component = UI.seg([{ v: 'real', label: '实部' }, { v: 'imag', label: '虚部' }], st.component, (v) => { st.component = v; cv.dirty(); }, '复波形分量');
+    main.appendChild(h('div', { class: 'ar-sampling' }, sl.el, component.el,
+      UI.btn('接上 S4 · 30°、0.68 λ', () => set({ angle: 30, s: .68, component: 'real' })),
+      UI.btn('复现 30°、0.70 λ', () => set({ angle: 30, s: .7, component: 'real' }))));
+    function set(p) {
+      if (!p) return;
+      if (Number.isFinite(p.s)) { st.s = K.clamp(p.s, .3, 1.2); sl.set(st.s); }
+      if (Number.isFinite(p.angle)) { st.angle = K.clamp(p.angle, 0, 90); st.u0 = Math.sin(K.rad(st.angle)); }
+      if (p.component) { st.component = p.component; component.set(st.component); }
+      cv.dirty();
+    }
     cv.draw = function (ctx, w, hh) {
-      const c = UI.C(), stack = w < 700, pw = stack ? w : w / 2, ph = stack ? hh / 2 : hh, s = st.s, u0 = st.u0; let ua = null; for (const m of [1, -1, 2, -2]) { const u = u0 - m / s; if (Math.abs(u) <= 1) { ua = u; break; } }
+      const c = UI.C(), stack = w < 700, pw = stack ? w : w / 2, ph = stack ? hh / 2 : hh;
+      const { s, u0, angle } = st;
+      const sample = st.component === 'imag' ? Math.sin : Math.cos;
       const out = u0 - 1 / s;
-      [['时间采样', '频率 0.50 B 的正弦', ua != null ? '也可以是频率 ' + f2(ua, 2) + ' B 的正弦' : '带宽 ±B 内没有第二种解释', 't'], ['空间采样（阵列）', '从 +30° 来的平面波', ua != null ? '也可以是从 ' + f2(K.deg(Math.asin(ua)), 1) + '° 来的平面波' : '副本在 u = ' + f2(out, 2) + '：可见区之外，没有这个方向', 'x / λ']].forEach((P, i) => {
-        const ox = stack ? 0 : i * pw, oy = stack ? i * ph : 0, b = { x: ox + 30, y: oy + 50, w: pw - 50, h: ph - 92 }, X = (t) => b.x + t / 7 * b.w, Y = (v) => b.y + b.h / 2 - v * b.h * 0.42;
+      const ua = out >= -1 - 1e-10 ? Math.max(-1, out) : null;
+      // Show the nearest negative order only, including the -90 degree endpoint.
+      const rows = [
+        ['时间采样', '频率 ' + f2(u0, 3) + ' B', ua != null ? '频率 ' + f2(ua, 3) + ' B 的样本相同' : '−1 阶副本超出 ±B', 'Bt'],
+        ['空间采样（阵列）', '来波 ' + f2(angle, 1) + '°', ua != null ? '来自 ' + f2(K.deg(Math.asin(ua)), 2) + '° 的样本相同' : '副本 u = ' + f2(out, 4) + '，在可见区外', 'x / λ']
+      ];
+      rows.forEach((P, i) => {
+        const ox = stack ? 0 : i * pw, oy = stack ? i * ph : 0;
+        const b = { x: ox + 30, y: oy + 68, w: pw - 50, h: ph - 108 };
+        const X = (t) => b.x + t / (11 * s) * b.w, Y = (v) => b.y + b.h / 2 - v * b.h * .42;
         if (i && !stack) { ctx.strokeStyle = c.rule; ctx.beginPath(); ctx.moveTo(ox + 0.5, 0); ctx.lineTo(ox + 0.5, hh); ctx.stroke(); }
-        ctx.font = UI.font(12, false, true); ctx.fillStyle = c.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(P[0], ox + 14, oy + 10); ctx.font = UI.font(11.5); ctx.fillStyle = c.beam; ctx.fillText('— ' + P[1], ox + 14, oy + 28); ctx.fillStyle = ua != null ? c.grating : c.ink3; ctx.fillText((ua != null ? '--- ' : '') + P[2], ox + 14 + ctx.measureText('— ' + P[1]).width + 16, oy + 28);
+        ctx.font = UI.font(13, false, true); ctx.fillStyle = c.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText(P[0], ox + 14, oy + 8);
+        ctx.font = UI.font(12); ctx.fillStyle = c.beam; ctx.fillText('— ' + P[1], ox + 14, oy + 28);
+        ctx.fillStyle = ua != null ? c.grating : c.ink2; ctx.fillText((ua != null ? '--- ' : '') + P[2], ox + 14, oy + 46);
         ctx.strokeStyle = c.rule2; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(b.x, Y(0)); ctx.lineTo(b.x + b.w, Y(0)); ctx.stroke();
-        const wave = (u, col, dash) => { ctx.beginPath(); for (let k = 0; k <= 280; k++) { const t = 7 * k / 280; k ? ctx.lineTo(X(t), Y(Math.cos(TAU * u * t))) : ctx.moveTo(X(t), Y(Math.cos(TAU * u * t))); } ctx.strokeStyle = col; ctx.lineWidth = dash ? 1.5 : 2; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]); };
+        const wave = (u, col, dash) => { ctx.beginPath(); for (let k = 0; k <= 280; k++) { const t = 11 * s * k / 280; k ? ctx.lineTo(X(t), Y(sample(TAU * u * t))) : ctx.moveTo(X(t), Y(sample(TAU * u * t))); } ctx.strokeStyle = col; ctx.lineWidth = dash ? 1.5 : 2; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]); };
         if (ua != null) wave(ua, c.grating, [5, 4]); wave(u0, c.beam);
-        for (let n = 0; n * s <= 7.001; n++) { const t = n * s, v = Math.cos(TAU * u0 * t); ctx.strokeStyle = c.ink3; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(t), Y(0)); ctx.lineTo(X(t), Y(v)); ctx.stroke(); ctx.fillStyle = c.panel; ctx.strokeStyle = c.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(t), Y(v), 4.5, 0, TAU); ctx.fill(); ctx.stroke(); if (i) { ctx.fillStyle = c.ink; ctx.fillRect(X(t) - 3, b.y + b.h + 4, 6, 6); } }
+        for (let n = 0; n < 12; n++) { const t = n * s, v = sample(TAU * u0 * t); ctx.strokeStyle = c.ink3; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(t), Y(0)); ctx.lineTo(X(t), Y(v)); ctx.stroke(); ctx.fillStyle = c.panel; ctx.strokeStyle = c.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(t), Y(v), 4.5, 0, TAU); ctx.fill(); ctx.stroke(); if (i) { ctx.fillStyle = c.ink; ctx.fillRect(X(t) - 3, b.y + b.h + 4, 6, 6); } }
         ctx.font = UI.font(10.5, true); ctx.fillStyle = c.ink3; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic'; ctx.fillText(P[3] + ' →', b.x + b.w, b.y + b.h + 24); if (i) { ctx.textAlign = 'left'; ctx.fillText('■ 阵元', b.x, b.y + b.h + 24); }
       });
     };
-    return { set(p) { if (p && p.s != null) { st.s = p.s; sl.set(p.s); cv.dirty(); } }, get: () => Object.assign({}, st), canvas: cv.el };
+    return { set, get: () => Object.assign({}, st), canvas: cv.el };
   };
 })();
 
@@ -1573,7 +1983,7 @@
   /* ---------- 方法徽标、时间线、方法卡 ---------- */
   function badges() {
     $$('[data-badge]').forEach((el) => { const t = el.dataset.badge, m = D.methods.find((x) => x.id === t), sec = el.closest('.sec'); el.className = 'badgewrap'; el.innerHTML = ''; el.appendChild(h('button', { class: 'badge', type: 'button', 'data-goto': t, title: m ? m.name : t, text: t })); el.appendChild(h('span', { html: (el.dataset.cap || (m ? m.name : '')).replace(/。$/, '') })); el.dataset.sec = sec ? sec.dataset.n : ''; });
-    document.addEventListener('click', (e) => { const b = e.target.closest('[data-goto]'); if (!b) return; const t = b.dataset.goto, card = $('#mc-' + t), wrap = b.closest('[data-badge]'); if (wrap) { S.badges[t + '@' + wrap.dataset.sec] = 1; S.save(); S.emit('badge'); } if (card) { card.open = true; card.scrollIntoView({ block: 'center', behavior: UI.reduced() ? 'auto' : 'smooth' }); UI.flash(card); } });
+    document.addEventListener('click', (e) => { const b = e.target.closest('[data-goto]'); if (!b) return; const t = b.dataset.goto, card = $('#mc-' + t), wrap = b.closest('[data-badge]'); if (wrap) { S.badges[t + '@' + wrap.dataset.sec] = 1; S.save(); S.emit('badge'); } if (card) { card.parentElement?.closest('details')?.setAttribute('open', ''); card.open = true; card.scrollIntoView({ block: 'center', behavior: UI.reduced() ? 'auto' : 'smooth' }); UI.flash(card); } });
   }
   function timeline(root) {
     const secs = ['5.1', '5.2', '5.3', '5.4', '5.5', '5.6', '5.7', '5.8', '5.9', '5.10', '5.11'], uses = {}; $$('[data-badge]').forEach((el, i) => { el.id = el.id || 'bd-' + i; (uses[el.dataset.badge + '@' + el.dataset.sec] = uses[el.dataset.badge + '@' + el.dataset.sec] || []).push(el.id); });
@@ -1606,7 +2016,7 @@
   }
 
   /* ---------- 迁移挑战：点开看答案 ---------- */
-  function xq() { $$('.xq li').forEach((li) => { const a = li.querySelector('.ans'); if (!a) return; const b = UI.btn('看参考答案', () => { li.classList.toggle('open'); b.textContent = li.classList.contains('open') ? '收起' : '看参考答案'; }, 'sm ghost'); li.insertBefore(b, a); }); $$('[data-sbset]').forEach((b) => b.addEventListener('click', () => { const o = JSON.parse(b.dataset.sbset), sb = UI.findSB(o.sb, b); if (sb) { sb.set(o.state); sb.root.scrollIntoView({ block: 'center', behavior: UI.reduced() ? 'auto' : 'smooth' }); UI.flash(sb.root); } })); }
+  function xq() { $$('.xq li').forEach((li) => { const a = li.querySelector('.ans'); if (!a) return; const b = UI.btn('看参考答案', () => { li.classList.toggle('open'); b.textContent = li.classList.contains('open') ? '收起' : '看参考答案'; }, 'sm ghost'); li.insertBefore(b, a); }); $$('[data-sbset]').forEach((b) => b.addEventListener('click', () => { const o = JSON.parse(b.dataset.sbset), sb = UI.findSB(o.sb, b); if (sb) { sb.root.closest('details')?.setAttribute('open', ''); sb.set(o.state); sb.root.scrollIntoView({ block: 'center', behavior: UI.reduced() ? 'auto' : 'smooth' }); UI.flash(sb.root); } })); }
 
   /* ---------- 六个数字 / 复习卡 ---------- */
   function idcard(root) { root.className = 'idcard wide'; root.innerHTML = ''; const r = K.evalLinear({ N: 16, d: 0.5 }), r60 = K.evalLinear({ N: 16, d: 0.5, theta0: 60 }); [['半功率波束宽度', f2(r.mt.hpbw, 2) + '°'], ['第一零点', '±' + f2(K.deg(Math.asin(r.mt.uNull[1])), 2) + '°'], ['第一副瓣', f2(r.mt.sllDb, 2) + ' dB'], ['方向性系数', f2(r.D, 0) + ' = ' + f2(r.DdBi, 2) + ' dBi'], ['远场起点 2L²/λ', f2(K.farFieldDistance(8), 0) + ' λ'], ['扫到 60° 时的 HPBW', f2(r60.mt.hpbw, 2) + '°']].forEach((x) => { const b = h('button', { type: 'button', class: 'hid', 'aria-label': x[0] + '，点击显示或遮挡' }, h('span', { class: 'k', text: x[0] }), h('span', { class: 'v', text: x[1] })); b.addEventListener('click', () => b.classList.toggle('hid')); root.appendChild(b); }); }
@@ -1639,7 +2049,7 @@
         const lab = n.label.replace(/^T\d /, ''), tx = E('text', { y: isT ? 24 : 20, 'text-anchor': 'middle', 'font-size': isC || isT ? 11.5 : 10.5, fill: isC || isT ? c.ink : c.ink3, 'font-weight': isT ? 600 : 400, 'paint-order': 'stroke', stroke: c.panel, 'stroke-width': 3 }); tx.textContent = isT ? n.id.slice(2) + ' ' + lab : lab; g.appendChild(tx);
         const on = () => { const rel = D.kg.edges.filter((e) => e.from === n.id || e.to === n.id); lines.forEach((l) => { const hit = l._e.from === n.id || l._e.to === n.id; l.setAttribute('stroke-opacity', hit ? 0.95 : 0.08); l.setAttribute('stroke-width', hit ? 1.8 : 0.8); }); info.innerHTML = '<b>' + n.label + '</b>' + (n.section ? '　<span class="num">' + n.section + '</span>' : '') + (n.ref ? '　<span class="num">→ ' + n.ref + '</span>' : '') + '<br>' + rel.slice(0, 7).map((e) => e.from === n.id ? TN[e.type] + ' → ' + (byId[e.to] || {}).label : (byId[e.from] || {}).label + ' ' + TN[e.type] + ' →').map((s, i) => s + (rel[i].note ? '<span style="color:var(--c-ink3)">（' + rel[i].note + '）</span>' : '')).join('<br>'); };
         g.addEventListener('mouseenter', on); g.addEventListener('focus', on); g.addEventListener('mouseleave', () => lines.forEach((l) => { const ex = l._e.type === 'exemplifies'; l.setAttribute('stroke-opacity', ex ? 0.13 : 0.34); l.setAttribute('stroke-width', ex ? 0.8 : 1.1); }));
-        g.addEventListener('click', () => { if (isT) { const card = $('#mc-' + n.id.slice(2)); if (card) { card.open = true; card.scrollIntoView({ block: 'center' }); } } else if (n.section) { const s = $('#s' + n.section.replace('.', '-')); if (s) s.scrollIntoView(); } });
+        g.addEventListener('click', () => { if (isT) { const card = $('#mc-' + n.id.slice(2)); if (card) { card.parentElement?.closest('details')?.setAttribute('open', ''); card.open = true; card.scrollIntoView({ block: 'center' }); } } else if (n.section) { const s = $('#s' + n.section.replace('.', '-')); if (s) s.scrollIntoView(); } });
         gN.appendChild(g);
       });
     }
@@ -1649,25 +2059,50 @@
   /* ---------- 工作坊与通关挑战（与同节的 S5 联动） ---------- */
   function workshop(root) {
     const W = D.workshop, sbOf = () => UI.findSB('S5', root); root.className = 'ws wide'; root.innerHTML = '';
-    const tabs = h('div', { class: 'tabs', role: 'tablist' }), brief = h('div', { class: 'ws-brief' }), nodes = h('div', { class: 'ws-nodes' }), chk = h('div', { class: 'ws-check' }), note = h('div', { class: 'ws-note' }); let cur = W[0];
+    const tabs = h('div', { class: 'tabs', role: 'tablist' }), brief = h('div', { class: 'ws-brief' }), nodes = h('div', { class: 'ws-nodes' }), chk = h('div', { class: 'ws-check' }), note = h('div', { class: 'ws-note' }); let cur;
     W.forEach((w) => { const b = h('button', { type: 'button', role: 'tab', text: w.id + '　' + w.name, onclick: () => pick(w) }); b._w = w; tabs.appendChild(b); });
     root.appendChild(tabs); root.appendChild(brief); root.appendChild(nodes); root.appendChild(chk); root.appendChild(note);
     ['拆指标|哪些是刚性的，哪些可以商量', '定波长与扫描范围|严格制约阵元间距', '定间距与栅格|先过栅瓣这一关', '倒推口径与阵元数|由增益或波束宽度', '加权与器件预算|副瓣、位数、带宽、零陷', '指标核验与终审|综合权衡各项性能代价'].forEach((s, i) => { const p = s.split('|'); nodes.appendChild(h('div', null, h('span', { class: 'n', text: '节点 ' + (i + 1) }), h('b', { text: p[0] }), p[1])); });
-    const lvl = (r, th) => K.dB20(UI.gridAt(r.mt.grid, Math.sin(K.rad(th))) / r.mt.peak);
+    const lvl = (r, th) => K.dB20(K.afAbs(r.w, r.x, Math.sin(K.rad(th))) / r.mt.peak);
+    const levelText = value => (value < -120 ? '< −120' : f2(value, 1)) + ' dB';
     const JUDGE = {
-      C1(s, r) { const a = lvl(r, -20), b = lvl(r, 45), rows = [['主瓣指向 +15°（±0.5°）', f2(r.mt.thetaPeak, 2) + '°', Math.abs(r.mt.thetaPeak - 15) <= 0.5], ['HPBW ≤ 8°', f2(r.mt.hpbw, 2) + '°', r.mt.hpbw <= 8], ['−20° 方向 ≤ −35 dB', f2(Math.max(a, -99), 1) + ' dB', a <= -35], ['+45° 方向 ≤ −35 dB', f2(Math.max(b, -99), 1) + ' dB', b <= -35], ['阵元数 8–24', String(s.N), s.N >= 8 && s.N <= 24]]; return { rows, score: 70 + 30 * (1 - (s.N - 8) / 16) }; },
+      C1(s, r) { const a = lvl(r, -20), b = lvl(r, 45), rows = [['主瓣指向 +15°（±0.5°）', f2(r.mt.thetaPeak, 2) + '°', Math.abs(r.mt.thetaPeak - 15) <= 0.5], ['HPBW ≤ 8°', f2(r.mt.hpbw, 2) + '°', r.mt.hpbw <= 8], ['−20° 方向 ≤ −35 dB', levelText(a), a <= -35], ['+45° 方向 ≤ −35 dB', levelText(b), b <= -35], ['阵元数 8–24', String(s.N), s.N >= 8 && s.N <= 24]]; return { rows, score: 70 + 30 * (1 - (s.N - 8) / 16) }; },
       C2(s, r) { const gl = r.mt.grating.reduce((m, g) => Math.max(m, g.levelDb), -99), worst = Math.max(r.mt.sllDb, gl), rows = [['主瓣指向 +55°（±1°）', f2(r.mt.thetaPeak, 2) + '°', Math.abs(r.mt.thetaPeak - 55) <= 1], ['HPBW ≤ 10°', f2(r.mt.hpbw, 2) + '°', r.mt.hpbw <= 10 && !r.mt.clipped], ['主瓣以外所有峰 ≤ −12 dB', f2(worst, 2) + ' dB', worst <= -12], ['N 8–32，d/λ 0.3–1.0', s.N + '，' + f2(s.d, 3), s.N >= 8 && s.N <= 32 && s.d >= 0.3 && s.d <= 1]]; return { rows, score: 70 + 30 * Math.max(0, 1 - (s.N * s.d - 8) / 12) }; },
       C3(s, r) { let mx = 0; const g = r.mt.grid, M = g.length, u12 = Math.sin(K.rad(12)); for (let k = 0; k < M; k++) { const u = -1 + 2 * k / (M - 1); if (Math.abs(u) >= u12 && g[k] > mx) mx = g[k]; } const m = K.dB20(mx / r.mt.peak), rows = [['边射（主瓣在 0° ± 0.2°）', f2(r.mt.thetaPeak, 2) + '°', Math.abs(r.mt.thetaPeak) <= 0.2], ['HPBW ≤ 8.5°', f2(r.mt.hpbw, 2) + '°', r.mt.hpbw <= 8.5], ['|θ| ≥ 12° 内全部 ≤ −30 dB', f2(m, 2) + ' dB', m <= -30], ['阵元数 8–24', String(s.N), s.N >= 8 && s.N <= 24]]; return { rows, score: 65 + 20 * r.etaT + 15 * (1 - (s.N - 12) / 12) }; },
-      W2(s, r) { const a = lvl(r, -25), rows = [['阵元数 ≤ 16', String(s.N), s.N <= 16], ['主瓣指向在 ±30° 内', f2(r.mt.thetaPeak, 1) + '°', Math.abs(r.mt.thetaPeak) <= 30.5], ['−25° 干扰方向 ≤ −25 dB', f2(Math.max(a, -99), 1) + ' dB', a <= -25], ['最高副瓣 ≤ −25 dB', f2(r.mt.sllDb, 2) + ' dB', r.mt.sllDb <= -25], ['无栅瓣（扫到 30°）', 'd/λ = ' + f2(s.d, 3), s.d < K.dMax(30).center], ['主瓣没有被零陷推偏（≤ 0.5°）', f2(r.mt.thetaPeak - s.theta0, 2) + '°', Math.abs(r.mt.thetaPeak - s.theta0) <= 0.5]]; return { rows }; },
-      W3(s, r) { const b0 = K.evalLinear({ N: s.N, d: s.d, weight: s.weight, sll: s.sll, nbar: s.nbar }), bw = K.instBandwidth(s.N * s.d, 45) * 100, rows = [['法向 HPBW ≤ 3.5°', f2(b0.mt.hpbw, 2) + '°', b0.mt.hpbw <= 3.5], ['最高副瓣 ≤ −35 dB（当前状态，含量化）', f2(r.mt.sllDb, 2) + ' dB', r.mt.sllDb <= -35], ['扫描 ±45° 无栅瓣', 'd/λ = ' + f2(s.d, 3) + '（上限 ' + f2(K.dMax(45).center, 3) + '）', s.d < K.dMax(45).center], ['45° 处瞬时带宽 ≥ ±2.5%', (s.ttd ? '真时延：不受限' : '±' + f2(bw, 2) + '%'), s.ttd || bw >= 2.5]]; return { rows }; }
+      W2(s, r) { const a = lvl(r, -25), rows = [['阵元数 ≤ 16', String(s.N), s.N <= 16], ['主瓣指向在 ±30° 内', f2(r.mt.thetaPeak, 1) + '°', Math.abs(r.mt.thetaPeak) <= 30.5], ['−25° 干扰方向 ≤ −25 dB', levelText(a), a <= -25], ['最高副瓣 ≤ −25 dB', f2(r.mt.sllDb, 2) + ' dB', r.mt.sllDb <= -25], ['无栅瓣（扫到 30°）', 'd/λ = ' + f2(s.d, 3), s.d < K.dMax(30).center], ['主瓣没有被零陷推偏（≤ 0.5°）', f2(r.mt.thetaPeak - s.theta0, 2) + '°', Math.abs(r.mt.thetaPeak - s.theta0) <= 0.5]]; return { rows }; },
+      W3(s, r) { const b0 = sbOf().review(), bw = K.instBandwidth(s.N * s.d, 45) * 100, rows = [['法向 HPBW ≤ 3.5°', b0.hpbw === null ? '未判定' : f2(b0.hpbw, 2) + '°', b0.hpbw !== null && b0.hpbw <= 3.5], ['最高副瓣 ≤ −35 dB（当前状态，含量化）', f2(r.mt.sllDb, 2) + ' dB', r.mt.sllDb <= -35], ['扫描 ±45° 无栅瓣', 'd/λ = ' + f2(s.d, 3) + '（上限 ' + f2(K.dMax(45).center, 3) + '）', s.d < K.dMax(45).center], ['45° 处瞬时带宽估算 ≥ ±2.5%', (s.ttd ? '真时延：不受限' : '±' + f2(bw, 2) + '%'), s.ttd || bw >= 2.5]]; return { rows }; }
     };
     function paint() {
-      const sb = sbOf(); if (!sb || !JUDGE[cur.id]) { chk.innerHTML = ''; return; } const s = sb.get(), r = sb.result(); if (s.mode !== 'linear') { chk.innerHTML = '<p class="lockmsg" style="padding:8px 0">把上方主控台切回"线阵"模式，指标核验表才能正常工作。</p>'; return; }
-      const j = JUDGE[cur.id](s, r), all = j.rows.every((x) => x[2]);
+      const sb = sbOf(); if (!sb || !cur || !JUDGE[cur.id]) { chk.innerHTML = ''; return; } const s = sb.get(), r = sb.result(); if (s.mode !== 'linear') { chk.innerHTML = '<p class="lockmsg" style="padding:8px 0">把上方主控台切回"线阵"模式，指标核验表才能正常工作。</p>'; return; }
+      if (r.invalid) { chk.textContent = r.invalid; return; }
+      if ((cur.id === 'W2' || cur.id === 'W3') && (r.nonuniform || r.sparse || s.f_ratio !== 1)) {
+        chk.textContent = '本任务的栅瓣判据只适用于设计频率下的完整等距阵。请复位全部阵元，并把频率比调回 1。'; return;
+      }
+      const j = JUDGE[cur.id](s, r);
+      if (r.tied) j.rows.push(['唯一主瓣', '存在多个近等高峰', false]);
+      if (r.mt.clipped && ['C1', 'C3'].includes(cur.id)) j.rows.push(['半功率点', '可见区不完整', false]);
+      const all = j.rows.every((x) => x[2]);
       chk.innerHTML = '<table><thead><tr><th>指标</th><th>当前设计（实时计算）</th><th></th></tr></thead><tbody>' + j.rows.map((x) => '<tr><td>' + x[0] + '</td><td class="v">' + x[1] + '</td><td class="' + (x[2] ? 'okc' : 'noc') + '">' + (x[2] ? UI.icon('check') + '达标' : UI.icon('x') + '未达标') + '</td></tr>').join('') + '</tbody></table>' + (j.score != null ? '<p style="margin:12px 0 0">' + (all ? '全部达标。得分 <span class="score">' + f2(Math.min(100, j.score), 0) + '</span> / 100　' + '<span class="grade">' + (j.score >= 90 ? '优' : j.score >= 80 ? '良' : '合格') + '</span>' : '<span style="color:var(--c-ink3)">全部达标后给出得分（阵元越少分越高）。</span>') + '</p>' : (all ? '<p style="margin:12px 0 0;color:var(--c-ok)">当前状态下全部达标。换几个扫描角再验一遍。</p>' : ''));
     }
-    function pick(w) { cur = w; $$('button', tabs).forEach((b) => b.setAttribute('aria-selected', String(b._w === w))); brief.innerHTML = '<h4>' + w.id + '　' + w.name + '</h4><div>' + w.brief + '</div>'; note.innerHTML = w.note || ''; note.style.display = w.note ? '' : 'none'; const sb = sbOf(); if (sb && w.state) sb.set(JSON.parse(JSON.stringify(w.state))); paint(); }
-    S.on('sb', (api) => { if (api === sbOf()) paint(); }); pick(W[0]);
+    function pick(w) {
+      const sb = sbOf();
+      if (sb && w.state) sb.set({ ...JSON.parse(JSON.stringify(w.state)), task: w.id });
+    }
+    function syncWorkshop(sb) {
+      const task = sb.get().task, w = W.find(item => item.id === task) || null;
+      if (cur !== w) {
+        cur = w;
+        $$('button', tabs).forEach(b => b.setAttribute('aria-selected', String(b._w === w)));
+        if (w) brief.innerHTML = '<h4>' + w.id + '　' + w.name + '</h4><div>' + w.brief + '</div>';
+        else brief.textContent = '尚未选择工作坊任务。点上方任一题，会载入它的初始方案。若要保留当前设计，请先在 S5 点“留作对照”。';
+        note.innerHTML = w?.note || '';
+        note.style.display = w?.note ? '' : 'none';
+        nodes.style.display = chk.style.display = w ? '' : 'none';
+      }
+      paint();
+    }
+    S.on('sb', api => { if (api === sbOf()) syncWorkshop(api); });
+    if (sbOf()) syncWorkshop(sbOf());
   }
 
   /* ---------- 导航、顶栏、主题 ---------- */

@@ -9,7 +9,7 @@ import {
   back,
   gold,
   mint,
-  white,
+  inkText,
   soft,
   blue,
   grid,
@@ -40,7 +40,7 @@ const plates = { 5: renderer('5.6'), 11: renderer('11.3') };
 function lamp(c: C, x: number, y: number, color: string) {
   glow(c, x, y, 24, color + '88');
   dot(c, x, y, 5, color);
-  dot(c, x, y, 2, white);
+  dot(c, x, y, 2, inkText);
 }
 function axis(c: C, x: number, y: number, r: number) {
   for (let i = 1; i <= 4; i++) dot(c, x, y, (i * r) / 4, grid, 1.3);
@@ -120,7 +120,7 @@ function station(c: C, x: number, y: number, color: string, h: number) {
 const transit: Frame = (c, x, m) => {
   text(c, '发射', 66, 34, mint, 'center', 22);
   text(c, '接收', 714, 34, gold, 'center', 22);
-  text(c, '传播时延   200 ns', 390, 34, white, 'center', 21);
+  text(c, '传播时延   200 ns', 390, 34, inkText, 'center', 21);
   path(
     c,
     [
@@ -221,7 +221,7 @@ const transit: Frame = (c, x, m) => {
     message.forEach((bit, j) => {
       const k = 50 + j * 100 + i * 200;
       text(c, i ? bits[j] : String(bit), 125 + k, y - 63, i ? gold : mint, 'center', 21);
-      if (i && k <= x) dot(c, ...curve(k), 4, white);
+      if (i && k <= x) dot(c, ...curve(k), 4, inkText);
     });
   }
   path(
@@ -230,7 +230,7 @@ const transit: Frame = (c, x, m) => {
       [px, 212],
       [px, 403],
     ],
-    white,
+    inkText,
     1.6,
     '',
     [4, 4],
@@ -251,14 +251,14 @@ const terms: Frame = (c, x) => {
       [197 + k * re, 235 - k * im],
       [197, 235 - k * im],
     ],
-    white,
+    inkText,
     1,
     '',
     [5, 6],
   );
-  arrow(c, 197, 235, 197 + k * re, 235 - k * im, white, 2);
-  lamp(c, 197 + k * re, 235 - k * im, white);
-  text(c, '白色  ·  合成场', 197, 424, white);
+  arrow(c, 197, 235, 197 + k * re, 235 - k * im, inkText, 2);
+  lamp(c, 197 + k * re, 235 - k * im, inkText);
+  text(c, '深蓝  ·  合成场', 197, 424, inkText);
   bar(c, 142, '1/r      辐射', k / 151, mint);
   bar(c, 253, '1/r²     感应', k / 151 / x, gold);
   bar(c, 364, '1/r³     静电', k / 151 / x ** 2, blue);
@@ -289,7 +289,7 @@ const polar: Frame = (c, x, m) => {
       [197, 235 - r],
       [px, py],
     ],
-    white,
+    inkText,
     1.5,
     '',
     [5, 5],
@@ -300,7 +300,7 @@ const polar: Frame = (c, x, m) => {
   text(c, '接收分量', 276, 422, gold);
   bar(c, 142, '入射场幅', 1 / (1 + m), mint);
   bar(c, 253, '端口电压', q, gold);
-  bar(c, 364, '接收功率', q * q, white);
+  bar(c, 364, '接收功率', q * q, inkText);
 };
 const dipole: Frame = (c, x, _, t) => {
   pair(c, '有符号电流', '归一化场幅');
@@ -311,7 +311,7 @@ const dipole: Frame = (c, x, _, t) => {
       [197, 235 - h],
       [197, 235 + h],
     ],
-    white,
+    inkText,
     4,
   );
   for (const s of [-1, 1]) {
@@ -363,10 +363,10 @@ const aperture: Frame = (c, x, _, t) => {
   );
   path(c, samples(400, a), mint, 3);
   arrow(c, ...a(0), ...a(1), gold, 3);
-  lamp(c, ...a(0), white);
+  lamp(c, ...a(0), inkText);
   lamp(c, ...a(1), gold);
   lamp(c, ...a(t), mint);
-  text(c, '金色弦长  =  合成场幅', 197, 418, gold);
+  text(c, '橙色弦长  =  合成场幅', 197, 418, gold);
   const b = (s: number): Point => [431 + 99 * s, 366 - 265 * hypot(...arc(s, 1))];
   for (let i = 0; i <= 3; i++) {
     path(
@@ -393,12 +393,12 @@ const aperture: Frame = (c, x, _, t) => {
     gold,
     3,
   );
-  path(c, [b(x), [b(x)[0], 366]], white, 1.4);
-  lamp(c, ...b(x), white);
+  path(c, [b(x), [b(x)[0], 366]], inkText, 1.4);
+  lamp(c, ...b(x), inkText);
   text(c, 'Δ / λ', 580, 430);
 };
 const feed: Frame = (c, x) => {
-  text(c, '贴片主模  ·  电场分布', 390, 38, white, 'center', 22);
+  text(c, '贴片主模  ·  电场分布', 390, 38, inkText, 'center', 22);
   for (let i = 0; i < 300; i++) {
     const e = cos((PI * i) / 300);
     c.fillStyle =
@@ -410,8 +410,8 @@ const feed: Frame = (c, x) => {
   }
   c.strokeStyle = soft;
   c.strokeRect(90, 78, 600, 156);
-  text(c, '+', 128, 156, white, 'center', 36);
-  text(c, '−', 652, 156, white, 'center', 36);
+  text(c, '+', 128, 156, inkText, 'center', 36);
+  text(c, '−', 652, 156, inkText, 'center', 36);
   path(
     c,
     [
@@ -493,7 +493,7 @@ const cloud: Frame = (c, x) => {
   path(
     c,
     samples(200, (k) => coord(2 * cos(tau * k), 2 * sin(tau * k))),
-    white,
+    inkText,
     1.5,
   );
   arrow(c, 197, 235, ...coord(2, 0), gold, 3);
@@ -505,7 +505,7 @@ const cloud: Frame = (c, x) => {
 const seaPath: Frame = (c, x) => {
   pair(c, '海面双径示意', '复场相加');
   station(c, 57, 328, mint, 167);
-  station(c, 337, 328, white, 167);
+  station(c, 337, 328, inkText, 167);
   for (let i = 0; i < 11; i++)
     path(
       c,
@@ -540,9 +540,9 @@ const seaPath: Frame = (c, x) => {
   dot(c, 612, 235, 128, grid, 1.5);
   arrow(c, 452, 235, 612, 235, mint, 6);
   arrow(c, 612, 235, p, q, gold, 4);
-  arrow(c, 452, 235, p, q, white, 2);
-  lamp(c, p, q, white);
-  text(c, '白色  ·  合成场', 583, 422, white);
+  arrow(c, 452, 235, p, q, inkText, 2);
+  lamp(c, p, q, inkText);
+  text(c, '深蓝  ·  合成场', 583, 422, inkText);
 };
 const storm: Frame = (c, x, _, t) => {
   const g = rain(x);
@@ -559,7 +559,7 @@ const storm: Frame = (c, x, _, t) => {
       ],
       grid,
       1,
-      ['#195052', '#174047', '#11343c', '#08252c'][i],
+      ['#b6d5ef', '#cfe3f4', '#dfedf8', '#f2f7fb'][i],
     );
   for (let i = 0; i < 6 * x; i++) {
     const a = (i * 107.33) % W,
@@ -585,7 +585,7 @@ const storm: Frame = (c, x, _, t) => {
     mint,
     2,
   );
-  text(c, '20 GHz    ·    2 km', 390, 61, white, 'center', 23);
+  text(c, '20 GHz    ·    2 km', 390, 61, inkText, 'center', 23);
   const line = (u: number): Point => [89 + 602 * u, 398 - 128 * 10 ** ((-g * 2 * u) / 10)];
   path(
     c,
@@ -610,7 +610,7 @@ const storm: Frame = (c, x, _, t) => {
   text(c, '10%', 77, 385, gold, 'right');
   text(c, '100%', 77, 270, mint, 'right');
   path(c, samples(300, line), mint, 3);
-  lamp(c, ...line(1), white);
+  lamp(c, ...line(1), inkText);
   for (let i = 0; i <= 2; i++) text(c, i + ' km', 89 + i * 301, 427);
 };
 const echoes: Frame = (c, x, m) => {
@@ -662,7 +662,7 @@ const echoes: Frame = (c, x, m) => {
   message.forEach((b, i) => {
     const pos = 197 + i * 98;
     text(c, String(b), pos, 25, mint, 'center', 22);
-    const ink = b === +code[i] ? white : '#ff957c';
+    const ink = b === +code[i] ? inkText : '#b3332c';
     lamp(c, pos, 351 - 55 * echoAt(i + 0.5, x, m), ink);
     text(c, code[i], pos, 401, ink, 'center', 22);
   });

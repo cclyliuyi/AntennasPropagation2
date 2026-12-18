@@ -29,6 +29,8 @@ export interface Study {
   axes: [Axis, Axis?, Axis?];
   primary?: number;
   period?: number;
+  /** Relative clock rate when a common physical time step spans different fractions of a cycle. */
+  cycleRate?: (x: number) => number;
   picture: (props: Picture) => ReactNode;
   readings: (x: number, y: number, z: number) => Pair[];
   notice: (x: number, y: number, z: number) => Pair;
@@ -37,6 +39,11 @@ export interface Study {
   why: [string, string, string, string];
   test: [string, string];
   next: Pair;
+}
+
+export function studyClock(study: Study, x: number) {
+  const rate = study.cycleRate?.(x) ?? 1;
+  return { periodMs: (study.period ?? 1) / rate, step: rate / 8 };
 }
 
 export const rad = Math.PI / 180,

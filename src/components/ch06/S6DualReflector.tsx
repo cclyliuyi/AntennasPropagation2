@@ -95,6 +95,7 @@ export function S6DualReflector({ state, onChange }: S6DualReflectorProps) {
     pts.map(([z, x], i) => `${i === 0 ? 'M' : 'L'}${mapZ(z).toFixed(1)},${mapX(x).toFixed(1)}`).join(' ');
 
   const meta = TOPO_LABELS[state.type];
+  const ellipse = state.type === 'gregorian';
   const isDual = state.type === 'cassegrain' || state.type === 'gregorian';
 
   return (
@@ -102,14 +103,17 @@ export function S6DualReflector({ state, onChange }: S6DualReflectorProps) {
     <div className="sb" id="sb-S6">
       <div className="sb-head">
         <span className="sb-id">S6</span>
-        <span className="sb-title">双反射面与偏置馈电光线追踪器（精确二次反射几何光学）</span>
+        <span className="sb-title">馈源移到哪里，开口还有多少被挡住？</span>
+        <button type="button" className="ibtn sm" onClick={()=>onChange({
+          type:'prime', fOverD:.6, e:2, dsOverD:.14, offsetClearance:.12, showEquivParabola:true
+        })}>恢复前馈</button>
         <span className="sp" />
-        <div className="seg" role="tablist" aria-label="反射面拓扑">
+        <div className="seg" role="group" aria-label="反射面构型" style={{flexWrap:'wrap'}}>
           {(Object.keys(TOPO_LABELS) as DualReflectorType[]).map((tp) => (
             <button
               key={tp}
               type="button"
-              className={state.type === tp ? 'on' : ''}
+              aria-pressed={state.type === tp} className={state.type === tp ? 'on' : ''}
               onClick={() => onChange({ type: tp })}
             >
               {TOPO_LABELS[tp].name}
@@ -119,6 +123,11 @@ export function S6DualReflector({ state, onChange }: S6DualReflectorProps) {
       </div>
 
       <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {state.type === 'prime' && <div className="ap6-actions">
+          <span>前馈对照，遮挡直径比取下方支撑尺寸的一半。</span>
+          {[0.40,0.20].map(d=><button key={d} type="button" aria-pressed={state.dsOverD===d*2}
+            onClick={()=>onChange({dsOverD:d*2})}>遮挡直径比 {d.toFixed(2)}</button>)}
+        </div>}
         {/* Main Ray Tracing Canvas */}
         <div
           style={{
@@ -235,7 +244,7 @@ export function S6DualReflector({ state, onChange }: S6DualReflectorProps) {
         {/* Readout Strip */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: 8 }}>
           <div className="ro">
-            <span className="k">放大率 M = (e+1)/(e−1)</span>
+            <span className="k">{isDual ? ellipse ? '放大率 M = (1+e)/(1−e)' : '放大率 M = (e+1)/(e−1)' : '等效焦距与原焦距之比'}</span>
             <span className="v num">{res.M.toFixed(2)}×</span>
           </div>
           <div className="ro">
@@ -253,7 +262,7 @@ export function S6DualReflector({ state, onChange }: S6DualReflectorProps) {
           <div className="ro">
             <span className="k">遮挡效率 η_b / 损失</span>
             <span className="v num">
-              {(res.etaB * 100).toFixed(1)}% (−{res.blockLossDb.toFixed(2)} dB)
+              {(res.etaB * 100).toFixed(2)}% (−{res.blockLossDb.toFixed(2)} dB)
             </span>
           </div>
         </div>
@@ -267,9 +276,9 @@ export function S6DualReflector({ state, onChange }: S6DualReflectorProps) {
           </span>
           <input
             type="range"
-            min={0.3}
-            max={0.8}
-            step={0.02}
+            min={0.2}
+            max={1.2}
+            step={0.01}
             value={state.fOverD}
             onChange={(e) => onChange({ fOverD: Number(e.target.value) })}
           />
@@ -278,16 +287,18 @@ export function S6DualReflector({ state, onChange }: S6DualReflectorProps) {
         {isDual && (
           <label className="sl">
             <span className="lb">
-              偏心率 e <b className="num">{state.e.toFixed(2)} → M={res.M.toFixed(2)}</b>
+              {ellipse ? '椭圆偏心率的倒数 1/e' : '双曲线偏心率 e'} <b className="num">{state.e.toFixed(2)}</b>
             </span>
             <input
               type="range"
-              min={1.3}
+              min={1.25}
               max={4.5}
               step={0.05}
               value={state.e}
+              aria-valuetext={ellipse ? `偏心率的倒数 ${state.e.toFixed(2)}，椭圆偏心率 ${(1/state.e).toFixed(3)}` : `双曲线偏心率 ${state.e.toFixed(2)}`}
               onChange={(e) => onChange({ e: Number(e.target.value) })}
             />
+            <small>{ellipse ? '椭圆偏心率 e = ' + (1/state.e).toFixed(3) : '双曲线偏心率 e = ' + state.e.toFixed(2)}，放大率 M = {res.M.toFixed(2)}</small>
           </label>
         )}
 
@@ -308,12 +319,12 @@ export function S6DualReflector({ state, onChange }: S6DualReflectorProps) {
         ) : (
           <label className="sl">
             <span className="lb">
-              副镜/馈源遮挡比 d_s/Dₐ <b className="num">{(state.dsOverD * 100).toFixed(0)}%</b>
+              {state.type==='prime'?'馈源支撑相对尺寸（取一半作遮挡比）':'副镜遮挡直径比下限'} <b className="num">{(state.dsOverD * 100).toFixed(0)}%</b>
             </span>
             <input
               type="range"
-              min={0.06}
-              max={0.28}
+              min={0}
+              max={0.95}
               step={0.01}
               value={state.dsOverD}
               onChange={(e) => onChange({ dsOverD: Number(e.target.value) })}

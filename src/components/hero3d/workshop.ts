@@ -209,6 +209,7 @@ export function studioFloor(scene: THREE.Scene, y: number) {
   shadow.rotation.x = -Math.PI / 2;
   shadow.receiveShadow = true;
   shadow.renderOrder = -3;
+  return shadow;
 }
 
 export function contact(parent: Parent, x: number, y: number, z: number,

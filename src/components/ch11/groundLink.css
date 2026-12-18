@@ -1,0 +1,261 @@
+.ground-link {
+  --gl-line: #cfdbdf;
+  --c-ink: #173755;
+  --c-ink2: #385369;
+  --c-ink3: #536f80;
+  --c-rule: #d5dfe8;
+  --c-rule2: #b8c9d5;
+  --c-paper: #fffefa;
+  --c-warn: #ad4319;
+  --c-geom: #b34e12;
+  --c-visible: #d4e7f5;
+  color-scheme: light;
+  --gl-ink: #233e55;
+  --gl-wash: #f2f7fb;
+  --gl-warm: #ae4d13;
+  --gl-blue: #165d9d;
+  --c-sunk: #f7f9fb;
+  --c-panel: #fff;
+  --c-beam: #1465ab;
+  --c-phase: #7552a0;
+  --c-efield: #b24c12;
+  --c-amp: #ae4d13;
+  --c-medium-3: #78a6dc;
+  --c-ok: #146c63;
+  min-width: 0;
+  color: var(--gl-ink);
+  font: 14px/1.65 var(--f-ui);
+  overflow-wrap: anywhere;
+}
+.ground-link.sbx {
+  background: #fff;
+  border: 1px solid var(--gl-line);
+}
+.ground-link.sbx .sbx-h {
+  background: #f7f9fb;
+  color: var(--gl-ink);
+}
+.ground-link .seg,
+.ground-link .sbx-h,
+.ground-link .sl .lb,
+.ground-link .ch11-s5-grid div {
+  flex-wrap: wrap;
+}
+.ground-link :is(input, select, .sl, .seg, .card, .readout-box, button, pre, textarea) {
+  max-width: 100%;
+  min-width: 0;
+}
+.ground-link .seg button,
+.ground-link .ibtn {
+  height: auto;
+  min-height: 32px;
+  padding: 5px 9px;
+  white-space: normal;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.ground-link .seg button[aria-pressed='true'],
+.ground-link .ibtn:is(.pri, .active, [aria-pressed='true']) {
+  background: #deedff;
+  border-color: #8db1d4;
+  color: #124f8a;
+}
+.ground-link .gl-actions,
+.ground-link .gl-guide,
+.ground-link .gl-dial {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.ground-link .gl-guide {
+  padding: 12px 14px;
+  background: var(--gl-wash);
+  border-bottom: 1px solid var(--gl-line);
+}
+.ground-link .gl-guide > span:first-child {
+  flex: 1 1 260px;
+}
+.ground-link .gl-dial {
+  justify-content: center;
+}
+.ground-link .gl-dial > div {
+  min-width: min(176px, 100%);
+}
+.ground-link .gl-meter {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.ground-link .gl-meter strong {
+  color: var(--gl-blue);
+  font-size: 17px;
+}
+.ground-link .gl-meter > div {
+  grid-column: 1/-1;
+  height: 8px;
+  background: #e1e9ee;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.ground-link .gl-meter i {
+  display: block;
+  height: 100%;
+  background: var(--gl-blue);
+}
+.ground-link .gl-station {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--gl-line);
+  border-radius: 9px;
+  background: #fff;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.ground-link .gl-station > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--gl-ink);
+  font-family: var(--f-mono);
+}
+.ground-link .gl-station > svg text {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ground-link .gl-station .gl-pair {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.ground-link .gl-station .gl-pair > strong {
+  font-variant-numeric: tabular-nums;
+}
+.ground-link .gl-outcome {
+  padding: 9px 12px;
+  font-size: 13px;
+  line-height: 1.65;
+  background: var(--gl-wash);
+  border-radius: 6px;
+}
+.ground-link .gl-symbol {
+  color: var(--gl-blue);
+  font-weight: 600;
+}
+.ground-link .gl-probe {
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.ground-link .gl-workshop-note {
+  padding: 10px 14px;
+  background: #f3f7fc;
+  border-left: 3px solid #4684be;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.ground-link .gl-station :is(label, summary) {
+  cursor: pointer;
+}
+.ground-link .gl-station input[type='range'] {
+  width: 100%;
+}
+.ground-link .gl-probe-time {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.ground-link .gl-probe-time input {
+  flex: 1 1 100px;
+}
+@media (max-width: 960px) {
+  .ground-link .gl-station > svg {
+    max-width: 400px;
+    margin-inline: auto;
+  }
+  .ground-link .ch11-s5-grid {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .ground-link .ch11-s5-grid > div {
+    width: 100%;
+  }
+  .ground-link .ch11-s5-grid > div:last-child {
+    flex-direction: column-reverse !important;
+  }
+}
+@media (max-width: 560px) {
+  .ground-link .gl-guide,
+  .ground-link .gl-station,
+  .ground-link :is(.ch11-s5-grid, .ch11-s6-grid, .ch11-s7-grid) {
+    padding: 9px !important;
+  }
+  .ground-link :is(.seg button, .ibtn) {
+    min-height: 38px;
+  }
+  .ground-link .ch11-s6-grid .gl-station:first-child {
+    order: 2;
+  }
+  .ground-link .ch11-s6-grid .gl-station:last-child {
+    order: 3;
+  }
+  .ground-link .gl-station > svg text {
+    font-size: 13px;
+  }
+  .ground-link .card-b div {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .ground-link .card-b label {
+    min-width: 0;
+  }
+}
+
+.ground-link .gl-orbit {
+  display: grid;
+  grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  margin-block: 10px;
+}
+.ground-link .gl-orbit svg {
+  width: 100%;
+  height: auto;
+}
+.ground-link .gl-orbit label.sl {
+  margin-bottom: 12px;
+}
+.ground-link .ws-visual-seg button.on {
+  background: #deedff;
+  color: #124f8a;
+}
+.ground-link .gl-station .gl-pair {
+  margin-block: 4px;
+}
+.ground-link .gl-station .gl-outcome {
+  margin-block: 5px;
+}
+@media (max-width: 600px) {
+  .ground-link .gl-orbit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ground-link .gl-orbit svg {
+    max-width: 280px;
+    margin: auto;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ground-link .gl-cursor {
+    transition: cx 260ms ease-out;
+  }
+  .ground-link .gl-meter i {
+    transition: width 90ms linear;
+  }
+}

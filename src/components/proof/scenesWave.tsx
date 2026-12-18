@@ -300,29 +300,29 @@ export function renderWaveScene(p: SceneRenderProps): ReactNode | null {
       );
     }
 
-    // §1.7 10 cm housing vs quarter-wave monopole length
+    // §1.7 4 cm housing vs quarter-wave monopole length
     case 'wire-housing-fit': {
       const pxPerCm = 14;
-      const boxW = 10 * pxPerCm; // 140px = 10 cm
+      const boxW = 4 * pxPerCm;
       const rodW = min(370, max(24, result * pxPerCm));
-      const fits = result <= 10;
+      const fits = result <= 4;
       return (
         <>
-          {/* 10 cm chassis box */}
+          {/* 4 cm chassis box */}
           <rect x="64" y="64" width={boxW} height="94" rx="8" fill="rgba(128,234,217,0.08)" stroke={MINT} strokeWidth="2" strokeDasharray="6 4" />
-          <text x={64 + boxW / 2} y="48" textAnchor="middle" fill={MINT} fontSize="12.5">机壳允许长度 = 10 cm</text>
+          <text x={64 + boxW / 2} y="48" textAnchor="middle" fill={MINT} fontSize="12.5">可用长度 4 cm</text>
           {/* Quarter-wave monopole rod */}
           <line x1="64" y1="112" x2={64 + rodW} y2="112" stroke={fits ? MINT : COPPER_DEEP} strokeWidth="8" strokeLinecap="round" />
           <line x1="64" y1="112" x2={64 + rodW} y2="112" stroke={fits ? '#e6fffb' : COPPER_LIGHT} strokeWidth="2.4" strokeLinecap="round" />
           <circle cx="64" cy="112" r="6" fill="#08252c" stroke={COPPER} strokeWidth="2" />
-          {/* Overflow callout if rod exceeds 10 cm */}
+          {/* Overflow callout if rod exceeds 4 cm */}
           {!fits && (
             <line x1={64 + boxW} y1="112" x2={64 + rodW} y2="112" stroke="#ff9d5c" strokeWidth="3" strokeDasharray="5 3" />
           )}
           <text x="250" y="186" textAnchor="middle" fill={fits ? MINT : COPPER} fontSize="13">
-            当前 λ/4 = {result.toFixed(1)} cm　·　{fits ? '✓ 可直接容纳于 10 cm 空间' : '✕ 超出 10 cm 机壳，需弯折或加载'}
+            当前 λ/4 = {result.toFixed(2)} cm　·　{fits ? '✓ 可直接容纳于 4 cm 空间' : '✕ 超出 4 cm 表壳，需弯折或加载'}
           </text>
-          <text x="250" y="208" textAnchor="middle" fill={MIST} fontSize="11.5">临界频率 f = c / (4 × 0.10 m) = 750 MHz</text>
+          <text x="250" y="208" textAnchor="middle" fill={MIST} fontSize="11.5">临界频率 f = c / (4 × 0.04 m) ≈ 1874 MHz</text>
         </>
       );
     }

@@ -203,7 +203,7 @@ export function DistanceOpening({ position: r, observation, setPosition, onTrans
   const { kr, amplitude, radiationOnly: estimate } = probeReading(r);
   const error = Math.abs(estimate / amplitude - 1);
   return <OpeningPage id="1.5"
-    lead="把金色探针从 0.10 λ 拉到 0.20 λ。距离加倍，测到的电场幅度也会刚好减半吗？">
+    lead="把橙色探针从 0.10 λ 拉到 0.20 λ。距离加倍，测到的电场幅度也会刚好减半吗？">
     <div className="story-pair">
       <div className="story-stage"><FieldProbe r={r} move={setPosition} /></div>
       <Comparison r={r} shared={observation?.kind === 'distance' && observation.shared}

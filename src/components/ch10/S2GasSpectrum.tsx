@@ -1,4 +1,6 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useStation } from '../../chapters/ch10/Sounding';
+import { vaporDensityFromPressure } from '../../kernel/propAtmo/refractivity';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Database, Layers, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   standardAtmosphere,
@@ -10,6 +12,10 @@ import {
   specificRain,
   specificCloud,
 } from '../../kernel/propAtmo/index';
+import { useDesign, DesignBar } from '../../chapters/ch10/design.tsx';
+import { equalDistanceGas, groundWindowTrial, spectrumBudget } from './S2Experiments.ts';
+import { LabExpand } from '../ch04/LabExpand.tsx';
+import './atmosphere-labs.css';
 import { MathProse } from '../RichText.tsx';
 
 export interface S2ExternalPreset {
@@ -63,36 +69,55 @@ export function S2GasSpectrum({
   onWriteBudget,
   onOpenProvenance,
 }: S2GasSpectrumProps) {
-  const [freqGhz, setFreqGhz] = useState(60);
-  const [altitudeKm, setAltitudeKm] = useState(0);
-  const [rhoGm3, setRhoGm3] = useState(7.5);
+  const { d, edit, id } = useDesign();
+  const ground = useDesign(groundWindowTrial.id);
+  const meteo = useStation()?.air.bottom;
+  const fromProbe = meteo ? vaporDensityFromPressure(meteo.e, meteo.t + 273.15) : undefined;
+  // The spectrum covers frequencies and heights outside the satellite design model.
+  // Keep those experiments local, and never write an out-of-domain result to another lab.
+  const active = { fGhz: d.fGhz, hsKm: d.hsKm, rhoGm3: d.rhoGm3, pathKm: d.pathKm, elDeg: d.elDeg };
+  const signature = [id, ...Object.values(active)].join('/');
+  const [probe, setProbe] = useState<{ key: string; values: typeof active } | null>(null);
+  const local = probe?.key === signature;
+  const values = local ? probe.values : active;
+  const { fGhz: freqGhz, hsKm: altitudeKm, rhoGm3, pathKm, elDeg: elevationDeg } = values;
+  const change = (patch: Partial<typeof active>) => {
+    const next = { ...values, ...patch };
+    if (next.fGhz < 4 || next.fGhz > 80 || next.hsKm > 5 || (id === 'W1' && next.elDeg > 85)) {
+      setProbe({ key: signature, values: next });
+    } else {
+      setProbe(null);
+      if (next.elDeg === d.elDeg) {
+        const { fGhz, hsKm, rhoGm3, pathKm } = next;
+        edit({ fGhz, hsKm, rhoGm3, pathKm });
+      } else edit(next);
+    }
+  };
+  const setFreqGhz = (fGhz: number) => change({ fGhz });
   const [rainRate, setRainRate] = useState(0);
   const [cloudLwc, setCloudLwc] = useState(0);
-  const [rainPol, setRainPol] = useState<'H' | 'V' | 'C'>('H');
+  const rainPol = d.pol;
   const [mode, setMode] = useState<'specific' | 'horizontal' | 'slant'>('specific');
-  const [pathKm, setPathKm] = useState(5);
-  const [elevationDeg, setElevationDeg] = useState(30);
   const [showLayeredCheck, setShowLayeredCheck] = useState(false);
-  const [zoom60, setZoom60] = useState(false);
+  const [zoomRequested, setZoom60] = useState(false);
+  const zoom60 = zoomRequested && freqGhz >= 50 && freqGhz <= 70;
   const [writtenToast, setWrittenToast] = useState<string | null>(null);
-  const [ghostCurve, setGhostCurve] = useState<{
-    label: string;
-    d: string;
-    zoom60: boolean;
-    mode: 'specific' | 'horizontal' | 'slant';
-  } | null>(null);
-
+  const [wetReference, setWetReference] = useState(7.5);
+  const [ghost, setGhost] = useState<(typeof active & { rainRate: number; rainPol: typeof d.pol }) | null>(null);
   useEffect(() => {
     if (!externalPreset) return;
-    if (typeof externalPreset.freqGhz === 'number') setFreqGhz(externalPreset.freqGhz);
-    if (typeof externalPreset.altitudeKm === 'number') setAltitudeKm(externalPreset.altitudeKm);
-    if (typeof externalPreset.rhoGm3 === 'number') setRhoGm3(externalPreset.rhoGm3);
-    if (typeof externalPreset.rainRate === 'number') setRainRate(externalPreset.rainRate);
-    if (typeof externalPreset.cloudLwc === 'number') setCloudLwc(externalPreset.cloudLwc);
-    if (externalPreset.mode) setMode(externalPreset.mode);
-    if (typeof externalPreset.pathKm === 'number') setPathKm(externalPreset.pathKm);
-    if (typeof externalPreset.elevationDeg === 'number') setElevationDeg(externalPreset.elevationDeg);
-    if (typeof externalPreset.zoom60 === 'boolean') setZoom60(externalPreset.zoom60);
+    const p = externalPreset;
+    change({
+      fGhz: p.freqGhz ?? freqGhz,
+      hsKm: p.altitudeKm ?? altitudeKm,
+      rhoGm3: p.rhoGm3 ?? rhoGm3,
+      pathKm: p.pathKm ?? pathKm,
+      elDeg: p.elevationDeg ?? elevationDeg,
+    });
+    if (typeof p.rainRate === 'number') setRainRate(p.rainRate);
+    if (typeof p.cloudLwc === 'number') setCloudLwc(p.cloudLwc);
+    if (p.mode) setMode(p.mode);
+    setZoom60(p.zoom60 ?? false);
   }, [externalPreset]);
 
   // Atmosphere at selected altitude (at h=0 uses surface rhoGm3 directly)
@@ -223,9 +248,17 @@ export function S2GasSpectrum({
   }, [gate2Info, onGateUpdate]);
 
   // SVG plot geometry
-  const W = 740;
-  const H = 370;
-  const padL = 56;
+  const graph = useRef<SVGSVGElement>(null);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    if (!graph.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => setCompact(entry.contentRect.width < 550));
+    observer.observe(graph.current);
+    return () => observer.disconnect();
+  }, []);
+  const W = compact ? 420 : 740;
+  const H = compact ? 298 : 370;
+  const padL = compact ? 68 : 56;
   const padR = 18;
   const padT = 26;
   const padB = 40;
@@ -258,19 +291,41 @@ export function S2GasSpectrum({
       })
       .join(' ');
 
-  const o2Path = useMemo(() => toPath((p) => p.o2), [spectrum, defZoom60]);
-  const h2oPath = useMemo(() => toPath((p) => p.h2o), [spectrum, defZoom60]);
-  const gasPath = useMemo(() => toPath((p) => p.gas), [spectrum, defZoom60]);
-  const rainPath = useMemo(() => (defRainRate > 0 ? toPath((p) => p.rain) : ''), [spectrum, defRainRate, defZoom60]);
-  const cloudPath = useMemo(() => (defCloudLwc > 0 ? toPath((p) => p.cloud) : ''), [spectrum, defCloudLwc, defZoom60]);
+  const o2Path = useMemo(() => toPath((p) => p.o2), [spectrum, defZoom60, compact]);
+  const h2oPath = useMemo(() => toPath((p) => p.h2o), [spectrum, defZoom60, compact]);
+  const gasPath = useMemo(() => toPath((p) => p.gas), [spectrum, defZoom60, compact]);
+  const rainPath = useMemo(() => (defRainRate > 0 ? toPath((p) => p.rain) : ''), [spectrum, defRainRate, defZoom60, compact]);
+  const cloudPath = useMemo(() => (defCloudLwc > 0 ? toPath((p) => p.cloud) : ''), [spectrum, defCloudLwc, defZoom60, compact]);
 
+  // Re-project the reference on the current axes. Both readings use the same cursor frequency.
+  const reference = useMemo(() => {
+    if (!ghost) return null;
+    const atm = standardAtmosphere(ghost.hsKm, ghost.rhoGm3);
+    return (f: number) => mode === 'slant'
+      ? slantGasEquivalent(f, ghost.elDeg, atm.pHpa, atm.tK, atm.rhoGm3).totalDb
+      : specificGas(f, atm.pHpa, atm.tK, atm.rhoGm3).total * (mode === 'horizontal' ? ghost.pathKm : 1);
+  }, [ghost, mode]);
+  const ghostPath = useMemo(() => reference ? toPath(p => reference(p.f)) : '', [reference, spectrum, defZoom60, compact]);
+  const referenceDb = reference?.(freqGhz);
+  const refRain = useMemo(() => ghost && ghost.rainRate > 0 ?
+    (f: number) => specificRain(f, ghost.rainRate, ghost.rainPol, mode === 'slant' ? ghost.elDeg : 0) *
+      (mode === 'slant' ? 4.5 / Math.sin(ghost.elDeg * Math.PI / 180) : mode === 'horizontal' ? ghost.pathKm : 1)
+    : null, [ghost, mode]);
+  const rainGhostPath = useMemo(() => refRain ? toPath(p => refRain(p.f)) : '', [refRain, spectrum, defZoom60, compact]);
+  const budget = spectrumBudget(id, mode, values, cursor, local);
+  const relative = (x: number) => x===0 ? '0' : x < 1e-4 ? x.toExponential(1) : x.toFixed(4);
+
+  const traverse = useMemo(() => equalDistanceGas(freqGhz, altitudeKm, rhoGm3, elevationDeg),
+    [freqGhz, altitudeKm, rhoGm3, elevationDeg]);
+  const curve = (key: 'horizontal' | 'inclined') => traverse.samples.map((p, i) =>
+    `${i === 0 ? 'M' : 'L'}${20 + 10 * p.s},${(95 - p[key] * 78 / Math.max(traverse.horizontal, traverse.inclined, 1e-10)).toFixed(2)}`).join(' ');
   // Atmospheric window shaded bands
   const windows = [
-    { f1: 28, f2: 44, label: 'Ka 窗口' },
-    { f1: 71, f2: 86, label: 'E 窗口' },
-    { f1: 86, f2: 105, label: 'W 窗口' },
-    { f1: 128, f2: 162, label: 'D 窗口' },
-    { f1: 210, f2: 275, label: '220G 窗口' },
+    { f1: 28, f2: 45, label: 'Ka' },
+    { f1: 71, f2: 86, label: 'E' },
+    { f1: 86, f2: 105, label: 'W' },
+    { f1: 125, f2: 165, label: 'D' },
+    { f1: 205, f2: 280, label: '220G' },
   ];
 
   const handleSvgPointer = (e: React.MouseEvent<SVGSVGElement>) => {
@@ -287,27 +342,25 @@ export function S2GasSpectrum({
   };
 
   const yTicks = [0.001, 0.01, 0.1, 1, 10, 100];
-  const xTicks = zoom60 ? [50, 54, 58, 60, 62, 66, 70] : [1, 2, 5, 10, 22, 35, 60, 94, 119, 183, 300];
+  const xTicks = compact ? (zoom60 ? [50,55,60,65,70] : [1,2,5,10,22,60,119,300]) : zoom60 ? [50, 54, 58, 60, 62, 66, 70] : [1, 2, 5, 10, 22, 35, 60, 94, 119, 183, 300];
   const unitLabel = mode === 'specific' ? 'dB/km' : 'dB';
 
   return (
     <MathProse>
-    <div className="sandbox" id="sandbox-S2">
+    <div className="sandbox sbx atm-lab" id="sandbox-S2">
       <div className="sb-h">
         <div className="sb-title">
           <span className="tag">S2</span>
           <span>大气衰减频谱仪（ITU-R P.676-13 逐线求和 · 1–300 GHz）</span>
         </div>
         <div className="sb-acts">
+          <LabExpand />
           <button
             type="button"
             className={`ibtn sm${zoom60 ? ' active' : ''}`}
             onClick={() => {
-              setZoom60((z) => {
-                const next = !z;
-                if (next && (freqGhz < 50 || freqGhz > 70)) setFreqGhz(60);
-                return next;
-              });
+              if (!zoom60 && (freqGhz < 50 || freqGhz > 70)) setFreqGhz(60);
+              setZoom60(!zoom60);
             }}
           >
             {zoom60 ? <ZoomOut size={12} /> : <ZoomIn size={12} />}
@@ -315,32 +368,16 @@ export function S2GasSpectrum({
           </button>
           <button
             type="button"
-            className={`ibtn sm${ghostCurve ? ' active' : ''}`}
-            onClick={() =>
-              setGhostCurve((prev) =>
-                prev
-                  ? null
-                  : {
-                      label: `${altitudeKm} km · ρ=${rhoGm3.toFixed(1)}${rainRate > 0 ? ` · 雨${rainRate} mm/h` : ''}`,
-                      d: rainPath || gasPath,
-                      zoom60,
-                      mode,
-                    },
-              )
-            }
-            title="锁定当前衰减曲线为虚线快照，改变海拔/水汽/降雨率后直观对比变化"
+            className={`ibtn sm${ghost ? ' active' : ''}`}
+            aria-pressed={!!ghost}
+            onClick={() => setGhost(ghost ? null : { ...values, rainRate, rainPol })}
           >
-            {ghostCurve ? '清除参考曲线' : '锁定参考曲线'}
+            {ghost ? '清除参考曲线' : '锁定参考曲线'}
           </button>
-          <button
-            type="button"
-            className="ibtn sm"
-            onClick={() => {
-              setAltitudeKm(20);
-              setZoom60(true);
-              setFreqGhz(60);
-            }}
-          >
+          <button type="button" className="ibtn sm" onClick={() => {
+            setZoom60(true);
+            change({ hsKm: 20, fGhz: 60 });
+          }}>
             20 km 高空裂线
           </button>
           {onOpenProvenance && (
@@ -350,30 +387,10 @@ export function S2GasSpectrum({
           )}
           <button
             type="button"
-            className={`ibtn sm${ghostCurve ? ' active' : ''}`}
-            onClick={() =>
-              setGhostCurve((prev) =>
-                prev
-                  ? null
-                  : {
-                      label: `${altitudeKm} km · ρ=${rhoGm3.toFixed(1)}${rainRate > 0 ? ` · 雨${rainRate} mm/h` : ''}`,
-                      d: rainPath || gasPath,
-                      zoom60,
-                      mode,
-                    },
-              )
-            }
-            title="锁定当前衰减曲线为虚线快照，改变海拔/水汽/降雨率后直观对比变化"
-          >
-            {ghostCurve ? '清除参考曲线' : '锁定参考曲线'}
-          </button>
-          <button
-            type="button"
             className="ibtn sm"
             onClick={() => {
-              setFreqGhz(60);
-              setAltitudeKm(0);
-              setRhoGm3(7.5);
+              change({ fGhz: 60, hsKm: 0, rhoGm3: 7.5, pathKm: 5, elDeg: 30 });
+              setGhost(null);
               setRainRate(0);
               setCloudLwc(0);
               setMode('specific');
@@ -386,6 +403,43 @@ export function S2GasSpectrum({
         </div>
       </div>
 
+      <DesignBar />
+      <div className="atm-lever">
+        <span>锁定参考曲线，清零水汽。哪座峰还在？</span>
+        {[22.235, 35, 60, 80].map(f => (
+          <button type="button" key={f} className="ibtn sm" aria-pressed={freqGhz === f} onClick={() => {
+            setZoom60(false);
+            setFreqGhz(f);
+          }}>{f} GHz</button>
+        ))}
+        <button type="button" className="ibtn sm" onClick={() => {
+          if (rhoGm3 > 0) setWetReference(rhoGm3);
+          change({ rhoGm3: rhoGm3 ? 0 : wetReference });
+        }}>{rhoGm3 > 0 ? '清零水汽' : '恢复水汽'}</button>
+      </div>
+      {fromProbe !== undefined && <div className="atm-lever">
+        <button type="button" className="ibtn sm" disabled={fromProbe > 30} onClick={()=>{
+          setProbe(null);
+          edit({rhoGm3:Number(fromProbe.toFixed(2)),gasMode:'p676'});
+        }}>带入探头的地面水汽 · {fromProbe.toFixed(2)} g/m³</button>
+        <span>{fromProbe>30?'超出此处 30 g/m³ 的设计上限，请回到 10.1 的探头调节。':
+          '按 ρ = 216.7 e / T 换算海平面水汽密度。只更新这一项，气压、温度随高度用标准大气计算。'}</span>
+      </div>}
+      {local && <div className="atm-lever atm-local">
+        <span>当前只在频谱仪试算。设计频率为 4–80 GHz，站高不超过 5 km，低轨工作仰角不超过 85°。回到范围内将同步参数。</span>
+        <button type="button" className="ibtn sm" onClick={() => { setProbe(null); setZoom60(false); }}>返回设计</button>
+      </div>}
+
+      <div className="atm-lever" data-no-math="true">
+        <button type="button" className="ibtn sm" onClick={() => {
+            setProbe(null);
+            ground.edit(groundWindowTrial.params);
+            setWrittenToast(null);
+          setGhost(null); setRainRate(0); setCloudLwc(0); setMode('horizontal'); setZoom60(false);
+        }}>载入 G2 · 水平 5 km</button>
+          <span>载入时切到 W3 地面回传，更新试调值，保留已保存的方案。G2 判题只跟随游标频率，固定海平面 15 ℃、水汽密度 7.5 g/m³。</span>
+        <b>{gate2Info.inRange ? `气体损耗　20 m 为 ${(0.02 * gate2Info.gammaTotal).toFixed(2)} dB　·　5 km 为 ${(5 * gate2Info.gammaTotal).toFixed(2)} dB　·　5 km 上限 ${(7.5 * gate2Info.minIn30to110).toFixed(2)} dB` : '请在 30–110 GHz 选频'}</b>
+      </div>
       {/* Main 70% Spectrum + 30% Controls & Readouts */}
       <div
         style={{
@@ -397,7 +451,7 @@ export function S2GasSpectrum({
       >
         {/* Left: Log-Log Spectrum SVG */}
         <div style={{ padding: '10px 10px 6px', background: 'var(--c-paper)', borderRight: '1px solid var(--c-rule)' }}>
-          <svg
+          <svg ref={graph} className={compact ? 'atm-spectrum atm-small' : 'atm-spectrum'}
             viewBox={`0 0 ${W} ${H}`}
             style={{ width: '100%', height: 'auto', display: 'block', cursor: 'crosshair', touchAction: 'pan-y' }}
             onClick={handleSvgPointer}
@@ -455,7 +509,7 @@ export function S2GasSpectrum({
             {xTicks.map((f) => {
               const x = mapX(f);
               return (
-                <g key={f}>
+                <g key={f} className={[94, 183].includes(f) ? 'atm-fine' : ''}>
                   <line x1={x} y1={padT} x2={x} y2={H - padB} stroke="var(--c-rule)" strokeWidth="1" strokeDasharray="2 3" />
                   <text x={x} y={H - padB + 15} textAnchor="middle" fontSize="10" fill="var(--c-ink3)" className="num">
                     {f}
@@ -469,28 +523,10 @@ export function S2GasSpectrum({
             <line x1={padL} y1={H - padB} x2={W - padR} y2={H - padB} stroke="var(--c-ink2)" strokeWidth="1.2" />
 
             {/* Curves */}
-            {ghostCurve && ghostCurve.zoom60 === zoom60 && ghostCurve.mode === mode && (
-              <g>
-                <path
-                  d={ghostCurve.d}
-                  fill="none"
-                  stroke="var(--c-geom)"
-                  strokeWidth="2"
-                  strokeDasharray="7 4"
-                  opacity="0.82"
-                />
-                <text
-                  x={W - padR - 6}
-                  y={padT + 14}
-                  textAnchor="end"
-                  fontSize="10"
-                  fill="var(--c-geom)"
-                  fontFamily="var(--f-mono)"
-                >
-                  虚线参考：{ghostCurve.label}
-                </text>
-              </g>
-            )}
+            {ghostPath && <path d={ghostPath} fill="none" stroke="var(--c-geom)" strokeWidth="2"
+              strokeDasharray="7 4" opacity="0.82" />}
+            {rainGhostPath && <path d={rainGhostPath} fill="none" stroke="#845794" strokeWidth="2"
+              strokeDasharray="3 6" opacity="0.8" />}
             <path d={o2Path} fill="none" stroke="var(--c-efield)" strokeWidth="1.6" strokeOpacity="0.85" />
             {atmo.rho > 0 && (
               <path d={h2oPath} fill="none" stroke="var(--c-beam)" strokeWidth="1.6" strokeOpacity="0.85" />
@@ -505,19 +541,19 @@ export function S2GasSpectrum({
 
             {/* Molecular absorption peak labels */}
             {!zoom60 && (
-              <g fontSize="10.5" fontWeight="600">
-                <text x={mapX(22.235)} y={Math.max(padT + 24, mapY(specificGas(22.235, atmo.pHpa, atmo.tK, Math.max(1, atmo.rho)).total) - 8)} textAnchor="middle" fill="var(--c-beam)">
+              <g className="atm-fine" fontSize="10.5" fontWeight="600">
+                {atmo.rho > 0 && <text x={mapX(22.235)} y={padT + 26} textAnchor="middle" fill="var(--c-beam)">
                   22.2 H₂O
-                </text>
+                </text>}
                 <text x={mapX(60)} y={padT + 26} textAnchor="middle" fill="var(--c-efield)">
                   60 O₂ 吸收带
                 </text>
                 <text x={mapX(118.75)} y={padT + 38} textAnchor="middle" fill="var(--c-efield)">
                   118.75 O₂
                 </text>
-                <text x={mapX(183.31)} y={padT + 26} textAnchor="middle" fill="var(--c-beam)">
+                {atmo.rho > 0 && <text x={mapX(183.31)} y={padT + 26} textAnchor="middle" fill="var(--c-beam)">
                   183.3 H₂O
-                </text>
+                </text>}
               </g>
             )}
 
@@ -557,18 +593,18 @@ export function S2GasSpectrum({
                   width="114"
                   height="20"
                   rx="4"
-                  fill="var(--c-ink)"
+                  fill="#eff6ff" stroke="#8ba9ce"
                 />
                 <text
                   x={Math.min(W - padR - 61, Math.max(padL + 61, mapX(freqGhz)))}
                   y={H - padB - 10}
                   textAnchor="middle"
                   fontSize="11"
-                  fill="var(--c-paper)"
+                  fill="#164471"
                   fontWeight="600"
                   className="num"
                 >
-                  {freqGhz.toFixed(freqGhz < 30 ? 2 : 1)} GHz
+                  {Number(freqGhz.toFixed(3))} GHz
                 </text>
               </g>
             )}
@@ -611,6 +647,39 @@ export function S2GasSpectrum({
               </span>
             )}
           </div>
+          {ghost && referenceDb !== undefined ? <div className="atm-note">
+            虚线为参考气体衰减（海拔 {ghost.hsKm} km，海平面水汽 {ghost.rhoGm3} g/m³
+            {mode === 'slant' ? `，仰角 ${ghost.elDeg}°` : mode === 'horizontal' ? `，水平 ${ghost.pathKm} km` : ''}）。
+            同频参考 <b>{relative(referenceDb)} {unitLabel}</b>，当前 <b>{relative(cursor.pathGasDb)} {unitLabel}</b>。
+            {refRain && <>紫色短虚线为参考降雨，雨强 {ghost.rainRate} mm/h，衰减 {relative(refRain(freqGhz))} {unitLabel}。</>}
+          </div> : <div className="atm-note">
+            频率 <b>{Number(freqGhz.toFixed(3))} GHz</b> · 气体衰减 <b>{relative(cursor.pathGasDb)} {unitLabel}</b>。
+          </div>}
+          <div className="atm-note">
+            真空波长 <b>{(299.792458 / freqGhz).toFixed(2)} mm</b> · 当地水汽密度 <b>{relative(atmo.rho)} g/m³</b>。
+            {zoom60 ? '降低海拔时气压升高，相邻氧气谱线因碰撞展宽，峰谷会变得难以分辨。'
+              : '阴影标出部分低吸收频窗。图中低于 0.001 或高于约 251 的读数画在边界上。'}
+            {(rainRate > 0 || cloudLwc > 0) && <> 另外叠加的雨、云分别为 {relative(cursor.pathRainDb)} 和 {relative(cursor.pathCloudDb)} {unitLabel}。
+              {mode === 'slant' && '示意雨层与云层的垂直厚度分别取 4.5 km 和 1 km，统计雨衰见 S3。'}</>}
+          </div>
+          <div className="atm-traverse">
+            <svg viewBox="0 0 246 120" aria-label="相同传播距离下水平路径与上升路径的累计气体衰减" role="img">
+              <path d="M20 8 V95 H230" stroke="#758893" fill="none"/>
+              <text x="26" y="15">累计气体衰减</text>
+              <path d={curve('horizontal')} stroke="var(--c-efield)" fill="none" strokeWidth="2.5" strokeDasharray="5 2"/>
+              <path d={curve('inclined')} stroke="var(--c-beam)" fill="none" strokeWidth="2.5"/>
+              {[0,10,20].map(s => <text key={s} x={20+10*s} y={111} textAnchor="middle">{s} km</text>)}
+            </svg>
+            <div><strong>同样走 20 km，哪条路吸收更多？</strong>
+              <div style={{ color: 'var(--c-efield)' }}>虚线 · 等高 {relative(traverse.horizontal)} dB</div>
+              <div style={{ color: 'var(--c-beam)' }}>实线 · 向上 {elevationDeg}°，{relative(traverse.inclined)} dB</div>
+              实线终点海拔 {traverse.endAltitude.toFixed(1)} km。两路只比前 20 km，下方预算另算完整链路。
+              <label className="ctrl">仰角 {elevationDeg}°
+                <input type="range" min={5} max={90} step={.1} value={elevationDeg}
+                  onChange={e => change({ elDeg: Number(e.target.value) })}/>
+              </label>
+            </div>
+          </div>
         </div>
 
         {/* Right: Controls & Readouts */}
@@ -639,13 +708,13 @@ export function S2GasSpectrum({
           {/* Sliders */}
           <label className="ctrl" style={{ fontSize: 12 }}>
             <span>
-              游标频率 f <strong className="num">{freqGhz.toFixed(freqGhz < 30 ? 2 : 1)} GHz</strong>
+              游标频率 f <strong className="num">{Number(freqGhz.toFixed(3))} GHz</strong>
             </span>
             <input
               type="range"
               min={zoom60 ? 50 : 1}
               max={zoom60 ? 70 : 300}
-              step={zoom60 ? 0.05 : 0.5}
+              step={.001}
               value={Math.max(fMin, Math.min(fMax, freqGhz))}
               onChange={(e) => setFreqGhz(Number(e.target.value))}
             />
@@ -659,23 +728,23 @@ export function S2GasSpectrum({
               type="range"
               min={0}
               max={30}
-              step={1}
+              step={0.1}
               value={altitudeKm}
-              onChange={(e) => setAltitudeKm(Number(e.target.value))}
+              onChange={(e) => change({ hsKm: Number(e.target.value) })}
             />
           </label>
 
           <label className="ctrl" style={{ fontSize: 12 }}>
             <span>
-              水汽密度 ρ <strong className="num">{rhoGm3.toFixed(1)} g/m³</strong>
+              海平面水汽密度 ρ₀ <strong className="num">{rhoGm3.toFixed(2)} g/m³</strong>
             </span>
             <input
               type="range"
               min={0}
               max={30}
-              step={0.5}
+              step={0.01}
               value={rhoGm3}
-              onChange={(e) => setRhoGm3(Number(e.target.value))}
+              onChange={(e) => change({ rhoGm3: Number(e.target.value) })}
             />
           </label>
 
@@ -712,7 +781,7 @@ export function S2GasSpectrum({
               <span>
                 水平路径长度 <strong className="num">{pathKm} km</strong>
               </span>
-              <input type="range" min={0.5} max={50} step={0.5} value={pathKm} onChange={(e) => setPathKm(Number(e.target.value))} />
+              <input type="range" min={0.5} max={50} step={0.5} value={pathKm} onChange={(e) => change({ pathKm: Number(e.target.value) })} />
             </label>
           )}
 
@@ -726,9 +795,9 @@ export function S2GasSpectrum({
                   type="range"
                   min={5}
                   max={90}
-                  step={1}
+                  step={0.1}
                   value={elevationDeg}
-                  onChange={(e) => setElevationDeg(Number(e.target.value))}
+                  onChange={(e) => change({ elDeg: Number(e.target.value) })}
                 />
               </label>
               <label style={{ fontSize: 11.5, color: 'var(--c-ink2)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -790,36 +859,44 @@ export function S2GasSpectrum({
             </div>
           </div>
 
+            {!local && <div className="atm-note">
+              {budget.canWrite ? <>
+                {mode === 'specific' && '上图是每千米的损耗。'}
+                {id} 按{budget.description}计算，写入气体 <b>{relative(budget.gasDb)} dB</b>
+                {budget.cloudDb > 0 && <>、云雾 <b>{relative(budget.cloudDb)} dB</b></>}。
+                本次替换“大气与雨”中的原值，不含示意雨层和雨致噪声。
+              </> : <>
+                当前图与 {id} 的路径不同。可在上方换共享设计，或
+                <button type="button" className="ibtn sm" onClick={() => setMode(budget.path)}>
+                  查看 {id} · {budget.description}
+                </button>
+              </>}
+            </div>}
           {/* Write to Link Budget Slot button */}
           {onWriteBudget && (
             <button
               type="button"
               className="ibtn"
+                disabled={!budget.canWrite}
               style={{ justifyContent: 'center' }}
               onClick={() => {
-                const gasToWrite = mode === 'specific' ? cursor.spec.total * 5 : cursor.pathGasDb;
-                const cloudToWrite = mode === 'specific' ? cursor.gammaC * 5 : cursor.pathCloudDb;
-                const modeDesc =
-                  mode === 'slant'
-                    ? `${freqGhz.toFixed(1)} GHz，斜路径 θ_e=${elevationDeg}°`
-                    : mode === 'horizontal'
-                      ? `${freqGhz.toFixed(1)} GHz，水平 ${pathKm} km`
-                      : `${freqGhz.toFixed(1)} GHz，按 5 km 地面链路折算`;
-                onWriteBudget({
-                  gasDb: gasToWrite,
-                  cloudDb: cloudToWrite,
-                  detailGas: `${modeDesc}（P.676-13 晴空气体）`,
-                  detailCloud: cloudToWrite > 0 ? `M_c=${cloudLwc} g/m³（P.840-9 云层）` : undefined,
-                });
-                setWrittenToast(`已写入瀑布图「大气与雨」槽位：气体 −${gasToWrite.toFixed(2)} dB`);
+                  if (!budget.canWrite) return;
+                  edit({ gasMode: 'p676' });
+                  onWriteBudget({
+                    gasDb: budget.gasDb,
+                    cloudDb: budget.cloudDb,
+                    detailGas: `${budget.detail}（P.676-13 晴空气体）`,
+                    detailCloud: budget.cloudDb > 0 ? `${budget.detail}，云雾含水量 ${cloudLwc} g/m³（P.840-9）` : undefined,
+                  });
+                  setWrittenToast(`已将${budget.detail} 的气体衰减 ${budget.gasDb.toFixed(2)} dB 写入预算`);
                 setTimeout(() => setWrittenToast(null), 3200);
               }}
             >
-              <Layers size={13} /> 写入链路预算「大气与雨」
+                <Layers size={13} /> {local ? '试算值不能写入预算' : `写入链路预算 · ${id} ${budget.description}`}
             </button>
           )}
           {writtenToast && (
-            <div style={{ fontSize: 11.5, color: 'var(--c-ok)', textAlign: 'center', fontWeight: 500 }}>
+            <div role="status" style={{ fontSize: 11.5, color: 'var(--c-ok)', textAlign: 'center', fontWeight: 500 }}>
               ✓ {writtenToast}
             </div>
           )}

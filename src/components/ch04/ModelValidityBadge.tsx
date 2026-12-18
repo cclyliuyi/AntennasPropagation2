@@ -10,6 +10,7 @@ interface ModelValidityBadgeProps {
   invalidReason?: string;
   shapeId?: WireLineageStage['id'];
   shapeLabel?: string;
+  jumpTitle?: string;
   onJumpToLineage?: () => void;
 }
 
@@ -24,6 +25,7 @@ export function ModelValidityBadge({
   scopeNote = '基于正弦电流假设 + 感应电动势法（一阶细线模型）。适用范围：导线半径 a/λ ≤ 0.01，且全长远离波长整数倍（min |L/λ − n| ≥ 0.08）。接近 L = nλ 时馈电点为电流节点，模型输入阻抗失真。',
   invalidReason = '当前参数超出正弦电流模型可信区间（L 接近 λ 的整数倍或 a/λ > 0.01），输入端阻抗读数不可信！',
   shapeLabel,
+  jumpTitle = '回到本节工程图谱查看实物与应用',
   onJumpToLineage,
 }: ModelValidityBadgeProps) {
   const [open, setOpen] = useState(false);
@@ -36,7 +38,7 @@ export function ModelValidityBadge({
           type="button"
           className="ibtn sm ghost"
           onClick={onJumpToLineage}
-          title="点击回到 S0 线天线谱系图"
+          title={jumpTitle}
           style={{ height: 24, padding: '0 8px', fontSize: 11, color: 'var(--c-ink2)' }}
         >
           <Compass size={12} />

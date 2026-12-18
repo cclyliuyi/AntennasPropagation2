@@ -242,7 +242,7 @@ const CH02_LANES: UnifiedKgLane[] = [
     id: 'potential',
     indexLabel: '①',
     title: '滞后势与源场求解',
-    sectionRange: '2.1–2.2',
+    sectionRange: '2.1–2.3',
     question: '如何由时变电流分布通过滞后矢量位求得空间电磁场？',
     color: 'var(--c-phase)',
   },
@@ -250,7 +250,7 @@ const CH02_LANES: UnifiedKgLane[] = [
     id: 'zones',
     indexLabel: '②',
     title: '三区演化、对偶与近场工程',
-    sectionRange: '2.3–2.4 · 2.W',
+    sectionRange: '2.5–2.6',
     question: '近场储能与远场辐射如何随 kr 分离，磁源怎样与电振子对偶？',
     color: 'var(--c-efield)',
   },
@@ -258,7 +258,7 @@ const CH02_LANES: UnifiedKgLane[] = [
     id: 'power',
     indexLabel: '③',
     title: '复坡印廷与功率辐射',
-    sectionRange: '2.5',
+    sectionRange: '2.4',
     question: '如何在坡印廷定理下分离无功储能与有功辐射，并量化辐射电阻？',
     color: 'var(--c-hfield)',
   },
@@ -295,25 +295,25 @@ const CH03_LANES: UnifiedKgLane[] = [
   {
     id: 'shape',
     indexLabel: '①',
-    title: '方向图与极化形态',
+    title: '方向图与方向性系数',
     sectionRange: '3.1–3.2',
-    question: '怎样用立体角、波束宽度与极化椭圆完整刻画天线的空间特征？',
+    question: '两幅方向图的主瓣同样宽，怎样比较能量的集中程度？',
     color: 'var(--c-beam)',
   },
   {
     id: 'ledger',
     indexLabel: '②',
-    title: '阻抗匹配与增益效率',
+    title: '增益、端口匹配与极化',
     sectionRange: '3.2–3.4',
-    question: '端口反射、欧姆损耗与方向性系数如何决定实际辐射增益？',
+    question: '从端口入射功率开始，发热、反射与极化失配各在哪一步影响读数？',
     color: 'var(--c-geom)',
   },
   {
     id: 'link',
     indexLabel: '③',
     title: '互易接收与链路预算',
-    sectionRange: '3.5–3.6',
-    question: '有效口径、弗里斯公式与噪声温度如何闭合端到端无线链路？',
+    sectionRange: '3.5–3.7',
+    question: '用有效面积和弗里斯公式求出接收功率，为什么还要知道噪声温度？',
     color: 'var(--c-efield)',
   },
 ];
@@ -366,8 +366,8 @@ const CH04_LANES: UnifiedKgLane[] = [
     id: 'geometry',
     indexLabel: '③',
     title: '几何变形与宽带拓展',
-    sectionRange: '4.5–4.6',
-    question: '弯折、加粗、加载、螺旋与对数周期如何突破窄带与尺寸瓶颈？',
+    sectionRange: '4.5–4.7',
+    question: '导线的形状和尺寸怎样影响极化与带宽？缩小尺寸要付出什么代价？',
     color: 'var(--c-geom)',
   },
 ];
@@ -632,7 +632,7 @@ const CH10_LANES: UnifiedKgLane[] = [
   {
     id: 'refract',
     indexLabel: '①',
-    title: '折射率梯度与波导反常传播',
+    title: '折射度梯度与波导传播',
     sectionRange: '10.1',
     question: '大气折射率随高度的变化如何让电波弯曲、陷获或产生多径？',
     color: 'var(--c-geom)',
@@ -648,9 +648,9 @@ const CH10_LANES: UnifiedKgLane[] = [
   {
     id: 'satlink',
     indexLabel: '③',
-    title: '噪声增温与星地链路可用度',
-    sectionRange: '10.4 · 10.W',
-    question: '雨衰同步抬高天空噪声温度时，卫星通信如何计算链路余量与可用度？',
+    title: '链路余量、低轨过境与可用度',
+    sectionRange: '10.4–10.7',
+    question: '仰角与天气都在变，接收机还能在门限以上工作多久？',
     color: 'var(--c-beam)',
   },
 ];
@@ -840,7 +840,7 @@ export const ALL_CHAPTER_REVIEW_BUNDLES: Record<number, UnifiedChapterReviewBund
   },
   2: {
     chapter: 2,
-    kgTitle: '第 2 章知识图谱：电磁辐射基础与场区演进',
+    kgTitle: '第 2 章知识图谱：从电流到辐射场',
     kgSubtitle:
       '从滞后矢量位出发，沿“源场求解 → 赫兹偶极子近远场分离 → 磁流对偶与辐射功率”三条主线构建辐射理论基石。',
     lanes: CH02_LANES,
@@ -863,7 +863,7 @@ export const ALL_CHAPTER_REVIEW_BUNDLES: Record<number, UnifiedChapterReviewBund
     chapter: 3,
     kgTitle: '第 3 章知识图谱：天线度量体系与链路闭合',
     kgSubtitle:
-      '沿“方向图与极化形态 → 端口阻抗与效率增益 → 互易有效口径与弗里斯预算”三条主线，统一全部天线性能指标。',
+      '从三米处的场到接收机的信噪比，沿着连线找出每个参数的比较基准。',
     lanes: CH03_LANES,
     nodes: CH03_NODES,
     edges: CH03_EDGES,
@@ -997,13 +997,13 @@ export const ALL_CHAPTER_REVIEW_BUNDLES: Record<number, UnifiedChapterReviewBund
   },
   10: {
     chapter: 10,
-    kgTitle: '第 10 章知识图谱：对流层折射、雨衰与星地链路可用度',
+    kgTitle: '第 10 章知识图谱 · 对流层传播与无线链路',
     kgSubtitle:
-      '沿“大气折射与波导 → 气体吸收与雨致衰减/去极化 → 噪声增温与高可用度星地预算”三条主线解析全天候大气传播。',
+      '从第九章的等效地球半径出发，追踪大气怎样改变路径、载波与接收噪声。选择一个节点，回到相应的推导和实验。',
     lanes: CH10_LANES,
     nodes: CH10_NODES,
     edges: CH10_EDGES,
-    defaultSelectedId: 'c.gas',
+    defaultSelectedId: 'c.gradient',
     cards: enrichCardsFromNodes(
       10,
       CH10_SRS_CARDS.map((c) => ({

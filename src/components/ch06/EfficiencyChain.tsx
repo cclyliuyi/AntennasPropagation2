@@ -5,7 +5,8 @@ export interface EfficiencyRing {
   id: string;
   label: string;
   symbol: string;
-  eta: number; // linear efficiency in (0, 1]
+  eta: number; // linear efficiency
+  modelLossDb?: number; // use the model directly when a linear efficiency can underflow
   color: string; // CSS color or var(--c-...)
   enabled: boolean;
   note?: string;
@@ -36,14 +37,14 @@ export function EfficiencyChain({
 }: EfficiencyChainProps) {
   let etaTotal = 1.0;
   const computed = rings.map((r) => {
-    const eff = r.enabled ? Math.max(1e-6, Math.min(1, r.eta)) : 1.0;
+    const eff = r.enabled ? Math.max(0, Math.min(1, r.eta)) : 1.0;
     etaTotal *= eff;
-    const lossDb = -10 * Math.log10(eff);
+    const lossDb = r.enabled ? r.modelLossDb ?? -10 * Math.log10(Math.max(Number.MIN_VALUE, eff)) : 0;
     return { ...r, eff, lossDb };
   });
 
-  const totalLossDb = -10 * Math.log10(Math.max(1e-9, etaTotal));
   const sumSegDb = computed.reduce((acc, r) => acc + r.lossDb, 0);
+  const totalLossDb = etaTotal > 1e-300 ? -10 * Math.log10(etaTotal) : sumSegDb;
   const scaleMaxDb = Math.max(totalLossDb, 3.0);
 
   return (

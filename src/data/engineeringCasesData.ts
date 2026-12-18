@@ -27,7 +27,7 @@ export const ENGINEERING_CASES: Record<EngineeringCaseId, EngineeringCaseSpec> =
   E1: {
     id: 'E1',
     chapter: 1,
-    section: '1.6',
+    section: '1.8',
     categoryLabel: '工程伦理与电磁安全规范',
     standardRef: 'GB 8702—2014 · 无线电频率划分规定',
     title: '公众电磁暴露限值（SAR / GB 8702）与频谱资源合规使用',
@@ -132,7 +132,7 @@ export const ENGINEERING_CASES: Record<EngineeringCaseId, EngineeringCaseSpec> =
       { label: '双频无电离层组合系数', value: 'a₁ = +2.261, a₂ = −1.261' },
     ],
     formulaTex:
-      '\\Delta L_{\\mathrm{iono}} = \\frac{40.3}{f^2}\\,\\mathrm{TEC}, \\qquad \\rho_{\\mathrm{IF}} = \\frac{f_1^2}{f_1^2 - f_2^2}\\rho_1 - \\frac{f_2^2}{f_1^2 - f_2^2}\\rho_2',
+      "\\begin{gathered}\\Delta L_{\\rm iono}\\simeq\\frac{40.31}{f^2}\\,\\mathrm{STEC}\\\\[4pt]\\rho_{\\mathrm{IF}}=\\frac{f_1^2\\rho_1-f_2^2\\rho_2}{f_1^2-f_2^2}\\end{gathered}",
     presetLabel: '在 S6 载入北斗三号 B1C+B2a（50 TECU）预设',
   },
 };

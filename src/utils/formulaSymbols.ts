@@ -54,6 +54,224 @@ export interface FormulaSymbolEntry {
  * Curated EM & Radiowave Propagation symbol & function lexicon (Ch01–Ch12).
  */
 export const FORMULA_SYMBOL_LEXICON: Record<string, FormulaSymbolEntry> = {
+  // Chapter 4. Distinguish wire reference currents, model conventions and geometry.
+  wireF: {
+    id: 'wireF', symbolTex: 'F(\\theta)', name: '振子有符号场因子', role: 'beam',
+    meaning: '给定正弦电流幅度系数下得到的场因子。这里保留符号，峰值也未必为 1。求功率方向图时对其取模平方。',
+  },
+  wireB: {
+    id: 'wireB', symbolTex: 'B', name: '方向图的球面积分因子', role: 'beam',
+    meaning: '对场因子模平方按 sin θ 加权积分。轴对称时，方位角积分另给出 2π。',
+  },
+  wireJ: {
+    id: 'wireJ', symbolTex: 'J', name: '沿线电流加权积分', role: 'current', unit: 'm',
+    meaning: '用波腹系数归一电流，再按每段的传播相位沿线积分。此处的 J 量纲是长度。',
+  },
+  wireJb: {
+    id: 'wireJb', symbolTex: 'b', name: '单臂电长度', role: 'geom', unit: 'rad',
+    meaning: '波数乘单臂长度 kl，等于 πL/λ。总长为半波长时 b 等于 π/2。',
+  },
+  wireR: {
+    id: 'wireR', symbolTex: 'R_r', name: '波腹参考的辐射电阻', role: 'beam', unit: 'Ω',
+    meaning: '把总辐射功率折算到正弦电流的波腹幅度系数，Rᵣ = 2Pᵣₐd/|Iₘ|²。改以馈电电流为参考时需要另作折算。',
+  },
+  imageQ: {
+    id: 'imageQ', symbolTex: "q'", name: '镜像电荷', role: 'current', unit: 'C',
+    meaning: '用导电平面另一侧、大小相等符号相反的等效电荷模拟上半空间的场。',
+  },
+  imageJ: {
+    id: 'imageJ', symbolTex: '\\mathbf J^{\\prime}', name: '镜像电流密度', role: 'current', unit: 'A/m²',
+    meaning: '理想导电平面镜像法中，平行于表面的电流分量反向，垂直于表面的电流分量同向。',
+  },
+  pathDiff: {
+    id: 'pathDiff', symbolTex: '\\Delta r', name: '镜像与直达路径的路程差', role: 'geom', unit: 'm',
+    meaning: '同高面上方 h 处的振子与镜像相距 2h。沿仰角 Δ 的远区路程差约为 2h sin Δ。',
+  },
+  elev: {
+    id: 'elev', symbolTex: '\\Delta', name: '仰角', role: 'geom', unit: '°',
+    meaning: '从水平面向上量，天顶为 90°。与从竖直轴起算的极角 θ 互余。',
+  },
+  foldV: {
+    id: 'foldV', symbolTex: 'V', name: '折合振子的外加端口电压', role: 'amp', unit: 'V',
+    meaning: '加在第一根导线中点的实际激励。分解成天线模和传输线模时，两种对称激励的电压系数各为 V/2。',
+  },
+  foldIt: {
+    id: 'foldIt', symbolTex: 'I_t', name: '传输线模电流', role: 'current', unit: 'A',
+    meaning: '两根近邻导线上反向流动的分量。导线间距足够小时，两者的远场近似相消。',
+  },
+  foldIa: {
+    id: 'foldIa', symbolTex: 'I_a', name: '天线模总电流', role: 'current', unit: 'A',
+    meaning: '同向电流之和。等径近间距时，每一根导线上有一半天线模电流。',
+  },
+  foldZt: {
+    id: 'foldZt', symbolTex: 'Z_t', name: '单侧短路线的输入阻抗', role: 'amp', unit: 'Ω',
+    meaning: '每一侧的双线从中点延伸到短接端，长度为 L/2。理想四分之一波长短路线的输入导纳趋于零。',
+  },
+  foldZd: {
+    id: 'foldZd', symbolTex: 'Z_d', name: '普通等效振子的输入阻抗', role: 'amp', unit: 'Ω',
+    meaning: '把两根同向电流的近邻导线看成一副等效对称振子，用它的阻抗估计折合前后的变化。',
+  },
+  foldC: {
+    id: 'foldC', symbolTex: 'c', name: '天线模电流分配比', role: 'current',
+    meaning: '第二条导线与第一条导线的同向电流之比。等径时约为 1。',
+  },
+  feedCm: {
+    id: 'feedCm', symbolTex: 'I_{\\rm cm}', name: '馈线外表面共模电流', role: 'current', unit: 'A',
+    meaning: '同轴屏蔽层外表面额外流动的电流，会使馈线参与辐射。',
+  },
+  wireEdges: {
+    id: 'wireEdges', symbolTex: 'f_L,f_H', name: '匹配频带的低端和高端频率', role: 'amp', unit: 'Hz',
+    meaning: '扫频时在谐振点两侧寻找驻波比等于规定门限的两个频点，二者之差为该段阻抗带宽。',
+  },
+  yagiWeight: {
+    id: 'yagiWeight', symbolTex: 'b_i', name: '第 i 根杆的横向场权重', role: 'beam',
+    meaning: '在 θ = 90° 的方向，将场因子折算到各杆端口电流后的权重。杆长不同时，即使端口电流相同，电场贡献也可能不同。',
+  },
+  yagiSelf: {
+    id: 'yagiSelf', symbolTex: 'Z_{22}', name: '寄生单元自阻抗', role: 'reactive', unit: 'Ω',
+    meaning: '在双杆模型中，自阻抗与互阻抗共同决定寄生电流。判断主辐射方向时还要加上两根杆到观察点的相对传播相位。',
+  },
+  yagiRatio: {
+    id: 'yagiRatio', symbolTex: 'I_2/I_1', name: '双杆电流比', role: 'current',
+    meaning: '连续寄生杆的端口电流与有源杆端口电流之比。模表示相对幅度，辐角表示相位差。',
+  },
+  yagiDelta: {
+    id: 'yagiDelta', symbolTex: '\\Delta\\phi_{\\pm}', name: '前后测点的相位差', role: 'phase', unit: 'rad',
+    meaning: '在感应电流相位上，叠加由寄生杆相对于有源杆的位置造成的传播相位差。',
+  },
+  yagiFB: {
+    id: 'yagiFB', symbolTex: '\\mathrm{F/B}', name: '前后比', role: 'beam', unit: 'dB',
+    meaning: '本实验把横梁 +x 端规定为前方。读数为正代表前向场强于后向，负值则代表后向更强。',
+  },
+  helixC: {
+    id: 'helixC', symbolTex: 'C', name: '螺旋单圈周长', role: 'geom', unit: 'm',
+    meaning: '将一圈导线投影到垂直于轴线的平面上所得的圆周长，一般小于该圈的实际导线长度。',
+  },
+  helixPsi: {
+    id: 'helixPsi', symbolTex: '\\psi', name: '相邻两圈的总相位差', role: 'phase', unit: 'rad',
+    meaning: '空间路程相位 kS cos θ 减去沿一圈导线的行波相位 kL₀/p。',
+  },
+  lpTau: {
+    id: 'lpTau', symbolTex: '\\tau', name: '对数周期振子的长度比', role: 'geom',
+    meaning: '按长到短编号时，相邻两根的全长之比小于 1。相应几何半波频率的比值约为 1/τ。',
+  },
+  lpSigma: {
+    id: 'lpSigma', symbolTex: '\\sigma', name: '对数周期阵间距因子', role: 'geom',
+    meaning: '相邻振子的轴向间距除以较长振子总长的两倍。与长度比一起确定半顶角。',
+  },
+  lpBar: {
+    id: 'lpBar', symbolTex: 'B_{\\rm ar}', name: '活动区带宽比', role: 'beam',
+    meaning: '为使有限长振子阵的活动区在工作频带内保持完整，在几何设计中额外预留的频率倍数。',
+  },
+  chuSize: {
+    id: 'chuSize', symbolTex: 'ka_s', name: '包围球的电尺寸', role: 'geom',
+    meaning: '波数与完整天线最小包围球半径的乘积。可能参与辐射的机体和地板也要考虑。',
+  },
+  chuQr: {
+    id: 'chuQr', symbolTex: 'Q_{\\rm rad}', name: '辐射品质因数', role: 'reactive',
+    meaning: '调谐后储能乘角频率，再除以辐射功率。这里的分母没有把欧姆损耗计入。',
+  },
+  chuMin: {
+    id: 'chuMin', symbolTex: 'Q_{\\min}', name: '给定模式的辐射品质因数下界', role: 'reactive',
+    meaning: '单一最低阶电型或磁型球面模的下界为 1/(kaₛ)³ + 1/(kaₛ)。理想等功率双模的立方反比项系数减半。',
+  },
+  // Chapter 3. Explicit tokens keep these reference-plane and polarization conventions local.
+  D_angle: {
+    id: 'D_angle', symbolTex: 'D(\\theta,\\varphi)', name: '指定方向的方向性系数', role: 'beam',
+    meaning: '指定方向辐射强度与全球面平均强度之比。取所有方向的最大值，得到通常标在规格书上的最大方向性系数。',
+  },
+  EIRP_peak: {
+    id: 'EIRP_peak', symbolTex: '\\mathrm{EIRP}', name: '等效全向辐射功率', role: 'beam', unit: 'W',
+    meaning: '产生同样峰值辐射强度所需的各向同性源功率。可用天线接受功率乘峰值增益，或用端口入射功率乘峰值实现增益。它通常不同于实际总辐射功率。',
+  },
+  P_tx_acc: {
+    id: 'P_tx_acc', symbolTex: 'P_t', name: '发射天线接受功率', role: 'beam', unit: 'W',
+    meaning: '本节使用普通发射增益时，P_t 是发射天线实际接受的平均功率，端口反射已扣除。',
+  },
+  main_axis: {
+    id: 'main_axis', symbolTex: '\\hat{\\mathbf n}_{\\mathrm{main}}', name: '主瓣方向单位矢量', role: 'geom',
+    meaning: '从天线指向主瓣峰值的单位矢量。取反得到正后方，两个方向的辐射强度之比可用于计算前后比。',
+  },
+  axis_x: {
+    id: 'axis_x', symbolTex: '\\hat{\\mathbf x}', name: 'x 轴单位矢量', role: 'geom',
+    meaning: '沿 x 正方向、长度为 1 的基矢。本节取它为垂直于传播方向的第一条极化参考轴。',
+  },
+  axis_y: {
+    id: 'axis_y', symbolTex: '\\hat{\\mathbf y}', name: 'y 轴单位矢量', role: 'geom',
+    meaning: '沿 y 正方向、长度为 1 的基矢。它与 x 轴单位矢量一起构成描述极化的正交基。',
+  },
+  p_normalized: {
+    id: 'p_normalized', symbolTex: 'p', name: '归一化功率方向图', role: 'beam',
+    meaning: '某方向的辐射强度除以全空间峰值，等于归一化场幅 F 的平方。',
+  },
+  P_inc: {
+    id: 'P_inc', symbolTex: 'P_{\\mathrm{inc}}', name: '端口正向入射功率', role: 'beam', unit: 'W',
+    meaning: '馈线中到达天线参考面的正向行波平均功率。它包含随后会被反射的部分，是计算实现增益的分母。',
+  },
+  P_ref: {
+    id: 'P_ref', symbolTex: 'P_{\\mathrm{ref}}', name: '端口反射功率', role: 'beam', unit: 'W',
+    meaning: '实数参考阻抗下，反射回馈线的平均功率等于入射功率乘以反射系数模的平方。',
+  },
+  P_acc: {
+    id: 'P_acc', symbolTex: 'P_{\\mathrm{acc}}', name: '天线接受功率', role: 'beam', unit: 'W',
+    meaning: '端口正向功率扣除反射功率后进入天线的净平均功率。普通增益以它为分母。',
+  },
+  P_loss: {
+    id: 'P_loss', symbolTex: 'P_{\\mathrm{loss}}', name: '天线内部耗散功率', role: 'current', unit: 'W',
+    meaning: '在无源天线内部由导体、介质等损耗转化为热的平均功率。它等于接受功率减去辐射功率。',
+  },
+  G_re: {
+    id: 'G_re', symbolTex: 'G_{\\mathrm{re}}', name: '实现增益', role: 'beam',
+    meaning: '用指定方向的辐射强度乘以 4π，再除以端口正向入射功率。它等于普通增益乘端口失配效率。',
+  },
+  e_tot: {
+    id: 'e_tot', symbolTex: 'e_{\\mathrm{tot}}', name: '天线总效率', role: 'amp',
+    meaning: '辐射功率与端口入射功率之比，等于端口失配效率与辐射效率的乘积。',
+  },
+  Q_resonance: {
+    id: 'Q_resonance', symbolTex: 'Q', name: '单谐振模型品质因数', role: 'reactive',
+    meaning: '在谐振点，储能与每周期消耗能量之比乘以 2π。谐振处匹配时，给定驻波比门限下的模型带宽与 Q 成反比。',
+  },
+  psi_pol: {
+    id: 'psi_pol', symbolTex: '\\psi', name: '线极化方向夹角', role: 'phase',
+    meaning: '在垂直于传播方向的同一平面比较两种线极化，夹角余弦的平方给出极化失配因子。',
+  },
+  tau_pol: {
+    id: 'tau_pol', symbolTex: '\\tau', name: '极化椭圆倾角', role: 'phase',
+    meaning: '极化椭圆的长轴与横向参考轴的夹角。相差 180° 的倾角表示同一条轴，正圆没有唯一长轴。',
+  },
+  h_e: {
+    id: 'h_e', symbolTex: 'h_e', name: '天线有效长度', role: 'geom', unit: 'm',
+    meaning: '把入射电场换算成开路电压的系数。矢量有效长度还描述天线对入射方向和极化的选择。',
+  },
+  P_av: {
+    id: 'P_av', symbolTex: 'P_{\\mathrm{av}}', name: '接收天线可用功率', role: 'beam', unit: 'W',
+    meaning: '在给定来波下，天线接共轭匹配负载时能交付的最大平均功率。',
+  },
+  T_ext: {
+    id: 'T_ext', symbolTex: 'T_A', name: '外部噪声温度', role: 'warn', unit: 'K',
+    meaning: '在所考察的极化下，用接收方向图对各方向环境亮温作加权平均。此时尚未计入天线内部损耗。',
+  },
+  T_ant: {
+    id: 'T_ant', symbolTex: 'T_a', name: '天线端口噪声温度', role: 'warn', unit: 'K',
+    meaning: '外部噪声经过天线损耗衰减后，与天线内部耗散产生的热噪声一起在端口形成的等效温度。',
+  },
+  T_rx: {
+    id: 'T_rx', symbolTex: 'T_e', name: '接收机等效噪声温度', role: 'warn', unit: 'K',
+    meaning: '把接收机新增的噪声折算到其输入端时的等效温度，等于标准温度乘以噪声因子减一的差值。',
+  },
+  N_noise: {
+    id: 'N_noise', symbolTex: 'N', name: '带内噪声功率', role: 'warn', unit: 'W',
+    meaning: '在指定参考面上，将噪声功率谱密度在接收带宽内积分所得的平均功率。白噪声近似下等于 k_B T_sys B。',
+  },
+  M_link: {
+    id: 'M_link', symbolTex: 'M_{\\mathrm{dB}}', name: '链路余量', role: 'beam', unit: 'dB',
+    meaning: '在同一接收参考面上，用以 dBm 表示的接收功率减去门槛功率。正余量表示当前信号超过指定门槛。',
+  },
+  NF_rx: {
+    id: 'NF_rx', symbolTex: '\\mathrm{NF}', name: '接收机噪声系数', role: 'warn', unit: 'dB',
+    meaning: '在标准源温度 290 K 下，输入信噪比与输出信噪比之比取十倍常用对数。',
+  },
   // ---- Electric Field & Potential ----
   E: {
     id: 'E',
@@ -1185,7 +1403,7 @@ export const FORMULA_SYMBOL_LEXICON: Record<string, FormulaSymbolEntry> = {
     role: 'geom',
     kind: '变量',
     unit: 'km',
-    meaning: '将对流层射线向下弯曲等效拉直为直线传播后引入的放大地球半径 a_e = k_e a₀（标准大气 ≈ 8500 km）。',
+    meaning: '将近水平射线拉直时，为保持沿途余隙而采用的等效半径。标准折射时约为 8500 km，射线上弯时可小于地球实际半径。',
   },
   k_e: {
     id: 'k_e',
@@ -1194,7 +1412,7 @@ export const FORMULA_SYMBOL_LEXICON: Record<string, FormulaSymbolEntry> = {
     role: 'geom',
     kind: '变量',
     unit: '无量纲',
-    meaning: '衡量对流层垂直折射率梯度引起的射线弯曲程度，标准大气下经典值为 4/3。',
+    meaning: '等效地球半径除以实际地球半径。若射线向下曲率为地球曲率的四分之一，相对曲率剩下四分之三，半径比就是 4/3。',
   },
   d_bp: {
     id: 'd_bp',
@@ -2159,29 +2377,29 @@ export const FORMULA_SYMBOL_LEXICON: Record<string, FormulaSymbolEntry> = {
   N_refract: {
     id: 'N_refract',
     symbolTex: 'N(h)',
-    name: '大气折射指数（N 单位）',
+    name: '大气折射度（N 单位）',
     role: 'reactive',
     kind: '函数',
     unit: 'N 单位',
-    meaning: '将接近 1 的大气折射率放大百万倍的工程量 N = (n − 1)×10⁶，由气压、温度与水汽压共同决定。',
+    meaning: '先从折射率 n 减去 1，再放大一百万倍。N = (n − 1)×10⁶，由气压、温度和水汽分压共同决定。',
   },
   dN_dh: {
     id: 'dN_dh',
     symbolTex: '\\frac{\\mathrm{d}N}{\\mathrm{d}h}',
-    name: '大气折射指数垂直梯度',
+    name: '大气折射度垂直梯度',
     role: 'reactive',
     kind: '变量',
     unit: 'N/km',
-    meaning: '决定电波射线弯曲方向的核心梯度：标准大气约 −39 N/km，低于 −157 N/km 时触发大气波导捕获。',
+    meaning: 'G = dN/dh 衡量折射度沿高度的变化。常用标准折射取约 −39 N/km。低于约 −157 N/km 的层中，近水平射线有可能折回。',
   },
   dM_dh: {
     id: 'dM_dh',
     symbolTex: '\\frac{\\mathrm{d}M}{\\mathrm{d}h}',
-    name: '修正折射指数垂直梯度',
+    name: '修正折射度垂直梯度',
     role: 'phase',
     kind: '变量',
     unit: 'M/km',
-    meaning: '在平地等效坐标系中判断波导陷阱的直接判据：dM/dh < 0 即出现陷波波导层。',
+    meaning: '在展平地球的坐标中，dM/dh < 0 表示射线相对地面向下弯。能否陷获还取决于天线高度、发射角和边界。',
   },
   delta_M_duct: {
     id: 'delta_M_duct',
@@ -2842,11 +3060,87 @@ export const FORMULA_SYMBOL_LEXICON: Record<string, FormulaSymbolEntry> = {
   M_refract: {
     id: 'M_refract',
     symbolTex: 'M',
-    name: '大气修正折射指数（M 单位）',
+    name: '大气修正折射度（M 单位）',
     role: 'reactive',
     kind: '变量',
     unit: 'M 单位',
-    meaning: '将地球曲率折入折射剖面的等效量 M = N + (h/a)×10⁶ ≈ N + 157 h(km)，dM/dh < 0 即对应大气波导层。',
+    meaning: '将地球曲率计入折射剖面。高度以 km 计时，M = N + (h/a)×10⁶ ≈ N + 157h。M 随高度减小的层具备射线陷获条件。',
+  },
+  sagitta: {
+    id: 'sagitta', symbolTex: 'b(r)', name: '圆弧中点的拱高', role: 'geom', unit: 'm 或 km',
+    meaning: '圆弧中点与弦中点之间的距离。短弦长 D 远小于曲率半径 r 时，近似为 D²/(8r)。',
+  },
+  rho_ray: {
+    id: 'rho_ray', symbolTex: '\\rho', name: '射线曲率半径', role: 'geom', unit: 'km',
+    meaning: '近水平传播时取向下弯曲为正。标准折射对应的半径约为地球半径的四倍，与拉直后采用的等效地球半径不同。',
+  },
+  phi_site: {
+    id: 'phi_site', symbolTex: '\\varphi', name: '台站纬度', role: 'geom', unit: '°',
+    meaning: '在雨衰经验式中使用台站纬度的绝对值，按度数代入统计修正。',
+  },
+  phi_rx: {
+    id: 'phi_rx', symbolTex: '\\phi(t)', name: '接收载波瞬时相位', role: 'phase', unit: 'rad',
+    meaning: '发射振荡经过传播时延到达接收端的相位。相位对时间的导数是接收角频率。',
+  },
+  pass_seconds: {
+    id: 'pass_seconds', symbolTex: '\\Delta t', name: '单次过境窗口时长', role: 'geom', unit: 's',
+    meaning: '从升到最低工作仰角至再次降到同一仰角的时间。其间能否通信还要逐时检查链路余量。',
+  },
+  extra_fspl: {
+    id: 'extra_fspl', symbolTex: '\\Delta L_{\\mathrm{fs}}', name: '相对天顶增加的自由空间损耗', role: 'warn', unit: 'dB',
+    meaning: '相同频率下，比较当前斜距与天顶斜距的比例，取 20 倍常用对数。',
+  },
+  h_duct_tx: {
+    id: 'h_duct_tx', symbolTex: 'h_{\\text{发射}}', name: '发射点高度', role: 'geom', unit: 'm',
+    meaning: '发射天线在剖面中的高度。改变它，会改变射线到达波导边界前能经历的修正折射度落差。',
+  },
+  lambda_duct: {
+    id: 'lambda_duct', symbolTex: '\\lambda_{\\max}', name: '波导经验截止波长', role: 'geom', unit: 'm',
+    meaning: '由厚度与修正折射度落差估算，表示表面波导有望有效约束的最长波长量级。',
+  },
+  A_gas: {
+    id: 'A_gas', symbolTex: 'A_{\\mathrm{gas}}', name: '路径气体吸收损耗', role: 'warn', unit: 'dB',
+    meaning: '沿传播路径累加氧气和水汽的比衰减。分层时逐层乘本层实际穿越长度，再相加。',
+  },
+  tau_rain: {
+    id: 'tau_rain', symbolTex: '\\tau', name: '入射线极化与主轴的夹角', role: 'geom', unit: '°',
+    meaning: '在双轴模型中从第一主轴量到入射电场。沿任一主轴时，理想交叉分量为零。',
+  },
+  chi_rain: {
+    id: 'chi_rain', symbolTex: '\\chi', name: '垂直路径修正中的纬度参数', role: 'geom', unit: '°',
+    meaning: '由站点纬度绝对值计算。低于 36° 时取与 36° 的差，其余取零。',
+  },
+  beta_rain: {
+    id: 'beta_rain', symbolTex: '\\beta', name: '雨衰概率换算系数', role: 'approx',
+    meaning: '在 P.618 的经验关系中，根据纬度、仰角与所用时间百分数修正幂指数。',
+  },
+  circular_basis: {
+    id: 'circular_basis', symbolTex: '\\mathbf u_\\pm', name: '正交圆极化基向量', role: 'efield',
+    meaning: '两个旋向相反且模为 1 的向量。用它们的共轭转置乘出射电场，可分离同旋和反旋分量。',
+  },
+  M_cn: {
+    id: 'M_cn', symbolTex: 'M', name: '载噪比余量', role: 'beam', unit: 'dB',
+    meaning: '当前载噪比的分贝数减去解调所需的最低值。余量为负表示当前条件不能达到指定门限。',
+  },
+  psi_sat: {
+    id: 'psi_sat', symbolTex: '\\psi', name: '星地地心夹角', role: 'geom', unit: 'rad',
+    meaning: '从地心分别指向台站和卫星的两条射线之间的夹角。过顶瞬间这个角为零。',
+  },
+  beta_sat: {
+    id: 'beta_sat', symbolTex: '\\beta', name: '过境最小地心角', role: 'geom', unit: 'rad',
+    meaning: '卫星最接近台站时的地心角。非过顶轨道取正值，同样的最低工作仰角下，可用时长因此缩短。',
+  },
+  omega_sat: {
+    id: 'omega_sat', symbolTex: '\\omega', name: '圆轨道角速度', role: 'geom', unit: 'rad/s',
+    meaning: '每秒绕地心转过的角度。轨道线速度除以轨道半径得到角速度，扫过的弧度除以角速度得到时间。',
+  },
+  q_rain: {
+    id: 'q_rain', symbolTex: 'q', name: '雨层功率透过率', role: 'amp',
+    meaning: '经过雨层后剩余的功率比例。损耗 A 用 dB 表示时，q = 10^(−A/10)。',
+  },
+  avail_link: {
+    id: 'avail_link', symbolTex: 'U', name: '链路可用度', role: 'beam',
+    meaning: '在所考察时间内达到通信门限的时间比例。只考虑雨衰且允许超限时间为 p% 时，目标可用度为 1 − p/100。',
   },
   h_planck: {
     id: 'h_planck',
@@ -3282,6 +3576,9 @@ const INNER_TO_SYMBOL_ID: Record<string, string> = {
  * Resolve a \T{tag}{inner} token to the best Lexicon ID (guaranteed to return a valid ID or tag fallback).
  */
 export function resolveSymbolIdForToken(tag: string, innerTex: string): string {
+  // A symbol such as I_0 can also be a special function elsewhere in the book.
+  const localTag = /^ch(?:3|4|10)_(.+)$/.exec(tag)?.[1];
+  if (localTag && Object.hasOwn(FORMULA_SYMBOL_LEXICON, localTag)) return localTag;
   // Tag-specific high-priority disambiguations
   if (tag === 'disp') return 'disp_current';
   if (tag === 'off') return 'off_kink';
@@ -3818,8 +4115,8 @@ export function expandAndAnnotateFormula(tex: string, autoAnnotate = false): str
           const rawInner = tex.slice(endTag + 2, closeContent);
           // Recursively expand any nested \T inside without auto-re-annotating the outer token
           const inner = expandAndAnnotateFormula(rawInner, false);
-          const role = TOKEN_ROLE_MAP[tag] ?? 'geom';
           const symId = resolveSymbolIdForToken(tag, rawInner);
+          const role = /^ch(?:3|4|10)_/.test(tag) ? FORMULA_SYMBOL_LEXICON[symId]?.role ?? 'geom' : TOKEN_ROLE_MAP[tag] ?? 'geom';
           out += wrapInteractiveToken(symId, role, inner);
           prevNonSpace = '}';
           justWrappedToken = true;

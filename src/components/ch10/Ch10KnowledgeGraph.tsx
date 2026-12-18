@@ -44,7 +44,7 @@ export function Ch10KnowledgeGraph({
   const specH = 260;
   const spL = 54;
   const spR = 18;
-  const spT = 30;
+  const spT = 43;
   const spB = 38;
   const spX = (f: number) =>
     spL + (Math.log10(Math.max(1, f)) / Math.log10(300)) * (specW - spL - spR);
@@ -63,9 +63,9 @@ export function Ch10KnowledgeGraph({
     { f1: 4, f2: 8, label: 'C 微波/抗雨卫星', color: 'var(--c-beam)' },
     { f1: 10.7, f2: 18, label: 'Ku 广播与低轨', color: 'var(--c-geom)' },
     { f1: 27, f2: 40, label: 'Ka 高通量窗口', color: 'var(--c-phase)' },
-    { f1: 57, f2: 64, label: '60G 短距复用', color: 'var(--c-warn)' },
+    { f1: 57, f2: 64, label: '60 GHz 短距复用', color: 'var(--c-warn)' },
     { f1: 71, f2: 86, label: 'E 城域回传', color: 'var(--c-ok)' },
-    { f1: 92, f2: 105, label: 'W 雷达/成像', color: 'var(--c-beam)' },
+    { f1: 92, f2: 105, label: 'W 成像', color: 'var(--c-beam)' },
   ];
 
   const handleNavigateSection = (sec: string) => {
@@ -74,7 +74,10 @@ export function Ch10KnowledgeGraph({
     else if (clean === '10.2') onJumpToSection('s10-2');
     else if (clean === '10.3') onJumpToSection('s10-3');
     else if (clean === '10.4') onJumpToSection('s10-4');
-    else if (clean === '10.W') onJumpToSection('s10-w');
+    else if (clean === '10.5') onJumpToSection('leo-pass');
+    else if (clean === '10.6') onJumpToSection('rain-noise');
+    else if (clean === '10.7' || clean === '10.W') onJumpToSection('s10-w');
+    else if (clean === '10.8') onJumpToSection('s10-r');
     else onJumpToSection(clean.startsWith('s') ? clean : `s${clean.replace('.', '-')}`);
   };
 
@@ -82,28 +85,28 @@ export function Ch10KnowledgeGraph({
     <MathProse>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
         {/* 1. Three-Lane Summary Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: 12 }}>
           {[
             {
               lane: CH10_LANES[0],
-              oneLiner: '空气的垂直梯度决定射线弯曲；陡过 −157 N/km 射线被困进大气波导。',
-              formula: 'k_e = 1 / (1 + a · dN/dh · 10⁻⁶)',
-              anchorNum: 'dN/dh = −157 N/km (波导临界)',
+              oneLiner: '从上下两支探头算出折射度梯度，再比较射线与地面的曲率。梯度很负时，还要检查发射角与发射高度。',
+              formula: 'kₑ ≈ 1 / (1 + a · dN/dh · 10⁻⁶)',
+              anchorNum: '约 −157 N/km 时相对曲率趋于零',
               target: 's10-1',
             },
             {
               lane: CH10_LANES[1],
-              oneLiner: '晴空有分子指纹（22/183 水汽，60/118.75 氧气）；10 GHz 以上暴雨是头号敌人。',
+              oneLiner: '选在气体吸收峰之间可以降低晴空损耗。下雨时还要按频率、极化和有效雨程重新计算。',
               formula: 'γ_R = k_R · R^{α_R}，A₀.₀₁ = γ_R · L_E',
-              anchorNum: '60 GHz O₂ 高原 · 12 GHz A₀.₀₁ = 9.5 dB',
+              anchorNum: '10.3 的 12 GHz 算例中，A₀.₀₁ ≈ 9.49 dB',
               target: 's10-2',
             },
             {
               lane: CH10_LANES[2],
-              oneLiner: '低轨卫星仰角、斜距、扫描损失与多普勒同时起伏；下行雨衰余量必须同时计入“信号衰减”与“雨致噪声温升”两项劣化。',
+              oneLiner: '同一次过境要看最低工作仰角。判断一年的雨致中断还要看载波衰减和噪声温升的共同影响。',
               formula: 'M_雨 = A_p + 10 lg[(T_晴 + ΔT)/T_晴]',
-              anchorNum: '3 dB 雨衰 = 6.31 dB 下行总损失 (120 K)',
-              target: 's10-4',
+              anchorNum: '晴空 120 K、雨层 275 K，3 dB 雨衰使载噪比下降 6.31 dB',
+              target: 'rain-noise',
             },
           ].map((item) => (
             <div
@@ -144,7 +147,7 @@ export function Ch10KnowledgeGraph({
                 </div>
               </div>
               <div className="num" style={{ fontSize: 12, fontWeight: 600, color: item.lane.color }}>
-                ★ {item.anchorNum}
+                {item.anchorNum}
               </div>
             </div>
           ))}
@@ -155,15 +158,16 @@ export function Ch10KnowledgeGraph({
           <div className="sb-h">
             <div className="sb-title">
               <span className="tag">总图</span>
-              <span>频率选择总图：气体谱（P.676）+ 雨衰（P.838）+ 无线电业务分工</span>
+              <span>频率选择总图 · 比较晴空气体吸收与两种雨强的比衰减</span>
             </div>
             <button type="button" className="ibtn sm" onClick={onOpenProvenance}>
               <Database size={12} /> 数据来源
             </button>
           </div>
-          <div style={{ padding: '10px 14px', background: 'var(--c-paper)' }}>
-            <svg viewBox={`0 0 ${specW} ${specH}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
-              {serviceBands.map((b) => (
+          <div role="region" tabIndex={0} aria-label="频率选择总图，可横向滚动" style={{ overflowX: 'auto', padding: '10px 14px', background: 'var(--c-paper)' }}>
+            <svg role="img" aria-label="1 至 300 GHz 的气体和雨水比衰减，纵轴为分贝每千米，横纵轴均为对数刻度" viewBox={`0 0 ${specW} ${specH}`} style={{ width: '100%', minWidth: 800, height: 'auto', display: 'block' }}>
+              <text x={spL} y={spT - 24} fontSize="11" fill="var(--c-ink2)">比衰减 (dB/km)</text>
+              {serviceBands.map((b, i) => (
                 <g key={b.label}>
                   <rect
                     x={spX(b.f1)}
@@ -175,7 +179,7 @@ export function Ch10KnowledgeGraph({
                   />
                   <text
                     x={(spX(b.f1) + spX(b.f2)) / 2}
-                    y={spT - 8}
+                    y={spT - (i % 2 === 1 ? 24 : 8)}
                     textAnchor="middle"
                     fontSize="9.5"
                     fill="var(--c-ink2)"
@@ -205,7 +209,7 @@ export function Ch10KnowledgeGraph({
               <path d={makePath((p) => p.rain25)} fill="none" stroke="var(--c-beam)" strokeWidth="1.7" strokeDasharray="5 3" />
               <path d={makePath((p) => p.rain50)} fill="none" stroke="var(--c-phase)" strokeWidth="2" strokeDasharray="6 3" />
               <text x={(spL + specW - spR) / 2} y={specH - 6} textAnchor="middle" fontSize="10.5" fill="var(--c-ink2)">
-                频率 f (GHz) · 实线 = 晴空气体 (P.676-13) ｜ 蓝虚线 = 25 mm/h 大雨 ｜ 紫虚线 = 50 mm/h 暴雨 (P.838-3 H)
+                频率 f (GHz) · 实线为晴空气体吸收，短虚线为 25 mm/h 雨衰，长虚线为 50 mm/h 雨衰（水平传播、水平极化）
               </text>
             </svg>
           </div>
@@ -289,7 +293,7 @@ export function Ch10KnowledgeGraph({
               <Compass size={14} /> 下一章预告 · 第 11 章 电离层与空间传播
             </div>
             <p style={{ margin: '6px 0 0', fontFamily: 'var(--f-body)', fontSize: 16, lineHeight: '26px', color: 'var(--c-ink)' }}>
-              “再往上走，空气稀薄到被阳光电离。那一层对微波几乎透明，对短波却是一面镜子——并会使穿过其中的卫星无线电波产生法拉第极化旋转。”
+              越往高处，空气越稀薄。为什么有些短波仍会折回地面，穿过去的卫星导航信号却会迟到？下一章把探头从气压和水汽换到自由电子密度。
             </p>
           </div>
           <button type="button" className="ibtn" onClick={() => onSelectChapter(11)}>

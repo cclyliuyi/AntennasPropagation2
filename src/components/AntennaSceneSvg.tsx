@@ -232,7 +232,7 @@ export const AntennaSceneSvg: React.FC<AntennaSceneSvgProps> = ({ sceneId, class
           <path d="M 0 415 L 150 365 L 340 412 L 520 362 L 640 398 L 640 480 L 0 480 Z" fill="var(--c-sunk, #dcd5c7)" opacity="0.7" />
 
           <text x="320" y="38" textAnchor="middle" fill="var(--c-ink, #1c1917)" fontSize="13.5" fontWeight="700">
-            典型应用：跨山 VHF/UHF 点对点中继链路与屋顶电视定向接收
+            山顶中继站与屋顶接收站
           </text>
 
           {/* Left Hilltop Relay Mast with Yagi */}
@@ -257,7 +257,7 @@ export const AntennaSceneSvg: React.FC<AntennaSceneSvgProps> = ({ sceneId, class
           {/* Small suppressed back lobe */}
           <ellipse cx="76" cy="198" rx="14" ry="8" fill="var(--c-phase, #0f766e)" fillOpacity="0.2" stroke="var(--c-phase, #0f766e)" strokeWidth="1.2" />
           <text x="330" y="152" textAnchor="middle" fill="var(--c-beam, #c2410c)" fontSize="11.5" fontWeight="700">
-            端射高增益主瓣（10 – 16 dBi · 强前后比抑多径）
+            主瓣沿主梁指向接收站
           </text>
           <text x="56" y="176" textAnchor="middle" fill="var(--c-phase, #0f766e)" fontSize="10">背瓣抑制</text>
 
@@ -278,7 +278,7 @@ export const AntennaSceneSvg: React.FC<AntennaSceneSvgProps> = ({ sceneId, class
 
           {/* Bottom legend strip */}
           <text x="320" y="446" textAnchor="middle" fill="var(--c-ink2, #57534e)" fontSize="11">
-            单端馈电 + 寄生引向器相干叠加 → 无需供电或复杂功分器即可实现数十公里视距链路
+            两端的引向器彼此相对，振子保持平行。
           </text>
         </svg>
       );

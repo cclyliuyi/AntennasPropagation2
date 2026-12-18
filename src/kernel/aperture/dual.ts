@@ -291,7 +291,7 @@ export function traceDualReflector(
       rays.push({ points: [[zFeed, 0], pSub, pMain, pAp], pathLength: pathLen, outAngleRad });
     }
 
-    const { etaB, lossDb } = blockageEfficiency(Math.min(0.6, effBlockRatio));
+    const { etaB, lossDb } = blockageEfficiency(effBlockRatio);
     const paths = rays.map((r) => r.pathLength);
     return {
       type,
@@ -377,7 +377,7 @@ export function traceDualReflector(
     rays.push({ points: [[zFeed, 0], pSub, pMain, pAp], pathLength: pathLen, outAngleRad });
   }
 
-  const { etaB, lossDb } = blockageEfficiency(Math.min(0.6, effBlockRatio));
+  const { etaB, lossDb } = blockageEfficiency(effBlockRatio);
   const paths = rays.map((r) => r.pathLength);
   return {
     type,

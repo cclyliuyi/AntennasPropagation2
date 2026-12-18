@@ -10,6 +10,8 @@ export interface MetasurfaceResult {
   sinThetaR: number;
   supercellLambda: number | null;
   peakNumericDeg: number;
+  targetPeakDeg: number | null;
+  mirrorPeakDeg: number | null;
   specularResidualDb: number;
   quantLobeDb: number;
   anglesDeg: number[];
@@ -45,11 +47,11 @@ export function snellDeflectionDeg(
 ): { sinThetaR: number; thetaRDeg: number | null; supercellLambda: number | null } {
   const sinTi = Math.sin((thetaIDeg * Math.PI) / 180);
   const sinThetaR = sinTi + (stepDeg / 360) / pLambda;
-  if (Math.abs(sinThetaR) > 1) {
-    return { sinThetaR, thetaRDeg: null, supercellLambda: null };
-  }
-  const thetaRDeg = (Math.asin(sinThetaR) * 180) / Math.PI;
   const supercellLambda = Math.abs(sinThetaR - sinTi) > 1e-9 ? 1 / Math.abs(sinThetaR - sinTi) : null;
+  if (Math.abs(sinThetaR) > 1 + 1e-12) {
+    return { sinThetaR, thetaRDeg: null, supercellLambda };
+  }
+  const thetaRDeg = (Math.asin(Math.max(-1, Math.min(1, sinThetaR))) * 180) / Math.PI;
   return { sinThetaR, thetaRDeg, supercellLambda };
 }
 
@@ -68,7 +70,7 @@ export function quantizePhaseRad(phiRad: number, bits: number): number {
 }
 
 /**
- * Compute metasurface far-field reflection pattern (P9: matches Generalized Snell within < 0.1° for N >= 32)
+ * Compute metasurface far-field reflection pattern (P9 compares only the continuous, propagating order)
  * with optional 3-bit / 2-bit / 1-bit phase quantization.
  */
 export function metasurfacePattern(params: {
@@ -118,10 +120,6 @@ export function metasurfacePattern(params: {
   const anglesDeg: number[] = [];
   const magQuant: number[] = [];
   const magIdeal: number[] = [];
-  let maxIdeal = 0;
-  let maxQuant = 0;
-  let peakNumericDeg = 0;
-
   for (let i = 0; i < nAngles; i++) {
     const deg = -90 + (180 * i) / (nAngles - 1);
     anglesDeg.push(deg);
@@ -129,26 +127,34 @@ export function metasurfacePattern(params: {
     const mQ = evalPattern(quantPhases, deg);
     magIdeal.push(mI);
     magQuant.push(mQ);
-    if (mI > maxIdeal) maxIdeal = mI;
-    if (mQ > maxQuant) {
-      maxQuant = mQ;
-      peakNumericDeg = deg;
-    }
   }
 
-  // Refine numeric peak around peakNumericDeg for < 0.02° precision (P9)
-  let bestAng = peakNumericDeg;
-  let bestVal = maxQuant;
-  for (let d = peakNumericDeg - 0.5; d <= peakNumericDeg + 0.5; d += 0.02) {
-    const v = evalPattern(quantPhases, d);
-    if (v > bestVal) {
-      bestVal = v;
-      bestAng = d;
+  // Refine local maxima in the visible hemisphere. For 1-bit reflection, the
+  // conjugate pair is symmetric about sin(theta_i) in u, not in angle.
+  const peaks: {angle:number; u:number; amplitude:number}[] = [];
+  for (let i=0; i<nAngles; i++) {
+    if (magQuant[i] < (magQuant[i-1] ?? 0) || magQuant[i] < (magQuant[i+1] ?? 0)) continue;
+    let lo = anglesDeg[Math.max(0,i-1)], hi = anglesDeg[Math.min(nAngles-1,i+1)];
+    for (let k=0;k<18;k++) {
+      const a = (2*lo+hi)/3, b = (lo+2*hi)/3;
+      if (evalPattern(quantPhases,a) > evalPattern(quantPhases,b)) hi=b;
+      else lo=a;
     }
+    const angle = (hi+lo)/2;
+    peaks.push({angle,u:Math.sin(angle*Math.PI/180),amplitude:evalPattern(quantPhases,angle)});
   }
-  peakNumericDeg = bestAng;
+  peaks.sort((a,b)=>b.amplitude-a.amplitude);
+  const bestVal = peaks[0].amplitude;
+  const peakNumericDeg = peaks[0].angle;
+  const nearOrder = (u:number) => Math.abs(u)>1+1e-12 ? null :
+    peaks.find(p=>Math.abs(p.u-u) < 1/(nCells*pLambda))?.angle ?? null;
+  const targetPeakDeg = nearOrder(sinThetaR);
+  const mirror = bits === 1 ? nearOrder(2*sinTi-sinThetaR) : null;
+  const mirrorPeakDeg = mirror !== targetPeakDeg ? mirror : null;
 
-  const normRef = Math.max(maxIdeal, 1e-12);
+  // Shared unit-amplitude reference remains well defined even if the ideal
+  // order is outside the visible region.
+  const normRef = 1;
   const patternDb = magQuant.map((m) => Math.max(-45, 20 * Math.log10(Math.max(m / normRef, 1e-6))));
   const idealPatternDb = magIdeal.map((m) => Math.max(-45, 20 * Math.log10(Math.max(m / normRef, 1e-6))));
 
@@ -156,17 +162,8 @@ export function metasurfacePattern(params: {
   const specVal = evalPattern(quantPhases, thetaIDeg) / Math.max(bestVal, 1e-12);
   const specularResidualDb = Math.max(-45, 20 * Math.log10(Math.max(specVal, 1e-6)));
 
-  // Find highest quantization / grating lobe outside +-8° of main beam
-  let maxLobe = 1e-6;
-  const mainAng = thetaRDeg ?? peakNumericDeg;
-  for (let i = 0; i < anglesDeg.length; i++) {
-    if (Math.abs(anglesDeg[i] - mainAng) > 8) {
-      const rel = magQuant[i] / Math.max(bestVal, 1e-12);
-      if (rel > maxLobe) maxLobe = rel;
-    }
-  }
-  const quantLobeDb = Math.max(-45, 20 * Math.log10(maxLobe));
-
+  // Compare the second strongest distinct local maximum to the strongest.
+  const quantLobeDb = 20 * Math.log10(Math.max((peaks[1]?.amplitude ?? 0) / Math.max(bestVal,1e-12),1e-6));
   const unitPhasesDeg = quantPhases.map((p) => {
     let d = ((-p * 180) / Math.PI) % 360;
     if (d < 0) d += 360;
@@ -181,6 +178,8 @@ export function metasurfacePattern(params: {
     sinThetaR,
     supercellLambda,
     peakNumericDeg,
+    targetPeakDeg,
+    mirrorPeakDeg,
     specularResidualDb,
     quantLobeDb,
     anglesDeg,

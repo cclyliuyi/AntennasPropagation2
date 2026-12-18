@@ -45,7 +45,9 @@ test('STUDY_TRACK_PLANS covers 100% of BOOK_CHAPTERS sections with zero missing 
 });
 
 test('core48 marks designated optional sections while engineering highlights design/budget sections', () => {
-  assert.equal(getSectionTier(1, '1.5', 'core48'), 'optional');
+  assert.equal(getSectionTier(1, '1.4', 'core48'), 'required');
+  assert.equal(getSectionTier(1, '1.5', 'core48'), 'required');
+  assert.equal(getSectionTier(2, '2.5', 'core48'), 'optional');
   assert.equal(getSectionTier(5, '5.6', 'core48'), 'required');
   assert.equal(getSectionTier(6, '6.6', 'engineering'), 'required');
   assert.equal(getSectionTier(12, '12.7', 'engineering'), 'required');

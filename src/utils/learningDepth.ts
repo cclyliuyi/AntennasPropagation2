@@ -86,7 +86,6 @@ export const PEDAGOGY_TIER_METAS: Record<PedagogyTier, PedagogyTierMeta> = {
  * These cover cutting-edge systems, full-wave/AI-physics methods, and cross-chapter capstones.
  */
 const FRONTIER_SECTIONS = new Set<string>([
-  '1.8', // Terahertz and space-based solar power
   '4.7', // Electrically small antennas & Chu-McLean limit
   '5.12', // Wideband true-time-delay & digital beamforming
   '5.13', // Eight analysis methods
@@ -108,9 +107,8 @@ const FRONTIER_SECTIONS = new Set<string>([
  * Curated graduate-extension sections (deep analytical derivations, coupling, tolerances, dispersion).
  */
 const GRAD_EXT_SECTIONS = new Set<string>([
-  '1.4', // Field detachment mechanics
-  '2.5', // Far-field approximation error & radiation vector
-  '2.4', // Small magnetic loop & electromagnetic duality
+  '2.6', // Far-field approximation error & radiation vector
+  '2.5', // Small magnetic loop & electromagnetic duality
   '3.7', // Link budget workshop
   '4.3', // Folded dipoles & baluns
   '4.6', // Helical & log-periodic broadband antennas

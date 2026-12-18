@@ -1,0 +1,189 @@
+/* Shared paper surface for the range and planar scanner in §8.4. */
+.sb.measure8 {
+  container-type: inline-size;
+  color-scheme: light;
+  --c-panel: #fffdf8;
+  --c-paper: #fffdf8;
+  --c-bg2: #fffdf8;
+  --c-sunk: #f7f5ee;
+  --c-rule: #dcded8;
+  --c-rule2: #c8cfcb;
+  --c-ink: #213c49;
+  --c-ink2: #354f5b;
+  --c-ink3: #54656d;
+  --c-beam: #195f8b;
+  --c-geom: #246184;
+  --c-visible: #357381;
+  --c-ok: #176b58;
+  --c-warn: #a23e16;
+  color: var(--c-ink);
+  background: var(--c-panel);
+  line-height: 1.55;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.measure8 .sb-h, .measure8 .sb-ctrl { background: var(--c-panel); padding: 12px 16px; }
+.measure8 .sb-h .sb-title { font-size: 16px; font-weight: 650; }
+.measure8 .sb-tag { font-size: 13px; background: #e6f0f6; color: #235d7d; }
+.measure8 .ibtn.sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: auto !important;
+  min-height: 34px;
+  gap: 4px;
+  white-space: normal;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 5px 9px;
+  color: #24495f;
+  border: 1px solid #cad4d6;
+  background: #fff;
+}
+.measure8 .ibtn.sm:is([aria-pressed=true],.on,.m8-play) {
+  border-color: #76a2bb;
+  color: #124e74;
+  background: #e3f1fa;
+  font-weight: 650;
+}
+.measure8 .ibtn.sm:not([disabled]):hover { border-color: #38779a; background: #ecf5fa; }
+.measure8 :is(button,input,.m8-map):focus-visible { outline: 2px solid #15638a; outline-offset: 2px; }
+.measure8 input[type=range] { min-width: 0; width: 100%; min-height: 26px; margin: 0; cursor: ew-resize; accent-color: #236b95; }
+.measure8 output, .measure8 strong { color: var(--c-beam); font-weight: 650; }
+.measure8 .ctrl-item, .measure8 .sb-b > div > *, .measure8 .reconcile-card { min-width: 0; }
+.measure8 .ctrl-top { font-size: 13px; line-height: 1.5; flex-wrap: wrap; gap: 2px 6px; }
+.measure8 .reconcile-card { margin: 0; padding: 10px 14px; background: #f5f7f3; }
+.measure8 .reconcile-card.mismatch { background: #fcf4eb; }
+.measure8 .reconcile-card > :first-child { flex-wrap: wrap; }
+.measure8 .reconcile-card > :first-child > span, .measure8 .reconcile-side > .lbl { font-size: 12px !important; white-space: normal; overflow-wrap: anywhere; }
+.measure8 .reconcile-side .val { font-size: 15px; }
+.measure8 .reconcile-card .katex, .measure8 .reconcile-card .katex * { overflow-wrap: normal; }
+.measure8 .ro-v, .measure8 .ro-k { white-space: normal; overflow-wrap: anywhere; }
+.m8-invite, .m8-line, .m8-choices, .m8-map-label, .m8-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 7px;
+}
+.m8-invite, .m8-choices, .m8-scales, .m8-foot { padding: 12px 16px; }
+.m8-invite { gap: 3px 12px; padding-bottom: 3px; }
+.m8-invite strong { font-size: 15px; color: var(--c-ink); }
+.m8-choices { gap: 8px 18px; font-size: 13px; }
+.m8-scales {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(194px,100%),1fr));
+  gap: 8px 18px;
+  padding-top: 0;
+}
+.m8-stage { border-block: 1px solid var(--c-rule); padding: 14px 16px; }
+.m8-scan-row {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  gap: 6px 16px;
+  align-items: center;
+}
+.m8-views {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.12fr);
+  gap: 18px;
+  padding: 14px 0;
+}
+.m8-maps { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.m8-map-label, .m8-key { justify-content: space-between; gap: 0 5px; margin-bottom: 7px; }
+.m8-map-label > span, .m8-key { color: var(--c-ink3); font-size: 12px; }
+.m8-key { margin-top: 5px; }
+.m8-key i { height: 6px; flex: 1; border-radius: 3px; }
+.m8-key .m8-amp { background: linear-gradient(to right, #f6f5ea, #196d9b); }
+.m8-key .m8-phase { background: linear-gradient(to right, rgb(238 133 110),rgb(160 114 92),rgb(82 185 190),rgb(160 204 208),rgb(238 133 110)); }
+.m8-map {
+  aspect-ratio: 1;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #87a3ad;
+  cursor: crosshair;
+  user-select: none;
+  touch-action: none;
+}
+.m8-map > * { pointer-events: none; position: absolute; }
+.m8-map canvas { inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.m8-mask { inset: auto 0 0; background: repeating-linear-gradient(135deg,#f7f5ed 0 5px,#e6e6de 5px 6px); }
+.m8-outline { left: 50%; top: 50%; transform: translate(-50%,-50%); aspect-ratio: 1; border: 1.5px dashed #223c4b; box-shadow: 0 0 0 1px #ffffff7d; }
+.m8-target {
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%,-50%);
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #b34419;
+  box-shadow: 0 0 0 1px #342817;
+}
+.m8-probe { display: flex; gap: 12px; align-items: center; font-size: 13px; margin: 8px 0; }
+.m8-probe svg { flex: 0 0 auto; width: min(24%,84px); }
+.m8-aside { font-size: 13px; color: var(--c-ink3); line-height: 1.55; }
+.m8-plot > svg { display: block; width: 100%; height: auto; fill: var(--c-ink2); font-size: 13px; margin-block: 6px; }
+.m8-plot > .ibtn { float: right; margin: 0 0 7px 8px; }
+.m8-reference::before, .m8-estimate::before { content: ""; display: inline-block; width: 23px; margin: 0 4px 3px 0; border-top: 2px dashed #374954; }
+.m8-estimate::before { border-top: 2px solid #b24a1c; }
+.m8-callout { clear: both; padding: 9px 12px; margin-top: 8px; background: #f7f3e8; border-left: 3px solid #b88444; color: var(--c-ink2); }
+.measure8 .m8-warn { color: var(--c-warn); }
+.m8-planner {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 10px 16px;
+  align-items: center;
+  justify-items: start;
+  background: var(--c-sunk);
+  padding: 14px 16px;
+  border-block: 1px solid var(--c-rule);
+}
+.m8-planner .m8-aside { grid-column: 1 / -1; }
+@container (max-width: 720px) {
+  .m8-views, .m8-planner { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .m8-plot { border-top: 1px solid var(--c-rule); padding-top: 12px; }
+  .m8-maps { max-width: 480px; margin: 0 auto; }
+  .m8-scan-row { grid-template-columns: auto auto; gap: 6px; justify-content: space-between; }
+  .m8-scan-row input { grid-area: 2 / 1 / 3 / 3; }
+  .measure8 .ibtn.sm { min-height: 37px; }
+}
+@container (max-width: 440px) {
+  .m8-stage, .m8-choices, .m8-scales, .m8-invite, .m8-planner, .m8-foot, .measure8 .sb-h, .measure8 .sb-ctrl, .measure8 .sb-b { padding-inline: 10px; }
+  .m8-scan-row { grid-template-columns: minmax(0,1fr); }
+  .m8-scan-row input { grid-area: auto; }
+  .m8-map-label { font-size: 13px; align-items: start; }
+  .m8-map-slot > .m8-map-label { flex-direction: column; }
+  .m8-probe { gap: 7px; font-size: 12px; }
+  .m8-plot > svg { font-size: 15px; }
+  .measure8 .reconcile-grid { gap: 4px; grid-template-columns: minmax(0,1fr) 22px minmax(0,1fr); }
+  .measure8 .reconcile-eq { width: 22px; height: 22px; }
+  .measure8 .reconcile-side .val { font-size: 13px !important; }
+  .measure8 .ibtn.sm { min-height: 38px; }
+}
+
+.measure8 .m8-bound { padding: 0 16px; }
+.measure8 .m8-range-note { margin-top: 12px; }
+.measure8 .m8-callout.m8-line { justify-content: space-between; margin-top: 14px; gap: 8px; }
+.measure8 .m8-callout.m8-line > div { flex: 1 1 300px; }
+.measure8 .m8-callout.m8-line > button { background: #fffdf8; }
+
+.measure8 .hw-specimen-media { background: #f2f4ef; }
+.measure8 .hw-specimen-fallback { color: var(--c-ink2); }
+.measure8 .hw-specimen-fallback svg { color: #236b95; }
+.measure8 .hw-specimen-zoom { background: #fffdf8; color: #2b576d; }
+.measure8 .m8-scan-row input { accent-color: #236b95; }
+.measure8 .m8-stage .m8-aside > b { font-weight: 600; }
+@container (max-width: 440px) {
+  .measure8 .sb-b svg text { font-size: 12px; }
+  .measure8 .sb-b .m8-angle-label { font-size: 10px; }
+}
+
+.measure8 .m8-sums { margin: 0 0 12px; padding: 0; border: none; background: none; }
+.measure8 .m8-sums summary { cursor: pointer; font-size: 14px; font-weight: 600; color: #215d7e; }
+.m8-sum-row { display: grid; grid-template-columns: minmax(0,1fr) 140px 140px; align-items: center; gap: 12px; margin-top: 10px; }
+.m8-sum-row > div:first-child { display: grid; gap: 6px; }
+.m8-sum-row > div:not(:first-child) { text-align: center; }
+.m8-sum-row svg { display: block; width: 100%; height: auto; max-width: 140px; margin: auto; }
+@container (max-width: 660px) {
+  .m8-sum-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .m8-sum-row > div:first-child { grid-column: 1/-1; }
+}

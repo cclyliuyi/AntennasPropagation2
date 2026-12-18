@@ -137,15 +137,38 @@ export function S1SpectrumRuler({ state, onChange }: S1SpectrumRulerProps) {
       <div className="sb-head">
         <span className="sb-id">S1</span>
         <span className="sb-title">频谱–波长尺度尺</span>
-        <span className="sb-sub">拖频率、点实物或切介质，建立 f ↔ λ 与电尺寸肌肉记忆</span>
+        <span className="sb-sub">各预设均恢复自由空间和四分之一波长标尺。除 2 GHz 外，导线长 15 cm。</span>
         <span className="sp" />
-        <span className="fwd-tag">▶ 第 4 / 7 章：介质加载与 Chu 极限</span>
+        {[600,625].map(mhz=><button type="button" key={mhz} className="ibtn sm"
+          aria-pressed={state.freqHz===mhz*1e6 && !state.mediumOn}
+          onClick={()=>{
+            setFreqInput('');
+            onChange({freqHz:mhz*1e6, mediumOn:false, epsR:4.4, ellM:.15, showStructure:true, rulerMode:'quarter', showIeee:false});
+          }}>{mhz} MHz</button>)}
+        <button type="button" className="ibtn sm" onClick={() => {
+          setFreqInput('');
+          onChange({freqHz: 1e9, mediumOn:false, epsR:4.4, ellM:0.15, showStructure:true, rulerMode:'quarter', showIeee:false});
+        }}>1 GHz 对照</button>
+        <button type="button" className="ibtn sm" onClick={() => {
+          setFreqInput('');
+          onChange({freqHz: 2e9, mediumOn:false, ellM:0.075, showStructure:true, rulerMode:'quarter'});
+        }}>2 GHz · 7.5 cm</button>
+        <button type="button" className="ibtn sm" onClick={() => {
+          setFreqInput('');
+          onChange({freqHz: 5e8, mediumOn:false, epsR:4.4, ellM:0.15, showStructure:true, rulerMode:'quarter', showIeee:false});
+        }}>复位到 500 MHz</button>
+        <span className="fwd-tag">第 4、7 章将讨论介质加载</span>
       </div>
 
+      <div className="ch1-spacing" data-no-math="true" role="status">
+        <span>{formatFreq(state.freqHz)} 下，自由空间的四分之一波长为 <b>{formatLength(lam0/4,4)}</b></span>
+        <span>机身只留 12 cm，{Math.abs(.12-lam0/4)<1e-10 ? '刚好装下' :
+          (lam0/4>.12 ? '还差 ' : '还剩 ')+formatLength(Math.abs(.12-lam0/4),3)}。</span>
+      </div>
       <HardwareSpecimenStrip
         specimen={SANDBOX_HARDWARE.S1SpectrumRuler}
         variant="sandbox"
-        liveStatus={`当前频率 ${formatFreq(state.freqHz)} · 真空波长 λ₀ = ${formatLength(lam0)} · 谐振四分之一波长 λ₀/4 = ${formatLength(lam0 / 4)} (${itu.code})`}
+        liveStatus={`当前频率 ${formatFreq(state.freqHz)} · 真空波长 λ₀ = ${formatLength(lam0)} · 估算长度 λ₀/4 = ${formatLength(lam0 / 4)} (${itu.code})`}
       />
 
       <div className="sb-body cols-2">

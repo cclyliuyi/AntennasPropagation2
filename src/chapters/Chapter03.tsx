@@ -1,3 +1,11 @@
+import { FieldTrace, RadioProjection, FrequencyTrial } from './ch03/Measurements.tsx';
+import { EqualGainTrial, GainLab, PortLab } from './ch03/GainLab.tsx';
+import { NoiseTrial, MarginQuestion } from './ch03/NoiseTrial.tsx';
+import { MetricChoice, More, Opening, ParameterReview, Title } from './ch03/Reading.tsx';
+import './ch02/radiation.css';
+import './ch03/metrics.css';
+import './ch03/gainLab.css';
+import './ch03/reception.css';
 import { scrollToChapterTarget as jumpTo } from './scrollToChapterTarget.ts';
 import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
@@ -8,11 +16,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookMarked,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   FlaskConical,
   Moon,
-  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
@@ -21,7 +26,6 @@ import {
   CH03_DATASHEET_ROWS,
   CH03_DB_UNITS,
   CH03_DERIVATIONS,
-  CH03_LANES,
   CH03_MICRO_CHECKS,
   CH03_MISCONCEPTIONS,
   CH03_SECTIONS,
@@ -61,6 +65,7 @@ import { MicroCheckGroup, MisconceptionCard, WhatIfStrip } from '../components/P
 import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
 import { PatternReader } from '../components/ch03/PatternReader.tsx';
 import { S2SolidAngleIntegrator } from '../components/ch03/S2SolidAngleIntegrator.tsx';
+import { bleDistanceTrial, efficiencyTrial } from '../components/ch03/readingConditions.ts';
 import { S3EfficiencyWaterfall } from '../components/ch03/S3EfficiencyWaterfall.tsx';
 import { PolarizationViewer } from '../components/ch03/PolarizationViewer.tsx';
 import { AntennaShowcasePlate } from '../components/AntennaShowcasePlate.tsx';
@@ -99,7 +104,7 @@ function DatasheetBanner({ rowIndex }: { rowIndex: number }) {
       }}
     >
       <span style={{ fontFamily: 'var(--f-mono)', fontSize: 11, fontWeight: 600, color: 'var(--c-copper)' }}>
-        规格书 {rowIndex + 1}/6
+        规格书示例 · {row.sectionNum}
       </span>
       <strong style={{ color: 'var(--c-pine)' }}>{row.param}：</strong>
       <span className="num" style={{ color: 'var(--c-ink)', fontWeight: 600 }}>
@@ -118,11 +123,6 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
   // Drawers (dB Unit Table shortcut 'D', Live 14/14 Golden Benchmark drawer)
   const [dbSheetOpen, setDbSheetOpen] = useState(false);
   const [benchOpen, setBenchOpen] = useState(false);
-
-  // Collapsible optional drawers (Spec §3.5 60s Transmission Line, §3.4 Chu/Bode-Fano, §3.5 Reciprocity Intuition)
-  const [tlineOpen, setTlineOpen] = useState(false);
-  const [chuOpen, setChuOpen] = useState(false);
-  const [recipOpen, setRecipOpen] = useState(false);
 
   // External presets dispatched to S1–S7
   const [s1Preset, setS1Preset] = useState<Record<string, unknown> | null>(null);
@@ -145,17 +145,18 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
   const [g2Passed, setG2Passed] = useState(false);
   const [s4Live, setS4Live] = useState<PolarizationEllipseResult | null>(null);
 
-  // G3 ("让链路闭合"): Bluetooth 2.44 GHz, Pt=0 dBm, Gt=0 dBi, Gr=0 dBi, sens=-95 dBm ⇒ d ∈ [520, 580] m
-  const [g3Passed, setG3Passed] = useState(false);
-  const [s7Live, setS7Live] = useState<{ input: LinkBudgetInput; result: LinkBudgetResult } | null>(null);
+  // G3: keep past completion separate from the current distance and margin.
+  const [g3Completed, setG3Completed] = useState(false);
+  const [s7Live, setS7Live] = useState<{
+    input: LinkBudgetInput; result: LinkBudgetResult; trial: ReturnType<typeof bleDistanceTrial>;
+  } | null>(null);
+  const g3Passed = s7Live?.trial?.passed ?? false;
 
   const handleS3Change = useCallback((res: EfficiencyChainResult) => {
     setS3Live(res);
     if (
-      Math.abs(res.pinDbm - 30) < 0.5 &&
-      Math.abs(res.directivityDbi - 8) < 0.3 &&
-      Math.abs(res.gammaMag - 1 / 3) < 0.03 &&
-      res.eirpDbm >= 36.0 - 0.02
+      efficiencyTrial(res).matches &&
+      res.eirpDbm >= 36 && res.ecdLinear < 0.715
     ) {
       setG1Passed(true);
     }
@@ -163,26 +164,19 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
 
   const handleS4Change = useCallback((wave: PolarizationEllipseResult) => {
     setS4Live(wave);
-    if (Math.abs(wave.arDb - 1.94) < 0.35 && wave.sense === 'RH') {
+    if (wave.e1 > 0 && Math.abs(wave.e2 / wave.e1 - .8) < .01 &&
+        wave.deltaDeg === -90 && wave.sense === 'RH') {
       setG2Step1Seen(true);
     }
-    if (wave.sense === 'RH' && wave.arDb <= 1.0) {
-      setG2Passed(true);
-    }
   }, []);
+  useEffect(() => {
+    if (g2Step1Seen && s4Live?.sense === 'RH' && s4Live.arDb <= 1.0) setG2Passed(true);
+  }, [g2Step1Seen, s4Live]);
 
   const handleS7Change = useCallback((input: LinkBudgetInput, result: LinkBudgetResult) => {
-    setS7Live({ input, result });
-    const isBle =
-      input.mode === 'comm' &&
-      Math.abs(input.freqHz - 2.44e9) < 0.08e9 &&
-      Math.abs(input.ptDbm - 0) < 0.5 &&
-      Math.abs(input.gtDbi - 0) < 0.5 &&
-      Math.abs(input.grDbi - 0) < 0.5 &&
-      input.distanceM >= 520 &&
-      input.distanceM <= 580 &&
-      Math.abs(result.marginDb) <= 1.0;
-    if (isBle) setG3Passed(true);
+    const trial = bleDistanceTrial(input, result);
+    setS7Live({ input, result, trial });
+    if (trial?.passed) setG3Completed(true);
   }, []);
 
   // Keyboard shortcut 'D' toggles dB Units Reference Sheet
@@ -234,7 +228,11 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
     else if (sandboxId === 'S7') setS7Preset(stamped);
     if (shouldScroll) {
       const el = document.getElementById(`sbx-${sandboxId}`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (el) {
+        const panel = el.closest('details');
+        if (panel) panel.open = true;
+        jumpTo(el.id);
+      }
     }
   }, []);
 
@@ -285,11 +283,18 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
   }, [benchOpen]);
 
   const passBenchCount = benchmarks.filter((b) => b.ok).length;
-  const totalMcPassed = Object.values(mcDone).filter(Boolean).length;
   const activeSecIdx = CH03_SECTIONS.findIndex((s) => s.id === activeSec);
   const mById = useCallback(
     (id: string) => CH03_MISCONCEPTIONS.find((m) => m.id === id)!,
     [],
+  );
+
+  const check = (section: string) => (
+    <MicroCheckGroup section={section} checks={CH03_MICRO_CHECKS.filter(m => m.section === section)}
+      completedIds={mcDone} onComplete={handleMcComplete}/>
+  );
+  const myths = (ids: string[]) => ids.map(id =>
+    <MisconceptionCard key={id} item={mById(id)} onTryPreset={dispatchPreset}/>
   );
 
   return (
@@ -416,7 +421,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
             <div className="card-h">
               <FlaskConical size={14} />
               <span className="tag">G-01 ~ G-14 实时自检</span>
-              <span>所有数值均由页面加载时 real metrics kernel 即时算得</span>
+              <span>对照教材的计算值与参考值</span>
               <span style={{ flex: 1 }} />
               <button type="button" className="ibtn sm ghost" onClick={() => setBenchOpen(false)}>
                 <X size={14} />
@@ -478,78 +483,170 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
 
       {/* Main content shell */}
       <div className="ch02-shell">
-        <main className="ch02-main">
-          {/* ==================== 3.0 Opening ==================== */}
+        <main className="ch02-main m3-main">
           <section id="s3-0" className="ch02-sec">
             <ChapterOpening chapter={3} />
             <ChapterHeroStage stageId="ch03" />
+            <Opening />
           </section>
 
-          {/* ==================== 3.1 Pattern ==================== */}
           <section id="s3-1" className="ch02-sec">
-            <InquiryLesson id="3.1" />
+            <article className="r2-reading">
+              <Title index={1}/>
+              <p>沿用第二章的基本振子，先把探针留在 45°，只点「6 m」。场幅减半，能说天线变差了吗？若只允许向同学报一个读数，哪个能让三米与六米处的结果直接比较？</p>
+              <FieldTrace/>
+              <h3>3.1.1　怎样从电场中分出方向？</h3>
+              <p>在图里选「恢复三米实验」，再点「90°」。2.3 节的完整场解给出 1.254 V/m，这里只保留远场项，得到 1.256 V/m。两者相差约 0.14%，与 2.6 节的幅度误差一致。取 z 轴为振子轴，θ 从正 z 轴量起，电流和场的相量都取峰值。</p>
+              <Formula display tex="E_\theta\simeq\underbrace{\frac{j\eta_0 k I_0\ell}{4\pi}}_{\text{源}}\ \underbrace{\frac{e^{-jkr}}{r}}_{\text{传播}}\ \underbrace{\sin\theta}_{\text{方向}}"/>
+              <p>先沿同一个球面测量，传播因子就固定了。再把每个方向的场幅除以本次测得的最大场幅，连电流大小也约掉了。对一般天线要在整个球面上找峰值。把结果按方向画出来，就得到归一化场幅方向图。</p>
+              <div className="r2-key">
+                <strong>方向图上画场，还是画功率？</strong>
+                <Formula display tex="F=\frac{|E|}{|E|_{\max}}=|\sin\theta|,\qquad p=\frac{S}{S_{\max}}=F^2"/>
+                <p>远场中平均能流密度 <Formula tex="S=|E|^2/(2\eta_0)"/>。沿同一方向，锥形小束在球面上的面积为 <Formula tex="r^2\,\mathrm{d}\Omega"/>，随距离平方增长。把每平方米的功率换成每球面度的功率，就得到与距离无关的<strong>辐射强度</strong> <Formula tex="U=r^2 S"/>。它仍保留电流大小的信息。</p>
+              </div>
+              <p>回到图中，选「45°」，点「② 除以峰值」，再来回切换距离。轮廓已经重合了。点「③ 平方」后，45° 的半径还剩多少？</p>
+              <h3>3.1.2　从一条曲线读出覆盖范围</h3>
+              <p>现在知道了哪个方向最强。如果手机稍微偏离这个方向，接收功率还够吗？先约定一个便于比较的边界，找出主瓣峰值两侧功率降到一半的两个方向。它们的夹角就是<strong>半功率波束宽度</strong>（HPBW）。</p>
+              <Formula display tex="10\log_{10}p=20\log_{10}F,\qquad 10\log_{10}(1/2)\approx-3.01\ \mathrm{dB}"/>
+              <p>在基本振子的竖直切面上，45° 和 135° 处的场幅都还有 70.7%，因此半功率宽度是 90°。若取场幅的一半，就会误读为 120°。想找主瓣的零点边界，则读两侧第一个零点间的夹角（FNBW），这里是 180°。真实覆盖边界还取决于接收机的门限。</p>
+              <p>对线极化天线，选定一个最大辐射方向，与该方向电场一起确定的平面叫 E 面，与磁场一起确定的平面叫 H 面。竖直基本振子的 H 面是水平面，绕一圈都一样强，找不到一对半功率点。</p>
+              <p>在 S1 先点「45°」，核对基本振子的半功率点。再点「换成 10λ 圆口径」，用 2.6 节的口径判据检查三米测轨够不够。图中给出理论远场。把游标移到最高副瓣，看它还能收到主峰的百分之几。</p>
+            </article>
+            <DerivationTheater fullReading spec={CH03_DERIVATIONS.D0} onSyncSandbox={dispatchPreset}/>
+            <PatternReader externalPreset={s1Preset} />
+            <article className="r2-reading">
+              <p>直径 10λ 时，参考测距为 200λ。最高副瓣的功率约为主峰的 1.75%，换成分贝约为 −17.57 dB。这就是最高副瓣电平（SLL）。前后比（F/B）通常比较正前与正后两个方向，若取背向一片区域的最大值，要注明范围。</p>
+              <p>车上只装一副固定天线，要求各个水平方位的功率都不低于峰值的一半。对照 S1 的两个切面，竖直基本振子的水平面整圈都够用。把圆口径固定朝前，车一转弯，电台就可能落到主瓣外。</p>
+              <MetricChoice ask="只把接收点移到极角 30°，仍用竖直基本振子。这里的功率是正侧面的多少？" answer={2} options={[
+                ['约 71%', '这是 45° 处的场幅比。把游标移到 30°，分别读场幅和功率。'],
+                ['一半', 'sin 30° = 0.5 给出场幅比。切到功率刻度，还要平方一次。'],
+                ['四分之一', '场幅比 0.5，功率比 0.25。再把探针移到 150°，读数应相同。'],
+              ]}/>
+            </article>
+            <More title="读图练习 · 用游标核对半功率点和场幅">
+              <InquiryLesson id="3.1" />
+            </More>
             <DatasheetBanner rowIndex={0} />
-            <p>
-              在远场球面上，辐射强度 <Formula tex="U(\theta,\varphi)" /> 描绘了天线向各个方向撒出能量的厚薄。工程上用两条互相垂直的“正交切面”剖开这只三维气球：包含最大辐射方向和电场矢量的平面叫 <strong>E 面</strong>，包含最大辐射方向和磁场矢量的平面叫 <strong>H 面</strong>。
-            </p>
-            <p>
-              为什么规格书和暗室测试图几乎永远用 <strong>dB 刻度</strong>而不是线性刻度？在下方仿真实验中切换“线性功率”与“dB”两种刻度，可以清晰观察到在线性坐标中难以分辨的低电平副瓣——它们装着 10%–16% 的总功率，决定干扰与噪声温度。
-            </p>
-
-            <div id="sbx-S1" style={{ margin: '16px 0' }}>
-              <PatternReader externalPreset={s1Preset} />
-            </div>
-
-            <MisconceptionCard item={mById('M9')} onTryPreset={(sbx, p) => dispatchPreset(sbx, p)} />
-
-            <MicroCheckGroup
-              section="3.1"
-              checks={CH03_MICRO_CHECKS.filter((m) => m.section === '3.1')}
-              completedIds={mcDone}
-              onComplete={handleMcComplete}
-            />
+            {myths(['M9'])}
+            {check('3.1')}
+            <p>只量两条切线，会漏掉切线之外的辐射。即使两副天线的半功率宽度相同，如果一副还向侧后方送出很多能量，主瓣峰值还能一样高吗？</p>
           </section>
 
-          {/* ==================== 3.2 Directivity, Efficiency & Gain ==================== */}
           <section id="s3-2" className="ch02-sec">
-            <InquiryLesson id="3.2" />
+            <article className="r2-reading">
+              <Title index={2}/>
+              <p>把两幅归一化方向图并排放好，最高点都是 1。要比较谁把能量集中得更好，就得为两副天线找到同一个参照。先让它们<strong>辐射同样多的功率</strong>，再看峰值。</p>
+              <h3>3.2.1　第二章算出的 1.5，究竟在和谁比？</h3>
+              <p>设想把总辐射功率均匀分给整个球面的 4π 个球面度。这个理想各向同性源的辐射强度就是球面平均值。把真实天线在目标方向的辐射强度除以它，得到<strong>方向性系数</strong>。</p>
+              <div className="r2-key">
+                <Formula display tex="D(\theta,\varphi)=\frac{U(\theta,\varphi)}{P_{\rm rad}/(4\pi)}"/>
+                <p>三米处的正侧面读数比平均值高一半，故 <Formula tex="D_{\max}=1.5"/>。换到 45°，那里只有峰值的一半，方向性系数就成了 0.75。规格书没有注明方向时，通常给出最大值。</p>
+              </div>
+              <p>手里只有归一化图，也能算出这个比值。把所有方向按所占的立体角加起来，得到<strong>波束立体角</strong>。把实际辐射设想成在一片区域里处处达到峰值、其余方向为零，要保持总辐射功率不变，那片区域就要这么大。</p>
+              <Formula display tex="\Omega_A=\int_{4\pi}p\,\mathrm{d}\Omega,\quad P_{\rm rad}=U_{\max}\Omega_A,\quad D_{\max}=\frac{4\pi}{\Omega_A}"/>
+              <p>基本振子的 <Formula tex="\Omega_A=8\pi/3"/>，再次得到 1.5。接下来保持总辐射功率为 1 W，比较主瓣宽度都为 60° 的两张图。只抬高副瓣，先预测主瓣峰值会向哪边变。</p>
+            </article>
+            <DerivationTheater fullReading spec={CH03_DERIVATIONS.D1} onSyncSandbox={dispatchPreset}/>
+            <p>在 S2 的第一幅图里，先选「无副瓣」，确认两行读数相同，再点「25%」。半功率点没动，整圈副瓣却分走了多少功率？若只要求峰值方向性达到 9 dBi，副瓣峰值每次可调一个百分点。找出还能验收的最高一档。</p>
+            <S2SolidAngleIntegrator externalPreset={s2Preset} />
+            <article className="r2-reading">
+              <p>25% 时只有 8.46 dBi，降到 10% 后有 9.84 dBi。能放宽到哪一步？在 18% 和 19% 两档，方向性分别为 9.05 和 8.96 dBi。两张图的半功率宽度都是 60°，仅凭宽度选不出来。回看整球积分，留意同样的角宽在赤道附近覆盖多大的面积。</p>
+              <h3>3.2.2　有了方向性系数，为什么还需要增益？</h3>
+              <p>现在请你替一台功率有限的发射机选天线。两家都拿出同一张方向图，都说方向性系数是 1.5。其中一副天线的导线会发热。你手中能控制的，是天线实际从端口接受的功率。它还能把同样多的功率辐射出去吗？</p>
+              <p>先让两副天线流过相同电流，看发热的那副要多接受多少功率。再把条件改成<strong>两副天线都只接受 1 W</strong>，看三米外的探针。</p>
+              <GainLab/>
+              <p>同电流时，额外接受的功率补偿了发热，远处的场可以相同。改成同接受功率，若损耗电阻等于辐射电阻，只有一半变成辐射，探针处的能流密度也只剩一半。用 D 比较时，分子和分母一起减半，这个差别恰好被约掉了。</p>
+              <div className="r2-key">
+                <strong>先问有多少功率变成辐射，再问它去了哪个方向</strong>
+                <Formula display tex="\eta_{\rm rad}=e_{cd}=\frac{P_{\rm rad}}{P_{\rm acc}}=\frac{R_r}{R_r+R_L}"/>
+                <Formula display tex="G=\frac{4\pi U}{P_{\rm acc}}=\underbrace{\frac{4\pi U}{P_{\rm rad}}}_{D}\underbrace{\frac{P_{\rm rad}}{P_{\rm acc}}}_{\eta_{\rm rad}}"/>
+                <p>辐射效率记录发热造成的差别，单凭效率看不出能量往哪里去。增益把这两件事合起来。两副天线的峰值增益分别是 1.5 和 0.75。即便方向性系数大于 1，增益仍然可能小于 1。</p>
+              </div>
+              <h3>3.2.3　规格书上为什么写 dBi？</h3>
+              <p>各向同性参照用后缀 i 标明。两副天线的峰值增益写成分贝就是 1.76 dBi 和 −1.25 dBi。负号说明按相同接受功率比较，该方向比理想各向同性天线弱。若改用无耗半波振子作参照，单位改写为 dBd，数值还要减约 2.15。</p>
+              <Formula display tex="G_{\rm dBi}=D_{\rm dBi}+10\log_{10}\eta_{\rm rad}"/>
+              <EqualGainTrial/>
+              <p>一个常见的读数错误是把 8 和 8 dBi 混用。线性值 8 对应 9.03 dBi，而 8 dBi 对应约 6.31。下面的练习和下一节的功率预算分别用这两个条件。</p>
+            </article>
+            <DerivationTheater fullReading spec={CH03_DERIVATIONS.D2} onSyncSandbox={dispatchPreset}/>
+            <article className="r2-reading">
+              <MetricChoice ask="甲无耗，乙的辐射效率只有一半，方向图相同。现在要求两者辐射的总功率相同，乙需要接受多少功率？" answer={1} options={[
+                ['和甲相同', '试选「同接受功率 1 W」，把 B 的损耗电阻调到一个辐射电阻。比较两行的辐射功率。'],
+                ['甲的两倍', '要把 1 W 送到空间，乙还要再接受 1 W 来补偿发热。此时相同方向的远场也相同。'],
+                ['甲的一半', '效率 50% 表示每接受 1 W 只辐射 0.5 W。给定辐射功率反求输入时要除以效率。'],
+              ]}/>
+            </article>
+            <More title="换一副天线 · 固定线性方向性系数为 8，比较归一化图和实际功率">
+              <InquiryLesson id="3.2" />
+            </More>
             <DatasheetBanner rowIndex={1} />
-            <p>
-              天线是完全无源的电磁器件，本身绝不会凭空放大总功率。<strong>方向性系数 <Formula tex="D = 4\pi/\Omega_A" /></strong> 仅反映辐射能量在空间中的重新分配：将全空间 <Formula tex="4\pi" /> 球面度的总辐射功率压缩到越窄的波束立体角 <Formula tex={String.raw`\T{om}{\Omega_A}`} /> 内，主瓣方向的辐射强度就越高，但球面积分得到的总功率严格保持不变。
-            </p>
+            {myths(['M1', 'M2', 'M3'])}
+            {check('3.2')}
+            <p>到这里，我们一直假设知道天线接受了多少功率。可在馈线上测到向前传送 1 W，能直接把 1 W 代入增益公式吗？</p>
+          </section>
 
-            <div id="sbx-S2" style={{ margin: '16px 0' }}>
-              <S2SolidAngleIntegrator externalPreset={s2Preset} />
-            </div>
-
-            <DerivationTheater
-              spec={CH03_DERIVATIONS.D1}
-              onSyncSandbox={dispatchPreset}
-            />
-
-            <p style={{ marginTop: 18 }}>
-              从理想无耗模型进入工程实际，馈线送来的功率在辐射进自由空间前需经历两级损耗：一部分因天线输入阻抗与馈线特性阻抗不匹配而在端口反射回发射机，对应<strong>反射效率 <Formula tex={String.raw`\T{er}{e_r = 1 - |\Gamma|^2}`} /></strong>；进入天线内部的功率又有一部分在金属导体与介质基板中转化为焦耳热，对应<strong>辐射效率 <Formula tex={String.raw`\T{ecd}{e_{cd}}`} /></strong>。按 IEEE 标准，这三个逐级递减的参数必须严格区分：方向性系数 <Formula tex="D" /> 只看方向图形状，<strong>增益 <Formula tex="G = e_{cd}D" /></strong> 计入了天线内部热损耗，而<strong>实现增益 <Formula tex="G_{\mathrm{re}} = e_r e_{cd}D" /></strong> 则进一步扣除了端口阻抗失配损失，是系统链路预算中真正生效的端口增益。
-            </p>
-
-            <div id="sbx-S3" style={{ margin: '16px 0' }}>
-              <S3EfficiencyWaterfall
-                externalPreset={s3Preset}
-                targetEirpDbm={36}
-                onStateChange={handleS3Change}
-              />
-            </div>
-
-            <DerivationTheater
-              spec={CH03_DERIVATIONS.D2}
-              onSyncSandbox={dispatchPreset}
-            />
-
-            {/* Hard Gate G1: 把账对平 */}
-            <details className="reinforce-drawer" data-reinforce="gate">
+          <section id="s3-3" className="ch02-sec">
+            <article className="r2-reading">
+              <Title index={3}/>
+              <p>把功率计接在天线端口前，分别测向前和向后传输的功率。如果向前 1 W，向后 0.04 W，天线就只接受了 0.96 W。上一节的增益必须乘哪一个数？为什么会有这股回波？</p>
+            </article>
+            <AntennaShowcasePlate antennaId="ch03-vna-metrics" />
+            <article className="r2-reading">
+              <p>顺着图中的测试线找到天线端口。把网络分析仪的校准面移到这里，才可以把读到的反射归到天线上。若把馈线也包括进去，沿途的衰减会让反射看起来更小。</p>
+              <h3>3.3.1　电压和电流要同时接得上</h3>
+              <p>从馈线看进去，天线端口的电压与电流之比是<strong>输入阻抗</strong>。实部决定平均有功功率，虚部对应周期内往返交换的能量。把第二章的辐射电阻和上一节的损耗电阻放回这个式子里。</p>
+              <Formula display tex="Z_A=\frac{V}{I}=(R_r+R_L)+jX_A"/>
+              <p>在无耗馈线上，单独一列前行波的电压电流比由特性阻抗 <Formula tex="Z_0"/> 决定。若天线要求的比值不同，单靠前行波满足不了端口条件。反射波的电流参考方向相反，叠加后电压相加、电流相减，恰好能调出所需的比值。</p>
+              <div className="r2-key">
+                <Formula display tex="\Gamma=\frac{V^-}{V^+}=\frac{Z_A-Z_0}{Z_A+Z_0},\qquad \frac{P_{\rm acc}}{P_{\rm inc}}=1-|\Gamma|^2"/>
+                <p>这里取实数参考阻抗。Γ 是电压相量之比，取模平方才是反射功率占比。若 <Formula tex="|\Gamma|=0.2"/>，反射的是 4% 的功率。</p>
+              </div>
+              <h3>3.3.2　功率计放在哪里，就用哪一个比值</h3>
+              <p>天线自身的增益可以保持不变，但同样送到端口的入射功率，遇到失配时能用上的更少。把比较基准再往前移一步，换成端口入射功率，就得到<strong>实现增益</strong>。</p>
+              <Formula display tex="G_{\rm re}=\frac{4\pi U}{P_{\rm inc}}=(1-|\Gamma|^2)G"/>
+              <PortLab/>
+              <p>如果只关心最强方向到底有多强，把三个比值各乘回自己的分母，就得到同一个量。称它为<strong>等效全向辐射功率</strong>（EIRP）。它可以大于实际总辐射功率，因为假想的各向同性源要在每一个方向都达到这个峰值。</p>
+              <Formula display tex="\mathrm{EIRP}=P_{\rm rad}D_{\max}=P_{\rm acc}G_{\max}=P_{\rm inc}G_{\rm re,max}"/>
+              <h3>3.3.3　同一次反射为什么有好几种读法？</h3>
+              <p>沿线移动电压探头，反射波与入射波有时同相，有时反相。最大电压除以最小电压就是<strong>电压驻波比</strong>。只需这两个幅度，就能反推反射系数的模。但要决定加电感还是电容，还要知道相位，所以在史密斯圆图上标出复数 Γ。图心是完全匹配点。</p>
+              <Formula display tex="\mathrm{VSWR}=\frac{1+|\Gamma|}{1-|\Gamma|},\qquad \mathrm{RL}=-20\log_{10}|\Gamma|"/>
+              <p>网络分析仪在端口参考面显示的 <Formula tex="S_{11}"/> 就是这个反射系数。其分贝值为 −20 dB 时，回波损耗 RL 为正的 20 dB，只有 1% 的功率反射。那 99% 被接受，因失配损失的电平仅约 0.044 dB。回波损耗和失配损耗衡量的是两件事。</p>
+              <p>让电抗为零叫谐振。100 Ω 的纯电阻接在 50 Ω 线上仍有反射，驻波比是 2。即使调到匹配，也只保证功率进了端口。换成一个 50 Ω 的屏蔽负载，能量可以全变成热。</p>
+            </article>
+            <More title="对照实验 · 保持完全匹配，把天线换成屏蔽负载">
+              <InquiryLesson id="3.4" />
+            </More>
+            <article className="r2-reading">
+              <h3>3.3.4　换一个频点，还能匹配吗？</h3>
+              <p>天线阻抗随频率变化。在频率轴上找出满足约定条件（例如驻波比不超过 2）的连续区间，其上、下限之差就是这段<strong>阻抗带宽</strong>。还要另查区间内的增益和极化。对中心匹配的单谐振串联 RLC 模型，品质因数 Q 越高，电抗随频率变得越快，允许的频带越窄。</p>
+              <details className="r2-proof"><summary>为什么电小天线常常很难兼顾带宽和匹配？</summary>
+                <p>把辐射结构包在半径 a 的球中。对最低阶单一电偶极或磁偶极辐射模式，经典 Chu 界给出 <Formula tex="Q\ge 1/(ka)^3+1/(ka)"/>。当 <Formula tex="ka\ll1"/>，把半径减半，主导项就增大到约八倍。这个结论约束的是 Q 的下界。</p>
+                <p>无耗匹配网络能改善某些频点的反射。Bode–Fano 界说明，对给定的适用负载模型，这种改善受到匹配深度与带宽的共同约束。靠电阻把驻波曲线压平又会牺牲效率。</p>
+              </details>
+            </article>
+            <DerivationTheater fullReading spec={CH03_DERIVATIONS.D4} onSyncSandbox={dispatchPreset}/>
+            <p>在 S5 选「Q = 10」，再选「Q = 20」。两次中心频点都在圆图中心。若要在 2.40 至 2.50 GHz 全段保持驻波比不超过 2，哪一次能通过？再比较 Q = 17 和 18，先看频带两端哪一端的驻波比更大。</p>
+            <SmithS11 externalPreset={s5Preset} />
+            <article className="r2-reading">
+              <p>Q = 10 时合格频段约为 2.365 至 2.538 GHz。Q 增至 20 时只剩 2.407 至 2.494 GHz，频带两端都不合格。在这个中心匹配的串联谐振模型中，低频端更严。Q 从 17 增至 18，低频端的驻波比从 1.989 升到 2.067，跨过了验收上限。</p>
+              <h3>3.3.5　反射合格后，能送出多强的信号？</h3>
+              <p>按最不利的合格情况取驻波比 2。发射机最多送来 30 dBm 入射功率，即 1 W。天线方向性固定为 8 dBi。若在 3.2 节试了 6 dBi 的天线，先看 S3 给出的效率上限能否满足目标，再点「恢复 G1 初始条件」。可以用「换回上一组」找回原方案。</p>
+              <p>现在只提高辐射效率，让 EIRP 达到 36 dBm。刚达标时点一次「效率降一档」，用相邻两档证明你的选择。</p>
+            </article>
+            <S3EfficiencyWaterfall externalPreset={s3Preset} targetEirpDbm={36} onStateChange={handleS3Change}/>
+            <article className="r2-reading">
+              <p>端口反射掉九分之一，天线接受约 0.889 W。要使等效全向辐射功率达到 3.98 W，实际需辐射约 0.631 W。70.5% 时只有 35.970 dBm，71.0% 时为 36.001 dBm。每档差 0.5 个百分点，取后者。</p>
+              <MetricChoice ask="现在保持天线、频率和驻波比不变，改用功率计直接读出的接受功率。计算 EIRP 时该乘哪个量？" answer={0} options={[
+                ['普通增益', '接受功率已经扣除了反射。将它乘以普通增益，和 S3 从入射端算起的结果相同。'],
+                ['实现增益', '实现增益还包含失配因子。乘接受功率会把同一笔反射扣两次。请核对 S3 的第一步。'],
+                ['方向性系数', '方向性系数要乘辐射功率。先在 S3 查接受功率里有多少变成了热。'],
+              ]}/>
+            </article>
+              <details className="reinforce-drawer" data-reinforce="gate">
               <summary className="reinforce-trigger" style={{ listStyle: 'none' }}>
                 <span className="reinforce-trigger-left">
                   <span className="reinforce-kicker">实验挑战 · G1 功率守恒核验</span>
-                  <span className="reinforce-title">给 S3 调出合格的最低辐射效率</span>
+                  <span className="reinforce-title">找出达到目标的最低辐射效率</span>
                 </span>
                 <span className={`reinforce-meta${g1Passed ? ' is-done' : ''}`}>
                   {g1Passed ? (
@@ -563,12 +660,12 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
               </summary>
               <div className="reinforce-body" style={{ fontSize: 13.5, display: 'grid', gap: 8 }}>
                 <div>
-                  发射机输出 <strong className="num">P_in = 30 dBm</strong>，天线方向性 <strong className="num">D = 8 dBi</strong>，端口 <strong className="num">VSWR = 2.0</strong>（已失配 −0.51 dB）。
-                  法规与链路要求 <strong>EIRP ≥ 36.0 dBm</strong>。请拖动 S3 的辐射效率滑块，找出所需的最低 <Formula tex="e_{cd}" />（答案应 ≥ 71.0%）。
+                  天线端口入射功率 <strong className="num">P_inc = 30 dBm</strong>，天线方向性 <strong className="num">D = 8 dBi</strong>，端口 <strong className="num">VSWR = 2.0</strong>（已失配 −0.51 dB）。
+                  本次设计要求 <strong>EIRP ≥ 36.0 dBm</strong>。请拖动 S3 的辐射效率滑块，找出所需的最低 <Formula tex="e_{cd}" />，随后展开本节推导核对临界值。
                 </div>
                 {s3Live && (
                   <div className="num" style={{ fontSize: 12.5, color: 'var(--c-ink2)' }}>
-                    当前 S3 读数：P_in = {s3Live.pinDbm.toFixed(1)} dBm · D = {s3Live.directivityDbi.toFixed(1)} dBi · e_cd = {(s3Live.ecdLinear * 100).toFixed(1)}% ·{' '}
+                    当前 S3 读数：P_inc = {s3Live.pinDbm.toFixed(1)} dBm · D = {s3Live.directivityDbi.toFixed(1)} dBi · e_cd = {(s3Live.ecdLinear * 100).toFixed(1)}% ·{' '}
                     <strong style={{ color: s3Live.eirpDbm >= 36 ? 'var(--c-ok)' : 'var(--c-warn)' }}>
                       EIRP = {s3Live.eirpDbm.toFixed(2)} dBm
                     </strong>
@@ -586,61 +683,47 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
                   </div>
                 )}
               </div>
-            </details>
-
-            <div style={{ display: 'grid', gap: 12, marginTop: 14 }}>
-              <MisconceptionCard item={mById('M1')} onTryPreset={(sbx, p) => dispatchPreset(sbx, p)} />
-              <MisconceptionCard item={mById('M2')} onTryPreset={(sbx, p) => dispatchPreset(sbx, p)} />
-              <MisconceptionCard item={mById('M3')} onTryPreset={(sbx, p) => dispatchPreset(sbx, p)} />
-            </div>
-
-            <MicroCheckGroup
-              section="3.2"
-              checks={CH03_MICRO_CHECKS.filter((m) => m.section === '3.2')}
-              completedIds={mcDone}
-              onComplete={handleMcComplete}
-            />
+              </details>
+            <DatasheetBanner rowIndex={3} />
+            {myths(['M5'])}
+            {check('3.3')}
+            <p>现在能从馈线一路算到空间中的功率密度。可是收音机转动拉杆时，发射端的三个比值都没变，为什么声音会变？</p>
           </section>
 
-          {/* ==================== 3.3 Polarization ==================== */}
-          <section id="s3-3" className="ch02-sec">
-            <InquiryLesson id="3.3" />
-            <DatasheetBanner rowIndex={2} />
-            <p>
-              方向图描述了辐射能量的空间分布，<strong>极化</strong>则刻画了远场电场矢量末端在垂直于传播方向的横截面内随时间描出的轨迹。将横截面的瞬时电场分解为正交的 <Formula tex="x, y" /> 两个同频简谐分量后，其幅度比 <Formula tex="E_2/E_1" /> 与相位差 <Formula tex={String.raw`\T{delta}{\delta}`} /> 共同唯一决定了极化椭圆的形状与倾斜角。特别注意：仅满足相位正交（<Formula tex="\delta = \pm 90^\circ" />）只能使椭圆主轴与坐标轴重合，必须同时满足等幅（<Formula tex="E_1 = E_2" />）才能合成真正的圆极化（轴比 <Formula tex="\mathrm{AR} = 1" />，即 <Formula tex="0\,\mathrm{dB}" />）。
-            </p>
-            <p>
-              <strong>标准旋向约定（IEEE Std 145-2013）：</strong>采用右手定则，<strong>大拇指指向电磁波传播方向（<Formula tex="+z" />），顺着波离去的方向观察</strong>，电场矢量端点顺时针旋转定义为右旋圆极化（RHCP，对应 <Formula tex="\delta = -90^\circ" />），逆时针旋转为左旋圆极化（LHCP，对应 <Formula tex="\delta = +90^\circ" />）。点击 S4 的“迎着波看”视角，可直观验证：观察方位翻转虽会反转屏幕上的视觉转向，但电磁波的物理旋向定义绝不会改变。当来波极化与接收天线极化不一致时，接收功率需乘以极化失配因子 <Formula tex="\mathrm{PLF}" />：两线极化夹角 <Formula tex="\psi" /> 对应 <Formula tex="\cos^2\psi" />，线极化与圆极化之间恒损耗 <Formula tex="3\,\mathrm{dB}" />，而正交旋向（如 RHCP 与 LHCP）之间理论上完全隔离。
-            </p>
-
-            <div id="sbx-S4" style={{ margin: '16px 0' }}>
-              <PolarizationViewer externalPreset={s4Preset} onWaveChange={handleS4Change} />
-            </div>
-
-            <details className="reinforce-drawer" data-reinforce="lab">
-              <summary className="reinforce-trigger" style={{ listStyle: 'none' }}>
-                <span className="reinforce-trigger-left">
-                  <span className="reinforce-kicker">拓展实验 · 极化角扫描</span>
-                  <span className="reinforce-title">旋转接收振子并连续记录极化失配曲线</span>
-                </span>
-                <span className="reinforce-meta">按需展开</span>
-              </summary>
-              <div className="reinforce-body">
-                <PolarScanLab />
+          <section id="s3-4" className="ch02-sec">
+            <article className="r2-reading">
+              <Title index={4}/>
+              <p>卷首有两次零读数。在空地上，把竖直拉杆放平，功率恢复到 100%。在金属墙旁做同一个动作，功率仍为零。转动拉杆能改变它接收的电场分量，能改变当地原有的电场吗？</p>
+              <p>先回到空地，取一束水平传播、电场也水平的直达波。让拉杆只绕视线旋转，始终用正侧面迎着来波。这样就排除了偏离主瓣造成的变化。</p>
+              <p>竖直拉杆几乎听不见声音。把它转到 45°，你预计能恢复水平放置时的几成功率？</p>
+              <h3>3.4.1　什么量会随拉杆转动？</h3>
+              <RadioProjection/>
+              <p>方向图告诉我们电场有多强。要知道电场沿杆的分量有多大，还要知道电场指向哪里。固定空间一点，观察瞬时电场矢量的端点怎样运动，就得到了<strong>极化</strong>。对这束线极化波，杆上感应电压正比于电场的投影。</p>
+              <div className="r2-key">
+                <Formula display tex="\frac{V(\psi)}{V(0)}=\cos\psi,\qquad \mathrm{PLF}=\frac{P(\psi)}{P(0)}=\cos^2\psi"/>
+                <p><strong>极化失配因子</strong>（PLF）表示极化不完全对准时能保留多少功率。两副线极化天线相差 45°，功率减半。偏离波束中心到半功率点也会减半。前者改变投影，后者改变来波方向上的增益。</p>
               </div>
-            </details>
-
-            <DerivationTheater
-              spec={CH03_DERIVATIONS.D3}
-              onSyncSandbox={dispatchPreset}
-            />
-
-            {/* Hard Gate G2: 调出一个圆 */}
+              <h3>3.4.2　如果电场方向也在转呢？</h3>
+              <p>用两个互相垂直的分量描述电场。相位相同或相反时，它们的比值固定，端点走直线。相差四分之一周期时，一个分量达到峰值，另一个恰好过零。若两者还等幅，端点到原点的距离就恒定，画出的才是圆。</p>
+              <Formula display tex="E_x=E_1\cos\omega t,\qquad E_y=E_2\cos(\omega t+\delta)"/>
+              <p>一般情形是椭圆。用长、短半轴之比（轴比 AR）衡量它离圆有多远。理想圆的轴比为 1，即 0 dB。轴比说不出旋向，还要标明观察方向。沿 +z 传播，采用本书的正时间因子，顺着波看，δ 为 −90° 时等幅分量合成右旋圆极化。换到对面看，画面反转，物理旋向不变。</p>
+            </article>
+            <DerivationTheater fullReading spec={CH03_DERIVATIONS.D3} onSyncSandbox={dispatchPreset}/>
+            <p>在 S4 点「恢复 G2 初始条件」，核对幅度比 0.8、相位差 −40°。只把相位调到 −90°，让线极化接收天线从 0° 转到 90°。收到的功率相同吗？把幅度比调到 1，重复刚才的转动。</p>
+            <PolarizationViewer externalPreset={s4Preset} onWaveChange={handleS4Change} />
+            <article className="r2-reading">
+              <p>相差四分之一周期时，长短轴之比为 1/0.8，轴比仍有 1.94 dB。两种接收方向分别保留约 61% 和 39% 的功率。调成等幅后，两处都变成 50%，转到 45° 也一样。若从推导带来的是等幅同相波，只调相位就能画出圆。来波旋向已知时，改用同旋圆极化接收能取回约 3 dB。</p>
+              <MetricChoice ask="保持右旋圆极化接收天线，只把理想来波从右旋改成左旋。收到的功率会怎样？" answer={1} options={[
+                ['剩一半', '一半适用于线极化与圆极化的组合。先在 S4 改用线极化接收，再切换两种来波。'],
+                ['降为零', '两种理想圆极化正交。让接收端保持 RHCP，只切换来波 RHCP 和 LHCP，核对 PLF。'],
+                ['保持不变', '轴比都为 1 才能画出两个圆。再检查电场的转动方向，接收机能否同时跟上它们？'],
+              ]}/>
+            </article>
             <details className="reinforce-drawer" data-reinforce="gate">
               <summary className="reinforce-trigger" style={{ listStyle: 'none' }}>
                 <span className="reinforce-trigger-left">
                   <span className="reinforce-kicker">实验挑战 · G2 合成圆极化波</span>
-                  <span className="reinforce-title">分清“相位正交”和“真正圆极化”两个条件</span>
+                  <span className="reinforce-title">先调相位，再调幅度比</span>
                 </span>
                 <span className={`reinforce-meta${g2Passed ? ' is-done' : ''}`}>
                   {g2Passed ? (
@@ -656,9 +739,9 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
                 <div>
                   初始波为 <span className="num">E₂/E₁ = 0.80, δ = −40°</span>。
                   <br />
-                  <strong>① 先只调相位：</strong>把 δ 拖到 <span className="num">−90°</span>，观察此时轴比 AR ≈ <span className="num">1.94 dB</span>（{g2Step1Seen ? '✓ 已观察到：仅正交相位还不是圆！' : '待验证'}）；
+                  <strong>① 先只调相位：</strong>把 δ 拖到 <span className="num">−90°</span>，观察此时轴比 AR ≈ <span className="num">1.94 dB</span>（{g2Step1Seen ? '✓ 已观察到：轴比仍大于 1' : '待验证'}）；
                   <br />
-                  <strong>② 再调幅度比：</strong>把 <span className="num">E₂/E₁</span> 推近 <span className="num">1.0</span>，让它成为 <strong>AR ≤ 1.0 dB 的右旋圆极化（RHCP）</strong>。
+                  <strong>② 再调幅度比：</strong>把 <span className="num">E₂/E₁</span> 推近 <span className="num">1.0</span>，让它成为 <strong>AR ≤ 1.0 dB 的近圆右旋波</strong>。
                 </div>
                 {s4Live && (
                   <div className="num" style={{ fontSize: 12.5, color: 'var(--c-ink2)' }}>
@@ -681,209 +764,165 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
                 )}
               </div>
             </details>
-
-            <div style={{ marginTop: 14 }}>
-              <MisconceptionCard item={mById('M4')} onTryPreset={(sbx, p) => dispatchPreset(sbx, p)} />
-            </div>
-
-            <MicroCheckGroup
-              section="3.3"
-              checks={CH03_MICRO_CHECKS.filter((m) => m.section === '3.3')}
-              completedIds={mcDone}
-              onComplete={handleMcComplete}
-            />
+            <More title="对照实验 · 一支线极化探头能判别旋向吗？">
+              <InquiryLesson id="3.3" />
+              <PolarScanLab />
+            </More>
+            <DatasheetBanner rowIndex={2} />
+            {myths(['M4'])}
+            {check('3.4')}
+            <p>线极化接收天线与理想圆极化来波之间，功率耦合始终为一半。现在我们知道了“一半”，但它究竟是多少毫瓦？还差一次从空间到电路的换算。</p>
           </section>
 
-          {/* ==================== 3.4 Input Impedance & Bandwidth ==================== */}
-          <section id="s3-4" className="ch02-sec">
-            <InquiryLesson id="3.4" />
-            <DatasheetBanner rowIndex={3} />
-            <p>
-              从馈线往天线端口看进去，天线就是一个复阻抗负载 <Formula tex="Z_A = R_A + jX_A = (R_r + R_L) + jX_A" />。实部里 <Formula tex="R_r" /> 代表真正飞向宇宙的辐射功率，<Formula tex="R_L" /> 代表发热损耗，虚部 <Formula tex="X_A" /> 则来自第 2 章见过的近场储能。
-            </p>
-
-            {/* Collapsible 60s Transmission Line Primer (Spec §3.5) */}
-            <div className="card" style={{ marginBottom: 14 }}>
-              <button
-                type="button"
-                className="card-h"
-                style={{ width: '100%', textAlign: 'left', border: 0, cursor: 'pointer', background: 'transparent' }}
-                onClick={() => setTlineOpen((v) => !v)}
-              >
-                <span className="tag">60 秒速成</span>
-                <span>没学过传输线？先补齐特性阻抗 Z₀、反射系数 Γ 与驻波比 VSWR</span>
-                <span style={{ flex: 1 }} />
-                {tlineOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-              </button>
-              {tlineOpen && (
-                <div className="card-b" style={{ fontSize: 13.5, lineHeight: '22px', display: 'grid', gap: 8 }}>
-                  <p style={{ margin: 0 }}>
-                    把同轴电缆想成一条匀速传波的绳子，它的固有波阻抗叫<strong>特性阻抗 <Formula tex="Z_0" /></strong>（射频工程几乎统一为 50 Ω）。只要绳子末端接的负载正好等于 50 Ω，入射波就会被完全吸收，毫无回波。
-                  </p>
-                  <p style={{ margin: 0 }}>
-                    一旦天线阻抗 <Formula tex="Z_A \neq Z_0" />，界面就会弹回一道反射波，反射电压与入射电压之比就是复数<strong>反射系数</strong>{' '}
-                    <Formula tex={String.raw`\Gamma = (Z_A - Z_0)/(Z_A + Z_0)`} />。入射波和反射波在线上叠加出波峰 <Formula tex="1+|\Gamma|" /> 与波谷 <Formula tex="1-|\Gamma|" />，它们的比值叫<strong>电压驻波比 VSWR</strong>。
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <DerivationTheater
-              spec={CH03_DERIVATIONS.D4}
-              onSyncSandbox={dispatchPreset}
-            />
-
-            <div style={{ margin: '18px 0' }}>
-              <AntennaShowcasePlate antennaId="ch03-vna-metrics" />
-            </div>
-
-            <div id="sbx-S5" style={{ margin: '16px 0' }}>
-              <SmithS11 externalPreset={s5Preset} />
-            </div>
-
-            <MisconceptionCard item={mById('M5')} onTryPreset={(sbx, p) => dispatchPreset(sbx, p)} />
-
-            {/* Collapsible Chu Limit & Bode-Fano Drawer */}
-            <div className="card" style={{ marginTop: 14 }}>
-              <button
-                type="button"
-                className="card-h"
-                style={{ width: '100%', textAlign: 'left', border: 0, cursor: 'pointer', background: 'transparent' }}
-                onClick={() => setChuOpen((v) => !v)}
-              >
-                <span className="tag">深度延伸</span>
-                <span>带宽的物理极限：Chu 极限与 Bode–Fano 准则</span>
-                <span style={{ flex: 1 }} />
-                {chuOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-              </button>
-              {chuOpen && (
-                <div className="card-b" style={{ fontSize: 13.5, lineHeight: '22px', display: 'grid', gap: 8 }}>
-                  <p style={{ margin: 0 }}>
-                    <strong>Chu 极限：</strong>任何能装进半径为 <Formula tex="a" /> 的最小球壳里的无耗单模天线，其辐射品质因数不可能低于{' '}
-                    <Formula tex={String.raw`Q_{\text{Chu}} = \frac{1}{(ka)^3} + \frac{1}{ka}`} />。把天线尺寸缩小一半，近场无功储能激增 8 倍，可用带宽随之受到严格限制。
-                  </p>
-                  <p style={{ margin: 0 }}>
-                    <strong>Bode–Fano 准则：</strong>哪怕你用无限多个无耗电感电容去匹配一副高 Q 天线，回波损耗曲线在全频轴下的积分面积也有刚性上限——想把带内匹配做得极深（如 −30 dB），带宽就必然变窄；想拓宽带宽，就必须容忍带内有一定波纹（如 VSWR ≤ 2）。
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <MicroCheckGroup
-              section="3.4"
-              checks={CH03_MICRO_CHECKS.filter((m) => m.section === '3.4')}
-              completedIds={mcDone}
-              onComplete={handleMcComplete}
-            />
-          </section>
-
-          {/* ==================== 3.5 Reciprocity, Aperture & Noise ==================== */}
           <section id="s3-5" className="ch02-sec">
-            <InquiryLesson id="3.5" />
+            <article className="r2-reading">
+              <Title index={5}/>
+              <p>把三米外的场强计换成一段 2 cm 的细导线。两端接上电压表，有了电压，是否就有功率送进了收音机？</p>
+              <h3>3.5.1　从接收端口看，先测电压再接负载</h3>
+              <p>场强计读的是 V/m，电压表读的是 V。中间缺少一个长度。若来波电场沿导线方向几乎不变，理想均匀电流元的开路电压幅度就是场幅乘导线长度。实际天线上各处贡献的幅度和相位都可能不同，我们用<strong>矢量有效长度</strong>把这些贡献合起来。</p>
+              <Formula display tex="V_{\rm oc}=\mathbf E_{\rm inc}\cdot\mathbf h_e"/>
+              <p>把接收天线等效成开路电压源和串联阻抗。开路时电流为零，负载得不到功率。接上负载，端电压又会下降。怎样才能得到最大平均功率？让负载电抗抵消天线电抗，再让电阻相等，这就是<strong>共轭匹配</strong>。设天线输入电阻为 <Formula tex="R_A"/>，采用峰值相量。</p>
+              <Formula display tex="Z_{\rm load}=Z_A^*,\qquad P_{\rm av}=\frac{|V_{\rm oc}|^2}{8R_A}"/>
+              <p>把三米处的探针换成与发射端平行的理想短振子。取远场近似，来波电场峰值约为 1.256 V/m，乘以 0.02 m 得到约 25.12 mV。天线无耗时输入电阻约为 0.3156 Ω。代入上式，负载可得到约 <strong>0.250 mW</strong>。</p>
+              <h3>3.5.2　从来波看，细导线怎么会有这么大面积？</h3>
+              <p>第二章已经知道每平方米有多少瓦穿过。若直接用它算接收功率，缺的就是平方米。在给定方向、极化匹配时，把可用功率除以来波的平均能流密度，就定义了<strong>有效接收面积</strong>。它描述电磁耦合能力，可以远大于细金属丝的投影面积。</p>
+              <div className="r2-key">
+                <Formula display tex="A_e=\frac{P_{\rm av}}{S}=\frac{\lambda^2}{4\pi}G_r,\qquad P_{\rm av}=S A_e\,\mathrm{PLF}"/>
+                <p>第一个等号定义面积时取极化匹配。换到任意极化才额外乘 PLF。这里用来波方向的普通增益，内部损耗已经包含在内，负载失配另算。</p>
+                <p>为什么能用发射增益预测接收？在线性互易系统中，交换两端，两端口的互阻抗相等。由此推出相同波长下两副天线的有效面积与增益之比相同。再用已知电压的基本振子确定这个比值。详细推导把这两步分别展开。</p>
+              </div>
+              <p>此处 <Formula tex="A_e=3\lambda^2/(8\pi)\approx0.1194\,\mathrm{m}^2"/>。用 2.093 mW/m² 乘它，应该得到和电压法相同的结果。把接收振子绕视线转 45°，两种算法还能相符吗？</p>
+            </article>
+            <DerivationTheater fullReading spec={CH03_DERIVATIONS.D5} onSyncSandbox={dispatchPreset}/>
+            <p>若刚看过抛物面算例，那里只给出有效面积法。在 S6 点「复现三米实验」，确认两种算法都得到约 0.250 mW。点「偏转 45° · 无耗」，记下电压和输入电阻。再点「对准 · 效率 50%」。若功率相同，能靠哪一项认出损失发生在哪里？</p>
+            <S6ApertureNoise externalPreset={s6Preset} />
+            <article className="r2-reading">
+              <p>偏转时，开路电压从 25.12 mV 降到 17.76 mV。改为对准但有损时，电压恢复了，输入电阻却从 0.3156 Ω 增到 0.6312 Ω。两次都约为 0.125 mW。若供电和距离都不能改，先看有效面积。它仍有 0.1194 m² 时，转正拉杆就能取回这笔损失。只剩 0.0597 m² 且极化已对准时，继续转动只会更差。</p>
+              <MetricChoice ask="回到三米实验，来波与短振子已对准。只把负载断开，这时哪一个量为零？" answer={2} options={[
+                ['开路电压', '开路时正好能测到约 25.12 mV 的峰值。核对电场和有效长度的乘积。'],
+                ['有效接收面积', '有效面积按共轭匹配时可取的最大功率定义。换一个负载不会改变这项天线参数。'],
+                ['负载所得功率', '开路时负载电流为零。S6 给出的是接回共轭匹配负载后能取出的功率。'],
+              ]}/>
+            </article>
+            <More title="换一个频率 · 增益相同，有效面积一定相同吗？">
+              <InquiryLesson id="3.5" />
+            </More>
             <DatasheetBanner rowIndex={4} />
-
-            {/* Reciprocity Statement Card */}
-            <div className="card" style={{ marginBottom: 14 }}>
-              <div className="card-h">
-                <span className="tag">洛伦兹互易定理（工程推论）</span>
-                <span>为什么规格书从不单列“接收方向图”与“接收增益”？</span>
-                <span style={{ flex: 1 }} />
-                <button type="button" className="ibtn sm ghost" onClick={() => setRecipOpen((v) => !v)}>
-                  {recipOpen ? '收起直觉证明' : '展开直觉证明'}
-                </button>
-              </div>
-              <div className="card-b" style={{ fontSize: 13.5, lineHeight: '22px', display: 'grid', gap: 8 }}>
-                <p style={{ margin: 0 }}>
-                  只要天线与周围媒质是<strong>线性、各向同性（不含铁氧体磁化器件）、无源</strong>的，同一副天线作发射用与作接收用时：<strong>方向图完全相同、增益完全相同、输入阻抗完全相同、极化特征完全匹配</strong>。
-                </p>
-                {recipOpen && (
-                  <p style={{ margin: 0, padding: '8px 10px', borderRadius: 5, background: 'var(--c-sunk)', color: 'var(--c-ink2)', fontSize: 12.8 }}>
-                    <strong>二端口直觉：</strong>把发射天线 A 和接收天线 B 之间的自由空间看作一个无源线性二端口网络，其互阻抗矩阵严格对称（<Formula tex="Z_{12} = Z_{21}" />）。因此 A 发 B 收的传输响应与 B 发 A 收完全一致，进而强迫所有天线的 <Formula tex="A_e / G" /> 等于同一个普适常数 <Formula tex="\lambda^2 / (4\pi)" />。
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <p>
-              互易定理导出接收天线的核心关系式——<strong>有效接收面积 <Formula tex="A_e = \dfrac{\lambda^2}{4\pi}G" /></strong>。它揭示了一个极为重要的频率标度律：当增益 <Formula tex="G" /> 固定时，天线的能量截获面积与频率平方成反比（<Formula tex="A_e \propto 1/f^2" />）。例如，理想各向同性天线在 <Formula tex="1\,\mathrm{GHz}" /> 处的有效面积为 <Formula tex="71.5\,\mathrm{cm}^2" />，升至 <Formula tex="10\,\mathrm{GHz}" /> 时则骤缩至 <Formula tex="0.72\,\mathrm{cm}^2" />。在接收灵敏度评估中，还需同时计入天线噪声温度 <Formula tex="T_A = e_{cd}T_b + (1-e_{cd})T_0" />：天线的欧姆损耗不仅使有用信号衰减 <Formula tex="e_{cd}" />，其自身热辐射还会按 <Formula tex="(1-e_{cd})T_0" /> 注入额外热噪声，双重劣化接收系统的品质因数 <Formula tex="G/T" />。
-            </p>
-
-            <DerivationTheater
-              spec={CH03_DERIVATIONS.D5}
-              onSyncSandbox={dispatchPreset}
-            />
-
-            <div id="sbx-S6" style={{ margin: '16px 0' }}>
-              <S6ApertureNoise externalPreset={s6Preset} />
-            </div>
-
-            <MisconceptionCard item={mById('M6')} onTryPreset={(sbx, p) => dispatchPreset(sbx, p)} />
-
-            <MicroCheckGroup
-              section="3.5"
-              checks={CH03_MICRO_CHECKS.filter((m) => m.section === '3.5')}
-              completedIds={mcDone}
-              onComplete={handleMcComplete}
-            />
+            {myths(['M6'])}
+            {check('3.5')}
+            <p>为了算出这 0.250 mW，我们先特意把场强探针放在了接收点。假如接收点在山的另一边，装机之前没有办法测量，能不能先算出没有遮挡时的基准值？</p>
           </section>
 
-          {/* ==================== 3.6 Friis & Radar ==================== */}
           <section id="s3-6" className="ch02-sec">
-            <InquiryLesson id="3.6" />
+            <article className="r2-reading">
+              <Title index={6}/>
+              <p>把接收机从三米处移到六米处。电场幅度减半，接收功率也减半吗？把发射端的方向增益和接收端的有效面积接起来，就可以撤走场强探针。</p>
+              <h3>3.6.1　先算每平方米，再算接收机</h3>
+              <p>两副天线彼此处在远场，之间只有自由空间直达波。令 <Formula tex="P_t"/> 为发射天线接受的功率，收发增益分别取朝向对方的值，极化对准，接收端共轭匹配。</p>
+              <div className="r2-key">
+                <Formula display tex="P_r=\underbrace{\frac{P_tG_t}{4\pi d^2}}_{S}\ \underbrace{\frac{\lambda^2G_r}{4\pi}}_{A_{er}}=P_tG_tG_r\left(\frac{\lambda}{4\pi d}\right)^2"/>
+                <p>这就是<strong>弗里斯传输方程</strong>。代入第二章的 0.1578 W、两端增益 1.5、波长 1 m 和距离 3 m，仍得到约 0.250 mW。移到 6 m，球面积变为四倍，只剩约 0.0625 mW。</p>
+              </div>
+              <p>若改用峰值增益，要补上偏离峰值方向的损失。极化没有对准时还要乘 PLF。若发射功率改在天线端口的入射波上读，就用实现增益。使用实现增益后又扣一次同一端的失配，就把反射算了两次。</p>
+              <h3>3.6.2　路径损耗中的频率从哪里来？</h3>
+              <p>把两端的增益暂时都取成 1，发射与接收的功率比就给出了<strong>自由空间路径损耗</strong> <Formula tex="L_{\rm fs}=(4\pi d/\lambda)^2"/>。距离项来自球面扩散。波长项来自固定接收增益时的有效面积。做下面的比较前，先说清楚换频时保持什么不变。</p>
+            </article>
+            <DerivationTheater fullReading spec={CH03_DERIVATIONS.D6} onSyncSandbox={dispatchPreset}/>
+            <article className="r2-reading">
+              <p>两座站相距 1 km。先只把频率从 1 GHz 切到 2 GHz。你预计两列的接收功率都会下降吗？</p>
+              <FrequencyTrial/>
+              <p>若两端都保留原有效面积，还能重新对准变窄的波束，升频的收益可用来延长距离。把距离调到 2 km，哪一边能刚好维持最初的接收功率？</p>
+              <MetricChoice ask="现在只保留接收端的有效面积。发射天线增益、接受功率和距离都固定，频率加倍时接收功率怎样变？" answer={0} options={[
+                ['不变', '到达接收端的能流密度不变，有效面积也不变。点图下「换条件核对」，选 1 km。频率从 1 GHz 增至 2 GHz，右列仍为 0 dB。'],
+                ['变成四倍', '两端面积都固定时，发射增益才会增至四倍。再看题中哪一端保持的是增益。'],
+                ['降到四分之一', '增益固定时接收面积才随波长平方缩小。这里接收面积已经固定了。'],
+              ]}/>
+              <p>换成一个 Wi-Fi 算例。发射端接受 20 dBm，两端增益各为 2 dBi。在 2.4 GHz、100 m 的自由空间中，路径损耗约为 80.05 dB。将连乘变成分贝加减，得到 <strong>20 + 2 + 2 − 80.05 = −56.05 dBm</strong>。这是无额外损耗时的预测值。</p>
+            </article>
+            <More title="距离练习 · 从 100 m 移到 200 m，核对功率变化">
+              <InquiryLesson id="3.6" />
+            </More>
             <DatasheetBanner rowIndex={5} />
-            <p>
-              本节将前五节建立的天线参数串联为完整的空间链路传输关系：发射机输出功率 <Formula tex="P_t" /> 经发射天线集中为等效全向辐射功率 <Formula tex="\mathrm{EIRP} = P_t G_t" />，传播距离 <Formula tex="d" /> 后在球面上展开为功率流密度 <Formula tex="S = \mathrm{EIRP}/(4\pi d^2)" />，再由接收天线按有效口径 <Formula tex="A_{er} = \lambda^2 G_r/(4\pi)" /> 截获，由此得到无线通信链路预算的基础公式——<strong>弗里斯传输方程</strong>。
-            </p>
-            <p>
-              需特别辨清一个常见物理误区：自由空间路径损耗 <Formula tex="L_{\mathrm{fs}} = (4\pi d/\lambda)^2" /> 随频率每升高十倍增加 <Formula tex="20\,\mathrm{dB}" />，并非因为真空介质会“吸收”高频电波，而是因为该式默认收发天线<strong>增益固定</strong>，高频下接收天线的有效截获面积 <Formula tex="A_{er} \propto \lambda^2" /> 随之按平方缩小；若两端改用物理口径固定的抛物面天线，高频反而因波束更窄而使接收功率按 <Formula tex="f^2" /> 提升。进一步地，当电波照射雷达散射截面为 <Formula tex="\sigma" /> 的目标并沿原路散射返回时，电磁能量先后经历发射与回波两次球面扩散（<Formula tex="(4\pi R^2)^{-1} \times (4\pi R^2)^{-1}" />），这正是单站雷达方程中回波功率按 <Formula tex="1/R^4" /> 急剧衰减的物理根源。
-            </p>
+            {myths(['M7','M8'])}
+            {check('3.6')}
+            <p>−56.05 dBm 能稳定传送数据吗？只报信号功率，仍然少了一个与它比较的量。</p>
+          </section>
 
-            <DerivationTheater
-              spec={CH03_DERIVATIONS.D6}
-              onSyncSandbox={dispatchPreset}
-            />
-
-            <div id="sbx-S7" style={{ margin: '16px 0' }}>
-              <LinkBudgetWaterfall externalPreset={s7Preset} onResultChange={handleS7Change} />
-            </div>
-
-            {/* Hard Gate G3: 让链路闭合 */}
+          <section id="s3-w" className="ch02-sec">
+            <article className="r2-reading">
+              <Title index={7}/>
+              <p>同一段语音，两台接收机测得的有用信号一样强，为什么一台听得清，另一台却听不清？先关掉发射机，接收机里还有沙沙声。上一节算出的接收功率，还得和这部分<strong>噪声功率</strong>比一比。</p>
+              <p>用校准源把两台接收机入口的有用信号都维持在 −100 dBm，信号完整落在通带内。两副天线都对准天顶。若只把其中一台的通带放宽一倍，你猜哪台更容易分清信号？</p>
+              <NoiseTrial/>
+              <h3>3.7.1　天线没动，为什么会多收进噪声？</h3>
+              <p>在这段频带内，假设每赫兹的噪声功率相同。用<strong>系统噪声温度</strong> <Formula tex="T_{\rm sys}"/> 表示折算到接收机输入端的全部噪声，每赫兹就有 <Formula tex="k_{\rm B}T_{\rm sys}"/> 的噪声功率。这里 <Formula tex="k_{\rm B}"/> 是玻尔兹曼常量。乘以等效噪声带宽 B，便得到图中橙色区域代表的功率。</p>
+              <div className="r2-key">
+                <Formula display tex="N=k_{\rm B}T_{\rm sys}B,\qquad \mathrm{SNR}=\frac{P_r}{N}"/>
+                <p>信号功率不变，带宽从 1 MHz 加到 2 MHz，噪声功率加倍，<strong>信噪比</strong>就减半。换成分贝，天顶算例从 15.91 dB 降到 12.90 dB，越过了 15 dB 的解调门限。</p>
+              </div>
+              <p>现在把带宽调回 1 MHz，展开「改变仰角」，只将仰角降到地平线。天线接收功率图有一半权重落在 290 K 的地面，另一半落在 10 K 的天空。外部噪声温度 <Formula tex="T_A"/> 从 10 K 升到 150 K。实际天线即使主瓣朝天，指向地面的副瓣也能带进噪声。</p>
+              <p>再沿接收路径往里看。天线损耗削弱了外来噪声，也引入天线自身的热噪声。假设天线与接收机匹配，忽略馈线损耗，天线输出噪声温度 <Formula tex="T_a"/> 和接收机等效噪声温度 <Formula tex="T_e"/> 可以直接相加。</p>
+              <Formula display tex="T_{\rm sys}=\underbrace{\eta_{\rm rad} T_A+(1-\eta_{\rm rad})T_{\rm phys}}_{T_a}+T_e"/>
+              <p>若要比较两座接收站，固定来波功率密度、极化匹配、波长和带宽，由 3.5 节的有效面积公式，接收功率正比于该方向的增益 G，信噪比就正比于 <Formula tex="G/T_{\rm sys}"/>。这就是实验中列出的 <strong>G/T</strong>。</p>
+              <h3>3.7.2　算完链路，还能容许多少损耗？</h3>
+              <p>1.8 节的接收机要求至少 −90 dBm。12 m 处的余量有 50.36 dB，退到 13 m 还有 49.67 dB。它仍能接收，却达不到预留 50 dB 的要求。换一台接收机，那个 −90 dBm 还能照用吗？</p>
+              <p>回到 3.6 节的 Wi-Fi 链路。100 m 处收到 −56.05 dBm，天线输出噪声温度取 290 K，接收机噪声系数 NF 为 6 dB。在这个参考温度下，接收机使总噪声功率提高了 6 dB。取 20 MHz 带宽，带内噪声约为 −94.96 dBm。</p>
+              <p>这台接收机达到规定通信质量至少需要 20 dB 的信噪比。因此在上述带宽和噪声条件下，所需的最小输入信号功率，也就是<strong>接收灵敏度</strong>，为 −94.96 + 20 = −74.96 dBm。实收功率比它高出的分贝数就是<strong>链路余量</strong>。</p>
+              <Formula display tex="M_{\rm dB}=P_{r,\rm dBm}-P_{\min,\rm dBm}=-56.05-(-74.96)=18.91"/>
+            </article>
+            <DerivationTheater fullReading spec={CH03_DERIVATIONS.D7} onSyncSandbox={dispatchPreset}/>
+            <article className="r2-reading">
+              <h3>3.7.3　要留出 10 dB，能把频带放多宽？</h3>
+              <p>发射功率和天线都不能改，还要为遮挡预留 10 dB。假设三个档位都能完整接收信号，解调门限相同。在 S7 点「复位到正文 Wi-Fi」，核对 20 MHz 时的 18.91 dB。若先前载入过雷达算例，可用「换回上一组」找回它。</p>
+              <p>先选「160 MHz」看现在能否解调，再点「试加 10 dB 损耗」。保持这项核验，改选「80 MHz」。信号、噪声和接收门限中，哪一项没有跟着带宽变？</p>
+            </article>
+            <LinkBudgetWaterfall externalPreset={s7Preset} onResultChange={handleS7Change} />
+            <article className="r2-reading">
+              <p>在正文的自由空间算例中，160 MHz 只剩 9.88 dB。现在能解调，多损耗 10 dB 后就差 0.12 dB。改成 80 MHz，信号功率未变，带内噪声和接收门限都降了约 3 dB。原余量 12.89 dB，扣完仍有 2.89 dB，是三个档位中满足要求的最宽一档。若信号本身占满 160 MHz，收窄通带会切掉部分信号，必须另查信号功率和解调条件。</p>
+              <MarginQuestion onCheck={() => dispatchPreset('S7', {
+                preset: 'wifi', bwHz: 80e6, requiredSnrDb: 23, compareSnr: true,
+              })}/>
+            </article>
+            <More title="距离练习 · 多出 6 dB 余量，能走多远？">
+              <InquiryLesson id="3.7" />
+            </More>
+            {check('3.7')}
             <details className="reinforce-drawer" data-reinforce="gate">
               <summary className="reinforce-trigger" style={{ listStyle: 'none' }}>
                 <span className="reinforce-trigger-left">
                   <span className="reinforce-kicker">实验挑战 · G3 链路余量闭合</span>
-                  <span className="reinforce-title">求出 0 dBm 蓝牙在理想自由空间的通信极限距离</span>
+                  <span className="reinforce-title">0 dBm 蓝牙在自由空间能通信的最远一档是哪一档？</span>
                 </span>
                 <span className={`reinforce-meta${g3Passed ? ' is-done' : ''}`}>
                   {g3Passed ? (
                     <>
-                      <CheckCircle2 size={13} /> 已达标
+                      <CheckCircle2 size={13} /> 当前达标
                     </>
                   ) : (
-                    '展开任务'
+                    g3Completed ? '曾完成 · 当前未达标' : '展开任务'
                   )}
                 </span>
               </summary>
               <div className="reinforce-body" style={{ fontSize: 13.5, display: 'grid', gap: 8 }}>
                 <div>
-                  在 S7 中选择<strong>“蓝牙（2.44 GHz）”</strong>预设（<span className="num">P_t = 0 dBm, G_t = 0 dBi, G_r = 0 dBi, 灵敏度 −95 dBm</span>，零附加损耗）。
-                  拖动距离滑块找到让余量恰好归零（Margin ≈ 0 dB）的极限距离（精确值约 <span className="num">551 m</span>，进入 <span className="num">[520, 580] m</span> 即达标）。
+                  在 S7 中选择<strong>“蓝牙 BLE”</strong>预设（<span className="num">P_t = 0 dBm, G_t = 0 dBi, G_r = 0 dBi, 灵敏度 −95 dBm</span>，零附加损耗）。
+                  保持 2.44 GHz，只调“收发距离”。用方向键逐档比较，找到当前余量非负、再远一档就为负的位置。这里不再预留 10 dB。
                 </div>
-                {s7Live && (
-                  <div className="num" style={{ fontSize: 12.5, color: 'var(--c-ink2)' }}>
-                    当前 S7：f = {(s7Live.input.freqHz / 1e9).toFixed(2)} GHz · d = {s7Live.input.distanceM.toFixed(1)} m ·{' '}
-                    <strong style={{ color: Math.abs(s7Live.result.marginDb) <= 1 ? 'var(--c-ok)' : 'var(--c-pine)' }}>
-                      Margin = {s7Live.result.marginDb >= 0 ? '+' : ''}
-                      {s7Live.result.marginDb.toFixed(2)} dB
-                    </strong>
+                {s7Live?.trial ? (
+                  <div role="status">
+                    <div className="num">当前 {s7Live.input.distanceM.toFixed(2)} m，余量 {s7Live.result.marginDb.toFixed(3)} dB。
+                      再远一档 {s7Live.trial.nextM.toFixed(2)} m，余量 {s7Live.trial.nextMarginDb.toFixed(3)} dB。</div>
+                    <strong>{g3Passed ? '这一档仍能通信，下一档已经中断。连续距离的理论极限约为 ' + s7Live.result.maxRangeM.toFixed(2) + ' m。'
+                      : s7Live.result.marginDb < 0 ? '当前链路已中断。向近处退，找到第一档能通信的位置。'
+                      : '下一档也能通信，试着再往远处移。'}</strong>
                   </div>
-                )}
+                ) : <span>先载入蓝牙预设，核对两端增益、门限与附加损耗。</span>}
                 {!g3Passed && (
                   <div>
                     <button
                       type="button"
                       className="ibtn sm"
-                      onClick={() => dispatchPreset('S7', { preset: 'ble', distanceM: 120 })}
+                      onClick={() => dispatchPreset('S7', { preset: 'ble' })}
                     >
                       载入蓝牙预设到 S7
                     </button>
@@ -891,14 +930,10 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
                 )}
               </div>
             </details>
-
-            <div style={{ display: 'grid', gap: 12, marginTop: 14 }}>
-              <MisconceptionCard item={mById('M7')} onTryPreset={(sbx, p) => dispatchPreset(sbx, p)} />
-              <MisconceptionCard item={mById('M8')} onTryPreset={(sbx, p) => dispatchPreset(sbx, p)} />
-            </div>
-
-            {/* Approximation Ledger A1–A5 (Spec §7.7) */}
-            <div className="card" style={{ marginTop: 18 }}>
+            <More title="综合练习 · 做一份链路预算，检查适用条件">
+              <Ch03Workshop onSyncToS7={(preset) => dispatchPreset('S7', preset, true)} />
+              <Ch03Challenges />
+              <div className="card" style={{ marginTop: 18 }}>
               <div className="card-h">
                 <span className="tag">近似条件汇总 A1–A5</span>
                 <span>本章各处近似略去了哪些项？在什么条件下会失效？</span>
@@ -909,7 +944,7 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
                     <tr style={{ borderBottom: '1px solid var(--c-rule)', textAlign: 'left', color: 'var(--c-ink2)' }}>
                       <th style={{ padding: '6px 8px' }}>编号</th>
                       <th style={{ padding: '6px 8px' }}>出处</th>
-                      <th style={{ padding: '6px 8px' }}>扔掉了什么</th>
+                      <th style={{ padding: '6px 8px' }}>忽略的项</th>
                       <th style={{ padding: '6px 8px' }}>成立条件</th>
                       <th style={{ padding: '6px 8px' }}>即时检验</th>
                     </tr>
@@ -941,46 +976,24 @@ export function Chapter03({ theme, onToggleTheme, onSelectChapter }: Chapter03Pr
             <div style={{ marginTop: 16 }}>
               <WhatIfStrip items={CH03_WHATIFS} onApply={(sbx, preset) => dispatchPreset(sbx, preset, true)} />
             </div>
-
-            <MicroCheckGroup
-              section="3.6"
-              checks={CH03_MICRO_CHECKS.filter((m) => m.section === '3.6')}
-              completedIds={mcDone}
-              onComplete={handleMcComplete}
-            />
+            </More>
+            <p>刚才带宽加倍，信噪比少了约 3 dB，信号功率却没变。回到三米外的收音机，这次是有用信号的功率真的少了一半。仅凭这个读数，能找出原因吗？</p>
           </section>
 
-          {/* ==================== 3.W Workshop + C1–C4 ==================== */}
-          <section id="s3-w" className="ch02-sec">
-            <InquiryLesson id="3.7" />
-            <p>
-              完成基本理论学习后，需在工程场景中综合运用各项指标。下面先通过六节点设计流程完成一份完整的《链路预算论证单》（系统将自动校验口径物理上限及损耗明细完整性），再完成四道参数化综合练习 C1–C4。
-            </p>
-            <div style={{ display: 'grid', gap: 20 }}>
-              <Ch03Workshop onSyncToS7={(preset) => dispatchPreset('S7', preset, true)} />
-              <Ch03Challenges />
-            </div>
-          </section>
-
-          {/* ==================== 3.R Recap & Knowledge Graph ==================== */}
           <section id="s3-r" className="ch02-sec">
             <ChapterExperiment id="3.8" />
-            <div className="row" style={{ gap: 8, margin: '0 0 14px' }}>
-              <button type="button" className="ibtn sm ghost" onClick={() => onSelectChapter(2)}>
-                <Sparkles size={12} /> ↩ 回到第 2 章：电磁辐射基础
-              </button>
-              <button type="button" className="ibtn sm ghost" onClick={() => onSelectChapter(6)}>
-                <Sparkles size={12} /> → 衔接到第 6 章：口径天线与口径效率
-              </button>
-              <button type="button" className="ibtn sm ghost" onClick={() => onSelectChapter(9)}>
-                <Sparkles size={12} /> → 衔接到第 9 章：解锁地面损耗槽位
-              </button>
+            <ParameterReview/>
+            <div className="gauge-choices">
+              <button type="button" className="ibtn pri" onClick={() => onSelectChapter(4)}>进入第四章 · 车顶天线该做多长？</button>
+              <button type="button" className="ibtn sm ghost" onClick={() => onSelectChapter(2)}>回看第二章的电流元</button>
+              <button type="button" className="ibtn sm ghost" onClick={() => onSelectChapter(6)}>第六章 · 口径效率</button>
+              <button type="button" className="ibtn sm ghost" onClick={() => onSelectChapter(9)}>第九章 · 地面反射</button>
             </div>
             <Ch03KnowledgeGraph onJumpSection={jumpTo} onSelectChapter={onSelectChapter} />
           </section>
         </main>
       </div>
     </div>
-      </MathProse>
+    </MathProse>
   );
 }

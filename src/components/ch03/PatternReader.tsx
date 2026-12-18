@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { circularFarField } from './readingConditions.ts';
 import { Compass, RotateCcw, Upload } from 'lucide-react';
 import {
   PATTERN_LIBRARY_META,
@@ -32,16 +33,24 @@ const SAMPLE_CSV = `# theta_deg, dB (示例：自定义窄波束)
 90, -32.0
 180, -30.0`;
 
+export function circularPoint(spec: PatternSpec, angleDeg: number, floorDb: number) {
+  // The lobe finder works at a finer resolution than the one-degree plot.
+  const field = evaluatePatternField(spec, Math.abs(angleDeg) * Math.PI / 180, 0);
+  const power = field ** 2;
+  const db = power > 1e-12 ? Math.max(floorDb, 10 * Math.log10(power)) : floorDb;
+  return { angleDeg, field, power, db };
+}
+
 export function PatternReader({ externalPreset }: PatternReaderProps) {
-  const [patternId, setPatternId] = useState<PatternPresetId>('halfwave');
+  const [patternId, setPatternId] = useState<PatternPresetId>('hertz');
   const [qVal, setQVal] = useState(4);
   const [lengthLam, setLengthLam] = useState(6);
   const [diamLam, setDiamLam] = useState(10);
   const [placement, setPlacement] = useState<PlacementMode>('wire');
-  const [scale, setScale] = useState<PatternScaleMode>('db');
+  const [scale, setScale] = useState<PatternScaleMode>('power');
   const [floorDb, setFloorDb] = useState(-40);
   const [cutAngleDeg, setCutAngleDeg] = useState(0);
-  const [cursorDeg, setCursorDeg] = useState(0);
+  const [cursorDeg, setCursorDeg] = useState(90);
 
   // Annotation layers
   const [showPeak, setShowPeak] = useState(true);
@@ -61,6 +70,17 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
   const [pitchDeg, setPitchDeg] = useState(24);
   const dragRef = useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(null);
   const canvas3dRef = useRef<HTMLCanvasElement | null>(null);
+  const [frame, refresh] = useState(0);
+  useEffect(() => {
+    const canvas = canvas3dRef.current;
+    if (!canvas) return;
+    const redraw = () => refresh(v => v + 1);
+    const size = new ResizeObserver(redraw);
+    const theme = new MutationObserver(redraw);
+    size.observe(canvas);
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => { size.disconnect(); theme.disconnect(); };
+  }, []);
 
   // Apply external presets
   useEffect(() => {
@@ -75,6 +95,8 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
     if (typeof externalPreset.diamLambda === 'number') setDiamLam(externalPreset.diamLambda);
     if (typeof externalPreset.scale === 'string') setScale(externalPreset.scale as PatternScaleMode);
     if (typeof externalPreset.placement === 'string') setPlacement(externalPreset.placement as PlacementMode);
+    if (typeof externalPreset.cursorDeg === 'number') setCursorDeg(externalPreset.cursorDeg);
+    if (typeof externalPreset.cutAngleDeg === 'number') setCutAngleDeg(externalPreset.cutAngleDeg);
   }, [externalPreset]);
 
   const spec: PatternSpec = useMemo(
@@ -92,10 +114,17 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
   const metrics = useMemo(() => computeFullPatternMetrics(spec), [spec]);
   const eCutSamples = useMemo(() => samplePlaneCut(spec, 'E', 0, 361, floorDb), [spec, floorDb]);
   const hCutSamples = useMemo(() => samplePlaneCut(spec, 'H', 0, 361, floorDb), [spec, floorDb]);
-  const activeCutSamples = useMemo(
-    () => (cutAngleDeg === 0 ? eCutSamples : samplePlaneCut(spec, 'custom', cutAngleDeg, 361, floorDb)),
-    [spec, cutAngleDeg, eCutSamples, floorDb],
-  );
+  const activeCutSamples = useMemo(() => {
+    if (cutAngleDeg === 0) return eCutSamples;
+    const cut = samplePlaneCut(spec, 'custom', cutAngleDeg, 361, floorDb);
+    if (placement !== 'wire') return cut;
+    // Custom wire cuts in the kernel measure from +x, whereas the original
+    // E cut measures from +z. Keep the same broadside at +90° during rotation.
+    return cut.map(({ angleDeg }) => ({
+      ...cut[(270 - angleDeg) % 360],
+      angleDeg,
+    }));
+  }, [spec, cutAngleDeg, eCutSamples, floorDb, placement]);
 
   // Map a sample to radial [0, 1] according to scale
   const normRadius = (field: number, power: number, db: number) => {
@@ -106,9 +135,10 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
 
   // Cursor sample lookup on active cut
   const cursorSample = useMemo(() => {
+    if (spec.id === 'uniformCircular' && placement === 'aperture') return circularPoint(spec, cursorDeg, floorDb);
     const idx = Math.max(0, Math.min(activeCutSamples.length - 1, Math.round(cursorDeg + 180)));
     return activeCutSamples[idx];
-  }, [activeCutSamples, cursorDeg]);
+  }, [activeCutSamples, cursorDeg, spec, placement, floorDb]);
 
   // Render rotatable 3D surface on 2D canvas (fast, crisp, zero WebGL SwiftShader stall)
   useEffect(() => {
@@ -124,7 +154,7 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const style = getComputedStyle(document.documentElement);
+    const style = getComputedStyle(canvas);
     const cPanel = style.getPropertyValue('--c-panel').trim() || '#fff';
     const cRule = style.getPropertyValue('--c-rule').trim() || '#e4e2dc';
     const cInk2 = style.getPropertyValue('--c-ink2').trim() || '#555';
@@ -297,7 +327,7 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
     // Legend overlay in canvas
     ctx.fillStyle = cInk3;
     ctx.font = '11px var(--f-ui), sans-serif';
-    ctx.fillText('拖拽旋转 3D 观察球 · 蓝/青=主瓣 · 绿线=E面 · 橙线=H面', 12, h - 10);
+    ctx.fillText('拖动或用方向键旋转 · 蓝线 E 面 · 橙线 H 面', 12, h - 10, w - 24);
     ctx.fillStyle = cBeam;
     ctx.font = '600 11px var(--f-mono), monospace';
     ctx.fillText(
@@ -305,7 +335,7 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
       12,
       20,
     );
-  }, [spec, scale, floorDb, yawDeg, pitchDeg, placement, metrics]);
+  }, [spec, scale, floorDb, yawDeg, pitchDeg, placement, metrics, frame]);
 
   // Helper to build SVG polar path
   const buildPolarPath = (samples: typeof eCutSamples, radiusPx: number) => {
@@ -334,14 +364,30 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
   }, [activeCutSamples, scale, floorDb]);
 
   const meta = PATTERN_LIBRARY_META[patternId];
+  const onHertzCut = patternId === 'hertz' && placement === 'wire' && cutAngleDeg === 0;
+  const level = cursorSample.power < 1e-20 ? '零点' : (10 * Math.log10(cursorSample.power)).toFixed(2) + ' dB';
+  const halfPowerRadius = normRadius(Math.SQRT1_2, 0.5, 10 * Math.log10(0.5));
+
+  function inspectDipole(angle: number) {
+    setPatternId('hertz');
+    setPlacement('wire');
+    setCutAngleDeg(0);
+    setCursorDeg(angle);
+  }
 
   return (
     <MathProse>
     <div className="sbx" id="sbx-S1" data-testid="s1-pattern-reader">
       <div className="sbx-h">
         <span className="sb-id">S1</span>
-        <span className="sbx-t">方向图读图仪 · 3D 球面 × E/H 主切面 × 直角坐标 dB 图</span>
+        <span className="sbx-t">{patternId === 'hertz' ? '从三米球面读基本振子方向图' : patternId === 'csv' ? '读取导入的方向图' : '比较理论远场方向图'}</span>
         <span style={{ flex: 1 }} />
+        <button type="button" className="ibtn sm" onClick={() => {
+          inspectDipole(90); setQVal(4); setLengthLam(6); setDiamLam(10);
+          setScale('power'); setFloorDb(-40); setShowPeak(true); setShowHpbw(true);
+          setShowSll(true); setShowFb(false); setShowBeamEff(true);
+          setCsvOpen(false); setYawDeg(36); setPitchDeg(24);
+        }}>复位到基本振子</button>
         <button
           type="button"
           className="ibtn sm ghost"
@@ -356,6 +402,38 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
 
       {/* Controls strip */}
       <div className="sbx-c" style={{ display: 'grid', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 7, alignItems: 'center', flexWrap: 'wrap' }} role="group" aria-label="基本振子子午面探针">
+          <strong style={{ fontSize: 13 }}>基本振子</strong>
+          {[0, 30, 45, 90, 135].map((angle) => (
+            <button type="button" className="ibtn sm" key={angle}
+              aria-pressed={onHertzCut && cursorDeg === angle}
+              onClick={() => inspectDipole(angle)}>
+              {angle === 0 ? '轴上 0°' : angle === 90 ? '正侧面 90°' : angle + '°'}
+            </button>
+          ))}
+        </div>
+          <div className="gauge-choices" role="group" aria-label="圆口径的理论远场">
+            <button type="button" className="ibtn sm" aria-pressed={patternId === 'uniformCircular' && diamLam === 10}
+              onClick={() => {
+                setPatternId('uniformCircular'); setPlacement('aperture'); setCutAngleDeg(0);
+                setScale('db'); setDiamLam(10); setFloorDb(-40); setCursorDeg(0); setShowSll(true);
+              }}>换成 10λ 圆口径 · 分贝刻度</button>
+            {patternId === 'uniformCircular' && placement === 'aperture' && metrics.eCut.maxSllAngleDeg !== null &&
+              <button type="button" className="ibtn sm" onClick={() => {
+                setScale('db'); setCutAngleDeg(0); setShowSll(true); setFloorDb(-40);
+                setCursorDeg(Number(metrics.eCut.maxSllAngleDeg!.toFixed(2)));
+              }}>把游标移到最高副瓣</button>}
+          </div>
+          {patternId === 'uniformCircular' && placement === 'aperture' && <div aria-live="polite" style={{ lineHeight: 1.7, fontSize: 13 }}>
+            {circularFarField(diamLam)} 游标在 {cursorDeg}°，功率为峰值的 {(cursorSample.power*100).toFixed(2)}%（{level}）。
+          </div>}
+        {onHertzCut && (
+          <div aria-live="polite" style={{ lineHeight: 1.7, fontSize: 13, color: 'var(--c-ink2)' }}>
+            极角从振子正轴量起。当前 θ = {Math.abs(cursorDeg)}°，辐射场幅为峰值的 {(cursorSample.field * 100).toFixed(1)}%，
+            功率为峰值的 {(cursorSample.power * 100).toFixed(1)}%。正侧面两边的半功率点相隔 90°。
+            {cursorSample.power < 1e-20 && '轴上辐射为零，近处仍有径向电场。'}
+          </div>
+        )}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5 }}>
             <span style={{ color: 'var(--c-ink2)' }}>方向图库</span>
@@ -365,6 +443,7 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
               onChange={(e) => {
                 const next = e.target.value as PatternPresetId;
                 setPatternId(next);
+                if (next !== 'uniformCircular') setCursorDeg(Math.round(cursorDeg));
                 setPlacement(defaultPlacementFor(next));
                 if (next === 'csv') setCsvOpen(true);
               }}
@@ -386,7 +465,7 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
           </label>
 
           {/* Coordinate placement switch (Spec §3.1 State E) */}
-          <div className="seg" role="group" aria-label="坐标放置约定">
+          <div className="seg" role="group" aria-label="坐标放置约定" style={{ flexWrap: 'wrap' }}>
             <button
               type="button"
               aria-pressed={placement === 'wire'}
@@ -489,7 +568,7 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
 
           <label className="sl" data-tok="phase">
             <span className="lb">
-              <span>切刀平面角（绕峰值轴旋转）</span>
+              <span>截面绕峰值方向转过的角度</span>
               <b className="num">{cutAngleDeg}° {cutAngleDeg === 0 ? '(E面)' : cutAngleDeg === 90 ? '(H面)' : ''}</b>
             </span>
             <input
@@ -507,14 +586,14 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
               <span>切面游标读数角度</span>
               <b className="num">
                 {cursorDeg >= 0 ? '+' : ''}
-                {cursorDeg}° → {cursorSample.db.toFixed(2)} dBc (|F|²={cursorSample.power.toFixed(3)})
+                {cursorDeg}° → {level} (|F|²={cursorSample.power.toFixed(3)})
               </b>
             </span>
             <input
               type="range"
               min={-180}
               max={180}
-              step={1}
+              step={patternId === 'uniformCircular' && placement === 'aperture' ? .05 : 1}
               value={cursorDeg}
               onChange={(e) => setCursorDeg(Number(e.target.value))}
             />
@@ -595,7 +674,7 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
           gap: 1,
           background: 'var(--c-rule)',
         }}
@@ -604,6 +683,15 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
         <div style={{ background: 'var(--c-panel)', position: 'relative', minHeight: 370 }}>
           <canvas
             ref={canvas3dRef}
+            tabIndex={0}
+            aria-label="三维方向图，左右键转动方位，上下键改变俯仰"
+            onKeyDown={e => {
+              if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) return;
+              e.preventDefault();
+              if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') setYawDeg(y => y + (e.key === 'ArrowLeft' ? -5 : 5));
+              else setPitchDeg(p => Math.max(-80, Math.min(80, p + (e.key === 'ArrowDown' ? 5 : -5))));
+            }}
+            onPointerCancel={() => { dragRef.current = null; }}
             style={{ width: '100%', height: 390, cursor: 'grab' }}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -625,18 +713,13 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
         {/* Right: E/H Polar plots + Cartesian plot */}
         <div style={{ background: 'var(--c-panel)', padding: 12, display: 'grid', gap: 10 }}>
           {/* Top row: E-plane & H-plane polar */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
             {[
               { title: 'E 面极坐标', samples: eCutSamples, cut: metrics.eCut, color: 'var(--c-efield)' },
               { title: 'H 面极坐标', samples: hCutSamples, cut: metrics.hCut, color: 'var(--c-hfield)' },
             ].map((p) => {
               const rMax = 72;
-              const r3db =
-                scale === 'db'
-                  ? Math.max(0, ((Math.abs(floorDb) - 3) / Math.max(1, Math.abs(floorDb))) * rMax)
-                  : scale === 'power'
-                    ? 0.5 * rMax
-                    : Math.SQRT1_2 * rMax;
+              const r3db = halfPowerRadius * rMax;
               return (
                 <div
                   key={p.title}
@@ -647,7 +730,7 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
                     background: 'var(--c-sunk)',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 2 }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 2 }}>
                     <strong style={{ color: p.color }}>{p.title}</strong>
                     <span className="num" style={{ color: 'var(--c-ink2)' }}>
                       HPBW: {p.cut.omni ? '全向 (—)' : p.cut.hpbwDeg ? `${p.cut.hpbwDeg.toFixed(2)}°` : '—'}
@@ -670,6 +753,16 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
                       stroke={p.color}
                       strokeWidth={1.8}
                     />
+                    {showPeak && !p.cut.omni && (
+                      <circle cx={rMax * Math.sin(p.cut.peakAngleDeg * Math.PI / 180)}
+                        cy={-rMax * Math.cos(p.cut.peakAngleDeg * Math.PI / 180)} r={3} fill={p.color} />
+                    )}
+                    {p.cut === metrics.eCut && cutAngleDeg === 0 && (
+                      <circle
+                        cx={rMax * normRadius(cursorSample.field, cursorSample.power, cursorSample.db) * Math.sin(cursorDeg * Math.PI / 180)}
+                        cy={-rMax * normRadius(cursorSample.field, cursorSample.power, cursorSample.db) * Math.cos(cursorDeg * Math.PI / 180)}
+                        r={4} fill="var(--c-phase)" stroke="var(--c-paper)" />
+                    )}
                     {showHpbw && !p.cut.omni && p.cut.hpbwLowDeg !== null && p.cut.hpbwHighDeg !== null && (
                       <>
                         {[p.cut.hpbwLowDeg, p.cut.hpbwHighDeg].map((deg, idx) => {
@@ -699,10 +792,10 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
           <div style={{ border: '1px solid var(--c-rule)', borderRadius: 6, padding: '6px 8px', background: 'var(--c-sunk)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 2 }}>
               <span style={{ color: 'var(--c-ink)' }}>
-                直角坐标切面（{cutAngleDeg === 0 ? 'E 面' : `${cutAngleDeg}° 切刀面`} · {scale === 'db' ? 'dBc' : scale === 'power' ? '线性功率' : '线性场强'}）
+                直角坐标切面（{cutAngleDeg === 0 ? 'E 面' : cutAngleDeg === 90 ? 'H 面' : `转过 ${cutAngleDeg}°`} · {scale === 'db' ? 'dB' : scale === 'power' ? '线性功率' : '线性场强'}）
               </span>
               <span className="num" style={{ color: 'var(--c-ink3)' }}>
-                SLL: {metrics.eCut.maxSllDb !== null ? `${metrics.eCut.maxSllDb.toFixed(2)} dBc` : '无副瓣'}
+                {cutAngleDeg === 0 && (metrics.eCut.maxSllDb !== null ? `SLL ${metrics.eCut.maxSllDb.toFixed(2)} dBc` : '无副瓣')}
               </span>
             </div>
             <svg viewBox="0 0 500 168" width="100%" style={{ maxHeight: 164 }}>
@@ -726,12 +819,7 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
               {showHpbw && (
                 <>
                   {(() => {
-                    const y3 =
-                      scale === 'db'
-                        ? 148 - ((Math.abs(floorDb) - 3) / Math.abs(floorDb)) * 124
-                        : scale === 'power'
-                          ? 148 - 0.5 * 124
-                          : 148 - Math.SQRT1_2 * 124;
+                    const y3 = 148 - halfPowerRadius * 124;
                     return (
                       <line x1={44} y1={y3} x2={484} y2={y3} stroke="var(--c-beam)" strokeDasharray="4 3" strokeWidth={1} />
                     );
@@ -753,7 +841,7 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
               {/* Pattern curve */}
               <polyline points={cartPath} fill="none" stroke="var(--c-efield)" strokeWidth={2} />
               {/* SLL marker */}
-              {showSll && metrics.eCut.maxSllDb !== null && metrics.eCut.maxSllAngleDeg !== null && scale === 'db' && (
+              {showSll && cutAngleDeg === 0 && metrics.eCut.maxSllDb !== null && metrics.eCut.maxSllAngleDeg !== null && scale === 'db' && (
                 (() => {
                   const sx = 44 + ((metrics.eCut.maxSllAngleDeg + 180) / 360) * 440;
                   const sy = 148 - Math.max(0, (metrics.eCut.maxSllDb - floorDb) / Math.abs(floorDb)) * 124;
@@ -797,8 +885,8 @@ export function PatternReader({ externalPreset }: PatternReaderProps) {
         <div>
           <div style={{ fontSize: 11, color: 'var(--c-ink3)' }}>E 面 / H 面 HPBW</div>
           <div className="num" style={{ fontSize: 14, fontWeight: 600 }}>
-            {metrics.eCut.omni ? '全向' : `${metrics.eCut.hpbwDeg?.toFixed(2)}°`} /{' '}
-            {metrics.hCut.omni ? '全向 (—)' : `${metrics.hCut.hpbwDeg?.toFixed(2)}°`}
+            {metrics.eCut.omni ? '全向' : metrics.eCut.hpbwDeg === null ? '—' : `${metrics.eCut.hpbwDeg.toFixed(2)}°`} /{' '}
+            {metrics.hCut.omni ? '全向 (—)' : metrics.hCut.hpbwDeg === null ? '—' : `${metrics.hCut.hpbwDeg.toFixed(2)}°`}
           </div>
         </div>
         <div>

@@ -1,0 +1,83 @@
+/* 4.7. The model, the probe and its bound stay on the same paper spread. */
+.ch04-root #S8.chu-lab {
+  container-type:inline-size;
+  font:14px/1.6 var(--f-ui);
+  color:var(--w-ink);
+  font-variant-numeric:tabular-nums;
+}
+#S8 .sbx-h > strong { font:650 18px/1.55 var(--f-edition); }
+#S8 .sbx-h .tag { color:var(--w-orange); font:650 15px/1.6 var(--f-mono); white-space:nowrap; }
+#S8 .chu-flag { font-size:13px; color:var(--w-orange); font-weight:600; margin-left:auto; }
+#S8 > .sbx-b { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); }
+#S8 .chu-tools { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+#S8 .chu-tools :is(button, select), #S8 .chu-entry input[type=number] {
+  border:1px solid var(--w-line); border-radius:5px; color:var(--w-blue);
+  background:var(--w-paper); padding:6px 9px; font:530 13px/1.45 var(--f-ui);
+  cursor:pointer; min-height:34px; max-width:100%; min-width:0;
+}
+#S8 .chu-tools button { display:inline-flex; align-items:center; justify-content:center; gap:5px; }
+#S8 .chu-tools button[aria-pressed=true], #S8 .chu-tools button:hover:not(:disabled) {
+  background:var(--w-soft); border-color:var(--w-blue);
+}
+#S8 .chu-tools button[aria-pressed=true] { font-weight:670; }
+#S8 .chu-tools button:disabled { color:var(--w-muted); opacity:.68; cursor:default; }
+#S8 .chu-presets select { margin-left:auto; }
+#S8 .chu-grid { display:grid; grid-template-columns:minmax(0,.84fr) minmax(0,1.18fr) minmax(0,1.19fr); gap:10px; }
+#S8 .chu-pane {
+  display:flex; flex-direction:column; min-width:0; gap:8px; padding:12px;
+  border:1px solid var(--w-line); border-radius:8px; justify-content:space-between;
+}
+#S8 .chu-pane strong { font-weight:640; font-size:15px; }
+#S8 .chu-entry { background:var(--c-sunk); gap:12px; }
+#S8 .chu-small, #S8 .chu-ref { font-size:13px; color:var(--w-muted); line-height:1.6; }
+#S8 .chu-small b, #S8 .chu-note b { color:var(--w-orange); font-weight:640; }
+#S8 .chu-dimensions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+#S8 .chu-dimensions label { font-size:13px; }
+#S8 .chu-entry input[type=number] { width:100%; margin-top:4px; font-size:14px; padding-inline:5px; cursor:text; }
+#S8 .chu-control, #S8 .chu-probe {
+  display:flex; flex-wrap:wrap; gap:5px; align-items:baseline; justify-content:space-between;
+}
+#S8 label b { color:var(--w-blue); font:640 14px/1.6 var(--f-mono); }
+#S8 input[type=range] { width:100%; accent-color:var(--w-blue); cursor:pointer; min-width:0; }
+#S8 .chu-sweep input[type=range] { accent-color:var(--w-orange); }
+#S8 .chu-sweep svg {
+  width:100%; max-height:222px; align-self:center; font-size:15px;
+  cursor:ew-resize; touch-action:pan-y; user-select:none;
+}
+#S8 .chu-sweep .chu-tools { justify-content:space-between; }
+#S8 .chu-sweep .chu-tools button { min-height:28px; padding:3px 6px; }
+#S8 .chu-power { display:flex; height:12px; border-radius:3px; overflow:hidden; }
+#S8 .chu-values { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); text-align:center; font-size:13px; }
+#S8 .chu-values b { display:block; font-family:var(--f-mono); font-weight:650; white-space:nowrap; }
+#S8 .chu-off { justify-content:center; }
+#S8 .chu-boundary svg { align-self:center; width:100%; max-height:305px; }
+#S8 .chu-boundary svg [role=button]:focus-visible { outline:2px solid var(--w-blue); outline-offset:1px; }
+#S8 .chu-ref { border-top:1px solid var(--w-line); padding-top:9px; min-height:72px; }
+#S8 .chu-ref strong { color:var(--w-blue); font-size:13px; }
+#S8 .chu-note { color:var(--w-ink); font-size:15px; line-height:1.7; }
+#S8 .ro-grid { grid-template-columns:repeat(5,minmax(0,1fr)); }
+#S8 .ro .k { font-size:13px; }
+#S8 .ro .v { font-size:15px; }
+@container (max-width:950px) {
+  #S8 .chu-grid { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); }
+  #S8 .chu-boundary { grid-column:1/-1; display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); align-items:center; }
+  #S8 .chu-boundary svg { grid-column:1; grid-row:1/6; }
+  #S8 .chu-presets select { margin-left:0; }
+  #S8 .ro-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@container (max-width:624px) {
+  #S8 > .sbx-b { padding:10px; gap:9px; }
+  #S8 .sbx-h > strong { font-size:16px; }
+  #S8 .chu-flag { margin-left:0; }
+  #S8 .chu-grid { grid-template-columns:minmax(0,1fr); }
+  #S8 .chu-pane { padding:10px; gap:8px; }
+  #S8 .chu-boundary { display:flex; align-items:stretch; }
+  #S8 .chu-tools :is(button,select) { padding-inline:6px; min-height:36px; }
+  #S8 .chu-ref { min-height:0; }
+  #S8 .ro-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #S8 .ro:last-child { grid-column:1/-1; }
+}
+@container (max-width:360px) {
+  #S8 .chu-values b { font-size:12px; }
+  #S8 .chu-pane { padding:8px; }
+}

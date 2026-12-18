@@ -192,15 +192,15 @@ export function computeDiagnosticsFromCounts(
       {
         chapter: 1,
         chapterTitle: ch1.title,
-        section: '1.1',
+        section: '1.7',
         methodId: 'T3',
         methodShortName: CORE_METHODOLOGIES.find(m=>m.id==='T3')!.shortName,
-        reason: '建议从第 1 章 §1.1 无量纲电尺寸标尺起步，建立“路”与“场”的统一边界。',
+        reason: '建议从第 1 章 §1.7 无量纲电尺寸标尺起步，建立“路”与“场”的统一边界。',
       },
       {
         chapter: 2,
         chapterTitle: ch2.title,
-        section: '2.1',
+        section: '2.2',
         methodId: 'T1',
         methodShortName: CORE_METHODOLOGIES.find(m=>m.id==='T1')!.shortName,
         reason: '从推迟磁矢位出发，分别改变源和环境，检验天顶信号为零的原因。',

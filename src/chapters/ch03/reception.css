@@ -1,0 +1,172 @@
+/* The two bandwidth experiments and the distance extension share one set of inks. */
+#s3-w {
+  --m3-blue: #205f91;
+  --m3-orange: #a94912;
+  --m3-field: #f0f6fb;
+  --m3-quiet: #d6e3ee;
+  --m3-text: #193b55;
+}
+:root[data-theme="dark"] #s3-w {
+  --m3-blue: #94cafa;
+  --m3-orange: #ffc28a;
+  --m3-field: #1b2c38;
+  --m3-quiet: #42596a;
+  --m3-text: #e4f2fa;
+}
+#s3-w > :is(.r2-reading, p),
+#s3-w .opening-story > :is(details, .story-caption) {
+  max-width: 46rem;
+  margin-inline: auto;
+}
+#s3-w .r2-reading > p { max-width: none; }
+/* The section title already sits above the noise experiment. */
+#s3-w [data-discovery="3.7"] > h2 { display: none; }
+#s3-w :is(.m3-tuner, .m3-budget-compare) {
+  color: var(--m3-text);
+  font: 14px/1.65 var(--f-ui);
+  font-variant-numeric: tabular-nums;
+}
+#s3-w .m3-tuner figcaption { color: var(--m3-text); }
+#s3-w .m3-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 12px 0;
+}
+#s3-w .m3-actions button {
+  cursor: pointer;
+  color: var(--m3-text);
+  background: var(--c-sheet);
+  border: 1px solid var(--c-binding);
+  border-radius: 5px;
+  padding: 6px 11px;
+  font: 550 14px/1.5 var(--f-ui);
+  min-height: 36px;
+}
+#s3-w .m3-actions button:hover { border-color: var(--m3-blue); }
+#s3-w .m3-actions button[aria-pressed="true"] {
+  background: var(--m3-blue);
+  color: var(--c-sheet);
+  border-color: var(--m3-blue);
+}
+#s3-w :is(button, input, summary):focus-visible { outline: 2px solid var(--m3-orange); outline-offset: 2px; }
+#s3-w .m3-tuner-grid, #s3-w .m3-budget-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+  gap: 14px 24px;
+  align-items: center;
+}
+#s3-w .m3-tuner-grid { margin-block: 12px; }
+#s3-w .m3-filter { display: block; width: 100%; background: var(--m3-field); border-radius: 5px; }
+#s3-w .m3-tuner small { display: block; margin-top: 7px; color: var(--c-caption); font-size: 13px; }
+#s3-w .m3-tuner details { border-top: 1px solid var(--c-binding); }
+#s3-w .m3-tuner summary { cursor: pointer; padding-block: 10px; font-weight: 550; color: var(--m3-blue); }
+#s3-w .m3-tuner input { display: block; width: 100%; min-height: 26px; accent-color: var(--m3-orange); cursor: pointer; }
+#s3-w .m3-tuner .m3-sky { margin-block: 10px; background: var(--m3-orange); }
+#s3-w .m3-tuner .m3-sky i { background: var(--m3-blue); }
+#s3-w .m3-tuner dl { margin: 0; }
+#s3-w .m3-tuner dl div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid var(--c-binding);
+  padding-block: 8px;
+}
+#s3-w .m3-tuner dd { margin-left: auto; font: 600 15px/1.5 var(--f-mono); color: var(--m3-blue); }
+#s3-w .m3-tuner-read output, #s3-w .m3-budget-task output {
+  display: block;
+  margin-top: 12px;
+  color: var(--m3-orange);
+  font: 600 16px/1.6 var(--f-ui);
+}
+#s3-w .m3-budget-compare { background: var(--m3-field); padding: 16px clamp(12px, 2vw, 22px); }
+#s3-w .m3-budget-task b { display: block; font: 650 19px/1.6 var(--f-edition); margin-bottom: 8px; }
+#s3-w .m3-budget-compare table { margin: 0; width: 100%; font: 14px/1.5 var(--f-ui); }
+#s3-w .m3-budget-compare :is(th,td) {
+  padding: 4px;
+  text-align: right;
+  overflow-wrap: anywhere;
+  color: var(--m3-text);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--m3-quiet);
+}
+#s3-w .m3-budget-compare th:first-child { text-align: left; }
+#s3-w .m3-budget-compare td:last-child { color: var(--m3-blue); font-weight: 600; }
+#s3-w .m3-budget-compare tr:last-child td:last-child { color: var(--m3-orange); }
+#s3-w .m3-budget-compare > div:last-child .m3-actions { margin-bottom: 0; }
+#s3-w .m3-budget-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; }
+#s3-w .m3-tuning > summary {
+  padding: 12px 16px;
+  background: var(--c-sheet);
+  color: var(--m3-blue);
+  cursor: pointer;
+  font: 550 15px/1.6 var(--f-ui);
+}
+#s3-w #sbx-S7 { scroll-margin-top: 80px; }
+#s3-w #ch03-workshop > .card-h { flex-wrap: wrap; height: auto; }
+#s3-w #ch03-workshop > .card-h .tag { white-space: nowrap; }
+#s3-w #ch03-workshop > .card-b { grid-template-columns: minmax(0, 1fr); }
+#s3-w #sbx-S7 .seg button { display: inline-flex; align-items: center; justify-content: center; }
+#s3-w .m3-budget-note { margin: 0; padding: 6px 16px; font: 15px/1.75 var(--f-body); color: var(--c-ink2); }
+#s3-w #sbx-S7 .sbx-h .sb-id {
+  --c-copper: var(--m3-orange);
+  background: transparent;
+  color: var(--m3-orange);
+  padding: 0;
+  font: 600 15px/1.5 var(--f-mono);
+}
+#s3-w #sbx-S7 .sbx-t { font: 650 17px/1.6 var(--f-edition); }
+#s3-w #sbx-S7 .sbx-c > div,
+#s3-w #sbx-S7 .sbx-c .ibtn { min-width: 0; max-width: 100%; }
+#s3-w #sbx-S7 .sbx-c .ibtn {
+  height: auto;
+  padding-block: 5px;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+#s3-w #sbx-S7 :is(.seg button, .ibtn) { min-height: 34px; font-size: 13px; }
+#s3-w #sbx-S7 .sl { display: block; min-width: 0; }
+#s3-w #sbx-S7 .sl .lb { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; font: 13px/1.6 var(--f-ui); }
+#s3-w #sbx-S7 .sl input { display: block; width: 100%; min-height: 25px; }
+#s3-w #sbx-S7 .sl input::-webkit-slider-runnable-track { background: var(--m3-quiet); }
+#s3-w #sbx-S7 .sl input::-webkit-slider-thumb { border-color: var(--m3-blue); }
+#s3-w #sbx-S7 .sl input::-moz-range-thumb { border-color: var(--m3-blue); }
+
+/* Keep the chapter's dark reading theme and recolor just this lesson on paper. */
+:root:not([data-theme="dark"]) #s3-w #sbx-S7 {
+  --c-panel: var(--c-sheet);
+  --c-sunk: var(--m3-field);
+  --c-ink: var(--m3-text);
+  --c-ink2: #37556d;
+  --c-ink3: #496579;
+  --c-beam: var(--m3-blue);
+  --c-geom: var(--m3-orange);
+  --c-approx: #627e93;
+  --c-phase: #645588;
+  --c-ok: #176758;
+  --c-warn: #a13b21;
+  --c-efield: #245982;
+  color: var(--m3-text);
+}
+:root:not([data-theme="dark"]) #s3-w #sbx-S7 :is(.seg button, .ibtn)[aria-pressed="true"],
+:root:not([data-theme="dark"]) #s3-w .inquiry .discovery[data-discovery="3.7"] .story-choices button:is([aria-pressed="true"], :hover) {
+  color: white;
+  background: var(--m3-blue);
+  border-color: var(--m3-blue);
+}
+:root:not([data-theme="dark"]) #s3-w .inquiry {
+  --sc-teal: var(--m3-blue);
+  --c-pine: var(--m3-text);
+  --c-copper: var(--m3-orange);
+}
+:root:not([data-theme="dark"]) #s3-w .inquiry :is(.story-control,.story-choices button) {
+  border-color: #b9ccda;
+  color: var(--m3-text);
+}
+:root:not([data-theme="dark"]) #s3-w .inquiry .disc-scale output { color: var(--m3-orange); }
+:root:not([data-theme="dark"]) #s3-w .inquiry input[type="range"] { accent-color: var(--m3-orange); }

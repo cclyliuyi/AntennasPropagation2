@@ -826,15 +826,21 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
 
     // ==================== CHAPTER 10 ====================
     case 'atmo-refraction': {
-      const trapped = result < 0;
-      const bendY = trapped ? 148 : 42 + (1 - t) * 86;
+      // A 40 m horizontal launch over 29 km in flattened coordinates.
+      const height = 40 + 0.0005 * result * 29 ** 2;
+      const end = 182 - 1.05 * height;
       return (
         <>
-          <path d="M 30 182 Q 250 156 470 188" fill="none" stroke={MINT} strokeWidth="2.4" />
-          <path d={`M 74 148 Q 250 ${bendY} 436 ${trapped ? 168 : 66}`} fill="none" stroke={COPPER} strokeWidth="2.8" />
-          <circle cx="74" cy="148" r="5.5" fill={COPPER} />
-          <text x="250" y="34" textAnchor="middle" fill={trapped ? COPPER : MINT} fontSize="12.5">
-            dM/dh = {result.toFixed(0)} M/km · {trapped ? '形成大气波导陷获传播' : '正常/次折射向上弯曲'}
+          <path d="M30 182H470" fill="none" stroke={MINT} strokeWidth="2.4" />
+          <path d="M60 140H440" stroke={MIST} strokeDasharray="4 4" />
+          <path d={'M60 140 Q250 140 440 '+end} fill="none" stroke={COPPER} strokeWidth="2.8" />
+          <circle cx="60" cy="140" r="5.5" fill={COPPER} />
+          <circle cx="440" cy={end} r="4" fill={COPPER} />
+          <text x="250" y="30" textAnchor="middle" fill={MINT} fontSize="12.5">
+            dM/dh = {result.toFixed(0)} M/km · {result < 0 ? '靠近地面' : result === 0 ? '近似等高' : '远离地面'}
+          </text>
+          <text x="250" y="211" textAnchor="middle" fill={PALE} fontSize="12.5">
+            发射高度 40 m · 29 km 处离地 {height.toFixed(1)} m
           </text>
         </>
       );
@@ -904,7 +910,7 @@ export function renderSystemScene(p: SceneRenderProps): ReactNode | null {
           <line x1="92" y1="176" x2={sx} y2={sy} stroke={COPPER} strokeWidth="2.4" strokeDasharray="6 4" />
           <rect x={sx - 10} y={sy - 6} width="20" height="12" rx="2" fill={COPPER} />
           <text x="250" y="206" textAnchor="middle" fill={PALE} fontSize="12">
-            地面仰角 {x}° → 600 km LEO 星地斜距 d = {result.toFixed(0)} km
+            地面仰角 {x}° → 550 km LEO 星地斜距 d = {result.toFixed(0)} km
           </text>
         </>
       );

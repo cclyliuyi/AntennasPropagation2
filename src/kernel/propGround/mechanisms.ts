@@ -171,7 +171,7 @@ export function evaluateMechanisms(params: {
   }
 
   const statuses: MechanismStatus[] = [
-    { id: 'groundwave', label: '地表面波', state: gwState, reason: gwReason, chapterRef: '§9.5' },
+    { id: 'groundwave', label: '地表面波', state: gwState, reason: gwReason, chapterRef: '§9.6' },
     { id: 'skywave', label: '天波（电离层反射）', state: swState, reason: swReason, chapterRef: '第 11 章' },
     { id: 'los_reflection', label: '直射 + 地面反射', state: losState, reason: losReason, chapterRef: '§9.2–9.4' },
     { id: 'diffraction', label: '障碍物 / 球面绕射', state: diffState, reason: diffReason, chapterRef: '§9.5' },

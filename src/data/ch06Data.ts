@@ -1040,8 +1040,8 @@ export interface Ch06KgNode {
 export const CH06_KG_NODES: Ch06KgNode[] = [
   // External prereqs (top row)
   { id: 'ext.ch02.dual', label: '↩ 2.4 对偶与磁流', lane: 'equivalence', section: '6.1', kind: 'external', x: 108, y: 42 },
-  { id: 'ext.ch05.af', label: '↩ 5.3 阵因子与 u-v', lane: 'fourier', section: '6.0', kind: 'external', x: 346, y: 42 },
-  { id: 'ext.ch03.ae', label: '↩ 3.4 有效口径 Ae', lane: 'efficiency', section: '6.2', kind: 'external', x: 665, y: 42 },
+  { id: 'ext.ch05.af', label: '↩ 5.9 平面阵与 u-v', lane: 'fourier', section: '6.0', kind: 'external', x: 346, y: 42 },
+  { id: 'ext.ch03.ae', label: '↩ 3.5 有效口径 Ae', lane: 'efficiency', section: '6.2', kind: 'external', x: 665, y: 42 },
 
   // Lane 1: Equivalence (left)
   { id: 'c.huygens', label: '惠更斯子波 (S1)', lane: 'equivalence', section: '6.1', kind: 'core', x: 108, y: 120 },

@@ -14,6 +14,8 @@
  *   ETA0 = 376.730313668
  */
 
+import { rainScript, isacScript } from './linkLabCode.ts';
+
 export type CoreLabId = 'ch04' | 'ch05' | 'ch07' | 'ch08' | 'ch10' | 'ch12';
 
 export interface LabMetricRow {
@@ -92,6 +94,7 @@ export function generateLabPythonCode(input: LabReportInput): string {
   switch (input.labId) {
     case 'ch04': {
       const freqMhz = safeNum(p, 'freqMhz', 300);
+      const dual = safeNum(p, 'dualMode', 0) === 1;
       const ka = safeNum(p, 'ka', 0.45);
       const etaRad = safeNum(p, 'etaRad', 0.85);
       const vswrMax = safeNum(p, 'vswrMax', 2.0);
@@ -107,25 +110,28 @@ ETA0 = 376.730313668      # Ohm
 
 # === 1. 实验台当前参数 ===
 f_MHz = ${fmtPy(freqMhz, 2)}             # 工作频率 (MHz)
-ka = ${fmtPy(ka, 3)}                 # 电尺寸 ka = 2*pi*a/lambda
+ka = ${fmtPy(ka, 12)}                 # 电尺寸 ka = 2*pi*a/lambda
 eta_rad = ${fmtPy(etaRad, 3)}            # 辐射效率 (0~1)
 vswr_max = ${fmtPy(vswrMax, 2)}            # 目标驻波比上限
 
 # === 2. 核心物理计算 ===
 lam = C0 / (f_MHz * 1e6)
 a_m = ka * lam / (2.0 * np.pi)
-Q_chu = 1.0 / (ka ** 3) + 1.0 / ka        # 单模 Chu–McLean 最小品质因数
+Q_chu = ${dual ? '0.5' : '1.0'} / (ka ** 3) + 1.0 / ka        # ${dual ? '双模' : '单模'} 辐射品质因数下界
 Q_eff = eta_rad * Q_chu                   # 考虑欧姆损耗后的有效 Q
 fbw_pct = 100.0 * (vswr_max - 1.0) / (Q_eff * np.sqrt(vswr_max))
 
-# 半波对称振子标准基准（精确值 73.08 Ohm）
+if ka >= 1 or fbw_pct > 30:
+    print("已偏离电小或窄带条件，带宽估算仅供观察趋势。")
+
+# 半波对称振子标准基准（约 73.08 Ohm）
 theta = np.linspace(1e-6, np.pi - 1e-6, 1001)
 F_half = np.cos(0.5 * np.pi * np.cos(theta)) / np.sin(theta)
 R_rad_half = (ETA0 / (2.0 * np.pi)) * np.trapezoid((F_half ** 2) * np.sin(theta), theta)
 
 print(f"波长 lambda       = {lam:.4f} m, 最小包围球半径 a = {a_m * 1e3:.2f} mm")
 print(f"Chu 最小 Q        = {Q_chu:.2f}, 有耗有效 Q_eff = {Q_eff:.2f}")
-print(f"相对带宽上限 FBW  = {fbw_pct:.2f}% (VSWR <= {vswr_max:.1f})")
+print(f"相对带宽上限估计 FBW  = {fbw_pct:.2f}% (VSWR <= {vswr_max:.1f})")
 print(f"半波振子辐射电阻  = {R_rad_half:.2f} Ohm (CODATA 精确基准)")
 `;
     }
@@ -260,93 +266,8 @@ print(f"物理引导权重相对误差 = {np.linalg.norm(w_hat - w_true) / np.li
 `;
     }
 
-    case 'ch10': {
-      const freqGhz = safeNum(p, 'freqGhz', 20);
-      const elevDeg = safeNum(p, 'elevDeg', 40);
-      const rainRate = safeNum(p, 'rainRateMmH', 50);
-      const tClearK = safeNum(p, 'tClearK', 120);
-      return `"""
-《天线与电波传播》第 10 章实验复现脚本：ITU-R P.838 降雨衰减与热噪声温升预算
-依赖：numpy
-"""
-import numpy as np
-
-# CODATA 精确物理常数
-C0 = 299792458.0          # m/s
-ETA0 = 376.730313668      # Ohm
-
-# === 1. 实验台当前参数 ===
-f_GHz = ${fmtPy(freqGhz, 2)}              # 卫星下行频率 (GHz)
-elev_deg = ${fmtPy(elevDeg, 1)}           # 地面站仰角 (deg)
-R_001 = ${fmtPy(rainRate, 1)}              # 0.01% 年降雨率 (mm/h)
-T_clear_K = ${fmtPy(tClearK, 1)}          # 晴空系统等效噪声温度 (K)
-T_m_K = 275.0              # 雨介质等效物理温度 (K)
-
-# === 2. 简化 ITU-R P.838 幂律衰减与噪声温升计算 ===
-# 水平极化 12~30 GHz 典型拟合系数示例（20 GHz 精确参考 k=0.0916, alpha=1.057）
-k_coef = 0.0916 * (f_GHz / 20.0) ** 2.15
-alpha_exp = 1.057
-gamma_R = k_coef * (R_001 ** alpha_exp)          # dB/km
-h_rain_km = 4.2                                  # 典型降雨冻结层高度 (km)
-L_eff_km = h_rain_km / np.sin(np.deg2rad(elev_deg)) * 0.65
-A_rain_dB = gamma_R * L_eff_km
-
-# 降雨同时产生信号衰减与黑体热辐射噪声抬升
-L_lin = 10.0 ** (A_rain_dB / 10.0)
-T_rain_add = T_m_K * (1.0 - 1.0 / L_lin)
-D_noise_dB = 10.0 * np.log10((T_clear_K + T_rain_add) / T_clear_K)
-total_cnr_deg_dB = A_rain_dB + D_noise_dB
-
-print(f"降雨比衰减 gamma_R = {gamma_R:.3f} dB/km, 有效斜距 L_eff = {L_eff_km:.2f} km")
-print(f"雨致信号衰减 A_rain = {A_rain_dB:.2f} dB")
-print(f"雨致噪声温升 deltaT = {T_rain_add:.1f} K (噪声恶化 {D_noise_dB:.2f} dB)")
-print(f"下行 C/N 总劣化     = {total_cnr_deg_dB:.2f} dB")
-`;
-    }
-
-    case 'ch12': {
-      const freqGhz = safeNum(p, 'freqGhz', 28);
-      const bwMhz = safeNum(p, 'bandwidthMhz', 400);
-      const txDbm = safeNum(p, 'txPowerDbm', 30);
-      const distM = safeNum(p, 'commRangeM', 120);
-      const gtDbi = safeNum(p, 'txGainDbi', 24);
-      return `"""
-《天线与电波传播》第 12 章实验复现脚本：端到端无线链路预算与通感一体化（ISAC）校验
-依赖：numpy
-"""
-import numpy as np
-
-# CODATA 精确物理常数
-C0 = 299792458.0          # m/s
-ETA0 = 376.730313668      # Ohm
-KB = 1.380649e-23         # J/K
-
-# === 1. 实验台当前参数 ===
-f_GHz = ${fmtPy(freqGhz, 2)}              # 载频 (GHz)
-B_MHz = ${fmtPy(bwMhz, 1)}             # 系统带宽 (MHz)
-Pt_dBm = ${fmtPy(txDbm, 1)}            # 发射功率 (dBm)
-Gt_dBi = ${fmtPy(gtDbi, 1)}            # 发射天线增益 (dBi)
-Gr_dBi = 6.0               # 接收天线增益 (dBi)
-R_m = ${fmtPy(distM, 1)}               # 通信距离 (m)
-NF_dB = 7.0                # 接收机噪声系数 (dB)
-
-# === 2. Friis 链路预算与香农容量 ===
-lam = C0 / (f_GHz * 1e9)
-FSPL_dB = 20.0 * np.log10(4.0 * np.pi * R_m / lam)
-Pr_dBm = Pt_dBm + Gt_dBi + Gr_dBi - FSPL_dB
-N0B_dBm = 10.0 * np.log10(KB * 290.0 * (B_MHz * 1e6) * 1e3) + NF_dB
-SNR_dB = Pr_dBm - N0B_dBm
-C_Gbps = (B_MHz * 1e6) * np.log2(1.0 + 10.0 ** (SNR_dB / 10.0)) / 1e9
-
-# 对应通感一体化平谱 Gabor 有效带宽
-B_rms_Hz = (B_MHz * 1e6) / np.sqrt(12.0)
-
-print(f"波长 lambda       = {lam * 1e3:.2f} mm, 自由空间损耗 FSPL = {FSPL_dB:.2f} dB")
-print(f"接收功率 Pr       = {Pr_dBm:.2f} dBm, 噪底 = {N0B_dBm:.2f} dBm")
-print(f"接收信噪比 SNR    = {SNR_dB:.2f} dB, 香农容量 C = {C_Gbps:.3f} Gbps")
-print(f"Gabor 均方根带宽  = {B_rms_Hz / 1e6:.2f} MHz")
-`;
-    }
+    case 'ch10': return rainScript(p, 'python');
+    case 'ch12': return isacScript(p, 'python');
   }
 }
 
@@ -360,6 +281,7 @@ export function generateLabMatlabCode(input: LabReportInput): string {
   switch (input.labId) {
     case 'ch04': {
       const freqMhz = safeNum(p, 'freqMhz', 300);
+      const dual = safeNum(p, 'dualMode', 0) === 1;
       const ka = safeNum(p, 'ka', 0.45);
       const etaRad = safeNum(p, 'etaRad', 0.85);
       const vswrMax = safeNum(p, 'vswrMax', 2.0);
@@ -372,23 +294,27 @@ ETA0 = 376.730313668;   % Ohm
 
 % === 1. 实验台当前参数 ===
 f_MHz = ${fmtPy(freqMhz, 2)};
-ka = ${fmtPy(ka, 3)};
+ka = ${fmtPy(ka, 12)};
 eta_rad = ${fmtPy(etaRad, 3)};
 vswr_max = ${fmtPy(vswrMax, 2)};
 
 % === 2. 核心物理计算 ===
 lam = C0 / (f_MHz * 1e6);
 a_m = ka * lam / (2 * pi);
-Q_chu = 1 / (ka^3) + 1 / ka;
+Q_chu = ${dual ? '0.5' : '1'} / (ka^3) + 1 / ka;  % ${dual ? '双模' : '单模'} 辐射品质因数下界
 Q_eff = eta_rad * Q_chu;
 fbw_pct = 100 * (vswr_max - 1) / (Q_eff * sqrt(vswr_max));
+
+if ka >= 1 || fbw_pct > 30
+    disp('已偏离电小或窄带条件，带宽估算仅供观察趋势。');
+end
 
 theta = linspace(1e-6, pi - 1e-6, 1001);
 F_half = cos(0.5 * pi * cos(theta)) ./ sin(theta);
 R_rad_half = (ETA0 / (2 * pi)) * trapz(theta, (F_half.^2) .* sin(theta));
 
 fprintf('波长 lambda = %.4f m, 最小包围球半径 a = %.2f mm\\n', lam, a_m * 1e3);
-fprintf('Chu 最小 Q = %.2f, 有效 Q_eff = %.2f, 相对带宽上限 = %.2f%%\\n', Q_chu, Q_eff, fbw_pct);
+fprintf('Chu 最小 Q = %.2f, 有效 Q_eff = %.2f, 相对带宽上限估计 = %.2f%%\\n', Q_chu, Q_eff, fbw_pct);
 fprintf('半波振子辐射电阻 = %.2f Ohm (CODATA 精确基准)\\n', R_rad_half);
 `;
     }
@@ -493,69 +419,8 @@ fprintf('物理引导权重相对误差 = %.4f\\n', norm(w_hat - w_true) / norm(
 `;
     }
 
-    case 'ch10': {
-      const freqGhz = safeNum(p, 'freqGhz', 20);
-      const elevDeg = safeNum(p, 'elevDeg', 40);
-      const rainRate = safeNum(p, 'rainRateMmH', 50);
-      const tClearK = safeNum(p, 'tClearK', 120);
-      return `% 《天线与电波传播》第 10 章 MATLAB 复现脚本：ITU-R P.838 降雨衰减与天空噪声温升
-clear; clc;
-
-f_GHz = ${fmtPy(freqGhz, 2)};
-elev_deg = ${fmtPy(elevDeg, 1)};
-R_001 = ${fmtPy(rainRate, 1)};
-T_clear_K = ${fmtPy(tClearK, 1)};
-T_m_K = 275.0;
-
-k_coef = 0.0916 * (f_GHz / 20.0)^2.15;
-alpha_exp = 1.057;
-gamma_R = k_coef * (R_001^alpha_exp);
-L_eff_km = (4.2 / sind(elev_deg)) * 0.65;
-A_rain_dB = gamma_R * L_eff_km;
-
-L_lin = 10^(A_rain_dB / 10);
-T_rain_add = T_m_K * (1 - 1 / L_lin);
-D_noise_dB = 10 * log10((T_clear_K + T_rain_add) / T_clear_K);
-total_cnr_deg_dB = A_rain_dB + D_noise_dB;
-
-fprintf('降雨比衰减 gamma_R = %.3f dB/km, 有效斜距 = %.2f km\\n', gamma_R, L_eff_km);
-fprintf('信号雨衰 = %.2f dB, 噪声温升 = %.1f K (%.2f dB), 总 C/N 劣化 = %.2f dB\\n', ...
-    A_rain_dB, T_rain_add, D_noise_dB, total_cnr_deg_dB);
-`;
-    }
-
-    case 'ch12': {
-      const freqGhz = safeNum(p, 'freqGhz', 28);
-      const bwMhz = safeNum(p, 'bandwidthMhz', 400);
-      const txDbm = safeNum(p, 'txPowerDbm', 30);
-      const distM = safeNum(p, 'commRangeM', 120);
-      const gtDbi = safeNum(p, 'txGainDbi', 24);
-      return `% 《天线与电波传播》第 12 章 MATLAB 复现脚本：端到端无线链路预算与 ISAC 校验
-clear; clc;
-
-C0 = 299792458.0;
-KB = 1.380649e-23;
-
-f_GHz = ${fmtPy(freqGhz, 2)};
-B_MHz = ${fmtPy(bwMhz, 1)};
-Pt_dBm = ${fmtPy(txDbm, 1)};
-Gt_dBi = ${fmtPy(gtDbi, 1)};
-Gr_dBi = 6.0;
-R_m = ${fmtPy(distM, 1)};
-NF_dB = 7.0;
-
-lam = C0 / (f_GHz * 1e9);
-FSPL_dB = 20 * log10(4 * pi * R_m / lam);
-Pr_dBm = Pt_dBm + Gt_dBi + Gr_dBi - FSPL_dB;
-N0B_dBm = 10 * log10(KB * 290 * (B_MHz * 1e6) * 1e3) + NF_dB;
-SNR_dB = Pr_dBm - N0B_dBm;
-C_Gbps = (B_MHz * 1e6) * log2(1 + 10^(SNR_dB / 10)) / 1e9;
-B_rms_MHz = B_MHz / sqrt(12);
-
-fprintf('FSPL = %.2f dB, Pr = %.2f dBm, SNR = %.2f dB\\n', FSPL_dB, Pr_dBm, SNR_dB);
-fprintf('香农容量 C = %.3f Gbps, Gabor 均方根带宽 = %.2f MHz\\n', C_Gbps, B_rms_MHz);
-`;
-    }
+    case 'ch10': return rainScript(p, 'matlab');
+    case 'ch12': return isacScript(p, 'matlab');
   }
 }
 

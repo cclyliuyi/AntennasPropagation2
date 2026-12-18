@@ -1,3 +1,4 @@
+import { resolveSectionDomIds } from '../../utils/sectionAnchorResolver.ts';
 import { Printer } from 'lucide-react';
 import { CH03_DATASHEET_ROWS } from '../../data/ch03Data.ts';
 import { ALL_CHAPTER_REVIEW_BUNDLES } from '../../data/unifiedBookReviewData.ts';
@@ -20,7 +21,7 @@ export function Ch03KnowledgeGraph({ onJumpSection, onSelectChapter }: Ch03Knowl
 
   const handleNavigateSection = (sec: string) => {
     const clean = sec.replace(/^§\s*/, '').split('/')[0];
-    onJumpSection(clean.startsWith('s') ? clean : `s${clean.replace('.', '-')}`);
+    onJumpSection(resolveSectionDomIds(3, clean)[0]);
   };
 
   return (
@@ -29,13 +30,13 @@ export function Ch03KnowledgeGraph({ onJumpSection, onSelectChapter }: Ch03Knowl
         {/* 1. Full Datasheet — All 6 rows lit up */}
         <div className="card">
           <div className="card-h">
-            <span className="tag">规格书全亮</span>
-            <span>每一行你现在都能独立验算与追问</span>
+            <span className="tag">示例规格书</span>
+            <span>选择任意一行，回到对应的测量与计算</span>
           </div>
           <div className="card-b" style={{ display: 'grid', gap: 6 }}>
-            {CH03_DATASHEET_ROWS.map((row) => (
+            {[...CH03_DATASHEET_ROWS].sort((a, b) => a.sectionNum.localeCompare(b.sectionNum)).map((row) => (
               <button
-                key={row.id}
+                key={row.id} className="m3-spec"
                 type="button"
                 onClick={() => onJumpSection(row.sectionId)}
                 style={{
@@ -44,9 +45,6 @@ export function Ch03KnowledgeGraph({ onJumpSection, onSelectChapter }: Ch03Knowl
                   borderRadius: 6,
                   border: '1px solid var(--c-line)',
                   background: 'var(--c-paper)',
-                  display: 'grid',
-                  gridTemplateColumns:
-                    'minmax(150px, 1fr) minmax(210px, 1.4fr) minmax(200px, 1.4fr) auto',
                   gap: 10,
                   alignItems: 'center',
                   cursor: 'pointer',
@@ -68,7 +66,7 @@ export function Ch03KnowledgeGraph({ onJumpSection, onSelectChapter }: Ch03Knowl
         {/* 2. Opening 3-question recap */}
         <div className="card">
           <div className="card-h">
-            <span className="tag">3.R 回收开篇三问</span>
+            <span className="tag">三次换算</span>
             <span>现在回头看 240 亿公里外的 23 瓦，那三道问题已经全部有解</span>
           </div>
           <div
@@ -82,20 +80,20 @@ export function Ch03KnowledgeGraph({ onJumpSection, onSelectChapter }: Ch03Knowl
             {[
               {
                 q: '① 能量被送往哪些方向？有多集中？',
-                a: '用 E/H 切面与 dB 方向图读出 HPBW、SLL、F/B；用波束立体角 Ω_A 丈量集中度，D = 4π/Ω_A 只关乎形状。',
+                a: '两条切面可以帮助读图。要精确求方向性系数，还需要对整个球面积分。仅在窄主瓣、低副瓣等条件下，用两条波束宽度作近似估算。',
                 tex: String.raw`D=\frac{4\pi}{\T{om}{\Omega_A}}\approx\frac{41\,253}{\theta_1^{\circ}\theta_2^{\circ}}`,
                 sec: 's3-1',
               },
               {
                 q: '② 从端口到空间，一路丢了多少？',
-                a: '端口按 1−|Γ|² 扣失配，导体介质按 e_cd 扣热损，空中再按 PLF 扣极化失配；每笔损失可逐级定量核算对平。',
+                a: '反射减少天线接受的功率，发热减少辐射的功率。极化失配发生在来波与接收天线的耦合过程中。',
                 tex: String.raw`G_{\mathrm{re}}=\T{er}{(1-|\Gamma|^2)}\,\T{ecd}{e_{cd}}\,D,\quad \mathrm{PLF}=|\hat{\boldsymbol\rho}_a^*\!\cdot\hat{\boldsymbol\rho}_w|^2`,
-                sec: 's3-2',
+                sec: 's3-3',
               },
               {
                 q: '③ 另一端能收到多少？够不够用？',
-                a: '互易定理将有效面积与增益联系为 A_e = λ²G/(4π)，进而将弗里斯传输方程与系统噪声功率 N = kT_sys B 贯通，使 240 亿公里外的 −164 dBm 微弱信号仍可高出噪声底 20 dB。',
-                tex: String.raw`P_r=P_t+G_t+G_r-\mathrm{FSPL},\quad \mathrm{SNR}=\frac{P_r}{kT_{\mathrm{sys}}B}`,
+                a: '把接收点的能流密度乘有效面积和极化因子，就知道有多少可用功率。再与同一参考面的带内噪声比较。',
+                tex: String.raw`P_r=S A_e\,\mathrm{PLF},\quad \mathrm{SNR}=\frac{P_r}{kT_{\mathrm{sys}}B}`,
                 sec: 's3-6',
               },
             ].map((item) => (
@@ -151,20 +149,20 @@ export function Ch03KnowledgeGraph({ onJumpSection, onSelectChapter }: Ch03Knowl
                 tex: String.raw`A_e=\frac{\lambda^2}{4\pi}G,\quad G=\eta_{ap}\Big(\frac{\pi D_a}{\lambda}\Big)^2`,
               },
               {
-                title: '端口匹配四方言',
+                title: '从反射系数到驻波比与损耗',
                 tex: String.raw`\mathrm{VSWR}=\frac{1+|\Gamma|}{1-|\Gamma|},\quad \mathrm{RL}=-20\log_{10}|\Gamma|,\quad L_m=-10\log_{10}(1-|\Gamma|^2)`,
               },
               {
-                title: '极化轴比 ↔ XPD 与 PLF',
-                tex: String.raw`\mathrm{XPD}=20\log_{10}\frac{\mathrm{AR}+1}{\mathrm{AR}-1},\quad \mathrm{PLF}_{\text{椭圆对圆}}=\frac12+\frac{\mathrm{AR}}{\mathrm{AR}^2+1}`,
+                title: '轴比取线性值 · 椭圆与同旋理想圆的耦合',
+                tex: String.raw`\begin{gathered}\mathrm{XPD}=20\log_{10}\frac{\mathrm{AR}+1}{\mathrm{AR}-1}\\\mathrm{PLF}_{\text{椭圆对圆}}=\frac12+\frac{\mathrm{AR}}{\mathrm{AR}^2+1}\end{gathered}`,
               },
               {
                 title: '弗里斯 dB / 口径双形式',
                 tex: String.raw`\mathrm{FSPL}=32.45+20\log_{10}f_{\mathrm{MHz}}+20\log_{10}d_{\mathrm{km}},\quad \frac{P_r}{P_t}=\frac{A_{et}A_{er}}{\lambda^2 d^2}`,
               },
               {
-                title: '噪声与雷达距离方程',
-                tex: String.raw`kT_0=-174\ \mathrm{dBm/Hz},\quad P_r=\frac{P_t G^2 \lambda^2 \sigma}{(4\pi)^3 R^4}`,
+                title: '系统噪声与信噪比',
+                tex: String.raw`N=k_{\rm B}T_{\rm sys}B,\quad \mathrm{SNR}=P_r/N`,
               },
             ].map((item) => (
               <div

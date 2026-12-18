@@ -41,10 +41,15 @@ export function reflectionRippleDb(reflDb: number): {
 }
 
 /**
- * Required quiet-zone reflectivity to measure a sidelobe at -sllAbsDb with error <= errDb (Spec D5-s5, G-11).
+ * Constructive ripple only (legacy G-11), or a bound for either sign.
+ * The tighter, destructive side requires 20 log10(1-r) >= -errDb.
  */
-export function requiredReflectivityForSllDb(sllAbsDb: number, errDb = 1.0): number {
-  const rRel = Math.pow(10, errDb / 20) - 1;
+export function requiredReflectivityForSllDb(
+  sllAbsDb: number,
+  errDb = 1.0,
+  bound: 'constructive' | 'both' = 'constructive',
+): number {
+  const rRel = bound === 'both' ? 1 - 10 ** (-errDb / 20) : 10 ** (errDb / 20) - 1;
   return 20 * Math.log10(rRel) - sllAbsDb;
 }
 
@@ -104,7 +109,8 @@ export function finiteRangeAperturePattern(params: {
 
   // Source illumination taper across aperture (A5): Gaussian beam with -3 dB at half-beamwidth
   const halfBwRad = ((sourceBeamwidthDeg * 0.5) * Math.PI) / 180;
-  const sigmaRad = halfBwRad / Math.sqrt(2 * Math.LN2);
+  // The taper multiplies field amplitude: at the half-power angle it is 1/√2.
+  const sigmaRad = halfBwRad / Math.sqrt(Math.LN2);
 
   // Sample aperture on M = 256 points inside [-Da/2, Da/2], zero-padded to Nfft = 4096
   const mPts = 256;
@@ -352,7 +358,7 @@ export function measuredRangePattern(params: {
     const shiftedDeg = deg - reflAngleDeg;
     const fIdx = Math.max(
       0,
-      Math.min(anglesDeg.length - 1, Math.round((shiftedDeg - anglesDeg[0]) / 0.5)),
+      Math.min(anglesDeg.length - 1, Math.round((shiftedDeg - anglesDeg[0]) / (anglesDeg[1] - anglesDeg[0] || 0.5))),
     );
     const [rFRe, rFIm] = base.finiteRangeComplex[fIdx];
     // Add realistic chamber multipath ripple: coherent interference from wall bounce

@@ -6,6 +6,8 @@ import {
   readoutFromGammaMag,
   type EfficiencyChainResult,
 } from '../../kernel/metrics/index.ts';
+import { efficiencyTrial } from './readingConditions.ts';
+import { usePreviousSetup } from './usePreviousSetup.ts';
 import { KernelPeek } from '../KernelPeek.tsx';
 import { MathProse } from '../RichText.tsx';
 
@@ -28,12 +30,16 @@ export function S3EfficiencyWaterfall({
   const [mismatchMode, setMismatchMode] = useState<MismatchInputMode>('vswr');
   const [ecdLinear, setEcdLinear] = useState(0.55);
   const [dDbi, setDDbi] = useState(8);
+  const { previous, remember } = usePreviousSetup(externalPreset, { pinDbm, gammaMag, mismatchMode, ecdLinear, dDbi });
 
   useEffect(() => {
     if (!externalPreset) return;
     if (typeof externalPreset.pinDbm === 'number') setPinDbm(externalPreset.pinDbm);
     if (typeof externalPreset.gammaMag === 'number') setGammaMag(externalPreset.gammaMag);
-    if (typeof externalPreset.vswr === 'number') setGammaMag(gammaMagFromVswr(externalPreset.vswr));
+    if (typeof externalPreset.vswr === 'number') {
+      setMismatchMode('vswr');
+      setGammaMag(gammaMagFromVswr(externalPreset.vswr));
+    }
     if (typeof externalPreset.ecdLinear === 'number') setEcdLinear(externalPreset.ecdLinear);
     if (typeof externalPreset.dDbi === 'number') setDDbi(externalPreset.dDbi);
   }, [externalPreset]);
@@ -48,6 +54,9 @@ export function S3EfficiencyWaterfall({
   }, [res, onStateChange]);
 
   const ref = readoutFromGammaMag(gammaMag);
+  const trial = efficiencyTrial(res);
+  const lower = (Math.round(ecdLinear * 200) - 1) / 200;
+  const lowerDbm = trial.maximumDbm + 10 * Math.log10(Math.max(.05, lower));
 
   // Waterfall bar layout (dBm range) with generous headroom for labels
   const vals = [res.pinDbm, res.paccDbm, res.pradDbm, res.eirpDbm];
@@ -59,7 +68,7 @@ export function S3EfficiencyWaterfall({
   const stages = [
     {
       id: 'pin',
-      label: '输入功率 P_in',
+      label: '端口入射功率 P_inc',
       dbm: res.pinDbm,
       watts: res.pinW,
       delta: '起点',
@@ -103,27 +112,39 @@ export function S3EfficiencyWaterfall({
     <div className="sbx" id="sbx-S3" data-testid="s3-efficiency-waterfall">
       <div className="sbx-h">
         <span className="sb-id">S3</span>
-        <span className="sbx-t">效率瀑布 · P_in → P_acc → P_rad ⇢ EIRP（实心=真实功率 · 空心=等效功率）</span>
+        <span className="sbx-t">效率瀑布 · P_inc → P_acc → P_rad ⇢ EIRP（实心=真实功率 · 空心=等效功率）</span>
         <span style={{ flex: 1 }} />
         <button
           type="button"
           className="ibtn sm"
           onClick={() => {
+            if (!trial.matches || ecdLinear !== .55 || mismatchMode !== 'vswr') remember();
             setPinDbm(30);
+            setMismatchMode('vswr');
             setGammaMag(1 / 3);
             setEcdLinear(0.55);
             setDDbi(8);
           }}
         >
-          载入预测练习 G1 初始状态
+          恢复 G1 初始条件
         </button>
+        {previous && <button type="button" className="ibtn sm" onClick={() => {
+          remember(); setPinDbm(previous.pinDbm); setGammaMag(previous.gammaMag); setMismatchMode(previous.mismatchMode);
+          setEcdLinear(previous.ecdLinear); setDDbi(previous.dDbi);
+        }}>换回上一组 · {previous.dDbi} dBi，效率 {(100 * previous.ecdLinear).toFixed(1)}%</button>}
       </div>
 
+      {!trial.matches && targetEirpDbm !== null && <div className="m3-start" data-no-math="true">
+        <span>当前条件下，辐射效率调到 100% 时 EIRP 为 {trial.maximumDbm.toFixed(2)} dBm。
+          {trial.maximumDbm < targetEirpDbm && '单靠提高效率达不到目标。'}
+          要比较正文的最低效率，点「恢复 G1 初始条件」回到 30 dBm、8 dBi 和驻波比 2。
+        </span>
+      </div>}
       {/* Controls */}
       <div className="sbx-c" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))', gap: 12 }}>
         <label className="sl" data-tok="geom">
           <span className="lb">
-            <span>输入功率 P_in</span>
+            <span>端口入射功率 P_inc</span>
             <b className="num">{pinDbm.toFixed(1)} dBm ({fmtW(res.pinW)})</b>
           </span>
           <input
@@ -227,6 +248,17 @@ export function S3EfficiencyWaterfall({
         </label>
       </div>
 
+      {targetEirpDbm !== null && <div className="m3-start" data-no-math="true">
+        <div className="gauge-choices" role="group" aria-label="相邻效率档位">
+          <button type="button" className="ibtn sm" disabled={ecdLinear <= .05} onClick={() => setEcdLinear(Math.max(.05, lower))}>效率降一档</button>
+          <button type="button" className="ibtn sm" disabled={ecdLinear >= 1} onClick={() => setEcdLinear(Math.min(1, (Math.round(ecdLinear*200)+1)/200))}>效率升一档</button>
+        </div>
+        <output>当前 {(100 * ecdLinear).toFixed(1)}%　EIRP {res.eirpDbm.toFixed(3)} dBm。
+          {ecdLinear > .05 && <>低一档 {(lower * 100).toFixed(1)}% 时为 {lowerDbm.toFixed(3)} dBm。</>}
+          {res.eirpDbm < targetEirpDbm ? '当前低于目标。' : lowerDbm < targetEirpDbm || ecdLinear <= .05
+            ? '当前是达标的最低一档。' : '低一档也达标。'}
+        </output>
+      </div>}
       {/* SVG Waterfall chart */}
       <div style={{ padding: '14px 16px 10px', background: 'var(--c-panel)' }}>
         <svg viewBox="0 0 760 248" width="100%" style={{ maxHeight: 266, display: 'block' }}>
@@ -238,7 +270,7 @@ export function S3EfficiencyWaterfall({
                 y1={toY(targetEirpDbm)}
                 x2={740}
                 y2={toY(targetEirpDbm)}
-                stroke={res.eirpDbm >= targetEirpDbm - 1e-3 ? 'var(--c-ok)' : 'var(--c-warn)'}
+                stroke={res.eirpDbm >= targetEirpDbm ? 'var(--c-ok)' : 'var(--c-warn)'}
                 strokeDasharray="6 4"
                 strokeWidth={1.4}
               />
@@ -248,11 +280,11 @@ export function S3EfficiencyWaterfall({
                 textAnchor="start"
                 fontSize={11}
                 fontWeight={600}
-                fill={res.eirpDbm >= targetEirpDbm - 1e-3 ? 'var(--c-ok)' : 'var(--c-warn)'}
+                fill={res.eirpDbm >= targetEirpDbm ? 'var(--c-ok)' : 'var(--c-warn)'}
                 fontFamily="var(--f-mono)"
                 style={{ paintOrder: 'stroke', stroke: 'var(--c-panel)', strokeWidth: 4, strokeLinejoin: 'round' }}
               >
-                目标 EIRP = {targetEirpDbm.toFixed(1)} dBm {res.eirpDbm >= targetEirpDbm - 1e-3 ? '✓ 达标' : '✗ 未达标'}
+                目标 EIRP = {targetEirpDbm.toFixed(1)} dBm {res.eirpDbm >= targetEirpDbm ? '✓ 达标' : '✗ 未达标'}
               </text>
             </g>
           )}
@@ -383,7 +415,7 @@ export function S3EfficiencyWaterfall({
         formulas={[
           'G = e_cd · D',
           'G_re = (1 − |Γ|²) · e_cd · D',
-          'EIRP_dBm = P_in,dBm + G_re,dBi',
+          'EIRP_dBm = P_inc,dBm + G_re,dBi',
         ]}
         metrics={[
           { label: '台阶守恒误差', value: `${res.conservationErrorDb.toExponential(1)} dB` },

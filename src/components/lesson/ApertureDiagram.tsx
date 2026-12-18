@@ -136,7 +136,7 @@ export function ApertureSum({ delta, state, change }: {
         连续积分得到 <b>{pairReading(delta, state).all.toFixed(4)}</b>。
         {cosine && Math.abs(delta) === 1 && '每次转角不变，靠近两端的箭头变短了。终点还在起点上吗？'}
       </p>
-      <p>白圈是起点，金点是终点。虚线保留连续积分的轨迹。换路差时图形会缩放，比较大小请看读数。</p>
+      <p>白圈是起点，橙点是终点。虚线保留连续积分的轨迹。换路差时图形会缩放，比较大小请看读数。</p>
     </div>
   </div>;
 }

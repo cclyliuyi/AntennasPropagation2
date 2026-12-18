@@ -28,6 +28,12 @@ export interface S7State {
   bits: number; // Infinity | 3 | 2 | 1
 }
 
+export const initialTerminal: S7State = {
+  tab: 'pifa', L1Mm: 22, L2Mm: 14, WsMm: 5.5, HMm: 6, clearanceMm: 8,
+  aipBandGhz: 28, aipN: 4, aipScanDeg: 0,
+  pLambda: .25, stepDeg: 60, thetaIDeg: 0, bits: Infinity,
+};
+
 interface S7TerminalFrontierProps {
   state: S7State;
   onChange: (next: S7State) => void;
@@ -86,6 +92,10 @@ export function S7TerminalFrontier({ state, onChange }: S7TerminalFrontierProps)
       }),
     [state.pLambda, state.stepDeg, state.thetaIDeg, state.bits],
   );
+  const continuous = !Number.isFinite(state.bits) || state.bits <= 0;
+  const angle = (v:number|null) => v === null ? '无可见峰' : v.toFixed(2) + '°';
+  const showPair = state.bits === 1 && meta.targetPeakDeg !== null && meta.mirrorPeakDeg !== null;
+  const dominant = showPair ? meta.targetPeakDeg : meta.peakNumericDeg;
 
   return (
     <MathProse>
@@ -93,6 +103,7 @@ export function S7TerminalFrontier({ state, onChange }: S7TerminalFrontierProps)
       <div className="sb-head">
         <span className="sb-id">S7</span>
         <span className="sb-title">终端与前沿平面天线实验台</span>
+        <button type="button" className="ibtn sm" onClick={() => onChange(initialTerminal)}>恢复终端</button>
         <span className="sp" />
         <span className="model-badge">
           {state.tab === 'pifa'
@@ -188,13 +199,17 @@ export function S7TerminalFrontier({ state, onChange }: S7TerminalFrontierProps)
               </text>
             </svg>
             <div style={{ fontSize: 12.5, color: 'var(--c-ink2)', lineHeight: '20px' }}>
-              <strong>物理图像：</strong>把贴片从电压零点中线砍掉一半得到 λ/4 短路贴片，再把短路壁收窄为“短路脚”，就是平面倒 F 天线（PIFA）。把净空区从 8 mm 压到 2 mm，可以看到 ka 与 Chu 带宽上限同步崩塌。
+              净空缩小时，模型用较小的球包住有效辐射区域。读出电尺寸 ka，再看它给带宽留下多大余量。估算谐振频率只用到了金属路径长度。
             </div>
           </div>
 
           <div className="sb-side">
             <div className="grp">
               <div className="grp-t">PIFA 尺寸与净空调节（mm）</div>
+              <div className="p7-tools">
+                {[8, 2].map(clearanceMm => <button type="button" key={clearanceMm} aria-pressed={state.clearanceMm === clearanceMm}
+                  onClick={() => onChange({ ...state, clearanceMm })}>净空 {clearanceMm} mm</button>)}
+              </div>
               <label className="sl" data-tok="geom">
                 <span className="lb"><span>辐射臂长 L₁</span><b className="num">{state.L1Mm.toFixed(1)} mm</b></span>
                 <input type="range" min={10} max={50} step={0.5} value={state.L1Mm} onChange={(e) => onChange({ ...state, L1Mm: parseFloat(e.target.value) })} />
@@ -223,10 +238,10 @@ export function S7TerminalFrontier({ state, onChange }: S7TerminalFrontierProps)
                 <span className="v">{pifa.ka.toFixed(3)}</span>
                 <span className="s">Chu 极限 Q_min = {pifa.chuMinQ.toFixed(2)}</span>
               </div>
-              <div className={`ro${pifa.chuMaxFbwPct < 6 ? ' bad' : ' good'}`}>
+              <div className={`ro${pifa.chuMaxFbwPct < 8 ? ' bad' : ''}`}>
                 <span className="k">Chu 理论带宽上限（VSWR ≤ 2）</span>
                 <span className="v">{pifa.chuMaxFbwPct.toFixed(1)}<small>%</small></span>
-                <span className="s">参见 4.6 节：全面屏终端设计的核心制约在于有限的净空区尺寸</span>
+                <span className="s">{pifa.chuMaxFbwPct < 8 ? '上限已低于本例要求的 8%。' : '上限达到 8%，实际带宽和效率仍需装机测试。'}</span>
               </div>
             </div>
           </div>
@@ -340,6 +355,10 @@ export function S7TerminalFrontier({ state, onChange }: S7TerminalFrontierProps)
                 <span className="lb"><span>电子扫描角 θ₀</span><b className="num">{state.aipScanDeg}°</b></span>
                 <input type="range" min={-60} max={60} step={2} value={state.aipScanDeg} onChange={(e) => onChange({ ...state, aipScanDeg: parseInt(e.target.value, 10) })} />
               </label>
+              <div className="p7-tools">
+                {[0, 60].map(aipScanDeg => <button type="button" key={aipScanDeg} aria-pressed={state.aipScanDeg === aipScanDeg}
+                  onClick={() => onChange({ ...state, aipScanDeg })}>扫描 {aipScanDeg}°</button>)}
+              </div>
             </div>
             <div className="ro-list">
               <div className="ro">
@@ -418,14 +437,14 @@ export function S7TerminalFrontier({ state, onChange }: S7TerminalFrontierProps)
                       <line x1={190} y1={102} x2={rx} y2={ry} stroke="var(--c-beam)" strokeWidth={2.6} />
                       <circle cx={rx} cy={ry} r={3.5} fill="var(--c-beam)" />
                       <text x={rx + 6} y={ry + 6} fontSize={10.5} fontWeight={600} fill="var(--c-beam)" fontFamily="var(--f-mono)">
-                        偏转 θ_r={meta.thetaRDeg.toFixed(1)}°
+                        理想 {meta.thetaRDeg.toFixed(1)}°
                       </text>
                     </g>
                   );
                 })()
               ) : (
-                <text x={245} y={48} fontSize={11} fill="var(--c-warn)" fontFamily="var(--f-ui)">
-                  |sin θ_r| &gt; 1（转为表面波/消逝波）
+                <text x={224} y={48} fontSize={11} fill="var(--c-warn)" fontFamily="var(--f-ui)">
+                  理想主级次无传播解
                 </text>
               )}
             </svg>
@@ -460,8 +479,13 @@ export function S7TerminalFrontier({ state, onChange }: S7TerminalFrontierProps)
                 stroke="var(--c-phase)"
                 strokeWidth={2}
               />
+              {[dominant, showPair ? meta.mirrorPeakDeg : null].map((deg,i) => {
+                if (deg === null) return null;
+                const x = 32 + (deg+90)*332/180;
+                return <line key={i} x1={x} x2={x} y1={14} y2={124} stroke={i?'var(--c-copper)':'var(--c-beam)'} strokeDasharray="3 3" strokeWidth={1.4}/>;
+              })}
               <text x={32} y={140} fontSize={9} fill="var(--c-ink3)" fontFamily="var(--f-mono)">−90°</text>
-              <text x={198} y={140} textAnchor="middle" fontSize={9.5} fill="var(--c-ink2)" fontFamily="var(--f-mono)">反射远场方向图（N=48 单元；实线：当前量化 / 虚线：理想连续）</text>
+              <text x={198} y={140} textAnchor="middle" fontSize={9.5} fill="var(--c-ink2)" fontFamily="var(--f-mono)">48 单元 · 实线为当前值，虚线为连续相位</text>
               <text x={364} y={140} textAnchor="end" fontSize={9} fill="var(--c-ink3)" fontFamily="var(--f-mono)">+90°</text>
             </svg>
           </div>
@@ -500,18 +524,24 @@ export function S7TerminalFrontier({ state, onChange }: S7TerminalFrontierProps)
 
             <div className="ro-list">
               <div className="ro">
-                <span className="k">广义斯涅尔偏转角 θ_r</span>
-                <span className="v c-beam">{meta.thetaRDeg !== null ? `${meta.thetaRDeg.toFixed(2)}°` : '消逝'}</span>
-                <span className="s">数值阵列峰值：{meta.peakNumericDeg.toFixed(2)}°（P9 差 &lt; 0.1°）</span>
+                <span className="k">连续相位的理想方向 θ_r</span>
+                <span className="v c-beam">{meta.thetaRDeg === null ? '无传播解' : angle(meta.thetaRDeg)}</span>
+                <span className="s">相位斜坡周期 {meta.supercellLambda === null ? '∞' : meta.supercellLambda.toFixed(3)+' λ'}</span>
               </div>
               <div className="ro">
-                <span className="k">超胞周期 Γ / λ</span>
-                <span className="v">{meta.supercellLambda !== null ? `${meta.supercellLambda.toFixed(3)} λ` : '∞'}</span>
+                <span className="k">{showPair ? '目标附近峰' : '可见范围内的最强峰'}</span>
+                <span className="v">{angle(dominant)}</span>
+                <span className="s">{meta.thetaRDeg === null ? '理想主级次超出可见区。剩下的峰不能用该级次的偏转角验算。'
+                  : continuous ? `与公式相差 ${Math.abs(meta.thetaRDeg-meta.peakNumericDeg).toFixed(3)}°`
+                  : !showPair ? `目标附近局部峰为 ${angle(meta.targetPeakDeg)}。量化后应检查整幅方向图。` : '图中青色竖线标出该峰。'}</span>
               </div>
-              <div className={`ro${meta.quantLobeDb > -6 ? ' bad' : ''}`}>
-                <span className="k">最高量化瓣 / 镜像瓣电平</span>
-                <span className="v">{meta.quantLobeDb.toFixed(1)}<small>dB</small></span>
-                <span className="s">{state.bits === 1 ? '1-bit 垂直入射产生等高对称镜像瓣（0 dB）' : '▶ 12.5：挂在墙上就是可重构智能表面 RIS'}</span>
+              <div className="ro">
+                <span className="k">{showPair ? '镜像峰' : '次强峰相对最强峰'}</span>
+                <span className="v">{showPair ? angle(meta.mirrorPeakDeg) : `${Number(meta.quantLobeDb.toFixed(1))} dB`}</span>
+                <span className="s">{showPair
+                  ? state.thetaIDeg === 0 ? '正入射时，两个峰关于法线对称，峰值相同。'
+                    : '橙色竖线标出镜像峰。一比特的两峰在 sin θ 轴上关于 sin θᵢ 对称，角度通常不互为相反数。'
+                  : '这里的 0 dB 表示两峰等高。方向图另以 48 个单元同相相加的场幅为基准。见 12.6。'}</span>
               </div>
             </div>
           </div>
@@ -531,7 +561,7 @@ export function S7TerminalFrontier({ state, onChange }: S7TerminalFrontierProps)
             ? 'A7：PIFA 估算式误差可达 ±15%，实机受主板尺寸、电池与中框强烈影响，须全波仿真与实测匹配。'
             : state.tab === 'aip'
               ? '未计入阵元互耦与厚封装基板 TM₀ 表面波引起的扫描盲点。'
-              : '假设亚波长单元反射幅度恒为 1 且无互耦；N=48 时阵列主峰与广义斯涅尔定律误差 < 0.1°。'
+              : '48 个单元等幅、无互耦。仅连续相位且理想主级次在可见区内时核对偏转角。图中 0 dB 对应 48 个单元同相相加。'
         }
         formulas={
           state.tab === 'pifa'
@@ -554,9 +584,9 @@ export function S7TerminalFrontier({ state, onChange }: S7TerminalFrontierProps)
                   { label: '扫描损失', value: `${aip.scanLossDb.toFixed(2)} dB` },
                 ]
               : [
-                  { label: 'θ_r (公式/数值)', value: `${meta.thetaRDeg?.toFixed(2) ?? '—'}° / ${meta.peakNumericDeg.toFixed(2)}°` },
+                  { label: '理想方向 / 最强峰之一', value: `${meta.thetaRDeg?.toFixed(2) ?? '—'}° / ${meta.peakNumericDeg.toFixed(2)}°` },
                   { label: '超胞', value: meta.supercellLambda ? `${meta.supercellLambda.toFixed(3)} λ` : '∞' },
-                  { label: '量化瓣', value: `${meta.quantLobeDb.toFixed(1)} dB` },
+                  { label: '次强峰相对最强峰', value: `${Number(meta.quantLobeDb.toFixed(1))} dB` },
                 ]
         }
       />

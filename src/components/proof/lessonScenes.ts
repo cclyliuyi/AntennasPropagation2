@@ -156,7 +156,7 @@ const specs: LessonSceneSpec[] = [
     id: '1.7',
     chapter: 1,
     kind: 'wire-housing-fit',
-    device: '10 cm 机壳空间与 λ/4 直线单极子',
+    device: '4 cm 表壳与 λ/4 直线单极子',
     sceneHint: '随着工作频率升高，四分之一波长导线长度 c/(4f) 缩短并逐渐装入有限机壳',
   },
   {
@@ -638,8 +638,8 @@ const specs: LessonSceneSpec[] = [
     id: '10.1',
     chapter: 10,
     kind: 'atmo-refraction',
-    device: '对流层修正折射率梯度 dM/dh 与大气波导弯曲',
-    sceneHint: '将地球曲率折算为 +157 M/km，当 dM/dh < 0 时电波曲率超过地球曲率形成波导陷获',
+    device: '修正折射度梯度与射线相对地面的高度',
+    sceneHint: '将地球曲率折算为 +157 M/km，当 dM/dh < 0 时，射线比地表弯得更快，具备形成波导的条件',
   },
   {
     id: '10.2',
@@ -666,7 +666,7 @@ const specs: LessonSceneSpec[] = [
     id: '10.5',
     chapter: 10,
     kind: 'sat-slant-range',
-    device: '600 km 低轨卫星不同仰角下的星地斜距几何',
+    device: '550 km 低轨卫星不同仰角下的星地斜距几何',
     sceneHint: '卫星从天顶走向地平线时，星地斜距成倍拉长，自由空间损耗与大气穿透路径同步加剧',
   },
   {

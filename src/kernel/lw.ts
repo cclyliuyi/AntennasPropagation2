@@ -255,7 +255,9 @@ export interface LWFieldResult {
   eyAcc: number;
   eRadial: number; // E · n_hat (relative to retarded position)
   eTransverse: number; // E · theta_hat where theta_hat = (-ny, nx)
-  ratioAbs: number; // |E_theta| / |E_r|
+  ratioAbs: number; // |E_theta| / |E_r| includes the transverse velocity field
+  radiationMagnitude: number; // acceleration field alone, proportional to 1/R
+  radiationRatioAbs: number; // |E_rad| / |E_r|
   thomsonRatioAbs: number; // |a_ret| * R * |sin(theta)| / c^2 (with c=1)
 }
 
@@ -276,6 +278,7 @@ export function fieldLW(traj: Trajectory1D, x: number, y: number, t: number): LW
       tr, xqRet, R: 0, nx: 1, ny: 0,
       ex: 0, ey: 0, exVel: 0, eyVel: 0, exAcc: 0, eyAcc: 0,
       eRadial: 0, eTransverse: 0, ratioAbs: 0, thomsonRatioAbs: 0,
+      radiationMagnitude: 0, radiationRatioAbs: 0,
     };
   }
 
@@ -300,12 +303,14 @@ export function fieldLW(traj: Trajectory1D, x: number, y: number, t: number): LW
   const eRadial = ex * nx + ey * ny;
   const eTransverse = -ex * ny + ey * nx;
   const ratioAbs = Math.abs(eRadial) > 1e-15 ? Math.abs(eTransverse / eRadial) : 0;
+  const radiationMagnitude = Math.hypot(exAcc, eyAcc);
+  const radiationRatioAbs = Math.abs(eRadial) > 1e-15 ? radiationMagnitude / Math.abs(eRadial) : 0;
   const thomsonRatioAbs = Math.abs(a) * R * Math.abs(ny);
 
   return {
     tr, xqRet, R, nx, ny,
     ex, ey, exVel, eyVel, exAcc, eyAcc,
-    eRadial, eTransverse, ratioAbs, thomsonRatioAbs,
+    eRadial, eTransverse, ratioAbs, thomsonRatioAbs, radiationMagnitude, radiationRatioAbs,
   };
 }
 
@@ -314,6 +319,7 @@ export interface FieldLinePoint {
   y: number;
   tEmit: number;
   transverseFrac: number; // |E_trans| / |E| along the line segment
+  radiationRatioAbs: number; // |E_rad| / |E_r|, evaluated at this point's emission time
 }
 
 /**
@@ -351,9 +357,10 @@ export function tsienFieldLine(
     const x = xq + dt * ux;
     const y = dt * uy;
 
-    // Exact transverse fraction at this point (uses exact LW ratio along the ray!)
-    // Since R = dt, n = (ux, uy), exact |E_acc| / |E| or |E_theta| / |E|:
+    // A moving charge's velocity field need not be parallel to the retarded ray.
+    // Only the acceleration term can contribute to the radiation highlight.
     let transverseFrac = 0;
+    let radiationRatioAbs = 0;
     if (dt > 1e-6) {
       const kappa = 1 - ux * v;
       const k3 = kappa * kappa * kappa;
@@ -367,9 +374,10 @@ export function tsienFieldLine(
       const eTr = -ex * uy + ey * ux;
       const eMag = Math.hypot(eRad, eTr);
       transverseFrac = eMag > 1e-15 ? Math.abs(eTr) / eMag : 0;
+      radiationRatioAbs = Math.abs(eRad) > 1e-15 ? Math.abs(accScale / eRad) : 0;
     }
 
-    pts.push({ x, y, tEmit, transverseFrac });
+    pts.push({ x, y, tEmit, transverseFrac, radiationRatioAbs });
   }
   return pts;
 }

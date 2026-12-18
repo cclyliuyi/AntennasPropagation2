@@ -32,7 +32,7 @@ test('every section across all 12 chapters receives a valid pedagogy tier', () =
 });
 
 test('representative sections classify accurately into undergrad, grad-ext, and frontier', () => {
-  assert.equal(classifySectionPedagogyTier(1, '1.1'), 'ug-core');
+  for (const id of ['1.1', '1.4', '1.5', '1.8']) assert.equal(classifySectionPedagogyTier(1, id), 'ug-core');
   assert.equal(classifySectionPedagogyTier(3, '3.2'), 'ug-core');
   assert.equal(classifySectionPedagogyTier(5, '5.8'), 'grad-ext');
   assert.equal(classifySectionPedagogyTier(11, '11.5'), 'grad-ext');

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { polarizationHint } from './readingConditions.ts';
+import { usePreviousSetup } from './usePreviousSetup.ts';
 import { Eye, Pause, Play, AlertTriangle } from 'lucide-react';
 import {
   jonesFromParams,
@@ -36,6 +38,9 @@ export function PolarizationViewer({ externalPreset, onWaveChange }: Polarizatio
   const [rxTiltDeg, setRxTiltDeg] = useState(0);
   const [rxArDb, setRxArDb] = useState(3);
   const [rxSense, setRxSense] = useState<PolarizationSense>('RH');
+  const { previous, remember } = usePreviousSetup(externalPreset, {
+    ratio, onlyY, deltaDeg, viewMode, speed, showReceiver, rxType, rxTiltDeg, rxArDb, rxSense,
+  });
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const phaseRef = useRef(0);
@@ -106,7 +111,7 @@ export function PolarizationViewer({ externalPreset, onWaveChange }: Polarizatio
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const st = getComputedStyle(document.documentElement);
+      const st = getComputedStyle(canvas);
       const cPanel = st.getPropertyValue('--c-panel').trim() || '#fff';
       const cSunk = st.getPropertyValue('--c-sunk').trim() || '#f4f2ec';
       const cRule = st.getPropertyValue('--c-rule').trim() || '#e4e2dc';
@@ -484,7 +489,18 @@ export function PolarizationViewer({ externalPreset, onWaveChange }: Polarizatio
     };
 
     rafId = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(rafId);
+    // A paused frame also needs to be redrawn when switching between one and two columns.
+    const redraw = () => {
+      if (!shouldAnimate) {
+        cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(draw);
+      }
+    };
+    const observer = new ResizeObserver(redraw);
+    const theme = new MutationObserver(redraw);
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    if (canvasRef.current) observer.observe(canvasRef.current);
+    return () => { theme.disconnect(); observer.disconnect(); cancelAnimationFrame(rafId); };
   }, [e1, e2, deltaDeg, viewMode, playing, speed, wave.sense, wave.arDb, isVisible, reducedMotion]);
 
   // Poincaré sphere projection (simple orthographic view: equator = linear, south = RHCP, north = LHCP)
@@ -507,12 +523,40 @@ export function PolarizationViewer({ externalPreset, onWaveChange }: Polarizatio
     <div className="sbx" id="sbx-S4" data-testid="s4-polarization-viewer">
       <div className="sbx-h">
         <span className="sb-id">S4</span>
-        <span className="sbx-t">极化轨迹联动仪 · 3D 螺旋 × 正交投影墙 × 接收端 PLF 与庞加莱球</span>
+        <span className="sbx-t">从电场端点的轨迹判断接收功率</span>
         <span style={{ flex: 1 }} />
         <button type="button" className="ibtn sm" onClick={() => setPlaying((p) => !p)}>
           {playing ? <Pause size={12} /> : <Play size={12} />}
           {playing ? '暂停' : '播放'}
         </button>
+        <button type="button" className="ibtn sm" onClick={() => {
+          if (onlyY || ratio !== .8 || deltaDeg !== -40 || rxType !== 'linear' || rxTiltDeg !== 0) remember();
+          setOnlyY(false); setRatio(.8); setDeltaDeg(-40); setViewMode('iso'); setSpeed(.5);
+          setShowReceiver(true); setRxType('linear'); setRxTiltDeg(0); setRxArDb(3); setRxSense('RH');
+          phaseRef.current = 0;
+        }}>恢复 G2 初始条件</button>
+        {previous && <button type="button" className="ibtn sm" onClick={() => {
+          remember(); setRatio(previous.ratio); setOnlyY(previous.onlyY); setDeltaDeg(previous.deltaDeg);
+          setViewMode(previous.viewMode); setSpeed(previous.speed); setShowReceiver(previous.showReceiver);
+          setRxType(previous.rxType); setRxTiltDeg(previous.rxTiltDeg); setRxArDb(previous.rxArDb); setRxSense(previous.rxSense);
+        }}>换回上一组 · 幅度比 {previous.onlyY ? '∞' : previous.ratio.toFixed(2)}，{previous.deltaDeg}°</button>}
+      </div>
+      <div className="m3-start" data-no-math="true">
+        <div className="gauge-choices">
+          <button type="button" className="ibtn sm" aria-pressed={deltaDeg === -90}
+            onClick={() => setDeltaDeg(-90)}>只把相位调到 −90°</button>
+          <button type="button" className="ibtn sm" aria-pressed={!onlyY && ratio === 1}
+            onClick={() => { setOnlyY(false); setRatio(1); }}>只把幅度比调到 1</button>
+        </div>
+        {(onlyY || ratio !== .8) && <span>{polarizationHint(onlyY ? Infinity : ratio, deltaDeg)}</span>}
+        <output>幅度比 {onlyY ? '∞' : ratio.toFixed(2)}　相位差 {deltaDeg}°　轴比 {Number.isFinite(wave.arDb) ? wave.arDb.toFixed(2) + ' dB' : '∞（线极化）'}</output>
+        <div className="gauge-choices" role="group" aria-label="保持来波不变，只转线极化接收天线">
+          {[0, 45, 90].map(angle => <button type="button" className="ibtn sm" key={angle}
+            aria-pressed={showReceiver && rxType === 'linear' && rxTiltDeg === angle}
+            onClick={() => { setShowReceiver(true); setRxType('linear'); setRxTiltDeg(angle); }}>线极化接收 {angle}°</button>)}
+        </div>
+        {showReceiver && <output>{rxType === 'linear' ? '线极化接收 ' + rxTiltDeg + '°' : rxType === 'elliptical' ? '椭圆极化接收' : rxType + ' 接收'}
+         　相对极化匹配时，功率保留 {(plfRes.plf * 100).toFixed(1)}%（PLF）。</output>}
       </div>
 
       {/* Viewpoint notice when facing wave (Spec §8 S4 Visual Redline!) */}
@@ -541,14 +585,14 @@ export function PolarizationViewer({ externalPreset, onWaveChange }: Polarizatio
       <HardwareSpecimenStrip
         specimen={SANDBOX_HARDWARE.PolarizationViewer}
         variant="sandbox"
-        liveStatus={`幅度比 E₂/E₁ = ${ratio.toFixed(2)} · 相位差 δ = ${deltaDeg}° · 轴比 AR = ${Number.isFinite(wave.arDb) ? `${wave.arDb.toFixed(2)} dB` : '∞ (线极化)'} · 旋向 ${wave.sense}`}
+        liveStatus={`幅度比 E₂/E₁ = ${onlyY ? '∞' : ratio.toFixed(2)} · 相位差 δ = ${deltaDeg}° · 轴比 AR = ${Number.isFinite(wave.arDb) ? `${wave.arDb.toFixed(2)} dB` : '∞ (线极化)'} · 旋向 ${wave.sense}`}
       />
 
       {/* Main 2-column grid */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'minmax(320px, 1.55fr) minmax(280px, 1fr)',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 325px), 1fr))',
           gap: 1,
           background: 'var(--c-rule)',
         }}
@@ -584,7 +628,7 @@ export function PolarizationViewer({ externalPreset, onWaveChange }: Polarizatio
               />
             </label>
           </div>
-          <canvas ref={canvasRef} style={{ width: '100%', height: 340, flex: 1 }} />
+          <canvas ref={canvasRef} style={{ width: '100%', height: 340, minHeight: 290, flex: 1 }} />
         </div>
 
         {/* Right: Controls & Ellipse Readouts */}
@@ -794,7 +838,7 @@ export function PolarizationViewer({ externalPreset, onWaveChange }: Polarizatio
                   strokeWidth={2}
                 />
               </svg>
-              <span style={{ fontSize: 10.5, color: 'var(--c-ink3)' }}>庞加莱球（绿点=来波 · 红圈=接收）</span>
+              <span style={{ fontSize: 12, color: 'var(--c-ink3)' }}>庞加莱球 · 实心点为来波，空心圈为接收</span>
             </div>
           </div>
         )}

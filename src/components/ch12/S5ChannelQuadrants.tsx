@@ -9,9 +9,14 @@ import {
 } from '../../kernel/channel/tdl';
 import { coherenceBandwidthHz } from '../../kernel/channel/pdp';
 import { coherenceTimeS, maxDopplerHz } from '../../kernel/channel/doppler';
+import { useStreet } from '../../chapters/ch12/StreetContext.tsx';
+import { streetTaps } from '../../chapters/ch12/channel.ts';
+import { computeDelayStats } from '../../kernel/channel/pdp.ts';
+import { StreetHeatmap, heatColor } from './StreetHeatmap.tsx';
 import { MathProse } from '../RichText.tsx';
 
 interface S5ChannelQuadrantsProps {
+  externalPreset?: Record<string,unknown> | null;
   syncedRmsDelayNs?: number;
   syncedFmHz?: number;
   onQuadrantChange?: (
@@ -21,42 +26,48 @@ interface S5ChannelQuadrantsProps {
   ) => void;
 }
 
-function heatColor(db: number): [number, number, number] {
-  // Map [-28 dB, +6 dB] -> deep navy -> teal -> warm amber -> bright cream
-  const t = Math.max(0, Math.min(1, (db + 28) / 34));
-  if (t < 0.35) {
-    const u = t / 0.35;
-    return [Math.round(14 + u * 18), Math.round(24 + u * 64), Math.round(58 + u * 92)];
-  }
-  if (t < 0.7) {
-    const u = (t - 0.35) / 0.35;
-    return [Math.round(32 + u * 176), Math.round(88 + u * 86), Math.round(150 - u * 72)];
-  }
-  const u = (t - 0.7) / 0.3;
-  return [Math.round(208 + u * 44), Math.round(174 + u * 72), Math.round(78 + u * 130)];
-}
-
 export const S5ChannelQuadrants = memo(function S5ChannelQuadrants({
+  externalPreset,
   syncedRmsDelayNs,
   syncedFmHz,
   onQuadrantChange,
 }: S5ChannelQuadrantsProps) {
   const [selectedSystemId, setSelectedSystemId] = useState('nr_mid');
-  const [rmsNs, setRmsNs] = useState(357);
-  const [vKmh, setVKmh] = useState(120);
-  const [freqGhz, setFreqGhz] = useState(3.5);
+  const {street, update} = useStreet();
+  const [local,setLocal] = useState(false);
+  const [rmsRef,setRmsNs] = useState(357);
+  const [vRef,setVKmh] = useState(120);
+  const [fRef,setFreqGhz] = useState(3.5);
+  const rmsNs = local ? rmsRef : computeDelayStats(streetTaps(street).filter(t => Number.isFinite(t.pDb))).rmsDelayNs;
+  const vKmh = local ? vRef : street.speedKmh;
+  const freqGhz = local ? fRef : street.freqGhz;
+  useEffect(() => {
+    if (!externalPreset) return;
+    const p = externalPreset;
+    if (typeof p.systemId === 'string') applyPreset(p.systemId, true);
+    if (typeof p.rmsNs === 'number') setRmsNs(Math.max(1,p.rmsNs));
+    if (typeof p.vKmh === 'number') setVKmh(Math.max(1,p.vKmh));
+    if (typeof p.freqGhz === 'number') setFreqGhz(Math.max(.1,p.freqGhz));
+    if (typeof p.seed === 'number') setSeed(p.seed);
+    setLocal(true);
+  }, [externalPreset]);
   const [showGrid, setShowGrid] = useState(true);
   const [seed, setSeed] = useState(7);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const offRef = useRef<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; img: ImageData; w: number; h: number } | null>(null);
 
-  const activeSys =
+  const selectedSys =
     CHANNEL_SYSTEM_PRESETS.find((s) => s.id === selectedSystemId) ?? CHANNEL_SYSTEM_PRESETS[3];
 
-  const fmHz = Math.max(0.5, maxDopplerHz(vKmh, freqGhz * 1e9));
+  const activeSys = useMemo(() => local ? selectedSys : {...selectedSys, signalBwHz:street.bandwidthMHz*1e6},
+    [local, selectedSys, street.bandwidthMHz]);
+  const fmHz = maxDopplerHz(vKmh, freqGhz * 1e9);
   const bcHalfHz = coherenceBandwidthHz(rmsNs * 1e-9, 0.5);
-  const tcGeomS = coherenceTimeS(fmHz, 'geom');
+  // A common carrier offset rotates the field but does not broaden the spectrum.
+  const dopplers = street.rays.filter(r => r.amp > 0).map(r => fmHz * Math.cos(r.angleDeg * Math.PI / 180));
+  const commonDoppler = !local && Math.max(...dopplers) - Math.min(...dopplers) < 1e-8;
+  const tcGeomS = commonDoppler ? Infinity : coherenceTimeS(fmHz, 'geom');
 
   const wideClass = classifyChannelQuadrant(activeSys.signalBwHz, activeSys.slotDurationS, bcHalfHz, tcGeomS);
   const subClass = activeSys.subcarrierBwHz
@@ -74,6 +85,7 @@ export const S5ChannelQuadrants = memo(function S5ChannelQuadrants({
 
   // Generate 2D doubly-selective H(t, f) grid from exact taps + Clarke SoS (Iron Rule #2)
   const tfGrid = useMemo(() => {
+    if (!local) return null;
     const taps = buildTapsForRmsNs(rmsNs, 7);
     const tSpanS = Math.max(tcGeomS * 5, activeSys.slotDurationS * 4);
     const fSpanHz = Math.max(bcHalfHz * 5, Math.min(activeSys.signalBwHz, bcHalfHz * 14));
@@ -87,12 +99,12 @@ export const S5ChannelQuadrants = memo(function S5ChannelQuadrants({
       seed,
       nSinPerTap: 20,
     });
-  }, [rmsNs, fmHz, tcGeomS, bcHalfHz, activeSys.slotDurationS, activeSys.signalBwHz, seed]);
+  }, [local, rmsNs, fmHz, tcGeomS, bcHalfHz, activeSys.slotDurationS, activeSys.signalBwHz, seed]);
 
   // Draw 128x128 Canvas heatmap + white Tc x Bc coherence block + optional resource grid
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!tfGrid || !canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -157,17 +169,19 @@ export const S5ChannelQuadrants = memo(function S5ChannelQuadrants({
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2;
     ctx.strokeRect(bx, by, boxW, boxH);
-    ctx.fillStyle = 'rgba(0,0,0,0.58)';
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
     ctx.fillRect(bx + 2, by + 2, Math.min(132, canvas.width - bx - 6), 18);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#264467';
     ctx.font = 'bold 11px ui-monospace, monospace';
     ctx.fillText('相干块 T_c × B_c', bx + 6, by + 14);
   }, [tfGrid, showGrid, activeSys, tcGeomS, bcHalfHz]);
 
-  const applyPreset = (sysId: string) => {
+  const applyPreset = (sysId: string, compare = local) => {
     setSelectedSystemId(sysId);
     const p = CHANNEL_SYSTEM_PRESETS.find((s) => s.id === sysId);
-    if (p) {
+    if (p && !compare) {
+      update({ bandwidthMHz:p.signalBwHz / 1e6 });
+    } else if (p) {
       setRmsNs(p.defaultRmsNs);
       setVKmh(p.defaultVkmh);
       setFreqGhz(p.defaultFreqGhz);
@@ -194,47 +208,33 @@ export const S5ChannelQuadrants = memo(function S5ChannelQuadrants({
   const midX = mapLogX(1);
   const midY = mapLogY(1);
 
-  const fmtHz = (hz: number) => (hz >= 1e6 ? `${(hz / 1e6).toFixed(2)} MHz` : `${(hz / 1e3).toFixed(1)} kHz`);
-  const fmtMs = (s: number) => (s >= 1e-3 ? `${(s * 1e3).toFixed(2)} ms` : `${(s * 1e6).toFixed(0)} μs`);
+  const fmtHz = (hz: number) => (!Number.isFinite(hz) ? '∞' : hz >= 1e6 ? `${(hz / 1e6).toFixed(2)} MHz` : `${(hz / 1e3).toFixed(1)} kHz`);
+  const fmtMs = (s: number) => (!Number.isFinite(s) ? '∞' : s >= 1e-3 ? `${(s * 1e3).toFixed(2)} ms` : `${(s * 1e6).toFixed(0)} μs`);
 
   return (
     <MathProse>
-    <div className="sandbox-card" id="sandbox-S5">
+    <div className="sandbox-card probe12" id="sandbox-S5">
       <div className="sandbox-head">
         <div>
           <span className="sandbox-kicker">交互仿真实验 S5 · 四象限信道分类与时频热图</span>
-          <h4 className="sandbox-title">宽带总信号 vs 单子载波的象限跃迁，与二维时频信道 |H(t, f)|</h4>
+          <h4 className="sandbox-title">一条频响曲线和一段时间记录，在时频图上哪里相交？</h4>
         </div>
         <div className="sandbox-actions">
-          {syncedRmsDelayNs !== undefined && (
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => setRmsNs(Math.max(10, Math.min(2000, Math.round(syncedRmsDelayNs))))}
-              title="从 S3 同步均方根时延扩展"
-            >
-              <Link2 size={13} /> 同步 S3 ({syncedRmsDelayNs.toFixed(0)} ns)
-            </button>
-          )}
-          {syncedFmHz !== undefined && syncedFmHz > 0 && (
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => {
-                const approxV = Math.max(1, Math.min(350, Math.round((syncedFmHz * 0.3 * 3.6) / freqGhz)));
-                setVKmh(approxV);
-              }}
-              title="从 S4 同步多普勒"
-            >
-              <Link2 size={13} /> 同步 S4 ({syncedFmHz.toFixed(0)} Hz)
-            </button>
-          )}
-          <button type="button" className="btn btn-sm" onClick={() => setSeed((s) => s + 1)}>
-            <RefreshCw size={13} /> 换一组 (#{seed})
+          <button type="button" className="p12-tiny" aria-pressed={!local} onClick={()=>setLocal(false)}>
+            <Link2 size={13}/> 同步 S3、S4 · 共享街道
           </button>
+          <button type="button" className="p12-tiny" aria-pressed={local} onClick={()=>{setLocal(true); applyPreset(selectedSystemId,true)}}>
+            独立统计对照 · 七个抽头
+          </button>
+          {local && <button type="button" className="btn btn-sm" onClick={() => setSeed((s) => s + 1)}>
+            <RefreshCw size={13} /> 换一组 (#{seed})
+          </button>}
         </div>
       </div>
 
+      <p className="p12-note">{local ?
+        '独立对照采用指数功率谱和各抽头独立的散射过程。切换制式会同时更换载频、速度、时延和资源参数，不改全章街道。' :
+        '当前沿用共享街道的逐路时延、功率、来向与初相。选制式只调整共享带宽和本台时隙、子载波参数。比较实心点的整段信号与空心点的单个子载波。'}</p>
       {/* System Preset Chips */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
         {CHANNEL_SYSTEM_PRESETS.map((sys) => (
@@ -287,7 +287,7 @@ export const S5ChannelQuadrants = memo(function S5ChannelQuadrants({
             {/* All 6 system presets */}
             {CHANNEL_SYSTEM_PRESETS.map((sys) => {
               const isAct = sys.id === selectedSystemId;
-              const wc = classifyChannelQuadrant(sys.signalBwHz, sys.slotDurationS, bcHalfHz, tcGeomS);
+              const wc = classifyChannelQuadrant(isAct ? activeSys.signalBwHz : sys.signalBwHz, sys.slotDurationS, bcHalfHz, tcGeomS);
               const wx = mapLogX(wc.bwRatio);
               const wy = mapLogY(wc.timeRatio);
               const sc = sys.subcarrierBwHz
@@ -333,16 +333,16 @@ export const S5ChannelQuadrants = memo(function S5ChannelQuadrants({
                       strokeWidth={isAct ? 2 : 1.2}
                     />
                   )}
-                  <text
+                  {isAct && <text
                     x={wx + (wx > qL + pW * 0.72 ? -7 : 7)}
-                    y={wy - 4}
+                    y={Math.min(qT + pH - 22, Math.max(qT + 30, wy - 4))}
                     textAnchor={wx > qL + pW * 0.72 ? 'end' : 'start'}
                     fontSize={isAct ? '10' : '8.8'}
                     fontWeight={isAct ? 700 : 500}
                     fill={isAct ? 'var(--c-ink)' : 'var(--c-ink-3)'}
                   >
                     {sys.shortName}
-                  </text>
+                  </text>}
                 </g>
               );
             })}
@@ -373,6 +373,7 @@ export const S5ChannelQuadrants = memo(function S5ChannelQuadrants({
             </text>
           </svg>
 
+          <p className="p12-note">均方根时延 {rmsNs.toFixed(1)} ns，最大可能频移 {fmHz.toFixed(1)} Hz。{commonDoppler ? '各路频移相同，幅度不随时间起伏。' : '按均匀散射估计相干时间，边界附近是过渡区。'}少数确定路径可能产生周期性零点，请同时看实际切片。</p>
           {subClass && (
             <div
               style={{
@@ -384,10 +385,10 @@ export const S5ChannelQuadrants = memo(function S5ChannelQuadrants({
                 lineHeight: 1.5,
               }}
             >
-              <strong>OFDM 象限跃迁：</strong>
-              {activeSys.shortName} 宽带整信号 ({fmtHz(activeSys.signalBwHz)}) 落在 <strong>{wideClass.label}</strong>，
-              切分为单子载波 ({fmtHz(activeSys.subcarrierBwHz!)}) 后跃迁至{' '}
-              <strong style={{ color: 'var(--c-ok)' }}>{subClass.label}</strong>！
+              <strong>比较观测范围。</strong>
+              {activeSys.shortName} 宽带整信号 ({fmtHz(activeSys.signalBwHz)}) 在一个时隙内属 <strong>{wideClass.label}</strong>，
+              单子载波 ({fmtHz(activeSys.subcarrierBwHz!)}) 在一个符号内属{' '}
+              <strong style={{ color: 'var(--c-ok)' }}>{subClass.label}</strong>。
             </div>
           )}
         </div>
@@ -396,7 +397,7 @@ export const S5ChannelQuadrants = memo(function S5ChannelQuadrants({
         <div className="card" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
             <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>
-              二维时频信道 |H(t, f)|（亮=强信号，深蓝=衰落谷）
+              二维时频信道 |H(t, f)|
             </span>
             <label style={{ fontSize: '0.74rem', display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
               <input type="checkbox" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} />
@@ -404,6 +405,7 @@ export const S5ChannelQuadrants = memo(function S5ChannelQuadrants({
             </label>
           </div>
 
+          {tfGrid ? <>
           <canvas
             ref={canvasRef}
             width={340}
@@ -438,10 +440,13 @@ export const S5ChannelQuadrants = memo(function S5ChannelQuadrants({
             </label>
           </div>
 
+          </> : <StreetHeatmap showGrid={showGrid} slotS={activeSys.slotDurationS}
+            stepHz={activeSys.subcarrierBwHz ? 12 * activeSys.subcarrierBwHz : activeSys.signalBwHz}
+            bcHz={bcHalfHz} tcS={tcGeomS} />}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: '0.73rem', fontFamily: 'var(--font-mono)', color: 'var(--c-ink-2)' }}>
-            <span>B_c ≈ 1/(5σ_τ) [相关 0.5] = <strong>{fmtHz(bcHalfHz)}</strong></span>
-            <span>T_c ≈ 0.423/f_m = <strong>{fmtMs(tcGeomS)}</strong></span>
-            <span>可用分集：{wideClass.diversityAvailable.map((d) => ({ space: '空间', frequency: '频率', time: '时间', polarization: '极化' }[d])).join(' / ')}</span>
+            <span>B_c ≈ 1/(5σ_τ) = <strong>{fmtHz(bcHalfHz)}</strong></span>
+            <span>{commonDoppler ? '补偿共同频移后 T_c = ' : 'T_c ≈ 0.423/f_m = '}<strong>{fmtMs(tcGeomS)}</strong></span>
+            <span>可尝试的分集方式　{wideClass.diversityAvailable.map((d) => ({ space: '空间', frequency: '频率', time: '时间', polarization: '极化' }[d])).join(' / ')}</span>
           </div>
         </div>
       </div>

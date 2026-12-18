@@ -10,6 +10,7 @@ import {
   type GroundSurfaceType,
 } from '../../kernel/wire/index.ts';
 import { ModelValidityBadge } from './ModelValidityBadge.tsx';
+import { LabExpand } from './LabExpand.tsx';
 import { MathProse } from '../RichText.tsx';
 import { useElementVisible } from '../../hooks/useElementVisible.ts';
 
@@ -29,6 +30,11 @@ interface S2GroundImageProps {
   onChange: (next: Partial<S2State>) => void;
   onJumpToLineage?: () => void;
 }
+
+export const initialGround: S2State = {
+  type:'horizontal_halfwave', h:.50, probeDeg:30, ground:'pec',
+  freqMhz:100, epsR:15, sigma:.005, viewMode:'geometry',
+};
 
 const ANTENNA_TYPES: Array<{ id: GroundAntennaType; label: string; short: string }> = [
   { id: 'horizontal_halfwave', label: '水平半波振子', short: '水平 λ/2' },
@@ -52,6 +58,136 @@ const NARRATIVE_PRESETS: Array<{ label: string; note: string; patch: Partial<S2S
   { label: 'D · λ/4 单极子', note: 'h=0，阻抗减半 36.5+j21.3 Ω，D 加倍 5.16 dBi', patch: { type: 'monopole_qwave', h: 0, ground: 'pec', probeDeg: 0 } },
 ];
 
+
+const rad = Math.PI / 180;
+const deg = (v:number) => Math.abs(v)<.05 ? '0°' : v.toFixed(1)+'°';
+const fmtDb = (norm:number) => norm < 1e-10 ? '零点' : norm < 1e-3 ? '低于 −60 dB'
+  : (norm >= .9995 ? '0.0' : (20*Math.log10(norm)).toFixed(1))+' dB';
+
+export function groundArrival(state:S2State) {
+  const {type,ground:surface,freqMhz,epsR,sigma,probeDeg}=state;
+  const h = type==='monopole_qwave' ? 0 : Math.max(type==='vertical_halfwave' ? .25 : .01,state.h);
+  const distance = 2*h*Math.sin(probeDeg*rad);
+  const factor = groundFactor(h,probeDeg*rad,type==='horizontal_halfwave'?'H':'V',{surface,freqMhz,epsR,sigma});
+  const phase = factor.gammaPhaseDeg - distance*360;
+  const lag = Math.atan2(Math.sin(phase*rad),Math.cos(phase*rad))/rad;
+  return {distance,lag, ...factor};
+}
+
+type Arrival = ReturnType<typeof groundArrival>;
+type Result = ReturnType<typeof elevationPattern>;
+type Change = S2GroundImageProps['onChange'];
+
+function SourceGeometry({state, res}:{state:S2State;res:Result}) {
+  const {type,probeDeg,ground}=state;
+  const single=type==='monopole_qwave', flat=type==='horizontal_halfwave', ideal=ground==='pec';
+  const h = res.hLambda;
+  const x=102, plane=114;
+  // 0.25, 0.50 and 1.00 λ use a common scale. Fit unusually high or low mounts into the drawing.
+  const offset=single ? 0 : Math.max(flat ? 14+24*h : 28, Math.min(80+4*(h-1),h*80));
+  const a=plane-offset, b=plane+offset;
+  const dx=Math.cos(probeDeg*rad), dy=-Math.sin(probeDeg*rad);
+  const proj=2*offset*Math.sin(probeDeg*rad);
+  const nearX=x+proj*dx, nearY=b+proj*dy;
+  const ray=(start:number,ghost:boolean)=>{
+    const length=Math.min(217,(start-8)/Math.max(.001,-dy));
+    return <g transform={'translate('+x+' '+start+') rotate('+(-probeDeg)+')'} stroke="var(--w-blue)" fill="none">
+      <path d={'M0 0H'+length} strokeWidth="2" strokeDasharray={ghost?'6 4':undefined}/>
+      <path d={'M'+(length-8)+' -4l8 4-8 4'} strokeWidth="2"/>
+    </g>
+  };
+  const source = (y:number,img:boolean) => {
+    const sign = img && flat ? -1 : 1;
+    const color=img?'var(--w-blue)':'var(--w-orange)';
+    return <g transform={'translate('+x+' '+y+')'} stroke={color} strokeWidth="2">
+      {flat ? <>
+        <circle r="10" fill="var(--w-paper)" strokeDasharray={img?'4 2':undefined}/>
+        {img && !ideal ? <text x="0" y="5" textAnchor="middle" fill={color} stroke="none">Γ</text> :
+          sign===1 ? <circle r="3" fill={color}/> : <path d="M-5 -5L5 5M5 -5L-5 5"/>}
+      </> : <>
+        <path d={type==="vertical_short"?"M0 -15V15":"M0 -22V22"} strokeWidth="4" strokeDasharray={img?'5 3':undefined}/>
+        {(!img||ideal) && <path d="M-11 15V-15m-4 7 4-7 4 7" fill="none"/>}
+      </>}
+      <text x="-23" y="4" stroke="none" textAnchor="end" fill={color}>{img?(ideal?'镜像':'虚拟路径'):'实源'}</text>
+    </g>
+  };
+  return <svg viewBox="0 0 332 228" aria-label="实源、镜像和通向探针的平行射线" role="img">
+    <rect x="0" width="332" y={plane} height="114" fill="var(--w-line)" opacity=".55" rx="3"/>
+    <path d="M0 114H332" stroke="var(--w-ink)" strokeWidth="2"/>
+    <text x="318" y="156" textAnchor="end" fill="var(--w-muted)">{ideal?'理想导体':'地面'}</text>
+    {ray(a,false)}
+    {single ? <>
+      <path d="M102 110V36" stroke="var(--w-ink)" strokeWidth="5"/>
+      <path d="M102 118V192" stroke="var(--w-blue)" strokeWidth="4" strokeDasharray="5 4"/>
+      <circle cx="102" cy="114" r="5" fill="var(--w-orange)"/>
+      <path d="M86 92V50m-4 7 4-7 4 7M86 178V136m-4 7 4-7 4 7" stroke="var(--w-orange)" fill="none" strokeWidth="2"/>
+      <text x="72" y="64" textAnchor="end" fill="var(--w-ink)">λ/4</text>
+      <text x="122" y="166" fill="var(--w-blue)">{ideal?'同向的虚拟下臂':'以理想镜像为参照'}</text>
+    </> : <>
+      {ray(b,true)}
+      <path d={'M'+x+' '+a+'L'+nearX+' '+nearY} stroke="var(--w-muted)" strokeDasharray="3 4" fill="none"/>
+      <path d={'M'+x+' '+b+'L'+nearX+' '+nearY} stroke="var(--w-orange)" strokeWidth="5" strokeLinecap="round"/>
+      {source(a,false)}{source(b,true)}
+      <path d={'M12 '+a+'v'+offset+'m-4 0h8M8 '+a+'h8'} fill="none" stroke="var(--w-muted)"/>
+      <text x="18" y={(a+plane)/2+3} fill="var(--w-muted)">h</text>
+      <text x="318" y="208" textAnchor="end" fill="var(--w-muted)">下方为等效构造</text>
+    </>}
+  </svg>;
+}
+
+function WaveAddition({arrival, single, verticalNull}:{arrival:Arrival;single:boolean;verticalNull:boolean}) {
+  // Time runs left to right. With e^(jωt), the extra distance gives a negative phase.
+  const reflected = (x:number)=>arrival.gammaMag*Math.cos(x+arrival.lag*rad);
+  const direct = (x:number)=>Math.cos(x);
+  const scale = verticalNull ? 0 : single ? .5 : 1;
+  const trace=(y:number,fn:(x:number)=>number)=>Array.from({length:131},(_,i)=>
+    (26+2*i)+','+(y-29*scale*fn(i*Math.PI/65)).toFixed(2)).join(' ');
+  return <svg viewBox="0 0 312 228" role="img" aria-label={'两路场的时间波形，相差 '+deg(Math.abs(arrival.lag))+'，下方是逐点相加的结果'}>
+    <g stroke="var(--w-line)">
+      {[26,91,156,221,286].map(x=><line key={x} x1={x} x2={x} y1="18" y2="205" strokeDasharray="3 4"/>)}
+      <path d="M12 51H300M12 146H300"/>
+    </g>
+    <g fill="none" strokeWidth="2.6">
+      <polyline points={trace(51,direct)} stroke="var(--w-blue)"/>
+      <polyline points={trace(51,reflected)} stroke="var(--w-orange)" strokeDasharray="7 5"/>
+      <polyline points={trace(146,x=>direct(x)+reflected(x))} stroke="var(--w-ink)"/>
+    </g>
+    <text x="10" y="105" fill="var(--w-muted)">合成</text>
+    <text x="156" y="222" textAnchor="middle" fill="var(--w-muted)">{verticalNull?'此处振子自身的场为零':'时间向右 · 一个周期'}</text>
+  </svg>
+}
+
+function ProbeCut({pattern,reference,angle,change}:{pattern:Result;reference?:Result;angle:number;change:Change}){
+  const path=(p:Result)=>{
+    const half = p.samples.map(s=>[112*s.norm*Math.cos(s.elevDeg*rad),-112*s.norm*Math.sin(s.elevDeg*rad)]);
+    return [...half,...half.slice(0,-1).reverse().map(([x,y])=>[-x,y])].map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
+  };
+  const aim=(e:React.PointerEvent<SVGSVGElement>)=>{
+    const svg=e.currentTarget, ctm=svg.getScreenCTM();
+    if(!ctm || !svg.hasPointerCapture(e.pointerId)) return;
+    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(ctm.inverse());
+    if(Math.hypot(p.x,p.y)>14) change({probeDeg:Math.round(Math.atan2(Math.max(0,-p.y),Math.abs(p.x))/rad)});
+  };
+  return <svg className="gi-probe" role="img" viewBox="-156 -164 312 228" aria-label={'仰角方向图，拖动半圆选取方向，当前 '+angle+'°'}
+    onPointerDown={e=>{if(e.button===0 && e.isPrimary){e.currentTarget.setPointerCapture(e.pointerId);aim(e)}}} onPointerMove={aim}>
+    <g fill="none" stroke="var(--w-line)">
+      {[28,56,84,112].map(r=><path key={r} d={'M-'+r+' 0a'+r+' '+r+' 0 0 1 '+(2*r)+' 0'}/>)}
+      {[30,60,90,120,150].map(d=><path key={d} transform={'rotate(-'+d+')'} d="M0 0H112" strokeDasharray="4 3"/>)}
+    </g>
+    {[0,30,60,90,120,150,180].map(d=><text key={d} x={132*Math.cos(d*rad)} y={5-132*Math.sin(d*rad)} fill="var(--w-muted)" textAnchor="middle">{d>90?180-d:d}°</text>)}
+    <polygon points={path(pattern)} fill="var(--w-blue)" fillOpacity=".15" stroke="var(--w-blue)" strokeWidth="2.1"/>
+    {reference && <polygon points={path(reference)} fill="none" stroke="var(--w-muted)" strokeDasharray="5 4" strokeWidth="1.6"/>}
+    {pattern.peakElevDeg.map(pk=><circle key={pk} r="3" fill="var(--w-blue)"
+      cx={112*pattern.samples[Math.round(pk)].norm*Math.cos(pk*rad)} cy={-112*pattern.samples[Math.round(pk)].norm*Math.sin(pk*rad)}/>)}
+    <path d="M-114 0H114" stroke="var(--w-muted)" />
+    <g transform={'rotate(-'+angle+')'} stroke="var(--w-orange)" strokeWidth="2">
+      <path d="M0 0H112" strokeDasharray="4 3"/>
+      <circle cx={112*pattern.samples[angle].norm} r="5" fill="var(--w-orange)"/>
+      <circle cx="112" r="7" fill="var(--w-paper)"/>
+    </g>
+    <text x="0" y="33" textAnchor="middle" fill="var(--w-orange)">拖动探针 · 仰角 {angle}°</text>
+  </svg>
+}
 /**
  * S2: Ground Image Theory, Monopole & Elevation Lobe Interference Sandbox (Spec §8 S2).
  * Supports both geometric ray/path-difference view and 2D wave-ripple interference canvas,
@@ -60,11 +196,23 @@ const NARRATIVE_PRESETS: Array<{ label: string; note: string; patch: Partial<S2S
 export const S2GroundImage = memo(function S2GroundImage({ state, onChange, onJumpToLineage }: S2GroundImageProps) {
   const { type, h, probeDeg, ground, freqMhz, epsR, sigma, viewMode } = state;
   const [ripplePlaying, setRipplePlaying] = useState(false);
+  const [mobilePanel, panel] = useState(1);
+  const [sweeping, sweep] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const rippleCanvasRef = useRef<HTMLCanvasElement>(null);
   const imgDataRef = useRef<ImageData | null>(null);
   const phaseRef = useRef(0);
   const isVisible = useElementVisible(rootRef, '180px');
+
+  useEffect(()=>{
+    if (!sweeping) return;
+    if (!isVisible || h>=1 || type!=='horizontal_halfwave' || ground!=='pec' || probeDeg!==30) {
+      sweep(false);
+      return;
+    }
+    const timer=window.setTimeout(()=>onChange({h:Math.min(1,Math.round(h*100+1)/100)}),85);
+    return ()=>window.clearTimeout(timer);
+  },[sweeping,isVisible,h,type,ground,probeDeg,onChange]);
 
   const groundCfg: GroundConfig = useMemo(
     () => ({ surface: ground, freqMhz, epsR, sigma }),
@@ -85,12 +233,8 @@ export const S2GroundImage = memo(function S2GroundImage({ state, onChange, onJu
     () => groundReflectionCoeff(probeRad, pol, groundCfg),
     [probeRad, pol, groundCfg],
   );
-  const probeGf = useMemo(
-    () => groundFactor(effH, probeRad, pol, groundCfg),
-    [effH, probeRad, pol, groundCfg],
-  );
   const probeSample = res.samples[Math.max(0, Math.min(90, Math.round(probeDeg)))] ?? res.samples[0];
-  const pathDiffLambda = 2 * effH * Math.sin(probeRad);
+
 
   // Render 2D wave-ripple interference field (real source + image source)
   useEffect(() => {
@@ -109,10 +253,10 @@ export const S2GroundImage = memo(function S2GroundImage({ state, onChange, onJu
     }
     const data = img.data;
     const k = 2 * Math.PI;
-    const hSim = type === 'monopole_qwave' ? 0.02 : Math.max(0.08, Math.min(2.2, effH));
+    const hSim = effH;
     // Half-width in wavelengths shown on canvas
     const xSpan = Math.max(2.6, hSim * 2.2 + 1.4);
-    const zSpan = xSpan * (H / W);
+    const zSpan = xSpan * (2 * Math.round(H * .78) / W);
     const groundRow = Math.round(H * 0.78);
     // Representative reflection sign for ripple view
     const gRe = ground === 'pec' ? (isHorizontal ? -1 : 1) : probeGamma.re;
@@ -179,7 +323,7 @@ export const S2GroundImage = memo(function S2GroundImage({ state, onChange, onJu
       ctx.stroke();
 
       const syReal = groundRow - (hSim / zSpan) * groundRow;
-      const syImg = Math.min(H - 6, groundRow + (hSim / zSpan) * groundRow);
+      const syImg = groundRow + (hSim / zSpan) * groundRow;
       ctx.fillStyle = '#d9483b';
       ctx.beginPath();
       ctx.arc(W / 2, syReal, 5, 0, Math.PI * 2);
@@ -214,578 +358,135 @@ export const S2GroundImage = memo(function S2GroundImage({ state, onChange, onJu
     };
   }, [viewMode, ripplePlaying, isVisible, effH, type, ground, isHorizontal, probeGamma.re, probeGamma.im]);
 
-  // Build semicircular elevation polar path (0 deg = right horizon, 90 deg = zenith, 180 deg = left horizon)
-  const polarPaths = useMemo(() => {
-    const R = 112;
-    const makePath = (samples: Array<{ elevDeg: number; norm: number }>) => {
-      const pts: string[] = [];
-      // Right quadrant: elev 0 -> 90
-      for (const s of samples) {
-        const rad = (s.elevDeg * Math.PI) / 180;
-        const r = s.norm * R;
-        pts.push(`${(r * Math.cos(rad)).toFixed(1)},${(-r * Math.sin(rad)).toFixed(1)}`);
-      }
-      // Left mirror quadrant: elev 89 -> 0
-      for (let i = samples.length - 2; i >= 0; i--) {
-        const s = samples[i];
-        const rad = (s.elevDeg * Math.PI) / 180;
-        const r = s.norm * R;
-        pts.push(`${(-r * Math.cos(rad)).toFixed(1)},${(-r * Math.sin(rad)).toFixed(1)}`);
-      }
-      return pts.join(' ');
-    };
-    return {
-      active: makePath(res.samples),
-      pec: makePath(pecRef.samples),
-    };
-  }, [res.samples, pecRef.samples]);
 
-  // Geometric side-view coordinates
-  const sideYGround = 132;
-  const maxPxH = 82;
-  const hPx = type === 'monopole_qwave' ? 0 : Math.max(12, Math.min(maxPxH, (effH / 2.2) * maxPxH));
-  const yReal = sideYGround - hPx;
-  const yImg = sideYGround + hPx;
-  const dxRay = Math.cos(probeRad);
-  const dyRay = -Math.sin(probeRad);
-
-  return (
-    <MathProse>
-    <div className="sbx" id="S2" ref={rootRef}>
+  const [pinned,pin] = useState<{pattern:Result;label:string}|null>(null);
+  const single=type==='monopole_qwave';
+  const verticalNull=!isHorizontal && probeDeg===90;
+  const ideal=ground==='pec';
+  const arrival=groundArrival(state);
+  const add=single ? arrival.mag/2 : arrival.mag;
+  const surface=GROUND_SURFACES.find(s=>s.id===ground)!.label;
+  const snapshot=ANTENNA_TYPES.find(t=>t.id===type)!.short+' · '+surface+(single?'':' · '+effH.toFixed(2)+' λ');
+  const overlay=pinned?.pattern ?? (!ideal ? pecRef : undefined);
+  const peakTarget = heightForLowestLobeDeg(probeDeg);
+  const normalized=probeSample.norm;
+  const why = verticalNull ? '这里正对竖直振子的轴线。即使两路同相，每一路的场本身也是零。试着降低仰角。'
+    : single ? ideal ? '竖杆和同向镜像合成半波振子。在水平面上读最大值，再把探针抬向天顶。'
+      : '此处仅估算地面反射对方向图的影响。真实馈点阻抗还取决于地网和损耗。'
+    : arrival.mag<1e-8 ? '两路等幅反相，探针正好落在零点。保持仰角不变，微调高度，看合成波重新出现。'
+    : arrival.gammaMag<.05 ? '反射波很弱，场主要来自直达波。'
+    : Math.abs(arrival.lag)<1 ? '两路波峰同时到达，场幅相加。只改高度，看看波峰何时碰上波谷。'
+    : Math.abs(arrival.lag)>165 ? '两路接近反相。若振幅不同，抵消后仍会留下一部分场。'
+    : '两路的波峰错开了。保持探针不动，调节高度，看合成波的振幅怎样变化。';
+  return <MathProse>
+    <div ref={rootRef} className="sbx gi-lab" id="S2" data-no-math="true">
       <div className="sbx-h">
-        <span className="tag">S2</span>
-        <strong>地面镜像干涉模拟器（理想地与真实地面）</strong>
-        <span style={{ flex: 1 }} />
-        <ModelValidityBadge
-          modelValid={true}
-          label={ground === 'pec' ? '理想导电地镜像模型' : '真实地面 Fresnel 反射'}
-          scopeNote={
-            ground === 'pec'
-              ? '理想导电地假设地表面切向电场严格为零（反射系数 Γ_H = −1, Γ_V = +1），对海水或密集径向地网的中短波近似成立。可切换“真实地面”调用第 9 章菲涅耳反射计算模型对比低仰角衰减。'
-              : '已启用第 9 章真实地面复反射系数 Γ_H(Δ)/Γ_V(Δ) 模型，可见垂直极化在掠射角附近出现布鲁斯特角相移与地平线场强回落。'
-          }
-          shapeLabel={type === 'monopole_qwave' ? 'λ/4 单极子' : '地面镜像阵'}
-          onJumpToLineage={onJumpToLineage}
-        />
+        <span className="tag">S2 · 旗舰</span><strong>地面镜像干涉模拟器</strong>
+        <span style={{flex:1}}/>
+        <ModelValidityBadge modelValid label={ideal?'理想导体镜像':'菲涅耳反射近似'}
+          scopeNote={ideal?'无限大理想导电平面，给定源电流，观察上半空间远场。垂直单极子取底部馈电，其余振子高度从中心量起。':
+           '采用第九章平整地面的复反射系数，忽略粗糙度、地表波和天线电流变化。单极子只对理想图乘以 |1+Γᵥ|/2，不预测实际输入阻抗。'}
+          shapeLabel="实物与结构" onJumpToLineage={onJumpToLineage}/>
+        <LabExpand/>
       </div>
-
-      <div className="sbx-b" style={{ display: 'grid', gap: 14 }}>
-        {/* Narrative stage presets + view mode */}
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          {NARRATIVE_PRESETS.map((p) => {
-            const active =
-              p.patch.type === type &&
-              (type === 'monopole_qwave' || Math.abs((p.patch.h ?? h) - h) < 0.015) &&
-              ground === 'pec';
-            return (
-              <button
-                key={p.label}
-                type="button"
-                className={`ibtn sm${active ? ' pri' : ''}`}
-                title={p.note}
-                onClick={() => onChange(p.patch)}
-              >
-                {p.label}
-              </button>
-            );
-          })}
-          <span style={{ flex: 1 }} />
-          <div className="seg" role="group" aria-label="视图模式">
-            <button type="button" aria-pressed={viewMode === 'geometry'} onClick={() => onChange({ viewMode: 'geometry' })}>
-              几何与程差
-            </button>
-            <button type="button" aria-pressed={viewMode === 'ripple'} onClick={() => onChange({ viewMode: 'ripple' })}>
-              波纹干涉
-            </button>
-          </div>
-          {viewMode === 'ripple' && (
-            <button
-              type="button"
-              className={`ibtn sm${ripplePlaying ? ' pri' : ''}`}
-              onClick={() => setRipplePlaying((v) => !v)}
-            >
-              {ripplePlaying ? <Pause size={12} /> : <Play size={12} />}
-              <span>{ripplePlaying ? '暂停' : '波纹动画'}</span>
-            </button>
-          )}
-          <button
-            type="button"
-            className="ibtn sm ghost"
-            onClick={() =>
-              onChange({
-                type: 'horizontal_halfwave',
-                h: 0.5,
-                probeDeg: 30,
-                ground: 'pec',
-                viewMode: 'geometry',
-              })
-            }
-          >
-            <RotateCcw size={12} /> 重置
-          </button>
+      <div className="sbx-b">
+        <div className="gi-row" role="group" aria-label="架高与单极子预设">
+          {NARRATIVE_PRESETS.map(p=><button type="button" key={p.label} title={p.note}
+            aria-pressed={p.patch.type===type && p.patch.h===effH && p.patch.probeDeg===probeDeg && ideal}
+            onClick={()=>{sweep(false);onChange(p.patch)}}>{p.label}</button>)}
+          <button type="button" aria-pressed={sweeping} onClick={()=>{
+            if(!sweeping) onChange(NARRATIVE_PRESETS[1].patch);
+            sweep(!sweeping);
+          }}>{sweeping?<Pause size={13}/>:<Play size={13}/>}{sweeping?'暂停升高':'慢放 B → C'}</button>
+          <button type="button" onClick={()=>pin(pinned?null:{pattern:res,label:snapshot})}>{pinned?'清除对照':'锁定本图作对照'}</button>
+          <button type="button" onClick={()=>{sweep(false);onChange(initialGround);pin(null);setRipplePlaying(false);panel(1)}}><RotateCcw size={13}/>重置</button>
         </div>
-
-        {/* Main 2-column stage: Left 55% Geometry/Ripple | Right 45% Semicircle Elevation Polar */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(280px, 1.2fr) minmax(250px, 1fr)',
-            gap: 12,
-            alignItems: 'stretch',
-          }}
-        >
-          {/* Left pane */}
-          <div
-            style={{
-              background: 'var(--c-sunk)',
-              border: '1px solid var(--c-rule)',
-              borderRadius: 8,
-              padding: 10,
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-            }}
-          >
-            <div style={{ fontSize: 11, fontFamily: 'var(--f-mono)', color: 'var(--c-ink2)', display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-              <span>
-                {viewMode === 'geometry'
-                  ? `镜像侧视图 · ${isHorizontal ? '水平电流 → 像反向 (−1)' : '垂直电流 → 像同向 (+1)'}`
-                  : '双源波纹干涉场（真实源 + 镜像源）'}
-              </span>
-              <span style={{ color: 'var(--c-geom)' }}>
-                程差 2h sinΔ = {pathDiffLambda.toFixed(3)}λ
-              </span>
+        <div className="gi-row gi-mini" role="group" aria-label="切换观察图">
+          {['几何与波纹','场的叠加','方向图'].map((title,index)=>
+            <button type="button" key={title} aria-pressed={mobilePanel===index} onClick={()=>panel(index)}>{title}</button>)}
+        </div>
+        <div className="gi-panels" data-active={mobilePanel}>
+          <div className="gi-panel">
+            <div className="gi-row" role="group" aria-label="视图模式">
+              <button type="button" aria-pressed={viewMode==='geometry'} onClick={()=>onChange({viewMode:'geometry'})}>几何与程差</button>
+              <button type="button" aria-pressed={viewMode==='ripple'} onClick={()=>onChange({viewMode:'ripple'})}>波纹干涉</button>
+              {viewMode==='ripple' && <button type="button" onClick={()=>setRipplePlaying(!ripplePlaying)}>
+                {ripplePlaying?<Pause size={12}/>:<Play size={12}/>}{ripplePlaying?'暂停':'播放'}</button>}
             </div>
-
-            {viewMode === 'geometry' ? (
-              <svg width="100%" height={232} viewBox="0 0 360 232" style={{ display: 'block' }}>
-                <defs>
-                  <marker id="s2-arr-red" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">
-                    <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--c-current)" />
-                  </marker>
-                  <marker id="s2-arr-ghost" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto">
-                    <path d="M0,0 L7,3.5 L0,7 Z" fill="var(--c-current)" opacity="0.48" />
-                  </marker>
-                  <marker id="s2-arr-ray" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto">
-                    <path d="M0,0 L6,3 L0,6 Z" fill="var(--c-beam)" />
-                  </marker>
-                </defs>
-
-                {/* Subsurface earth fill */}
-                <rect
-                  x={0}
-                  y={sideYGround}
-                  width={360}
-                  height={232 - sideYGround}
-                  fill={ground === 'pec' ? 'color-mix(in srgb, var(--c-ink) 8%, transparent)' : 'color-mix(in srgb, var(--c-medium-1) 18%, transparent)'}
-                />
-                {/* Ground plane line */}
-                <line x1={8} y1={sideYGround} x2={352} y2={sideYGround} stroke="var(--c-ink)" strokeWidth={2.5} />
-                <text x={14} y={sideYGround + 15} fontSize={10} fill="var(--c-ink3)" fontFamily="var(--f-mono)">
-                  {ground === 'pec' ? '理想导电地 z=0 (E_切向 = 0)' : `真实地面 (${GROUND_SURFACES.find((g) => g.id === ground)?.label})`}
-                </text>
-
-                {/* Height dimension line */}
-                {type !== 'monopole_qwave' && (
-                  <g>
-                    <line x1={62} y1={yReal} x2={62} y2={sideYGround} stroke="var(--c-geom)" strokeWidth={1.2} strokeDasharray="3 2" />
-                    <text x={14} y={(yReal + sideYGround) / 2 + 4} fontSize={10.5} fill="var(--c-geom)" fontFamily="var(--f-mono)">
-                      h={effH.toFixed(2)}λ
-                    </text>
-                    <line x1={62} y1={sideYGround} x2={62} y2={yImg} stroke="var(--c-ink3)" strokeWidth={1} strokeDasharray="2 2" />
-                    <text x={14} y={(sideYGround + yImg) / 2 + 4} fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">
-                      −h (像)
-                    </text>
-                  </g>
-                )}
-
-                {/* Parallel rays to far-field probe angle Delta */}
-                {type !== 'monopole_qwave' && (
-                  <g>
-                    <line
-                      x1={110}
-                      y1={yReal}
-                      x2={110 + dxRay * 200}
-                      y2={yReal + dyRay * 200}
-                      stroke="var(--c-beam)"
-                      strokeWidth={1.7}
-                      markerEnd="url(#s2-arr-ray)"
-                    />
-                    <line
-                      x1={110}
-                      y1={yImg}
-                      x2={110 + dxRay * 200}
-                      y2={yImg + dyRay * 200}
-                      stroke="var(--c-beam)"
-                      strokeWidth={1.4}
-                      strokeDasharray="4 3"
-                      opacity={0.75}
-                      markerEnd="url(#s2-arr-ray)"
-                    />
-                    {/* Perpendicular drop from real source onto image ray showing 2h sin(Delta) */}
-                    {(() => {
-                      const dH = yImg - yReal; // = 2*hPx
-                      const projLen = dH * Math.sin(probeRad);
-                      const fx = 110 + projLen * dxRay;
-                      const fy = yImg + projLen * dyRay;
-                      return (
-                        <g>
-                          <line x1={110} y1={yReal} x2={fx} y2={fy} stroke="var(--c-warn)" strokeWidth={1.2} strokeDasharray="2 2" />
-                          <line x1={110} y1={yImg} x2={fx} y2={fy} stroke="var(--c-warn)" strokeWidth={3} />
-                          <text x={Math.min(260, fx + 8)} y={Math.min(218, fy + 10)} fontSize={10} fill="var(--c-warn)" fontFamily="var(--f-mono)" fontWeight={700}>
-                            2h sinΔ
-                          </text>
-                        </g>
-                      );
-                    })()}
-                    {/* Elevation angle label */}
-                    <line x1={110} y1={yReal} x2={165} y2={yReal} stroke="var(--c-rule2)" strokeDasharray="2 2" />
-                    <text x={156} y={yReal - 4} fontSize={10} fill="var(--c-beam)" fontFamily="var(--f-mono)">
-                      Δ={probeDeg}°
-                    </text>
-                  </g>
-                )}
-
-                {/* Real antenna + Image antenna */}
-                {type === 'horizontal_halfwave' && (
-                  <g>
-                    {/* Real horizontal dipole shown side-on with current arrow pointing right/into page */}
-                    <line x1={84} y1={yReal} x2={136} y2={yReal} stroke="var(--c-ink)" strokeWidth={4} strokeLinecap="round" />
-                    <line x1={92} y1={yReal - 10} x2={128} y2={yReal - 10} stroke="var(--c-current)" strokeWidth={2.2} markerEnd="url(#s2-arr-red)" />
-                    <circle cx={110} cy={yReal} r={4} fill="var(--c-current)" />
-                    <text x={142} y={yReal - 8} fontSize={10} fill="var(--c-current)" fontFamily="var(--f-mono)">真实电流 →</text>
-
-                    {/* Image horizontal dipole (REVERSED current!) */}
-                    <line x1={84} y1={yImg} x2={136} y2={yImg} stroke="var(--c-ink)" strokeWidth={3.5} strokeDasharray="5 3" opacity={0.45} />
-                    <line x1={128} y1={yImg + 12} x2={92} y2={yImg + 12} stroke="var(--c-current)" strokeWidth={2.2} opacity={0.55} markerEnd="url(#s2-arr-ghost)" />
-                    <circle cx={110} cy={yImg} r={3.5} fill="var(--c-current)" opacity={0.45} />
-                    <text x={142} y={yImg + 15} fontSize={10} fill="var(--c-current)" opacity={0.75} fontFamily="var(--f-mono)">
-                      镜像电流 ← (反相)
-                    </text>
-                  </g>
-                )}
-
-                {type === 'monopole_qwave' && (
-                  <g>
-                    {/* Real quarter-wave monopole */}
-                    <line x1={110} y1={sideYGround - 4} x2={110} y2={sideYGround - 62} stroke="var(--c-ink)" strokeWidth={4.5} strokeLinecap="round" />
-                    <line x1={124} y1={sideYGround - 12} x2={124} y2={sideYGround - 54} stroke="var(--c-current)" strokeWidth={2.2} markerEnd="url(#s2-arr-red)" />
-                    <circle cx={110} cy={sideYGround - 3} r={4.5} fill="var(--c-current)" />
-                    <text x={134} y={sideYGround - 34} fontSize={10.5} fill="var(--c-current)" fontFamily="var(--f-mono)">真实 λ/4 单极 ↑</text>
-
-                    {/* Image lower half */}
-                    <line x1={110} y1={sideYGround + 4} x2={110} y2={sideYGround + 62} stroke="var(--c-ink)" strokeWidth={4} strokeDasharray="5 3" opacity={0.42} />
-                    <line x1={124} y1={sideYGround + 54} x2={124} y2={sideYGround + 12} stroke="var(--c-current)" strokeWidth={2.2} opacity={0.52} markerEnd="url(#s2-arr-ghost)" />
-                    <text x={134} y={sideYGround + 38} fontSize={10.5} fill="var(--c-current)" opacity={0.75} fontFamily="var(--f-mono)">镜像下半臂 ↑ (同向)</text>
-                    {/* Ray */}
-                    <line
-                      x1={110}
-                      y1={sideYGround}
-                      x2={110 + dxRay * 190}
-                      y2={sideYGround + dyRay * 190}
-                      stroke="var(--c-beam)"
-                      strokeWidth={1.7}
-                      markerEnd="url(#s2-arr-ray)"
-                    />
-                  </g>
-                )}
-
-                {(type === 'vertical_short' || type === 'vertical_halfwave') && (
-                  <g>
-                    <line x1={110} y1={yReal + 16} x2={110} y2={yReal - 16} stroke="var(--c-ink)" strokeWidth={4} strokeLinecap="round" />
-                    <line x1={122} y1={yReal + 14} x2={122} y2={yReal - 14} stroke="var(--c-current)" strokeWidth={2} markerEnd="url(#s2-arr-red)" />
-                    <circle cx={110} cy={yReal} r={4} fill="var(--c-current)" />
-                    <text x={130} y={yReal - 6} fontSize={10} fill="var(--c-current)" fontFamily="var(--f-mono)">真实 ↑</text>
-
-                    <line x1={110} y1={yImg + 16} x2={110} y2={yImg - 16} stroke="var(--c-ink)" strokeWidth={3.5} strokeDasharray="4 3" opacity={0.42} />
-                    <line x1={122} y1={yImg + 14} x2={122} y2={yImg - 14} stroke="var(--c-current)" strokeWidth={2} opacity={0.52} markerEnd="url(#s2-arr-ghost)" />
-                    <text x={130} y={yImg + 4} fontSize={10} fill="var(--c-current)" opacity={0.75} fontFamily="var(--f-mono)">镜像 ↑ (同向)</text>
-                  </g>
-                )}
-              </svg>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                <canvas
-                  ref={rippleCanvasRef}
-                  width={280}
-                  height={180}
-                  style={{ width: '100%', maxWidth: 360, height: 210, borderRadius: 6, border: '1px solid var(--c-rule2)', imageRendering: 'auto' }}
-                />
-                <div style={{ fontSize: 10.5, color: 'var(--c-ink3)', fontFamily: 'var(--f-mono)' }}>
-                  实点 = 真实天线 · 虚圈 = 地下镜像 · 蓝/红明暗条纹 = 干涉波瓣与零点通道
-                </div>
-              </div>
-            )}
+            {viewMode==='geometry'?<SourceGeometry state={state} res={res}/>:
+              <canvas ref={rippleCanvasRef} width={280} height={180} aria-label="两路标量波的干涉示意，蓝红表示正负"/>}
+            <div className="gi-detail">
+              {viewMode==='ripple'?'蓝、红表示正负场。标量波纹只示意干涉，反射系数取探针方向。'
+                : single?'馈点在导体表面，杆长 λ/4。'
+                : <>{ideal ? isHorizontal?'⊙ 出纸面，⊗ 入纸面，像电流反向。':'垂直电流与镜像同向。':'虚线表示反射路径的延长线。'}<br/>
+                橙色段为程差 <b>{arrival.distance.toFixed(3)} λ</b></>}
+            </div>
           </div>
-
-          {/* Right pane: Semicircle elevation pattern (0-90-180 deg) */}
-          <div
-            style={{
-              background: 'var(--c-panel)',
-              border: '1px solid var(--c-rule)',
-              borderRadius: 8,
-              padding: 10,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <div style={{ fontSize: 11, fontFamily: 'var(--f-mono)', color: 'var(--c-ink2)', width: '100%', display: 'flex', justifyContent: 'space-between' }}>
-              <span>仰角方向图 (0°–90°–180°)</span>
-              <span>{ground === 'pec' ? '理想导电地' : '虚线=PEC / 实线=真实地'}</span>
+          <div className="gi-panel">
+            <div className="gi-key"><span>━ 直达</span><span>┄ {single&&ideal?'镜像':'反射'}</span><strong>场的叠加</strong></div>
+            <WaveAddition arrival={arrival} single={single} verticalNull={verticalNull}/>
+            <div className="gi-detail">反射相移 {deg(arrival.gammaPhaseDeg)}，传播滞后 {deg(360*arrival.distance)}<br/>
+              到达相差 <b>{deg(Math.abs(arrival.lag))}</b>，{single?'修正因子':'地面因子'} <b>{add.toFixed(2)}</b>
             </div>
-
-            <svg width="100%" height={186} viewBox="-142 -136 284 156">
-              {/* Semicircle grid */}
-              {[0.25, 0.5, 0.75, 1].map((frac) => {
-                const r = frac * 112;
-                return (
-                  <path
-                    key={frac}
-                    d={`M ${-r},0 A ${r},${r} 0 0,1 ${r},0`}
-                    fill="none"
-                    stroke="var(--c-rule)"
-                    strokeDasharray={frac < 1 ? '3 3' : undefined}
-                  />
-                );
-              })}
-              {/* Radial angle lines 30, 60, 90, 120, 150 */}
-              {[30, 60, 90, 120, 150].map((deg) => {
-                const rad = (deg * Math.PI) / 180;
-                return (
-                  <line
-                    key={deg}
-                    x1={0}
-                    y1={0}
-                    x2={114 * Math.cos(rad)}
-                    y2={-114 * Math.sin(rad)}
-                    stroke="var(--c-rule)"
-                    strokeDasharray="2 3"
-                  />
-                );
-              })}
-              {/* Ground baseline */}
-              <line x1={-124} y1={0} x2={124} y2={0} stroke="var(--c-ink)" strokeWidth={2} />
-
-              {/* Angle labels */}
-              <text x={118} y={13} fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">0°</text>
-              <text x={-132} y={13} fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">180°</text>
-              <text x={-12} y={-120} fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">90° 天顶</text>
-              <text x={96} y={-62} fontSize={8.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">30°</text>
-              <text x={56} y={-104} fontSize={8.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">60°</text>
-
-              {/* PEC dashed reference when real ground is selected */}
-              {ground !== 'pec' && (
-                <polygon
-                  points={polarPaths.pec}
-                  fill="none"
-                  stroke="var(--c-approx)"
-                  strokeWidth={1.5}
-                  strokeDasharray="4 3"
-                />
-              )}
-
-              {/* Active elevation pattern */}
-              <polygon
-                points={polarPaths.active}
-                fill="color-mix(in srgb, var(--c-beam) 20%, transparent)"
-                stroke="var(--c-beam)"
-                strokeWidth={2.2}
-              />
-
-              {/* Peak markers */}
-              {res.peakElevDeg.slice(0, 4).map((pk) => {
-                const rad = (pk * Math.PI) / 180;
-                return (
-                  <circle
-                    key={`pk-${pk.toFixed(2)}`}
-                    cx={112 * Math.cos(rad)}
-                    cy={-112 * Math.sin(rad)}
-                    r={3.2}
-                    fill="var(--c-beam)"
-                  />
-                );
-              })}
-
-              {/* Probe angle Delta line */}
-              <line
-                x1={0}
-                y1={0}
-                x2={116 * Math.cos(probeRad)}
-                y2={-116 * Math.sin(probeRad)}
-                stroke="var(--c-current)"
-                strokeWidth={1.6}
-                strokeDasharray="3 2"
-              />
-              <circle
-                cx={probeSample.norm * 112 * Math.cos(probeRad)}
-                cy={-probeSample.norm * 112 * Math.sin(probeRad)}
-                r={4.5}
-                fill="var(--c-current)"
-                stroke="var(--c-panel)"
-                strokeWidth={1.5}
-              />
-            </svg>
-
-            <div style={{ fontSize: 10.5, fontFamily: 'var(--f-mono)', color: 'var(--c-ink3)', width: '100%', display: 'flex', justifyContent: 'space-between' }}>
-              <span>探针 Δ={probeDeg}°：{probeSample.db <= -34 ? '零点 (< −34 dB)' : `${probeSample.db.toFixed(1)} dB`}</span>
-              <span>压低到 15° 需 h={heightForLowestLobeDeg(15).toFixed(3)}λ</span>
+          </div>
+          <div className="gi-panel">
+            <div className="gi-key"><strong>仰角方向图</strong><b>{fmtDb(normalized)}</b></div>
+            <ProbeCut pattern={res} reference={overlay} angle={probeDeg} change={v=>{sweep(false);onChange(v)}}/>
+            <div className="gi-detail">半径为归一化场幅。蓝点标波峰。<br/>
+              {overlay?'虚线为'+(pinned?.label??'同高度理想导体')+'，各图按自身峰值归一。':'橙点为探针读数，相对本图峰值。'}
             </div>
           </div>
         </div>
-
-        {/* Controls row */}
-        <div className="ctrls" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
-          <div>
-            <div style={{ fontSize: 11, fontFamily: 'var(--f-mono)', color: 'var(--c-ink2)', marginBottom: 4 }}>天线类型与朝向</div>
-            <div className="seg" role="group" aria-label="天线类型" style={{ flexWrap: 'wrap' }}>
-              {ANTENNA_TYPES.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  aria-pressed={type === t.id}
-                  onClick={() => onChange({ type: t.id, ...(t.id === 'monopole_qwave' ? { h: 0 } : h < 0.05 ? { h: 0.5 } : {}) })}
-                >
-                  {t.short}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <label className="sl" data-tok="geom">
-            <span className="lb">
-              <span>架设高度 h / λ</span>
-              <b className="num">{type === 'monopole_qwave' ? '0（直接落地）' : `${effH.toFixed(2)} λ`}</b>
-            </span>
-            <input
-              type="range"
-              min={type === 'vertical_halfwave' ? 0.25 : 0.05}
-              max={3.0}
-              step={0.01}
-              disabled={type === 'monopole_qwave'}
-              value={effH}
-              onChange={(e) => onChange({ h: parseFloat(e.target.value) })}
-            />
+        <div className="gi-sliders">
+          <label>{single?'馈点高度':'中心高度'} h <b>{single?'单极子底部接地':effH.toFixed(2)+' λ'}</b>
+            <input type="range" aria-label="架设高度" min={type==='vertical_halfwave' ? .25 : single?0:.05} max="3" step=".01"
+              disabled={single} value={effH} onChange={e=>{sweep(false);onChange({h:e.target.valueAsNumber})}}/>
           </label>
-
-          <label className="sl" data-tok="beam">
-            <span className="lb">
-              <span>探针仰角 Δ</span>
-              <b className="num">{probeDeg.toFixed(0)}°（F_地 = {probeGf.mag.toFixed(2)}）</b>
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={90}
-              step={1}
-              value={probeDeg}
-              onChange={(e) => onChange({ probeDeg: parseInt(e.target.value, 10) })}
-            />
+          <label>探针仰角 Δ <b>{probeDeg}°</b>
+            <input type="range" aria-label="S2 探针仰角" min="0" max="90" step="1" value={probeDeg}
+              onChange={e=>{sweep(false);onChange({probeDeg:e.target.valueAsNumber})}}/>
           </label>
-
-          <div>
-            <div style={{ fontSize: 11, fontFamily: 'var(--f-mono)', color: 'var(--c-ink2)', marginBottom: 4 }}>地面类型</div>
-            <div className="seg" role="group" aria-label="地面类型" style={{ flexWrap: 'wrap' }}>
-              {GROUND_SURFACES.map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  aria-pressed={ground === g.id}
-                  onClick={() => onChange({ ground: g.id })}
-                >
-                  {g.label}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
-
-        {/* Real ground extra parameters */}
-        {ground !== 'pec' && (
-          <div className="ctrls" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, paddingTop: 4, borderTop: '1px dashed var(--c-rule)' }}>
-            <label className="sl">
-              <span className="lb"><span>工作频率 f</span><b className="num">{freqMhz.toFixed(1)} MHz</b></span>
-              <input
-                type="range"
-                min={3}
-                max={300}
-                step={0.5}
-                value={freqMhz}
-                onChange={(e) => onChange({ freqMhz: parseFloat(e.target.value) })}
-              />
-            </label>
-            {ground === 'custom' && (
-              <>
-                <label className="sl">
-                  <span className="lb"><span>相对介电常数 ε_r</span><b className="num">{epsR.toFixed(1)}</b></span>
-                  <input
-                    type="range"
-                    min={2}
-                    max={81}
-                    step={0.5}
-                    value={epsR}
-                    onChange={(e) => onChange({ epsR: parseFloat(e.target.value) })}
-                  />
-                </label>
-                <label className="sl">
-                  <span className="lb"><span>电导率 σ (S/m)</span><b className="num">{sigma.toFixed(4)}</b></span>
-                  <input
-                    type="range"
-                    min={0.0005}
-                    max={5}
-                    step={0.005}
-                    value={sigma}
-                    onChange={(e) => onChange({ sigma: parseFloat(e.target.value) })}
-                  />
-                </label>
-              </>
-            )}
-            <div style={{ fontSize: 11.5, fontFamily: 'var(--f-mono)', color: 'var(--c-ink2)', alignSelf: 'center' }}>
-              探针反射系数 Γ({probeDeg}°) = {probeGf.gammaMag.toFixed(3)} ∠ {probeGf.gammaPhaseDeg.toFixed(1)}°
-            </div>
-          </div>
-        )}
-
-        {/* Readout cards */}
-        <div className="readouts">
-          <div className="ro">
-            <div className="k">最低波瓣仰角</div>
-            <div className="v num">{res.lowestLobeDeg.toFixed(2)}°</div>
-          </div>
-          <div className="ro">
-            <div className="k">全部波瓣峰仰角</div>
-            <div className="v num" style={{ fontSize: 13 }}>
-              {res.peakElevDeg.slice(0, 5).map((d) => `${d.toFixed(1)}°`).join(' / ')}
-            </div>
-          </div>
-          <div className="ro">
-            <div className="k">零点仰角</div>
-            <div className="v num" style={{ fontSize: 13 }}>
-              {res.nullElevDeg.length > 0
-                ? res.nullElevDeg.slice(0, 5).map((d) => `${d.toFixed(1)}°`).join(' / ')
-                : '无零点'}
-            </div>
-          </div>
-          <div className="ro">
-            <div className="k">{ground === 'pec' ? '上半空间方向性 D (PEC)' : '方向性说明'}</div>
-            <div className="v num">
-              {res.directivity !== null && res.directivityDbi !== null
-                ? `${res.directivity.toFixed(2)} (${res.directivityDbi.toFixed(2)} dBi)`
-                : '仅 PEC 报 D'}
-            </div>
-          </div>
-          {res.zin && (
-            <div className="ro">
-              <div className="k">λ/4 单极子输入阻抗 Z_in</div>
-              <div className="v num">
-                {res.zin.re.toFixed(2)} + j{res.zin.im.toFixed(2)} Ω
-              </div>
-            </div>
-          )}
+        <p role="status" aria-live={sweeping?'off':'polite'} className="gi-observe">
+          <b>{probeDeg}° 方向　{fmtDb(normalized)}。</b>{why}
+          {pinned && <span> 对照图在同一仰角为 {fmtDb(pinned.pattern.samples[probeDeg].norm)}（各自峰值为 0 dB）。</span>}
+        </p>
+        <div className="gi-row" role="group" aria-label="天线类型与朝向">
+          <strong>振子</strong>
+          {ANTENNA_TYPES.map(t=><button type="button" key={t.id} aria-pressed={type===t.id}
+            onClick={()=>onChange({type:t.id,h:t.id==='monopole_qwave'?0:single ? .5 : Math.max(t.id==='vertical_halfwave' ? .25 : .05,effH)})}>{t.label}</button>)}
         </div>
+        <div className="gi-row" role="group" aria-label="地面类型">
+          <strong>地面</strong>
+          {GROUND_SURFACES.map(item=><button type="button" key={item.id} aria-pressed={ground===item.id}
+            onClick={()=>onChange({ground:item.id})}>{item.label}</button>)}
+          {!ideal && <span>Γ = {arrival.gammaMag.toFixed(3)} ∠ {deg(arrival.gammaPhaseDeg)}</span>}
+        </div>
+        {!ideal && <div className="gi-sliders">
+          <label>工作频率 <b>{freqMhz.toFixed(1)} MHz</b>
+            <input type="range" min="3" max="300" step=".5" value={freqMhz} onChange={e=>onChange({freqMhz:e.target.valueAsNumber})}/></label>
+          {ground==='custom' && <>
+            <label>相对介电常数 <b>{epsR.toFixed(1)}</b>
+              <input type="range" min="2" max="81" step=".5" value={epsR} onChange={e=>onChange({epsR:e.target.valueAsNumber})}/></label>
+            <label>电导率 <b>{sigma.toPrecision(3)} S/m</b>
+              <input type="range" min=".0005" max="5" step=".0005" value={sigma} onChange={e=>onChange({sigma:e.target.valueAsNumber})}/></label>
+          </>}
+        </div>}
+        <div className="gi-meters">
+          <div>最低波瓣仰角<b>{deg(res.lowestLobeDeg)}</b></div>
+          <div>各波瓣峰值方向<b>{res.peakElevDeg.map(deg).join(' / ')}</b></div>
+          <div>{ideal&&isHorizontal?'零点仰角':'零点或深谷'}<b>{res.nullElevDeg.map(deg).join(' / ')||'无'}</b></div>
+          {res.directivityDbi!==null && <div>最大方向性 D<b>{res.directivity!.toFixed(2)}（{res.directivityDbi.toFixed(2)} dBi）</b></div>}
+          {ideal && res.zin && <div>单极子输入阻抗<b>{res.zin.re.toFixed(2)} + j{res.zin.im.toFixed(2)} Ω</b></div>}
+        </div>
+        {ideal && isHorizontal && <div className="gi-row">
+          <span>要把最低波瓣对准 {probeDeg}°，{peakTarget>3?'无法在 3λ 内实现。':'取 h ≈ '+peakTarget.toFixed(3)+' λ。'}</span>
+          <button type="button" disabled={peakTarget>3} onClick={()=>{sweep(false);onChange({h:Math.round(peakTarget*100)/100})}}>试装到这个高度</button>
+          <button type="button" onClick={()=>onChange({probeDeg:15})}>试试 15°</button>
+        </div>}
+        <p className="gi-detail">{single?'上图用等效半波振子的场乘以修正因子，图中两项各按一半权重画出。':
+        '中图把直达波幅度取作 1，方向图还要乘上振子本身的场因子。'}{!ideal && ' 有限电导地面采用平面波反射近似，仅比较图形。改变频率时保持 h/λ 不变。'}</p>
       </div>
     </div>
-      </MathProse>
-  );
+  </MathProse>;
 });

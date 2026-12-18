@@ -21,16 +21,17 @@ interface S6EnergyJourneyProps {
 }
 
 const SYSTEM_BLOCKS = [
-  { id: 'tx', label: '发射机', ch: '1.6', desc: '产生高频载波功率 Pt（如 +20 dBm = 100 mW）。' },
-  { id: 'tx_feed', label: '发射馈线', ch: '3.4', desc: '同轴线/微带线连接发射机与天线，带来电阻与失配损耗。' },
+  { id: 'tx', label: '发射机', ch: '1.8', desc: '产生高频载波功率 Pt（如 +20 dBm = 100 mW）。' },
+  { id: 'tx_feed', label: '发射馈线', ch: '3.3', desc: '同轴线/微带线连接发射机与天线，带来电阻与失配损耗。' },
   { id: 'tx_ant', label: '发射天线', ch: '第 3–8 章', desc: '把导行波送入空间，并将功率集中到目标方向（增益 Gt）。' },
-  { id: 'space', label: '自由空间', ch: '第 9–12 章', desc: '无线链路中最主要的衰减项：由球面波扩散与参考天线有效口径共同决定 FSPL。' },
+  { id: 'space', label: '自由空间', ch: '第 9–12 章', desc: '功率分散到更大的球面上，同一副接收天线截获的份额变小。自由空间路径损耗还与参考天线的有效面积有关。' },
   { id: 'rx_ant', label: '接收天线', ch: '第 3–8 章', desc: '截获空间中的电磁波并转回电路信号（增益 Gr）。' },
-  { id: 'rx_feed', label: '接收馈线', ch: '3.4', desc: '接收端馈线损耗，直接侵蚀微弱信号的信噪比。' },
-  { id: 'rx', label: '接收机', ch: '3.6 / 12 章', desc: '将抵达功率 Pr 与接收灵敏度比较，留下余量即通信畅通。' },
+  { id: 'rx_feed', label: '接收馈线', ch: '3.3', desc: '接收端馈线损耗，直接侵蚀微弱信号的信噪比。' },
+  { id: 'rx', label: '接收机', ch: '3.7', desc: '接收功率达到灵敏度，才满足当前解调要求。能否再承受遮挡等损耗，还要比较链路余量与现场要求。' },
 ];
 
-const S6_PRESETS: Array<{ name: string; patch: Partial<S6State> }> = [
+type LinkSetup = Omit<S6State, 'showSensitivity'>;
+export const S6_PRESETS: Array<{ name: string; patch: LinkSetup }> = [
   {
     name: 'Wi-Fi 室内（默认）',
     patch: { ptDbm: 20, txFeedLossDb: 1, txGainDbi: 2, rxGainDbi: 2, rxFeedLossDb: 1, freqHz: 2.4e9, distanceM: 10, sensitivityDbm: -90 },
@@ -49,14 +50,29 @@ const S6_PRESETS: Array<{ name: string; patch: Partial<S6State> }> = [
   },
 ];
 
+const minDistance = 0.5, maxDistance = 40_000_000;
+const equalEnds = (s: LinkSetup) => s.txGainDbi === s.rxGainDbi && s.txFeedLossDb === s.rxFeedLossDb;
+
 export function S6EnergyJourney({ state, onChange }: S6EnergyJourneyProps) {
   const [selectedBlock, setSelectedBlock] = useState<string>('space');
+  const [linked, setLinked] = useState(() => equalEnds(state));
+  function applyPreset(patch: LinkSetup) {
+    setLinked(equalEnds(patch));
+    onChange({ ...patch, showSensitivity: true });
+  }
 
   const budget = useMemo(() => computeLinkBudget(state), [state]);
+  const ten = computeLinkBudget({ ...state, distanceM:10 });
+  const difference = budget.prDbm - ten.prDbm;
   const activeBlock = SYSTEM_BLOCKS.find((b) => b.id === selectedBlock) ?? SYSTEM_BLOCKS[3];
 
-  const dLogMin = Math.log10(0.5);
-  const dLogMax = Math.log10(4e7);
+  const dLogMin = Math.log10(minDistance);
+  const dLogMax = Math.log10(maxDistance);
+  const canDouble = state.distanceM * 2 <= maxDistance;
+  const canHalve = state.distanceM / 2 >= minDistance;
+  const distanceLabel = state.distanceM >= 1e3
+    ? (state.distanceM / 1e3).toLocaleString('zh-CN', { maximumSignificantDigits: 5 }) + ' km'
+    : formatLength(state.distanceM);
   const dLog = Math.max(dLogMin, Math.min(dLogMax, Math.log10(state.distanceM)));
   const dPct = ((dLog - dLogMin) / (dLogMax - dLogMin)) * 100;
 
@@ -84,21 +100,41 @@ export function S6EnergyJourney({ state, onChange }: S6EnergyJourneyProps) {
       <div className="sb-head">
         <span className="sb-id">S6</span>
         <span className="sb-title">能量旅程与 dB 链路预算瀑布（简版）</span>
-        <span className="sb-sub">点击框图看全书分工，拖动距离感受 1/r² 的 −6.02 dB 规律</span>
+        <span className="sb-sub">只改距离，找出仍有 50 dB 余量的最远整数米位置。</span>
+        <button type="button" className="ibtn sm" onClick={() => {
+          setSelectedBlock('space'); applyPreset(S6_PRESETS[0].patch);
+        }}>复位到 10 m</button>
         <span className="sp" />
         <span className="fwd-tag">▶ 第 3 章：弗里斯公式完整定义</span>
       </div>
 
       <div className="sb-body cols-2">
         <div className="sb-main" style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="ch1-margin" data-no-math="true">
+            <div className="ch1-rad-buttons" role="group" aria-label="只改收发距离">
+              <span>只移接收机</span>
+              {[10,12,13,20].map(distanceM=><button key={distanceM} type="button"
+                aria-pressed={state.distanceM===distanceM} onClick={()=>onChange({distanceM})}>{distanceM} m</button>)}
+            </div>
+            <div className="ch1-sheet-timing">
+              <span>接收功率<b>{budget.prDbm.toFixed(2)} dBm</b></span>
+              <span>与 10 m 相比<b>{difference>0?'+':''}{difference.toFixed(2)} dB</b></span>
+              <span>剩余余量<b>{budget.marginDb.toFixed(2)} dB</b></span>
+            </div>
+            <div role="status">{distanceLabel} 处，{budget.isNearField ? '已进入近场，不能用本式判断。'
+              : budget.marginDb < 0 ? '接收功率低于灵敏度。'
+              : budget.marginDb >= 50 ? '接收功率达到灵敏度，余量比要求多 '+(budget.marginDb-50).toFixed(2)+' dB。'
+              : '接收功率达到灵敏度，还差 '+(50-budget.marginDb).toFixed(2)+' dB 才够预留。'}</div>
+            <small>同一组收发参数下与 10 m 对照。灵敏度 {state.sensitivityDbm} dBm，题设要求再留 50 dB。仅用于自由空间远区。</small>
+          </div>
           {/* Top: 7-block schematic diagram (labeled 示意 per Spec §0.1) */}
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <span style={{ fontSize: 12, color: 'var(--c-ink3)' }}>无线系统能量路径（点击任一方框查看所属章节）</span>
+              <span style={{ fontSize: 12, color: 'var(--c-ink3)' }}>点能量路径上的一站，查看它怎样影响接收功率。</span>
               <span className="tag-badge" style={{ fontSize: 10.5 }}>示意框图</span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 6 }}>
+            <div className="ch1-seven">
               {SYSTEM_BLOCKS.map((blk) => {
                 const isSel = blk.id === selectedBlock;
                 return (
@@ -149,7 +185,7 @@ export function S6EnergyJourney({ state, onChange }: S6EnergyJourneyProps) {
             >
               <AlertTriangle size={15} style={{ flex: 'none' }} />
               <span>
-                <strong>近场提示（公式不适用）：</strong>当前距离 d = {formatLength(state.distanceM)} 小于交界距离 λ/(2π) = {formatLength(budget.nearFieldBoundaryM)}，此时处于 1.5 节的近场“弹簧区”，远场自由空间损耗公式不再成立！
+                <strong>近场提示（公式不适用）：</strong>当前距离 d = {formatLength(state.distanceM)} 小于交界距离 λ/(2π) = {formatLength(budget.nearFieldBoundaryM)}，需要考虑近场耦合，不能直接用远场公式。可回看 1.4 节末尾的选读实验。
               </span>
             </div>
           )}
@@ -299,7 +335,7 @@ export function S6EnergyJourney({ state, onChange }: S6EnergyJourneyProps) {
                   key={p.name}
                   type="button"
                   className="ibtn sm"
-                  onClick={() => onChange(p.patch)}
+                  onClick={() => applyPreset(p.patch)}
                 >
                   {p.name}
                 </button>
@@ -321,24 +357,28 @@ export function S6EnergyJourney({ state, onChange }: S6EnergyJourneyProps) {
                 style={{ ['--p' as string]: `${dPct}%` }}
                 onChange={(e) => onChange({ distanceM: Math.pow(10, parseFloat(e.target.value)) })}
               />
-              <output>{formatLength(state.distanceM, 4)}</output>
+              <output>{distanceLabel}</output>
             </div>
             <div className="row" style={{ gap: 6 }}>
               <button
                 type="button"
                 className="ibtn sm ghost"
-                onClick={() => onChange({ distanceM: Math.min(4e7, state.distanceM * 2) })}
+                disabled={!canDouble}
+                onClick={() => onChange({ distanceM: state.distanceM * 2 })}
               >
-                距离 ×2（应降 6.02 dB）
+                距离 ×2{canDouble && !budget.isNearField && '（应降 6.02 dB）'}
               </button>
               <button
                 type="button"
                 className="ibtn sm ghost"
-                onClick={() => onChange({ distanceM: Math.max(0.5, state.distanceM / 2) })}
+                disabled={!canHalve}
+                onClick={() => onChange({ distanceM: state.distanceM / 2 })}
               >
                 距离 ÷2
               </button>
             </div>
+            {!canDouble && <small>翻倍会超过 40 000 km 上限。先把距离减半，再翻倍核对。</small>}
+            {!canHalve && <small>减半会低于 0.5 m 下限。先把距离翻倍，再减半核对。</small>}
 
             <div className="sl" data-tok="geom">
               <label htmlFor="s6-f"><i>f</i>频率</label>
@@ -370,41 +410,42 @@ export function S6EnergyJourney({ state, onChange }: S6EnergyJourneyProps) {
               <output>{state.ptDbm >= 0 ? `+${state.ptDbm}` : state.ptDbm} dBm</output>
             </div>
 
-            <div className="sl" data-tok="beam">
-              <label htmlFor="s6-g"><i>G</i>t = Gr</label>
-              <input
-                id="s6-g"
-                type="range"
-                min={-5}
-                max={40}
-                step={0.5}
-                value={state.txGainDbi}
-                style={{ ['--p' as string]: `${((state.txGainDbi + 5) / 45) * 100}%` }}
-                onChange={(e) => {
-                  const v = parseFloat(e.target.value);
-                  onChange({ txGainDbi: v, rxGainDbi: v });
-                }}
-              />
-              <output>{state.txGainDbi >= 0 ? `+${state.txGainDbi}` : state.txGainDbi} dBi</output>
-            </div>
-
-            <div className="sl" data-tok="warn">
-              <label htmlFor="s6-loss">馈线各损</label>
-              <input
-                id="s6-loss"
-                type="range"
-                min={0}
-                max={6}
-                step={0.5}
-                value={state.txFeedLossDb}
-                style={{ ['--p' as string]: `${(state.txFeedLossDb / 6) * 100}%` }}
-                onChange={(e) => {
-                  const v = parseFloat(e.target.value);
-                  onChange({ txFeedLossDb: v, rxFeedLossDb: v });
-                }}
-              />
-              <output>−{state.txFeedLossDb.toFixed(1)} dB</output>
-            </div>
+            <label className="chk">
+              <input type="checkbox" checked={linked} onChange={e => {
+                setLinked(e.target.checked);
+                if (e.target.checked) onChange({ rxGainDbi: state.txGainDbi, rxFeedLossDb: state.txFeedLossDb });
+              }} />
+              两端联动（勾选时以发射端为准）
+            </label>
+            {(['tx', 'rx'] as const).map(end => {
+              const label = end === 'tx' ? '发射' : '接收';
+              const gain = state[`${end}GainDbi`];
+              const loss = state[`${end}FeedLossDb`];
+              const gainId = end === 'tx' ? 's6-g' : 's6-gr';
+              const lossId = end === 'tx' ? 's6-loss' : 's6-rx-loss';
+              return <div key={end} style={{ display:'grid', gap:6 }}>
+                <div className="sl" data-tok="beam">
+                  <label htmlFor={gainId}>{label}增益</label>
+                  <input id={gainId} type="range" min={-5} max={40} step={0.5} value={gain}
+                    style={{ ['--p' as string]: `${((gain + 5) / 45) * 100}%` }}
+                    onChange={e => {
+                      const v = +e.target.value;
+                      onChange(linked ? {txGainDbi:v, rxGainDbi:v} : { [`${end}GainDbi`]:v });
+                    }} />
+                  <output>{gain > 0 ? '+' : ''}{gain} dBi</output>
+                </div>
+                <div className="sl" data-tok="warn">
+                  <label htmlFor={lossId}>{label}馈线损耗</label>
+                  <input id={lossId} type="range" min={0} max={6} step={0.5} value={loss}
+                    style={{ ['--p' as string]: `${(loss / 6) * 100}%` }}
+                    onChange={e => {
+                      const v = +e.target.value;
+                      onChange(linked ? {txFeedLossDb:v, rxFeedLossDb:v} : { [`${end}FeedLossDb`]:v });
+                    }} />
+                  <output>{loss.toFixed(1)} dB</output>
+                </div>
+              </div>;
+            })}
           </div>
 
           <div className="grp">
@@ -414,11 +455,16 @@ export function S6EnergyJourney({ state, onChange }: S6EnergyJourneyProps) {
                 <span className="k">自由空间损耗 FSPL</span>
                 <span className="v c-warn">{budget.fsplDb.toFixed(2)} dB</span>
               </div>
-              <div className={`ro${budget.marginDb >= 0 ? ' good' : ' bad'}`}>
+              <div className="ro">
                 <span className="k">接收功率 Pr</span>
                 <span className="v">{budget.prDbm.toFixed(2)} dBm</span>
                 <span className="s">
                   相对灵敏度余量 {budget.marginDb >= 0 ? `+${budget.marginDb.toFixed(1)}` : budget.marginDb.toFixed(1)} dB
+                </span>
+                <span className="s" role="status">
+                  {budget.isNearField ? '近场下本式不能判断接收情况。' : <>{budget.marginDb < 0 ? '低于接收灵敏度' : '已达到接收灵敏度'}。
+                  {budget.marginDb >= 50 ? '满足本题 50 dB 预留要求。'
+                    : `距本题 50 dB 预留要求还差 ${(50 - budget.marginDb).toFixed(2)} dB。`}</>}
                 </span>
               </div>
             </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState, useRef } from 'react';
 import { AlertTriangle, RotateCcw, Eye } from 'lucide-react';
 import {
   SUBSTRATES,
@@ -9,8 +9,6 @@ import {
 } from '../../kernel/index.ts';
 import { KernelPeek } from '../KernelPeek.tsx';
 import { MathProse } from '../RichText.tsx';
-import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
-import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 
 export interface S1State {
   f0Ghz: number;
@@ -25,8 +23,9 @@ export interface S1State {
 interface S1PatchDesignerProps {
   state: S1State;
   onChange: (next: S1State) => void;
-  onGateG1Pass?: (guessedL: number) => void;
-  g1Passed?: boolean;
+  onProbe?:()=>void;
+  g1Revealed: boolean;
+  setG1Revealed: (shown:boolean) => void;
 }
 
 /**
@@ -40,11 +39,10 @@ interface S1PatchDesignerProps {
 export function S1PatchDesigner({
   state,
   onChange,
-  onGateG1Pass,
-  g1Passed = false,
+  onProbe, g1Revealed, setG1Revealed,
 }: S1PatchDesignerProps) {
   const [g1GuessL, setG1GuessL] = useState<number>(45.0);
-  const [g1Revealed, setG1Revealed] = useState<boolean>(false);
+
 
   const design = designPatch(state.f0Ghz * 1e9, state.epsR, state.hMm);
   const analyzed = analyzePatch(state.manualWMm, state.manualLMm, state.epsR, state.hMm);
@@ -59,32 +57,41 @@ export function S1PatchDesigner({
   const activeModelValid = state.mode === 'design' ? design.modelValid : analyzed.modelValid;
   const activeWarning = state.mode === 'design' ? design.modelWarning : analyzed.modelWarning;
 
-  // Check G1 gate: default FR-4 2.45 GHz (er=4.4, h=1.6) & user tuned L within 28.81 ± 0.3 mm after reveal
-  const isDefaultFr4 =
-    Math.abs(state.epsR - 4.4) < 0.05 && Math.abs(state.hMm - 1.6) < 0.05;
-  const g1TargetHit =
-    isDefaultFr4 &&
-    g1Revealed &&
-    Math.abs(activeL - 28.809) <= 0.3 &&
-    (state.mode === 'analyze' || Math.abs(state.f0Ghz - 2.45) <= 0.02);
-
-  useEffect(() => {
-    if (g1TargetHit && !g1Passed && onGateG1Pass) {
-      onGateG1Pass(g1GuessL);
-    }
-  }, [g1TargetHit, g1Passed, g1GuessL, onGateG1Pass]);
-
   // True-mm visual scale: fit patch and 25mm coin cleanly inside 360×220 canvas
   const maxSpanMm = Math.max(activeW + 12, activeL + 2 * activeDL + 38, 65);
   const pxPerMm = 210 / maxSpanMm;
-  const patchWpx = Math.max(14, activeW * pxPerMm);
-  const patchLpx = Math.max(14, activeL * pxPerMm);
-  const dLpx = Math.max(2, activeDL * pxPerMm);
+  const patchWpx = activeW * pxPerMm;
+  const patchLpx = activeL * pxPerMm;
+  const dLpx = activeDL * pxPerMm;
   const coinRpx = 12.5 * pxPerMm; // 1 yuan coin diameter = 25 mm
 
   const cx = 148;
   const cy = 114;
 
+  const drag=useRef<{start:number;axis:'L'|'W';scale:number;size:number}|null>(null);
+  const handle=(axis:'L'|'W')=>{
+    const length=axis==='L';
+    return <g key={axis} style={{cursor:length?'ew-resize':'ns-resize',touchAction:'none'}}
+      transform={'translate('+(cx+(length?patchLpx/2:0))+' '+(cy-(length?0:patchWpx/2))+')'}
+      onPointerDown={e=>{
+        const scale=(e.currentTarget.ownerSVGElement?.getBoundingClientRect().width??380)/380*pxPerMm;
+        drag.current={axis,start:length?e.clientX:e.clientY,scale,size:length?activeL:activeW};
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={e=>{
+        const p=drag.current;
+        if(!p||p.axis!==axis||!e.currentTarget.hasPointerCapture(e.pointerId))return;
+        const raw=p.size+2*(length?e.clientX-p.start:p.start-e.clientY)/p.scale;
+        const size=Math.max(2,Math.min(Math.max(length?70:80,p.size),Math.round(raw*20)/20));
+        onChange({...state,mode:'analyze',manualLMm:length?size:activeL,manualWMm:length?activeW:size});
+      }}
+      onLostPointerCapture={()=>{drag.current=null}}>
+      <circle r="13" fill="transparent"/><circle r="6" fill="var(--c-copper)" stroke="var(--c-sheet)" strokeWidth="1.5"/>
+      <path d="M-3 0H3M-1 -2L-3 0L-1 2M1 -2L3 0L1 2" transform={length?'':'rotate(90)'} stroke="var(--c-sheet)" fill="none"/>
+    </g>
+  };
+  const wavelength = state.mode==='design'?design.lambda0Mm:analyzed.lambda0Mm;
+  const pathPhase = 360*(activeL+2*activeDL)*Math.sin(Math.PI/3)/wavelength;
   const selectSubstrate = (id: string) => {
     const sub = SUBSTRATES.find((s) => s.id === id);
     if (!sub) return;
@@ -103,7 +110,7 @@ export function S1PatchDesigner({
     { label: '自由空间 λ₀/2（忽略介质）', val: wrong.halfLambda0Mm, color: 'var(--c-approx)' },
     { label: 'c/(2f₀√ε_eff)（忘扣 2ΔL）', val: wrong.noFringeMm, color: 'var(--c-reactive)' },
     { label: 'λ₀/(2√εr)（用 εr 代替 ε_eff）', val: wrong.halfLambdaDMm, color: 'var(--c-phase)' },
-    { label: '传输线模型正确值 L', val: wrong.correctLMm, color: 'var(--c-geom)' },
+    { label: '传输线模型估计 L', val: wrong.correctLMm, color: 'var(--c-geom)' },
   ];
   const maxBar = Math.max(...bars.map((b) => b.val), 1);
 
@@ -136,8 +143,8 @@ export function S1PatchDesigner({
               onChange({
                 ...state,
                 mode: 'analyze',
-                manualWMm: Number(design.WMm.toFixed(2)),
-                manualLMm: Number(design.LMm.toFixed(2)),
+                manualWMm: activeW,
+                manualLMm: activeL,
               })
             }
           >
@@ -164,12 +171,16 @@ export function S1PatchDesigner({
         </button>
       </div>
 
-      <HardwareSpecimenStrip
-        specimen={SANDBOX_HARDWARE.S1PatchDesigner}
-        variant="sandbox"
-        liveStatus={`中心频率 ${state.f0Ghz.toFixed(2)} GHz · 基片 εᵣ = ${state.epsR.toFixed(2)}, h = ${state.hMm.toFixed(2)} mm · 贴片尺寸 L = ${design.LMm.toFixed(1)} mm × W = ${design.WMm.toFixed(1)} mm`}
-      />
-
+      <div className="p7-bench">
+        <div className="p7-tools">
+          <b>固定材料和厚度</b>
+          <button type="button" onClick={()=>onChange({...state,mode:'analyze',manualWMm:activeW,manualLMm:activeL+0.5})}>只加长 0.50 mm</button>
+          <button type="button" onClick={()=>onChange({...state,mode:'analyze',manualWMm:activeW+0.5,manualLMm:activeL})}>只加宽 0.50 mm</button>
+          <button type="button" onClick={()=>onChange({...state,mode:'design'})}>回到计算尺寸</button>
+        </div>
+        <p>目标 {state.f0Ghz.toFixed(5)} GHz　当前谐振 <b>{activeF0Ghz.toFixed(4)} GHz</b>　偏移 {((activeF0Ghz-state.f0Ghz)*1000).toFixed(1)} MHz</p>
+        <small>先改长度，记录偏移。回到计算尺寸，再改同样的宽度。哪一个直接改变了驻波的路程？</small>
+      </div>
       {/* Substrate quick presets */}
       <div className="ctrl" style={{ borderBottom: '1px solid var(--c-rule)', background: 'var(--c-sunk)' }}>
         <span style={{ fontSize: 12, color: 'var(--c-ink2)', fontWeight: 500 }}>基片库：</span>
@@ -306,17 +317,26 @@ export function S1PatchDesigner({
               </text>
             </g>
 
+            {handle('L')}{handle('W')}
             {/* Scale bar */}
             <g transform="translate(14, 212)">
-              <line x1={0} y1={0} x2={Math.max(12, 10 * pxPerMm)} y2={0} stroke="var(--c-ink)" strokeWidth={1.8} />
+              <line x1={0} y1={0} x2={10 * pxPerMm} y2={0} stroke="var(--c-ink)" strokeWidth={1.8} />
               <line x1={0} y1={-4} x2={0} y2={4} stroke="var(--c-ink)" strokeWidth={1.2} />
-              <line x1={Math.max(12, 10 * pxPerMm)} y1={-4} x2={Math.max(12, 10 * pxPerMm)} y2={4} stroke="var(--c-ink)" strokeWidth={1.2} />
-              <text x={Math.max(12, 10 * pxPerMm) + 6} y={4} fontSize={10} fill="var(--c-ink2)" fontFamily="var(--f-mono)">
-                10 mm（1:1 同比例参照）
+              <line x1={10 * pxPerMm} y1={-4} x2={10 * pxPerMm} y2={4} stroke="var(--c-ink)" strokeWidth={1.2} />
+              <text x={10 * pxPerMm + 6} y={4} fontSize={10} fill="var(--c-ink2)" fontFamily="var(--f-mono)">
+                10 mm
               </text>
             </g>
           </svg>
 
+          <div className="p7-spot">
+            拖动右边的圆点改 L，拖动上边的圆点改 W。也可在分析模式下用滑块微调。
+            <p>跟随当前谐振点，在 60° 处两路相差 {pathPhase.toFixed(1)}°。相对正上方，功率密度为 <b>{(100*Math.cos(pathPhase*Math.PI/360)**2).toFixed(1)}%</b>。</p>
+            <details><summary>只改 L，为什么这个比例几乎没变？</summary>
+              这里始终跟随新的谐振频率。固定 W、介质和厚度时，有效长度与自由空间波长同步变化，比值不变。固定发射频率时还会有失谐，需看 S3 的反射曲线。
+            </details>
+            <button type="button" className="ibtn" onClick={onProbe}>带着当前尺寸回看双缝探针</button>
+          </div>
           {/* G1 Interactive Guess-then-Reveal Bar */}
           <div
             style={{
@@ -330,23 +350,24 @@ export function S1PatchDesigner({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--c-ink)' }}>
-                G1 思考预测：估算 2.45 GHz FR-4 微带贴片的谐振长度 L
+                G1　换回 2.45 GHz 的 FR-4 基准板，哪种估法会让铜片偏长？
               </span>
               <button
                 type="button"
                 className="ibtn sm pri"
                 onClick={() => {
+                  if (g1Revealed) { setG1Revealed(false); return; }
                   setG1Revealed(true);
                   onChange({ ...state, mode: 'analyze', f0Ghz: 2.45, substrateId: 'fr4', epsR: 4.4, hMm: 1.6, manualWMm: 37.23, manualLMm: g1GuessL });
                 }}
               >
-                <Eye size={12} /> {g1Revealed ? '已记录猜测 · 用下方 L 滑块微调到 28.81±0.3 mm' : '锁定直觉并揭晓公式答案'}
+                <Eye size={12} /> {g1Revealed ? '换个长度' : '按这个长度试制并比较误差'}
               </button>
             </div>
             {!g1Revealed ? (
               <label className="sl" data-tok="geom">
                 <span className="lb">
-                  <span>我的直觉猜测 L</span>
+                  <span>试制长度 L</span>
                   <b className="num">{g1GuessL.toFixed(1)} mm</b>
                 </span>
                 <input
@@ -361,9 +382,9 @@ export function S1PatchDesigner({
             ) : (
               <div style={{ display: 'grid', gap: 6 }}>
                 <div style={{ fontSize: 12, color: 'var(--c-ink2)' }}>
-                  你的直觉猜测：<strong className="num">{g1GuessL.toFixed(1)} mm</strong>
-                  　→　公式正确值：<strong className="num c-geom">28.81 mm</strong>
-                  （当前分析长度 <strong className="num">{activeL.toFixed(2)} mm</strong>，谐振 <strong className="num">{activeF0Ghz.toFixed(3)} GHz</strong>）
+                  选定的试制长度 <strong className="num">{g1GuessL.toFixed(1)} mm</strong>
+                  　→　基准宽度 37.23 mm 下估计长度 <strong className="num c-geom">28.81 mm</strong>
+                  <br />当前 W = {activeW.toFixed(2)} mm，L = {activeL.toFixed(2)} mm，预测谐振 <strong className="num">{activeF0Ghz.toFixed(4)} GHz</strong>。G1 请在分析模式下把基准板调到 2450 ± 10 MHz。
                 </div>
               </div>
             )}
@@ -372,10 +393,10 @@ export function S1PatchDesigner({
           {/* Three common mistakes comparison bar (G-02) */}
           <div style={{ display: 'grid', gap: 6 }}>
             <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--c-ink2)' }}>
-              三种常见错误估算 vs 传输线模型正确值（{state.f0Ghz.toFixed(2)} GHz, εr={state.epsR.toFixed(2)}）
+              固定计算宽度，按三种估算长度试制。下行是谐振相对目标的频偏（{state.f0Ghz.toFixed(2)} GHz, εr={state.epsR.toFixed(2)}）
             </div>
             {bars.map((b) => (
-              <div key={b.label} style={{ display: 'grid', gridTemplateColumns: '175px 1fr 68px', alignItems: 'center', gap: 8 }}>
+              <div key={b.label} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.9fr) minmax(28px, 1fr) 72px', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 12, color: 'var(--c-ink2)' }}>{b.label}</span>
                 <div style={{ height: 10, background: 'var(--c-sunk)', borderRadius: 3, overflow: 'hidden' }}>
                   <div
@@ -387,7 +408,10 @@ export function S1PatchDesigner({
                     }}
                   />
                 </div>
-                <span className="num" style={{ fontSize: 12, textAlign: 'right' }}>{b.val.toFixed(2)} mm</span>
+                <span className="num" style={{ fontSize: 12, textAlign: 'right' }}>{b.val.toFixed(2)} mm
+                  <br /><small>{Math.abs(b.val-design.LMm) < .00001 ? '参考' :
+                    (1000 * (analyzePatch(design.WMm,b.val,state.epsR,state.hMm).f0Ghz-state.f0Ghz)).toFixed(1)+' MHz'}</small>
+                </span>
               </div>
             ))}
           </div>
@@ -422,7 +446,7 @@ export function S1PatchDesigner({
                   <input
                     type="range"
                     min={2}
-                    max={70}
+                    max={Math.max(70,activeL,design.LMm)}
                     step={0.05}
                     value={state.manualLMm}
                     onChange={(e) => onChange({ ...state, manualLMm: parseFloat(e.target.value) })}
@@ -436,7 +460,7 @@ export function S1PatchDesigner({
                   <input
                     type="range"
                     min={2}
-                    max={80}
+                    max={Math.max(80,activeW,design.WMm)}
                     step={0.05}
                     value={state.manualWMm}
                     onChange={(e) => onChange({ ...state, manualWMm: parseFloat(e.target.value) })}
@@ -479,12 +503,12 @@ export function S1PatchDesigner({
           </div>
 
           <div className="grp">
-            <div className="grp-t">逐步计算读数（A1 精度带 ±1–2%）</div>
+            <div className="grp-t">按当前板形逐步计算</div>
             <div className="ro-list">
               <div className="ro">
                 <span className="k">① 贴片宽度 W</span>
                 <span className="v">{activeW.toFixed(3)}<small>mm</small></span>
-                <span className="s">电尺寸 {(activeW / design.lambda0Mm).toFixed(3)} λ₀</span>
+                <span className="s">电尺寸 {(activeW / wavelength).toFixed(3)} λ₀</span>
               </div>
               <div className="ro">
                 <span className="k">② 有效介电常数 ε_eff</span>
@@ -500,14 +524,14 @@ export function S1PatchDesigner({
                 <span className="k">④ 物理长度 L</span>
                 <span className="v c-geom">{activeL.toFixed(3)}<small>mm</small></span>
                 <span className="s">
-                  L / λ_d = {(activeL / (design.lambda0Mm / Math.sqrt(activeEpsEff))).toFixed(3)} · 等效 L_e = {(activeL + 2 * activeDL).toFixed(2)} mm
+                  L / λ_d = {(activeL / (wavelength / Math.sqrt(activeEpsEff))).toFixed(3)} · 等效 L_e = {(activeL + 2 * activeDL).toFixed(2)} mm
                 </span>
               </div>
               <div className="ro">
                 <span className="k">预测谐振频率 f₀</span>
                 <span className="v">{activeF0Ghz.toFixed(3)}<small>GHz</small></span>
                 <span className="s">
-                  A1 模型置信带 ±1.5%：[{(activeF0Ghz * 0.985).toFixed(3)}, {(activeF0Ghz * 1.015).toFixed(3)}] GHz
+                  若按 ±1.5% 估算频偏：[{(activeF0Ghz * 0.985).toFixed(3)}, {(activeF0Ghz * 1.015).toFixed(3)}] GHz
                 </span>
               </div>
               <div className={`ro${!activeModelValid ? ' bad' : ''}`}>

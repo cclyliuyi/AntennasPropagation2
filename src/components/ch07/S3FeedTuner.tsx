@@ -3,22 +3,15 @@ import { AlertTriangle, RotateCcw } from 'lucide-react';
 import {
   CH07_FEED_TYPES,
 } from '../../data/ch07Data.ts';
-import {
-  designPatch,
-  patchEdgeResistance,
-  rinCos2,
-  feedPointForR,
-  probeReactance,
-  sweepResonator,
-  computeQBudget,
-  coupledFeedResistance,
-} from '../../kernel/index.ts';
+import { rinCos2, feedPointForR } from '../../kernel/index.ts';
+import { asTrials, feedResponse, initialBoard } from '../../chapters/ch07/design.ts';
 import { KernelPeek } from '../KernelPeek.tsx';
 import { StackupScene, StackupFeedKind } from './StackupScene.tsx';
 import { TradeoffTable } from './TradeoffTable.tsx';
 import { MathProse } from '../RichText.tsx';
 
 export interface S3State {
+  WMm?: number; LMm?: number; sigma?: number;
   f0Ghz: number;
   epsR: number;
   hMm: number;
@@ -48,46 +41,10 @@ export function S3FeedTuner({
   onGateG2Pass,
   g2Passed = false,
 }: S3FeedTunerProps) {
-  const f0Hz = state.f0Ghz * 1e9;
-  const design = useMemo(() => designPatch(f0Hz, state.epsR, state.hMm), [f0Hz, state.epsR, state.hMm]);
-  const slotRes = useMemo(
-    () => patchEdgeResistance(design.WMm, design.LMm, design.lambda0Mm),
-    [design.WMm, design.LMm, design.lambda0Mm],
-  );
-  const qBudget = useMemo(
-    () => computeQBudget(f0Hz, state.epsR, state.hMm, state.tand),
-    [f0Hz, state.epsR, state.hMm, state.tand],
-  );
-
-  const clampedX0 = Math.max(0, Math.min(design.LMm / 2, state.x0Mm));
-  const x0Opt50 = feedPointForR(slotRes.rEdgeOhm, design.LMm, state.z0Ohm);
-
-  const isCoupledFeed = state.feedType === 'proximity' || state.feedType === 'aperture';
-  const rinOhm = isCoupledFeed
-    ? coupledFeedResistance(slotRes.rEdgeOhm, state.couplingRatio)
-    : rinCos2(slotRes.rEdgeOhm, clampedX0, design.LMm);
-
-  const probe = probeReactance(state.hMm, state.rpMm, state.epsR, f0Hz);
-  const activeXp = state.feedType === 'probe' ? probe.xpOhm : 0;
-
-  const sweep = useMemo(
-    () =>
-      sweepResonator({
-        f0Hz,
-        rinOhm,
-        qTotal: qBudget.qT,
-        xpAtF0Ohm: activeXp,
-        z0: state.z0Ohm,
-        nPoints: 201,
-      }),
-    [f0Hz, rinOhm, qBudget.qT, activeXp, state.z0Ohm],
-  );
-
-  // Check G2 Gate: default FR-4 2.45 GHz probe feed, |S11| at f0 <= -20 dB (or pure R_in in [41, 61] Ω)
-  const g2Condition =
-    Math.abs(state.f0Ghz - 2.45) < 0.05 &&
-    Math.abs(state.epsR - 4.4) < 0.1 &&
-    (sweep.s11AtF0Db <= -20 || (rinOhm >= 41 && rinOhm <= 61 && sweep.s11MinDb <= -20));
+  const { d:design,slot:slotRes,q:qBudget,x:clampedX0,coupled:isCoupledFeed,rin:rinOhm,
+    xp:activeXp,probe,sw:sweep,target } = useMemo(()=>feedResponse(state),[state]);
+  const x0Opt50=feedPointForR(slotRes.rEdgeOhm,design.LMm,state.z0Ohm);
+  const g2Condition = sweep.s11MinDb <= -20;
 
   useEffect(() => {
     if (g2Condition && !g2Passed && onGateG2Pass) {
@@ -153,29 +110,25 @@ export function S3FeedTuner({
         <button
           type="button"
           className="ibtn sm"
-          onClick={() => onChange({ ...state, x0Mm: Number(x0Opt50.toFixed(2)), feedType: 'probe' })}
+          onClick={() => onChange({ ...state, x0Mm: x0Opt50, feedType: isCoupledFeed?'probe':state.feedType })}
         >
-          一键对齐 50 Ω ({x0Opt50.toFixed(2)} mm)
+          {isCoupledFeed && '切到探针，'}把电阻调到 {state.z0Ohm} Ω ({x0Opt50.toFixed(2)} mm)
         </button>
         <button
           type="button"
           className="ibtn sm ghost"
-          onClick={() =>
-            onChange({
-              f0Ghz: 2.45,
-              epsR: 4.4,
-              hMm: 1.6,
-              tand: 0.02,
-              x0Mm: 0,
-              feedType: 'probe',
-              rpMm: 0.65,
-              couplingRatio: 0.39,
-              z0Ohm: 50,
-            })
-          }
+          onClick={() => onChange({ ...state, x0Mm: 0, feedType: isCoupledFeed ? 'probe' : state.feedType })}
         >
-          <RotateCcw size={12} /> 回到边缘 x₀=0
+          {isCoupledFeed && '切到探针，'}回到边缘 x₀=0
         </button>
+        <button type="button" className="ibtn sm ghost" onClick={() => onChange(asTrials(initialBoard).S3)}>
+          <RotateCcw size={12} /> 恢复 2.45 GHz 板
+        </button>
+      </div>
+      <div className="p7-bench">
+        <b>蓝色虚线看目标，圆点看谷底</b>　{design.WMm.toFixed(2)} × {design.LMm.toFixed(2)} mm
+        <p>目标 {state.f0Ghz.toFixed(5)} GHz · {state.f0Ghz<fMinPlot||state.f0Ghz>fMaxPlot?'已在扫频范围外':target.s11Db.toFixed(2)+' dB'}{state.f0Ghz >= fMinPlot && state.f0Ghz <= fMaxPlot && (target.s11Db < -20 ? '（低于 −20 dB）' : '（未低于 −20 dB）')}　谷底 {sweep.fMinGhz.toFixed(4)} GHz · {sweep.s11MinDb.toFixed(2)} dB　辐射效率 {qBudget.etaRadPct.toFixed(1)}%</p>
+        <small>{isCoupledFeed?'用耦合比变换电阻，馈点公式只适用于直接馈电。':'先把电阻调到馈线阻抗，再保持位置切换探针与内嵌馈电。探针的串联电抗会把反射最小点推向哪一侧？'}</small>
       </div>
 
       {/* 3-Column Instrument Deck */}
@@ -412,7 +365,7 @@ export function S3FeedTuner({
             </text>
           </svg>
           <div className="num" style={{ fontSize: 11.5, color: 'var(--c-ink2)', textAlign: 'center' }}>
-            红点 = f₀ ({state.f0Ghz.toFixed(2)} GHz)：Z = {rinOhm.toFixed(1)} {activeXp >= 0 ? '+' : ''}j{activeXp.toFixed(1)} Ω
+            红点 = f₀ ({design.f0Ghz.toFixed(4)} GHz)：Z = {rinOhm.toFixed(1)} {activeXp >= 0 ? '+' : ''}j{activeXp.toFixed(1)} Ω
           </div>
         </div>
 
@@ -456,11 +409,12 @@ export function S3FeedTuner({
             <path d={s11ValidPath} fill="none" stroke="var(--c-beam)" strokeWidth={2.3} />
 
             {/* Marker at fMin */}
+            {state.f0Ghz>=fMinPlot&&state.f0Ghz<=fMaxPlot&&<line x1={mapX(state.f0Ghz)} x2={mapX(state.f0Ghz)} y1={16} y2={160} stroke="var(--c-beam)" strokeDasharray="4 3"/>}
             <circle cx={mapX(fMinPt.fGhz)} cy={mapY(fMinPt.s11Db)} r={4.2} fill="var(--c-current)" />
 
             {/* X-axis frequency ticks */}
             <text x={38} y={176} fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">{fMinPlot.toFixed(2)}</text>
-            <text x={155} y={176} textAnchor="middle" fontSize={9.5} fill="var(--c-ink)" fontFamily="var(--f-mono)">{state.f0Ghz.toFixed(2)} GHz</text>
+            <text x={155} y={176} textAnchor="middle" fontSize={9.5} fill="var(--c-ink)" fontFamily="var(--f-mono)">{design.f0Ghz.toFixed(4)} GHz</text>
             <text x={272} y={176} textAnchor="end" fontSize={9.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">{fMaxPlot.toFixed(2)}</text>
           </svg>
 

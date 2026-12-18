@@ -223,8 +223,8 @@ export function Ch04Workshop() {
     <MathProse>
     <div className="sbx" id="workshop-4w">
       <div className="sbx-h">
-        <span className="tag">4.W · Capstone</span>
-        <strong>选型综合设计实验：线天线方案论证（6 节点设计流程与物理约束校验）</strong>
+        <span className="tag">4.8 · 设计实习</span>
+        <strong>选择两种线天线方案，比较可行性</strong>
       </div>
 
       <div className="sbx-b" style={{ display: 'grid', gap: 14 }}>
@@ -331,7 +331,7 @@ export function Ch04Workshop() {
         )}
 
         {/* 6-Node Structured Decision Canvas Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 12 }}>
           {/* Node 1: Requirements */}
           <div className="card" style={{ margin: 0 }}>
             <div className="card-h"><span className="tag">Node 1</span><strong>任务需求参数</strong></div>

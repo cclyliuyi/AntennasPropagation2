@@ -1,3 +1,12 @@
+import { ChapterQuestionMap } from '../publication/ChapterQuestionMap.tsx';
+import { ReadingProofs } from './ch02/ReadingProofs.tsx';
+import { PotentialLesson } from './ch02/PotentialLesson.tsx';
+import { GreenSolution } from './ch02/GreenSolution.tsx';
+import { AxisDecision, DipoleSteps, ProbeReview, SidePrediction, SideScale } from './ch02/ProbeLesson.tsx';
+import { radiationSections } from '../data/ch02Outline.ts';
+import './ch02/radiation.css';
+import './ch02/greenSolution.css';
+import './ch02/vectorLab.css';
 import { scrollToChapterTarget as jumpTo } from './scrollToChapterTarget.ts';
 import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
@@ -11,14 +20,12 @@ import {
   FlaskConical,
   Moon,
   ScrollText,
-  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
 import {
   CH02_APPROX_LEDGER,
   CH02_DERIVATIONS,
-  CH02_LANES,
   CH02_MICRO_CHECKS,
   CH02_MISCONCEPTIONS,
   CH02_SECTIONS,
@@ -53,6 +60,7 @@ import { Formula } from '../components/Formula.tsx';
 import { DerivationTheater } from '../components/DerivationTheater.tsx';
 import { MicroCheckGroup, MisconceptionCard, WhatIfStrip } from '../components/PedagogyCards.tsx';
 import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
+import { ProbeCheck } from './ch02/ProbeCheck.tsx';
 import { S1PhaseClocks } from '../components/ch02/S1PhaseClocks.tsx';
 import { HertzFieldLines, type HertzProbeState } from '../components/ch02/HertzFieldLines.tsx';
 import { S3PoyntingFlow } from '../components/ch02/S3PoyntingFlow.tsx';
@@ -65,13 +73,15 @@ import { Ch02Workshop } from '../components/ch02/Ch02Workshop.tsx';
 import { Ch02KnowledgeGraph } from '../components/ch02/Ch02KnowledgeGraph.tsx';
 import { MathProse } from '../components/RichText.tsx';
 import { PhasorOpening } from '../components/lesson/PhasorOpening.tsx';
+import '../styles/phasorOpening.css';
+import '../components/ch02/HertzFieldLines.css';
 
 export type ActiveChapterId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
 interface Chapter02Props {
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
-  onSelectChapter: (ch: ActiveChapterId) => void;
+  onSelectChapter: (ch: ActiveChapterId, sectionNum?: string) => void;
 }
 
 
@@ -81,7 +91,6 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
   const [g2Passed, setG2Passed] = useState(false);
   const [g3Passed, setG3Passed] = useState(false);
   const [mcDone, setMcDone] = useState<Record<string, boolean>>({});
-  const [prediction, setPrediction] = useState<string | null>(null);
 
   // Spherical curl cheat sheet & floating recipe card & live kernel benchmark drawer
   const [curlOpen, setCurlOpen] = useState(false);
@@ -91,9 +100,9 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
 
   // Shared S2 probe state -> drives live D2 [查看数值] evaluations!
   const [s2Probe, setS2Probe] = useState<HertzProbeState>({
-    rLambda: 0.6,
-    thetaDeg: 60,
-    omegaT: 0.4,
+    rLambda: 3,
+    thetaDeg: 90,
+    omegaT: 0,
   });
 
   // External presets dispatched by Derivations / Misconceptions / What-Ifs / Approx Ledger
@@ -125,17 +134,17 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
     let rafId = 0;
     const measure = () => {
       rafId = 0;
-      const y = window.scrollY + 140;
       let cur = ids[0];
       for (const id of ids) {
         const el = document.getElementById(id);
-        if (el && el.offsetTop <= y) cur = id;
+        if (el && el.getBoundingClientRect().top <= 140) cur = id;
       }
       setActiveSec((prev) => (prev === cur ? prev : cur));
     };
     const onScroll = () => {
       if (!rafId) rafId = window.requestAnimationFrame(measure);
     };
+    measure();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', onScroll);
@@ -153,10 +162,16 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
     else if (sandboxId === 'S6') setS6Preset(stamped);
     else if (sandboxId === 'S7') setS7Preset(stamped);
     if (shouldScroll) {
+      if (sandboxId === 'S2') return jumpTo('sbx-S2');
       const el = document.getElementById(`sbx-${sandboxId}`);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   }, []);
+
+  const showProbe = (probeR: number, probeThetaDeg = 90) => dispatchPreset('S2', {
+    probeR, probeThetaDeg, showKr1: true, termShown: 'all', showE: true, showH: true,
+    showARings: false, showAProj: false, playing: false,
+  });
 
   const handleMcComplete = useCallback((id: string, ok: boolean) => {
     if (ok) setMcDone((prev) => ({ ...prev, [id]: true }));
@@ -170,7 +185,11 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
       const kr = 2 * Math.PI * r;
       const pot = hertzVectorPotential(r, thRad);
       const fld = hertzFieldsPhasor(r, thRad);
-      const curl = curlCheckElectric(r, thRad);
+      const onAxis = s2Probe.thetaDeg === 0 || s2Probe.thetaDeg === 180;
+      const curl = onAxis ? null : curlCheckElectric(r, thRad);
+      if (onAxis && ['D2-s4', 'D2-s5', 'D2-s6', 'D2-s7', 'D2-s8', 'D2-s9'].includes(step.evalKey ?? '')) {
+        return <p>在轴线上取极限，横向电场和环向磁场都为零，径向电场为 {fmtComplexPolar(fld.Er, 'V/m', 4)}。横向波阻抗为 0/0，不在这里作相对误差检验。</p>;
+      }
 
       const azOverMu = cScale(pot.Az, 1 / MU0);
       const arOverMu = cScale(pot.Ar, 1 / MU0);
@@ -181,7 +200,7 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
           return (
             <div className="num" style={{ display: 'grid', gap: 3 }}>
               <div>当前源参数：I = 1.00 A，ℓ = 0.02λ，探针 (r = {r.toFixed(3)}λ, θ = {s2Probe.thetaDeg}°)</div>
-              <div>电距离 kr = {kr.toFixed(4)} rad，ℓ/r = {(0.02 / r).toFixed(4)} ≪ 1 ✓</div>
+              <div>电距离 kr = {kr.toFixed(4)} rad，ℓ/r = {(0.02 / r).toFixed(4)}。此比值越小，忽略沿线幅度差越有依据。</div>
             </div>
           );
         case 'D2-s2':
@@ -205,7 +224,7 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
             <div className="num" style={{ display: 'grid', gap: 3 }}>
               <div>解析公式 H_φ = {fmtComplexPolar({ re: fld.Hphi.re * 1e3, im: fld.Hphi.im * 1e3 }, 'mA/m', 4)}</div>
               <div style={{ color: 'var(--c-ok)' }}>
-                四阶数值旋度 (1/μ)∇×A 核验相对差 = {curl.curlARelDiff.toExponential(2)} (&lt; 10⁻⁶ ✓)
+                四阶数值旋度 (1/μ)∇×A 核验相对差 = {curl?.curlARelDiff.toExponential(2)}
               </div>
             </div>
           );
@@ -214,13 +233,14 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
         case 'D2-s8':
           return (
             <div className="num" style={{ display: 'grid', gap: 3 }}>
-              <div>解析 E_r = {fmtComplexPolar(fld.Er, 'V/m', 4)}</div>
+              {s2Probe.thetaDeg === 90 && <div>正侧面 cos θ = 0，径向分量为零。以下残差对整个场进行比较。</div>}
+              <div>解析 E_r = {s2Probe.thetaDeg === 90 ? '0 V/m' : fmtComplexPolar(fld.Er, 'V/m', 4)}</div>
               <div>解析 E_θ = {fmtComplexPolar(fld.Etheta, 'V/m', 4)}</div>
               <div style={{ color: 'var(--c-ok)' }}>
-                安培旋度核验 (∇×H − jωεE) 相对残差 = {curl.ampereRelResidual.toExponential(2)} (&lt; 10⁻⁶ ✓)
+                安培旋度核验 (∇×H − jωεE) 相对残差 = {curl?.ampereRelResidual.toExponential(2)}
               </div>
               <div style={{ color: 'var(--c-ok)' }}>
-                法拉第旋度核验 (∇×E + jωμH) 相对残差 = {curl.faradayRelResidual.toExponential(2)} (&lt; 10⁻⁶ ✓)
+                法拉第旋度核验 (∇×E + jωμH) 相对残差 = {curl?.faradayRelResidual.toExponential(2)}
               </div>
             </div>
           );
@@ -263,8 +283,8 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
       { id: 'G-03', name: 'E_θ 括号在 kr=√2 谷值', value: `${tSqrt2.sumOverFar.toFixed(4)}`, target: '0.8660 (√3/2)', ok: Math.abs(tSqrt2.sumOverFar - 0.866025) < 1e-4 },
       { id: 'G-04', name: '波阻抗 Z_w (电0.1 / 磁1)', value: `${zwE01.magOhm.toFixed(1)} / ${zwM1.magOhm.toFixed(2)} Ω`, target: '3730.0 / 532.78 Ω', ok: Math.abs(zwE01.magOhm - 3730.0) < 0.5 && Math.abs(zwM1.magOhm - 532.78) < 0.1 },
       { id: 'G-05', name: '300 m 望远镜 @ 1.42 GHz 远场', value: `${(fastZ.r2M / 1e3).toFixed(1)} km`, target: '852.6 km', ok: Math.abs(fastZ.r2M / 1e3 - 852.6) < 1.0 },
-      { id: 'G-06', name: '单匝小环 R_r (a=0.05λ)', value: `${loop1.rrOhm.toFixed(3)} Ω`, target: '1.921 Ω', ok: Math.abs(loop1.rrOhm - 1.9212) < 0.005 },
-      { id: 'G-07', name: '3 匝小环 R_r (×N²)', value: `${loop3.rrOhm.toFixed(2)} Ω`, target: '17.29 Ω', ok: Math.abs(loop3.rrOhm - 17.291) < 0.02 },
+      { id: 'G-06', name: '外推 · 单匝小环 R_r (a=0.05λ)', value: `${loop1.rrOhm.toFixed(3)} Ω`, target: '1.921 Ω', ok: Math.abs(loop1.rrOhm - 1.9212) < 0.005 },
+      { id: 'G-07', name: '外推 · 3 匝小环 R_r (a=0.05λ)', value: `${loop3.rrOhm.toFixed(2)} Ω`, target: '17.29 Ω', ok: Math.abs(loop3.rrOhm - 17.291) < 0.02 },
       { id: 'G-08', name: '回流占比 (0.05λ) & G3 门限', value: `${(env005.inwardFraction * 100).toFixed(1)}% / ${g3Th.toFixed(3)}λ`, target: '49.0% / 0.305λ', ok: Math.abs(env005.inwardFraction * 100 - 49.0) < 0.3 && Math.abs(g3Th - 0.3052) < 0.003 },
       { id: 'G-09', name: '远场容差反求 (1% / 5°)', value: `${ffSolved.rMinAmpLambda.toFixed(3)}λ / ${ffSolved.rMinPhaseLambda.toFixed(3)}λ`, target: '1.117λ / 1.833λ', ok: Math.abs(ffSolved.rMinAmpLambda - 1.117) < 0.005 && Math.abs(ffSolved.rMinPhaseLambda - 1.833) < 0.005 },
       { id: 'G-10', name: 'Ψ 零点 (kr=4.4934, ωt=0)', value: `${Math.abs(psiZero).toExponential(1)}`, target: '< 1e-6', ok: Math.abs(psiZero) < 1e-6 },
@@ -283,7 +303,7 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
       <header className="topbar">
         <div className="brand">
           <span>天线与电波传播</span>
-          <small>第 2 章 · 电磁辐射基础</small>
+          <small>第 2 章 · 从电流到辐射场</small>
         </div>
 
         <ChapterNavControl currentChapter={2} />
@@ -448,62 +468,37 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
       {/* Main content shell */}
       <div className="ch02-shell">
         <main className="ch02-main">
-          {/* 2.0 Opening */}
           <section id="s2-0" className="ch02-sec">
             <ChapterOpening chapter={2} />
             <ChapterHeroStage stageId="ch02" />
+            <article className="r2-reading">
+              <h2 className="r2-title"><span>2.0</span>一段电流，三米之外</h2>
+              <p>先选“无功近场 0.35”，再向外拖动探针，越过参考球面。你能从读数上指出它越过球面的那一刻吗？图上用 <Formula tex="kr=2\pi r/\lambda"/> 衡量距离。这里只看球面附近，三米处的场留到 S2 测量。如果读数连续变化，给近场和远场划界的依据又是什么？</p>
+              <p>第一章里，我们知道了振荡电荷可以辐射。现在请你在接通电源之前，预测三米之外的电场和磁场。如果能算准，就有机会在制造天线之前判断它能把能量送到哪里。</p>
+              <div className="r2-key">
+                <strong>这一章只给你电流和几何条件</strong>
+                <p>将第一章的短电流元置于自由空间原点。为方便使用球坐标，取电流参考方向为 z 轴，探针仍在正侧面。设电流沿线均匀，峰值 1 A，波长 1 m，频率约 300 MHz。</p>
+                <Formula display tex="\begin{aligned}I(t)&=I_0\cos\omega t,\quad \ell=2\,\mathrm{cm}\\r&=3\,\mathrm{m},\quad\theta=90^\circ\end{aligned}"/>
+              </div>
+              <p>先预测一点的读数，再算穿过整个球面的功率。最后还要判断，如果探针只关心幅度，和要求它同时测准相位，三米这个距离是否都够用。</p>
+            </article>
+            <ChapterQuestionMap chapter={2} />
           </section>
 
-          {/* 2.1 Vector Potential A */}
           <section id="s2-1" className="ch02-sec">
-            <InquiryLesson id="2.1" />
-            <p>
-              直接从电流解出电场和磁场，要同时对付六个互相纠缠的分量。物理学家绕了个弯：先求一个中间量——矢量磁位 <Formula tex={String.raw`\T{Avec}{\mathbf A}`} />，它只有三个分量，而且在洛伦茨规范下每个直角分量各管各的。
-            </p>
-
-            <DerivationTheater
-              spec={CH02_DERIVATIONS.D1}
-              onSyncSandbox={dispatchPreset}
-            />
-
-            <S1PhaseClocks
-              externalPreset={s1Preset}
-              g1Passed={g1Passed}
-              onG1Pass={() => setG1Passed(true)}
-            />
-
-            {/* Deep-dive drawers */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12, margin: '18px 0' }}>
-              <details className="card" style={{ margin: 0, padding: '10px 14px' }}>
-                <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 13.5 }}>深入抽屉：为什么可以选洛伦茨规范？（vs 库仑规范）</summary>
-                <p style={{ fontSize: 13, lineHeight: '22px', color: 'var(--c-ink2)', marginTop: 8 }}>
-                  由 <Formula tex={String.raw`\mathbf B = \nabla\times\mathbf A`} /> 定义的 <Formula tex={String.raw`\mathbf A`} /> 并不唯一：令 <Formula tex={String.raw`\mathbf A' = \mathbf A + \nabla\chi`} />、
-                  <Formula tex={String.raw`\Phi' = \Phi - j\omega\chi`} />，由于 <Formula tex={String.raw`\nabla\times(\nabla\chi) \equiv 0`} />，物理场 <Formula tex={String.raw`\mathbf E, \mathbf H`} /> 严格不变。
-                  库仑规范 <Formula tex={String.raw`\nabla\cdot\mathbf A = 0`} /> 使标量位瞬时响应并将全部相位滞后归入矢量位，适用于静电与低频问题；洛伦茨规范 <Formula tex={String.raw`\nabla\cdot\mathbf A = -j\omega\mu\varepsilon\Phi`} />（提出者为丹麦物理学家 L. V. Lorenz，而非荷兰物理学家 H. A. Lorentz）则让 <Formula tex={String.raw`\mathbf A`} /> 与 <Formula tex={String.raw`\Phi`} /> 对称地服从同一亥姆霍兹波动方程。
-                </p>
-              </details>
-              <details className="card" style={{ margin: 0, padding: '10px 14px' }}>
-                <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 13.5 }}>深入抽屉：球面波格林函数 G = e^(−jkR)/(4πR) 的验证</summary>
-                <p style={{ fontSize: 13, lineHeight: '22px', color: 'var(--c-ink2)', marginTop: 8 }}>
-                  在球对称坐标下，<Formula tex={String.raw`\nabla^2 G = \frac{1}{R}\frac{d^2(RG)}{dR^2}`} />。代入 <Formula tex={String.raw`RG = \frac{e^{-jkR}}{4\pi}`} />，两次求导立得 <Formula tex={String.raw`(-k^2)G`} />，在 <Formula tex={String.raw`R\ne 0`} /> 处严格满足齐次方程。在 <Formula tex={String.raw`R\to 0`} /> 的极小球内 <Formula tex={String.raw`e^{-jkR}\to 1`} />，退化为静电场点电荷的 <Formula tex={String.raw`1/(4\pi R)`} />，高斯散度积分恰好给出 <Formula tex={String.raw`-1`} />。
-                </p>
-              </details>
-              <details className="card" style={{ margin: 0, padding: '10px 14px' }}>
-                <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 13.5 }}>从公式到思想 · 同一个源，换个环境会怎样？</summary>
-                <p style={{ fontSize: 13, lineHeight: '22px', color: 'var(--c-ink2)', marginTop: 8 }}>
-                  在自由空间中，<Formula tex={String.raw`\mathbf A(\mathbf r,t) = \frac{\mu_0}{4\pi}\iiint \frac{\mathbf J(\mathbf r', t-R/c)}{R}\,\mathrm{d}V'`} />
-                  把各处电流在不同推迟时刻的贡献加在一起。自由空间的格林函数只依赖位置差，可以用空间卷积来写。加入反射面，传播还受边界影响，一般要保留源点和观察点两个位置。
-                </p>
-                <p style={{ fontSize: 13, lineHeight: '22px', color: 'var(--c-ink2)', marginTop: 8 }}>
-                  远方一时没有回应，可能是波还在路上，也可能是几路贡献恰好相消。把这个问题带到自己的学习中，什么迹象会让你继续等待，什么迹象会让你改变做法？先想一个能区分两种解释的实验。
-                </p>
-              </details>
-            </div>
-
-            <MisconceptionCard
-              item={CH02_MISCONCEPTIONS.M1}
-              onTryPreset={(sbx, preset) => dispatchPreset(sbx, preset)}
-            />
+            <h2 className="r2-title"><span>2.1</span>{radiationSections[1][1]}</h2>
+            <p>已知量只有沿 z 方向的电流，目标却是三米外的电场和磁场。先试着直接求磁场，看看哪一步要对导线上的电流求导。再换一条路，先求一个矢量磁位的分量，能否把求导留到探针所在的地方？</p>
+            <nav aria-label="求场方法的六个问题" className="r2-links">
+              {[['source', '已知什么'], ['direct', '直接求磁场'], ['curl', '旋度与散度'], ['scalar', '标量电位'], ['gauge', '规范自由度'], ['lorenz', '洛伦茨规范']].map(([key, label]) =>
+                <button type="button" key={key} onClick={() => jumpTo('r2-' + key)}>{label}</button>)}
+            </nav>
+            <ReadingProofs><PotentialLesson/></ReadingProofs>
+            <ProbeCheck ask="把短导线绕 y 轴转过 90°，使电流沿 x 轴。仍在自由空间，先求哪个分量？" answer={1} choices={[
+              ['仍求 A_z', 'z 是原导线的方向。把新电流写到式（2.1-7）右端，只有 x 分量有源。'],
+              ['只求 A_x', '洛伦茨规范下三个方程独立。没有入射波时，由 J_x 求出 A_x 就能恢复源外的场。'],
+              ['三个都要独立求解', '电场和磁场可以各有多个分量。先数一数源项有几个分量，再决定要解几次波动方程。'],
+            ]}/>
+            <p>把导线转回 z 方向，再让它离探针远一个波长。传播要多用一个周期，只有空间导数和波数的方程怎样记录这段延迟？</p>
 
             <MicroCheckGroup
               section="2.1"
@@ -513,89 +508,34 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
             />
           </section>
 
-          {/* 2.2 Electric Infinitesimal Dipole */}
           <section id="s2-2" className="ch02-sec">
-            <InquiryLesson id="2.2" opening={PhasorOpening}
-              onTransfer={probeR => dispatchPreset('S2', {
-                probeR, probeThetaDeg: 90, showKr1: true, termShown: 'all', showE: true, playing: false,
-              })} />
-            <p>
-              取一段长度远小于波长的短导线电流元（<Formula tex={String.raw`\ell \ll \lambda`} />）——它是分析一切复杂天线的最基本单元。1887 年，赫兹在实验室验证电磁波存在时使用的正是带端部电容球的短振子。
-            </p>
-            <p>
-              由球面波格林函数求得滞后矢量磁位 <Formula tex={String.raw`A_z \propto e^{-jkr}/r`} /> 后，对其取旋度求磁场与电场时，对空间坐标 <Formula tex="r" /> 的求导会同时作用于相位因子 <Formula tex="e^{-jkr}" /> 与幅度因子 <Formula tex="1/r" />。前者保留 <Formula tex="1/r" /> 规律并成为向外传播的<strong>辐射项</strong>，后者则依次衍生出 <Formula tex="1/r^2" />（感应项）与 <Formula tex="1/r^3" />（准静态项）。同一套麦克斯韦精确解中，近场储能与远场辐射天然共存。
-            </p>
-
-            {/* Echo badges to Chapter 1 */}
-            <div className="row" style={{ gap: 8, margin: '10px 0 14px' }}>
-              <button type="button" className="ibtn sm ghost" onClick={() => onSelectChapter(1)}>
-                <Sparkles size={12} /> ↩ 你在 1.3 见过它：sinθ 与轴向哑区
-              </button>
-              <button type="button" className="ibtn sm ghost" onClick={() => onSelectChapter(1)}>
-                <Sparkles size={12} /> ↩ 你在 1.5 见过它：1/r、1/r²、1/r³ 三项预告
-              </button>
-            </div>
-
-            {/* Pre-derivation prediction checkpoint (Spec §1.3 & §2.2 #2) */}
-            <div className="card">
-              <div className="card-h">
-                <span className="tag">推导前预测</span>
-                <span>先猜一次——答案会记下来，在 2.3 节回收</span>
-              </div>
-              <div className="card-b" style={{ display: 'grid', gap: 10 }}>
-                <p style={{ margin: 0, fontFamily: 'var(--f-body)', fontSize: 16 }}>
-                  在动笔推 D2 之前，你猜电基本振子的极向电场 <Formula tex={String.raw`E_\theta`} /> 随距离 <Formula tex="r" /> 变化的规律里一共有几项？
-                </p>
-                <div className="row" style={{ gap: 8 }}>
-                  {['1 项', '2 项', '3 项', '4 项及以上'].map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      className={`ibtn sm${prediction === opt ? ' pri' : ''}`}
-                      onClick={() => setPrediction(opt)}
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-                {prediction && (
-                  <p style={{ margin: 0, fontSize: 13, color: 'var(--c-ink2)' }}>
-                    已记录你的直觉：<strong>{prediction}</strong>。现在推进下方 D2，算出来并随时点开每一步的 <code>[查看数值]</code> 核验！
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Sticky Side-by-Side D2 + S2 (Spec §1.3 & §2.2 #3) */}
-            <div className="ch02-side-by-side">
-              <div>
-                <DerivationTheater
-                  spec={CH02_DERIVATIONS.D2}
-                  renderStepEval={renderD2StepEval}
-                  onSyncSandbox={dispatchPreset}
-                  onStepActive={(step) => {
-                    if (step.curlRow) setCurlRow(step.curlRow);
-                  }}
-                  onOpenCurlSheet={(row) => {
-                    if (row) setCurlRow(row);
-                    setCurlOpen(true);
-                  }}
-                />
-              </div>
-              <div className="ch02-sticky-col">
-                <HertzFieldLines
-                  id="sbx-S2"
-                  externalPreset={s2Preset}
-                  probe={s2Probe}
-                  onProbeChange={setS2Probe}
-                />
-              </div>
-            </div>
+            <InquiryLesson id="2.1" />
+            <p>固定接收时刻为 120 ns。源距探针 3 m 时，应该取约 110 ns 的电流。换到 15 m 处，取样时刻变成约 70 ns。图里的历史波形只用来标记时刻。对单频源，这个时间差会写进相位。</p>
+            <ReadingProofs><article className="r2-reading"><GreenSolution/></article></ReadingProofs>
+            <h3>用时钟核对传播相位</h3>
+            <p>点“复位到 1λ”，源的指针停在 0°。先选 1.25λ，记下相对源的相位。再选 2.25λ，观察延迟和钟面大小。若仪器只记相位、不测幅度，能分清这两处吗？</p>
+            <DerivationTheater fullReading
+              spec={CH02_DERIVATIONS.D1}
+              onSyncSandbox={dispatchPreset}
+            />
+            <p>1.3 节用脉冲认出了同一个峰。现在两台记录仪都只能记录 2T。选“高斯脉冲”，这次的源电流在 0.60T 达峰。从零时刻开机，能记到几处的峰值？拖动记录窗的起点，试着把两处的峰都收进来。</p>
+            <S1PhaseClocks
+              externalPreset={s1Preset}
+              g1Passed={g1Passed}
+              onG1Pass={() => setG1Passed(true)}
+            />
+            <ProbeCheck ask="两个接收点的单频相位相同，源强未知。怎样只用时间记录判断哪个点离源更远？" answer={2} choices={[
+              ['再读一次相位', '两处相差整数个周期时，两个指针会一直同步。回到 S1，在 1.25λ 与 2.25λ 之间切换。'],
+              ['看哪支指针转得慢', '两处的指针都由同一个频率驱动。距离改变延迟，转速仍然相同。'],
+              ['用同一次脉冲的到达时刻', '在时钟同步、只有一条直达路径时，晚到的那一路更远。把记录窗移到 1T 至 3T，1.85T 和 2.85T 的峰都能记到。两峰相隔 1T，路程就相差一个波长。'],
+            ]}/>
+            <p>至此，三米外的矢量磁位已经可以写出来了。探针实际测的是场。对带着传播延迟的势取两次旋度，距离会以哪些幂次出现？</p>
 
             <MisconceptionCard
-              item={CH02_MISCONCEPTIONS.M4}
+              item={CH02_MISCONCEPTIONS.M1}
               onTryPreset={(sbx, preset) => dispatchPreset(sbx, preset)}
             />
+
 
             <MicroCheckGroup
               section="2.2"
@@ -605,107 +545,160 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
             />
           </section>
 
-          {/* 2.3 Three Terms, Wave Impedance & Field Zones */}
           <section id="s2-3" className="ch02-sec">
-            <InquiryLesson id="2.3" />
+            <article className="r2-reading">
+              <h2 className="r2-title"><span>2.3</span>{radiationSections[3][1]}</h2>
+              <p>把三米外的探针沿正侧面移到离电流元中心 15.92 cm 的地方。横向电场的三项恰好等幅，每支箭头都长 1。这三项是同一方向的电场，箭头的转角表示相位差。合起来有 3 那么长吗？选“等长处”，点<strong>“首尾相接”</strong>，看箭头的尖端落在哪里。</p>
+            </article>
+            <InquiryLesson id="2.2" opening={PhasorOpening} onTransfer={r => showProbe(r)}
+              renderReading={(picture, notebook, radius, _setRadius, observation) => <>
+                {picture}
+                {observation?.kind === 'sum' && observation.joined && <SideScale r={radius}/>}
+                <DipoleSteps/>
+                <article className="r2-reading">
+                  <div className="r2-links">
+                    <button type="button" onClick={() => onSelectChapter(1, '1.6')}>回看 1.6　为什么先叠加场，再求功率？</button>
+                  </div>
+                  <DerivationTheater fullReading
+                    spec={CH02_DERIVATIONS.D2}
+                    renderStepEval={renderD2StepEval}
+                    onSyncSandbox={dispatchPreset}
+                    onStepActive={(step) => {
+                      if (step.curlRow) setCurlRow(step.curlRow);
+                    }}
+                    onOpenCurlSheet={(row) => {
+                      if (row) setCurlRow(row);
+                      setCurlOpen(true);
+                    }}
+                  />
+                </article>
+                <SidePrediction showProbe={showProbe}/>
+                <article className="r2-reading">
+                  <h3>2.3.4　三米外的探针究竟读到多少？</h3>
+                  <p>回到章首的测点。波长 1 m，电流峰值 1 A。点“复位”，记下正侧面的电场峰值。保持距离 3 m，只把方向换到“轴上 0°”。三个分量中，哪一个还在？</p>
+                </article>
+                <HertzFieldLines id="sbx-S2" externalPreset={s2Preset} probe={s2Probe} onProbeChange={setS2Probe}/>
+                <article className="r2-reading">
+                  <p>在正侧面，<Formula tex="\theta=90^\circ"/>，径向电场为零。把 <Formula tex="kr=6\pi"/> 代入场解，得到两个非零分量的峰值。也可以回到上方的详细推导，点“查看数值”，代入 S2 的当前测点。</p>
+                  <Formula display tex="|E_\theta|\approx 1.254\,\mathrm{V/m},\qquad |H_\varphi|\approx 3.338\,\mathrm{mA/m}" />
+                  <details className="r2-proof">
+                    <summary>把数值逐个代入，核对峰值与单位</summary>
+                    <p>在正侧面，<Formula tex="\sin\theta=1"/>。用 <Formula tex="x=1/(6\pi)"/> 表示相对感应项，提出公共幅度 <Formula tex="h=kI_0\ell/(4\pi r)=1/300\,\mathrm{A/m}"/>。传播相位因子与 j 的模都为 1。</p>
+                    <Formula display tex="|H_\varphi|=h\sqrt{1+x^2}=3.338\,\mathrm{mA/m}"/>
+                    <Formula display tex="|E_\theta|=\eta_0 h\sqrt{(1-x^2)^2+x^2}\approx1.254\,\mathrm{V/m}"/>
+                    <p>两个分量取模时都先平方实部和虚部，再把平方和开方。正侧面 <Formula tex="\cos\theta=0"/>，所以径向电场为零。</p>
+                  </details>
+                  <AxisDecision showProbe={showProbe}/>
+                  <div className="r2-links">
+                    <button type="button" onClick={() => onSelectChapter(1, '1.5')}>回看 1.5　为什么轴线上没有辐射场？</button>
+                  </div>
+                  <details className="r2-proof">
+                    <summary>再试一次，比较读数并记下理由</summary>
+                    {notebook}
+                  </details>
+                </article>
+              </>}/>
+            <MisconceptionCard item={CH02_MISCONCEPTIONS.M4} onTryPreset={dispatchPreset}/>
+            <MicroCheckGroup section="2.3" checks={CH02_MICRO_CHECKS.filter(m => m.section === '2.3')}
+              completedIds={mcDone} onComplete={handleMcComplete}/>
+            <article className="r2-reading">
+              <p>回到三米外的正侧面。完整场解给出 1.254 V/m。若只取辐射项，峰值约为 1.256 V/m，只差约 0.002 V/m。沿用第一章的平面波近似，把峰值的平方除以 <Formula tex="2\eta_0"/>，得到平均功率密度约为 <strong>2.09 mW/m²</strong>。把探针移近，电场和磁场有了明显的相位差。怎样算出真正向外传递的平均功率？</p>
+            </article>
+          </section>
 
-            {/* Recovery of 2.2 prediction */}
-            <div
-              style={{
-                padding: '10px 14px',
-                borderRadius: 8,
-                background: 'color-mix(in srgb, var(--c-beam) 9%, var(--c-panel))',
-                border: '1px solid var(--c-beam)',
-                marginBottom: 14,
-                fontSize: 13.5,
-              }}
-            >
-              <strong>回收 2.2 预测：</strong>
-              {prediction
-                ? `刚才你猜了「${prediction}」——现在你推出了精确答案：`
-                : '现在你已经推完了 D2：'}
-              <strong>一共三项（1/r、1/r²、1/r³）</strong>。下面用 D3 与 S4 把每一项的来历和极限彻底看清。
+          <section id="s2-4" className="ch02-sec">
+            <InquiryLesson id="2.5" />
+            <h3>2.4.1　为什么相位会影响净能流？</h3>
+            <p>沿用图中的约定，磁场滞后电场 <Formula tex="\delta"/>。两场峰值分别为 2 V/m 和 1 A/m。错开四分之一周期后，在 <Formula tex="t=T/8"/> 时，两场都为正，瞬时能流为 +1 W/m²。为什么一个周期的平均值却为零？</p>
+            <Formula display tex="\cos\omega t\cos(\omega t-\delta)=\tfrac12\cos\delta+\tfrac12\cos(2\omega t-\delta)"/>
+            <p>第二项平均为零，第一项取决于相位差。相量相乘时，为了得到相位差要对其中一个取共轭。我们用的是峰值，所以还要乘上二分之一。能量的流向由叉积给出。</p>
+            <div className="r2-key">
+              <Formula display tex="\mathbf S_c=\tfrac12\mathbf E\times\mathbf H^*,\qquad\langle\mathbf S\rangle=\operatorname{Re}\mathbf S_c"/>
+              <p>实部是周期平均能流密度。虚部与电场和磁场的储能交换有关。某一瞬间有能量回到源附近，与一个周期内有净能量向外流动可以同时发生。</p>
             </div>
+            <h3>2.4.2　从一点的能流算到整个球面</h3>
+            <p>垂直穿过球面的只有径向分量。令 <Formula tex="x=1/(kr)"/>，把电流元的两个横向场代入。两者公共的传播相位乘以其共轭后正好消去。</p>
+            <Formula display tex="(1-jx-x^2)(1+jx)=1-jx^3"/>
+            <p>前面的幅度因子还含有 <Formula tex="1/r^2"/>。因此平均径向能流密度随 <Formula tex="1/r^2"/> 减小，径向虚部随 <Formula tex="1/r^5"/> 减小。乘球面面积元后，前者的半径因子消去，后者留下 <Formula tex="1/r^3"/>。</p>
+            <Formula display tex="\langle S_r\rangle=\frac{\eta}{2}\left|\frac{kI\ell}{4\pi r}\right|^2\sin^2\theta"/>
+            <p>为了数清穿出球面的功率，把每一小块面积乘以当地的平均径向能流密度再求和。小块面积随纬圈大小改变，必须保留面积元中的正弦因子。</p>
+            <Formula display tex="P_{\rm rad}=\int_0^{2\pi}\!\int_0^\pi\langle S_r\rangle r^2\sin\theta\,\mathrm{d}\theta\,\mathrm{d}\varphi=\frac{\pi\eta}{3}\left|\frac{I\ell}{\lambda}\right|^2"/>
+            <p>回到电路端，设想同样的电流峰值流过一个电阻，消耗的平均功率恰好等于辐射功率。令 <Formula tex="P_{\rm rad}=|I|^2R_{\rm r}/2"/> 就能求出<strong>辐射电阻</strong>。它量度能量离开天线的速率，导线发热还要另算。</p>
 
-            <p style={{ marginTop: 12 }}>
-              三项距离因子的相对强弱由无量纲电距离 <Formula tex="kr = 2\pi r/\lambda" /> 决定。当 <Formula tex="kr \ll 1" />（<Formula tex="r \ll \lambda/(2\pi)" />）时，<Formula tex="1/r^3" /> 与 <Formula tex="1/r^2" /> 项占绝对主导，电场与磁场相位近似相差 <Formula tex="90^\circ" />，波阻抗 <Formula tex="|E_\theta/H_\varphi|" /> 远大于自由空间本征阻抗 <Formula tex="\eta_0 \approx 377\,\Omega" />，能量主要以无功形式在近场往复储存；当 <Formula tex="kr \gg 1" /> 时，高阶项迅速衰减，仅剩同相的 <Formula tex="1/r" /> 横电磁波，波阻抗平稳收敛至 <Formula tex="\eta_0" />。<Formula tex="kr = 1" />（<Formula tex="r \approx 0.159\lambda" />）正是点源从感应近场过渡到辐射场的关键分水岭。
-            </p>
-
-            <DerivationTheater
-              spec={CH02_DERIVATIONS.D3}
+            <DerivationTheater fullReading
+              spec={CH02_DERIVATIONS.D6}
               onSyncSandbox={dispatchPreset}
             />
 
-            <S4ThreeTermsImpedance
-              externalPreset={s4Preset}
-              g2Passed={g2Passed}
-              onG2Pass={() => setG2Passed(true)}
+            <p>先点“复位到 3 m”，再点“移到 6 m”。正侧面每平方米通过的平均功率变成几分之一？整个球面呢？再选“移到 5 cm”，拖动源相位，或直接点“停在功率谷底”。这时瞬时总功率变成负值，切到“时间平均”，还有能量净流回源吗？</p>
+            <p>这里用理想点源，2 cm 是电流矩的等效长度。若换成有限导线，在 5 cm 处还要检查实际电流分布对读数的影响。</p>
+            <S3PoyntingFlow
+              externalPreset={s3Preset}
+              g3Passed={g3Passed}
+              onG3Pass={() => setG3Passed(true)}
             />
 
-            <p style={{ marginTop: 22 }}>
-              以上讨论的是电尺寸极小的点源。实际天线具有有限最大几何尺寸 <Formula tex="D_a" />，天线不同部位到观测点的路径长度不再相等。将源点到场点的距离 <Formula tex="R" /> 按二项式展开为 <Formula tex="R \approx r - z'\cos\theta + \frac{z'^2\sin^2\theta}{2r}" />，其中二次相位项决定波前弯曲程度：在 <Formula tex="r_1 = 0.62\sqrt{D_a^3/\lambda}" /> 以内，感应近场仍起作用；在 <Formula tex="r_1" /> 与 <Formula tex="r_2 = 2D_a^2/\lambda" /> 之间的<strong>辐射近场（菲涅耳区）</strong>，辐射项虽已主导，但方向图仍随距离变化；只有超过 <Formula tex="2D_a^2/\lambda" /> 进入<strong>远场（夫琅禾费区）</strong>后，口径边缘的最大二次相位误差才不超过 <Formula tex="\pi/8" />（<Formula tex="22.5^\circ" />），球面波可近似视为局部平面波，方向图才与观测距离无关。
-            </p>
-
-            <DerivationTheater
-              spec={CH02_DERIVATIONS.D4}
-              onSyncSandbox={dispatchPreset}
-            />
-
-            <S5FieldZones externalPreset={s5Preset} />
-
-            <div className="t2-cross-link-bar">
-              <div>
-                <strong>6G 前沿延伸 · 当远场边界 <Formula tex="2D^2/\lambda" /> 膨胀至数十米</strong>
-                <span>
-                  在 28 GHz、64 元超大规模阵列（XL-MIMO）下，终端普遍落入辐射近场，传统平面波波束成形将在 2 m 处损失 7.70 dB。
-                </span>
-              </div>
-              <button
-                type="button"
-                className="ibtn sm"
-                onClick={() => onSelectChapter(8)}
-              >
-                前往第 8 章 §8.1 体验近场球面聚焦 →
-              </button>
+            <div className="r2-key">
+              <strong>把三米侧面的读数与总功率放在一起</strong>
+              <p>三米处正侧面的平均能流密度约为 2.09 mW/m²，六米处约为 0.523 mW/m²。球面积也扩大到四倍，积分后的净功率就没变。取 <Formula tex="\eta_0=376.73\,\Omega"/>，将 2 cm 和 1 A 代入球面积分，得到 <strong>0.1578 W</strong>，相应的辐射电阻约为 <strong>0.3156 Ω</strong>。</p>
+              <p>5 cm 处，横向电场和磁场的相位差接近 90°，还没有恰好相差 90°。虽然储能交换占主导，正侧面的平均能流密度仍约为 7.53 W/m²，整球平均向外送出的功率仍是 0.1578 W。</p>
+              <p>如果同样长的导线上电流从中心峰值线性降到两端的零，电流的沿线积分减半。在这个短振子近似下，场幅减半，辐射功率变成原来的四分之一。以中心电流为基准的辐射电阻也降为四分之一，约为 0.0789 Ω。</p>
+              <button type="button" className="ibtn sm ghost" onClick={() => onSelectChapter(1, '1.4')}>回看 1.4　加速电荷的拉莫尔公式</button>
+            </div>
+            <ProbeCheck ask="仍用均匀电流元，若电流表显示 1 A 有效值，平均辐射功率是多少？" answer={1} choices={[
+              ['约 0.158 W', '刚才的 1 A 是峰值。现在电流有效值为 1 A，峰值要乘 √2，功率随之加倍。'],
+              ['约 0.316 W', '用有效值直接算 I²Rᵣ。若回到峰值公式，就把 √2 A 代入，再除以 2。'],
+              ['约 0.631 W', '把有效值换成峰值后，平方要除以 2 才得到周期平均。球面的位置不会再带来一个倍数。'],
+            ]}/>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 14, margin: '16px 0' }}>
+              <MisconceptionCard
+                item={CH02_MISCONCEPTIONS.M5}
+                onTryPreset={(sbx, preset) => dispatchPreset(sbx, preset)}
+              />
+              <MisconceptionCard
+                item={CH02_MISCONCEPTIONS.M9}
+                onTryPreset={(sbx, preset) => dispatchPreset(sbx, preset)}
+              />
             </div>
 
-            <div className="row" style={{ gap: 8, margin: '12px 0' }}>
-              <span className="tag-badge">▶ 前向预告：第 5 章 S9 会让你直观看到 2D_a²/λ 处那 22.5° 的边缘相位误差</span>
-            </div>
-
-            <MisconceptionCard
-              item={CH02_MISCONCEPTIONS.M7}
-              onTryPreset={(sbx, preset) => dispatchPreset(sbx, preset)}
-            />
 
             <MicroCheckGroup
-              section="2.3"
-              checks={CH02_MICRO_CHECKS.filter((m) => m.section === '2.3')}
+              section="2.4"
+              checks={CH02_MICRO_CHECKS.filter((m) => m.section === '2.4')}
               completedIds={mcDone}
               onComplete={handleMcComplete}
             />
+            <p>上面把电流沿直线积分。若导线首尾相接，绕一圈后各段的方向相互抵消，小环还会向外送出功率吗？</p>
           </section>
 
-          {/* 2.4 Magnetic Infinitesimal Dipole & Duality */}
-          <section id="s2-4" className="ch02-sec">
+          <section id="s2-5" className="ch02-sec">
             <InquiryLesson id="2.4" />
-            <p>
-              把短导线换成一个小电流环，要不要把刚才 D2 的十步推导再来一遍？不用。麦克斯韦方程有一种近乎完美的对称性——只要把 <Formula tex={String.raw`\mathbf E`} /> 和 <Formula tex={String.raw`\mathbf H`} /> 翻个牌，小环的全套解立刻到手。
-            </p>
-
+            <h3>2.5.1　把电流从一条线改成一个闭合环</h3>
+            <p>把两段平行、反向的电流放得很近，远处的场会部分抵消。对小环来说，如果把沿环各处的传播距离完全看成相等，闭合路径上各个方向的电流元之和恰好为零。要算出第一个非零贡献，就得保留微小的相位差。</p>
+            <p>设单匝环足够小，周长远小于波长，环上电流近似同相且均匀。用右手沿电流弯曲四指，拇指给出环面法向。把电流乘面积得到磁偶极矩 <Formula tex="\mathbf m=IS\hat{\mathbf n}"/>。在远场、固定频率和方向下，场幅正比于磁矩大小，所以面积加倍，功率变成四倍。</p>
             <AntennaShowcasePlate antennaId="dipole-loop" />
 
-            <DerivationTheater
+            <h3>2.5.2　怎样用已知的电流元解求小环的场？</h3>
+            <p>在均匀无源区，把 <Formula tex="\mathbf E"/> 换成 <Formula tex="-\eta\mathbf H"/>，同时把 <Formula tex="\mathbf H"/> 换成 <Formula tex="\mathbf E/\eta"/>。两个旋度方程仍然成立。阻抗因子使单位一致，负号保证旋度的方向正确。</p>
+            <p>把小环按最低阶磁偶极子近似处理，令环轴与原电流元同向。把电流元的电场线与小环的磁场线放在一起看。它们在轴上都有辐射零点，远区电场的极化方向却互相垂直。近处，短电流元的电场较强，小环则更适合与邻近线圈进行磁耦合。</p>
+            <DerivationTheater fullReading
               spec={CH02_DERIVATIONS.D5}
               onSyncSandbox={dispatchPreset}
             />
 
+            <p>若读卡器的外壳装不下更大的线圈，能否在原位多绕两匝？点“复位到单匝”，再选“同尺寸三匝”。保持每匝电流相同且同相，先看磁矩增加几倍，再读辐射电阻。</p>
             <S6DualityFlipper externalPreset={s6Preset} />
+            <p>半径保持 0.01λ，三匝环的周长按每匝算仍为 0.063λ。总磁矩 <Formula tex="NIS"/> 变成三倍，以相同电流为基准的辐射电阻就从约 3.07 mΩ 增至 27.67 mΩ。多绕两匝也会改变电感和损耗。若电源只能维持 1/2 A，仍值得加这两匝吗？在 S6 只改电流，核对功率比是否等于 9 × (1/2)²。</p>
+            <ProbeCheck ask="若三匝环中的电流恰好降为单匝时的三分之一，远处同方向的场幅怎样变？" answer={0} choices={[
+              ['不变', '匝数乘三，电流除以三，磁矩 NIS 不变。相同频率、方向和距离下，辐射场幅不变。'],
+              ['增至三倍', '只有保持电流为 1 A，三匝的场幅才是单匝的三倍。此题电流降为三分之一，要重新计算磁矩。'],
+              ['减到三分之一', '每一匝贡献的场幅确实降为三分之一。三匝同相，三个场还要相加。'],
+            ]}/>
 
             <details className="card" style={{ margin: '16px 0', padding: '10px 14px' }}>
-              <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 13.5 }}>拓展说明：磁流 M 是否真实存在？（与 6.1 节等效原理衔接）</summary>
+              <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 13.5 }}>磁流 M 是否真实存在？第六章的等效原理会用到它</summary>
               <p style={{ fontSize: 13, lineHeight: '22px', color: 'var(--c-ink2)', marginTop: 8 }}>
-                自然界迄今没有发现磁单极子，所以宏观上不存在“传导磁流”。但一个小电流环在外部激发的场与一小段假想磁流元 <Formula tex={String.raw`I_m\ell = j\omega\mu IS`} /> 严格一致。到第 6 章（口径天线）时，惠更斯等效原理会把口径切向电场等效成面磁流 <Formula tex={String.raw`\mathbf M_s = -\hat{\mathbf n}\times\mathbf E`} />，让对偶成为解决喇叭、缝隙、微带贴片辐射的工具。
+                自然界迄今没有发现磁单极子，所以宏观上不存在“传导磁流”。在磁偶极子近似下，电小环的外场可以用一小段假想磁流元 <Formula tex={String.raw`I_m\ell = j\omega\mu IS`} /> 来表示。到第 6 章（口径天线）时，惠更斯等效原理会把口径切向电场等效成面磁流 <Formula tex={String.raw`\mathbf M_s = -\hat{\mathbf n}\times\mathbf E`} />，让对偶成为解决喇叭、缝隙、微带贴片辐射的工具。
               </p>
             </details>
 
@@ -714,78 +707,99 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
               onTryPreset={(sbx, preset) => dispatchPreset(sbx, preset)}
             />
 
+            <p>手机靠近 NFC 读卡器时，线圈之间主要靠近场磁耦合。若换成在远处读取的标签，就要检查辐射项能否代表实际的场。用什么标准判断“足够远”？</p>
+
             <MicroCheckGroup
-              section="2.4"
-              checks={CH02_MICRO_CHECKS.filter((m) => m.section === '2.4')}
+              section="2.5"
+              checks={CH02_MICRO_CHECKS.filter((m) => m.section === '2.5')}
               completedIds={mcDone}
               onComplete={handleMcComplete}
             />
           </section>
 
-          {/* 2.5 Radiated Power, Radiation Resistance & Far-Field Ledger */}
-          <section id="s2-5" className="ch02-sec">
-            <InquiryLesson id="2.5" />
+          <section id="s2-6" className="ch02-sec">
+            <InquiryLesson id="2.3" />
+
+            <h3>2.6.1　能忽略哪几项，先看允许多大误差</h3>
             <p>
-              求得完整场解后，需定量区分天线向空间净辐射的有功功率与近场往复振荡的无功功率。构造复坡印廷矢量 <Formula tex={String.raw`\mathbf S = \frac{1}{2}\mathbf E \times \mathbf H^*`} /> 并在包围天线的任意球面上积分，可以清楚看到两种能流的本质差异：
+              “足够远”要看两件事。对单个电流元，感应项和准静态项要小到可以忽略。对整副天线，还要检查图中边缘和中心到探针的路程差。
+              我们先用电流元的场解检验第一条，再回到图中的口径。
             </p>
             <p>
-              <strong>实部 <Formula tex={String.raw`\mathrm{Re}\{\mathbf S\}`} /></strong> 仅由同相的 <Formula tex="1/r" /> 辐射电场与磁场乘积产生，其径向能流密度按 <Formula tex="1/r^2" /> 衰减，与球面面积元 <Formula tex="r^2\sin\theta\,\mathrm{d}\theta\,\mathrm{d}\varphi" /> 相乘后半径 <Formula tex="r" /> 严格消去——这意味着穿过任意半径球面的总辐射功率 <Formula tex="P_{\mathrm{rad}}" /> 守恒不变，等效折算到馈电端口便得到<strong>辐射电阻 <Formula tex="R_r = 2P_{\mathrm{rad}}/I_0^2" /></strong>。<strong>虚部 <Formula tex={String.raw`\mathrm{Im}\{\mathbf S\}`} /></strong> 则源于相位相差 <Formula tex="90^\circ" /> 的近场项，其幅值按 <Formula tex="1/r^3" /> 急剧衰减，在时域上以 <Formula tex="2\omega" /> 频率在馈源与近区空间之间周期性吞吐，平均净向外功率为零。本节最后还将提炼出一套适用于第 4–7 章各类天线的通用远场简化求解流程。
+              用辐射项作参照，横向电场三项的幅度之比为 <Formula tex="1:1/(kr):1/(kr)^2" />。
+              当 <Formula tex="kr\ll 1" /> 时，电场的准静态项占主导，横向电场和磁场的相位相差接近 90°，能量主要在近处往返交换。
+              随着距离增加，感应项和准静态项比辐射项衰减得更快。
+            </p>
+            <p>
+              在 <Formula tex="kr=1" /> 处，三项等幅，合成场和辐射项的幅度碰巧相等，相位却差了 90°。因此这里还不能直接套用平面波关系。
+              在远离振子轴线且 <Formula tex="kr\gg 1" /> 时，横向电场与磁场才趋于同相，波阻抗 <Formula tex="E_\theta/H_\varphi" /> 趋近真空波阻抗 <Formula tex="\eta_0\approx377\,\Omega" />。
             </p>
 
-            <DerivationTheater
-              spec={CH02_DERIVATIONS.D6}
+            <DerivationTheater fullReading
+              spec={CH02_DERIVATIONS.D3}
               onSyncSandbox={dispatchPreset}
             />
 
-            <S3PoyntingFlow
-              externalPreset={s3Preset}
-              g3Passed={g3Passed}
-              onG3Pass={() => setG3Passed(true)}
+            <p>在 S4 选“复位到等长处”，只看横向电场幅度与辐射项幅度的比值。再选“三米正侧面”。两个位置的比值都接近 1，电振子波阻抗的相角也同样接近零吗？</p>
+            <p>再切到径向电场的两项，保持三米的距离，从正侧面转到轴上。两项都带着 <Formula tex="\cos\theta"/>，哪一个方向才能看见它们？</p>
+            <S4ThreeTermsImpedance
+              externalPreset={s4Preset}
+              g2Passed={g2Passed}
+              onG2Pass={() => setG2Passed(true)}
             />
 
-            {/* Golden metrics summary strip + Ch01 Larmor echo */}
-            <div className="card" style={{ margin: '18px 0' }}>
-              <div className="card-h">
-                <span className="tag">黄金参数读数卡</span>
-                <span>电基本振子（I = 1 A, ℓ = 0.02λ, η₀ = 376.73 Ω）</span>
-                <span style={{ flex: 1 }} />
-                <button type="button" className="ibtn sm ghost" onClick={() => onSelectChapter(1)}>
-                  <Sparkles size={12} /> ↩ 1.3 Larmor 公式（同一个公式）
-                </button>
-              </div>
-              <div className="card-b" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
-                <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--c-sunk)' }}>
-                  <div style={{ fontSize: 11, color: 'var(--c-ink3)' }}>辐射功率 P_rad</div>
-                  <div className="num" style={{ fontSize: 16, fontWeight: 700, color: 'var(--c-beam)' }}>0.1578 W</div>
-                </div>
-                <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--c-sunk)' }}>
-                  <div style={{ fontSize: 11, color: 'var(--c-ink3)' }}>均匀 / 三角电流 R_r</div>
-                  <div className="num" style={{ fontSize: 16, fontWeight: 700, color: 'var(--c-efield)' }}>0.3156 / 0.0789 Ω</div>
-                </div>
-                <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--c-sunk)' }}>
-                  <div style={{ fontSize: 11, color: 'var(--c-ink3)' }}>方向性系数 D</div>
-                  <div className="num" style={{ fontSize: 16, fontWeight: 700, color: 'var(--c-ink)' }}>1.500 (1.76 dBi)</div>
-                </div>
-                <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--c-sunk)' }}>
-                  <div style={{ fontSize: 11, color: 'var(--c-ink3)' }}>半功率波束宽度 HPBW</div>
-                  <div className="num" style={{ fontSize: 16, fontWeight: 700, color: 'var(--c-ink)' }}>90.0°</div>
-                </div>
-              </div>
+            <div className="r2-key">
+              <strong>三米够远吗？先问仪器测什么</strong>
+              <p>令 <Formula tex="x=1/(kr)"/>。将辐射项归一为 1，完整横向电场是 <Formula tex="1-jx-x^2"/>。幅度误差比较两支箭头的长度，复场误差还要计入方向差，以下都用辐射项的模作分母。</p>
+              <Formula display tex="\epsilon_{\rm amp}=\left|\sqrt{(1-x^2)^2+x^2}-1\right|,\qquad \epsilon_{\rm phasor}=\sqrt{x^2+x^4}"/>
+              <p>三米处 <Formula tex="kr=6\pi"/>。两种误差分别约为 <strong>0.14%</strong> 和 <strong>5.31%</strong>。容差为 5% 时，只测幅度已经够用，要保留复场就还需后退。</p>
             </div>
+            <p>同一条测轨，换一份验收单。仍用波长 1 m 的电流元，要求幅度误差不超过 1%，相位误差不超过 5°，无功功率的绝对值不超过辐射功率的 1%。点“复位到 3λ”，再只改“相位限差 2°”。为什么仪器读数没变，验收结论却变了？</p>
+            <S7FarFieldError externalPreset={s7Preset} />
+            <ProbeCheck ask="测轨只能延长到 4 m。幅度限差仍为 1%，相位限差为 2°，该怎样交付测量结果？" answer={2} choices={[
+              ['按远场公式交付', '三米处的幅度误差只有约 0.14%，相位误差却有 3.05°。点“移到 4λ”，相位误差仍约 2.28°。'],
+              ['把源电流减半', '精确场和辐射项同时减半，二者的相位差不变。'],
+              ['保留完整场解并注明测距', '相位限差要求至少约 4.56λ。4 m 处需保留感应项和准静态项。若一定要直接套用远场公式，可另选更长的测轨。'],
+            ]}/>
+            <h3>2.6.2　口径加倍，探针要后退多远？</h3>
+            <p>
+              设口径直径为 <Formula tex="D_a" />，探针在口径中心的法线上，距离为 <Formula tex="r" />。
+              边缘的波比中心的波多走一小段。由勾股定理，当 <Formula tex="r\gg D_a/2" /> 时，
+            </p>
+            <Formula display tex="\Delta r=\sqrt{r^2+(D_a/2)^2}-r\approx\frac{D_a^2}{8r}" />
+            <p>
+              若允许的最大相位差为 22.5°，路差就不能超过一个波长的十六分之一。代入上式，得到常用的远场参考距离 <Formula tex="r_2=2D_a^2/\lambda" />。
+              图中波长为 3 cm，口径从 30 cm 增至 60 cm，参考距离就从 <strong>6 m 增至 24 m</strong>。若只把距离加倍，路差仍约为原来的两倍。
+            </p>
+            <p>
+              对电尺寸较大的天线，工程上常用 <Formula tex="r_1=0.62\sqrt{D_a^3/\lambda}" /> 估计无功近场的外边界。
+              在它与 <Formula tex="r_2" /> 之间的辐射近场，方向图仍随距离变化。进入远场后，归一化方向图才近似稳定。
+              对很小的天线，还得回到电流元的场解检查各项，单看口径路差容易低估所需的测量距离。
+            </p>
 
-            <DerivationTheater
+            <DerivationTheater fullReading
+              spec={CH02_DERIVATIONS.D4}
+              onSyncSandbox={dispatchPreset}
+            />
+
+            <p>回到节首的口径天线。先点“复位到 30 cm”，核对测距 6 m 时的相位差。再点“加宽到 60 cm”。原测轨能接长到 12 m，够不够？选 24 m 复核。换成电小天线，再看为什么即使边缘与中心几乎同相，探针也不能无限靠近。</p>
+            <S5FieldZones externalPreset={s5Preset} />
+
+            <h3>2.6.3　远处怎样少算两次旋度？</h3>
+            <p>整副天线的不同位置到探针的距离都接近 r。振幅里的微小距离差可以忽略，传播相位对距离却敏感得多。将距离展开，保留沿观察方向的一阶投影。</p>
+            <Formula display tex="\frac{e^{-jkR}}{R}\approx\frac{e^{-jkr}}r\,e^{jk\hat{\mathbf r}\cdot\mathbf r'}"/>
+            <p>这样，源的各段仍带着不同相位。积分之后，远处的波在局部近似为平面波，磁场由横向电场确定。这里必须先取矢量位的横向分量，纵向的首项会被标量电位的梯度抵消。</p>
+            <Formula display tex="\begin{aligned}\mathbf E_{\rm far}&amp;\approx-j\omega[\mathbf A-\hat{\mathbf r}(\hat{\mathbf r}\cdot\mathbf A)]\\ \mathbf H_{\rm far}&amp;\approx\hat{\mathbf r}\times\mathbf E_{\rm far}/\eta\end{aligned}"/>
+            <DerivationTheater fullReading
               spec={CH02_DERIVATIONS.D7}
               onSyncSandbox={dispatchPreset}
             />
 
-            <S7FarFieldError externalPreset={s7Preset} />
+            <p>现在把暗室长度限定为 6 m。保持天线外形不动，只提高频率，刚才忽略的边缘路差还能忽略吗？下表可回查各个近似的适用条件。</p>
 
             {/* Interactive Approximation Ledger A1-A8 (Iron Rule #4) */}
-            <div className="card" id="ch02-approx-ledger" style={{ margin: '20px 0' }}>
-              <div className="card-h">
-                <span className="tag">近似条件汇总 A1–A8</span>
-                <span>不许跳的那一步：全章每一条省略都有条件与误差计可查</span>
-              </div>
+            <details className="r2-proof" id="ch02-approx-ledger">
+              <summary>回查 A1–A8 的条件与误差，打开相应实验</summary>
               <div className="card-b" style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
                   <thead>
@@ -818,7 +832,7 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
                   </tbody>
                 </table>
               </div>
-            </div>
+            </details>
 
             {/* What-If 5-button strip */}
             <WhatIfStrip
@@ -826,34 +840,51 @@ export function Chapter02({ theme, onToggleTheme, onSelectChapter }: Chapter02Pr
               onApply={(sbx, preset) => dispatchPreset(sbx, preset)}
             />
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14, margin: '16px 0' }}>
-              <MisconceptionCard
-                item={CH02_MISCONCEPTIONS.M5}
-                onTryPreset={(sbx, preset) => dispatchPreset(sbx, preset)}
-              />
-              <MisconceptionCard
-                item={CH02_MISCONCEPTIONS.M9}
-                onTryPreset={(sbx, preset) => dispatchPreset(sbx, preset)}
-              />
+            <details className="r2-proof">
+            <summary>大阵列的近场聚焦与相位误差</summary>
+            <div className="t2-cross-link-bar">
+              <div>
+                <strong>6G 前沿延伸 · 当远场边界 <Formula tex="2D^2/\lambda" /> 膨胀至数十米</strong>
+                <span>
+                  当终端位于大阵列的辐射近场时，沿用平面波近似会损失多少聚焦增益？
+                </span>
+              </div>
+              <button
+                type="button"
+                className="ibtn sm"
+                onClick={() => onSelectChapter(8)}
+              >
+                前往第 8 章 §8.1 体验近场球面聚焦 →
+              </button>
+            </div>
+
+            <div className="row" style={{ gap: 8, margin: '12px 0' }}>
+              <button className="ibtn sm" type="button" onClick={() => onSelectChapter(5)}>到第五章观察阵列边缘的相位误差</button>
+            </div>
+            </details>
+
+            <MisconceptionCard
+              item={CH02_MISCONCEPTIONS.M7}
+              onTryPreset={(sbx, preset) => dispatchPreset(sbx, preset)}
+            />
+
+            <div id="s2-w" data-section="2.6">
+              <p>只沿用 6 m 的测距。现在换一副口径 0.50 m 的天线，先在 3 GHz 检查，再升到 12 GHz。</p>
+              <InquiryLesson id="2.6" />
+              <Ch02Workshop />
             </div>
 
             <MicroCheckGroup
-              section="2.5"
-              checks={CH02_MICRO_CHECKS.filter((m) => m.section === '2.5')}
+              section="2.6"
+              checks={CH02_MICRO_CHECKS.filter((m) => m.section === '2.6')}
               completedIds={mcDone}
               onComplete={handleMcComplete}
             />
           </section>
 
-          {/* 2.W Workshop */}
-          <section id="s2-w" className="ch02-sec">
-            <InquiryLesson id="2.6" />
-            <Ch02Workshop />
-          </section>
-
-          {/* 2.R Chapter Review */}
           <section id="s2-r" className="ch02-sec">
             <ChapterExperiment id="2.7" />
+            <ProbeReview />
             <Ch02KnowledgeGraph onJumpSection={jumpTo} onSelectChapter={onSelectChapter} />
           </section>
         </main>

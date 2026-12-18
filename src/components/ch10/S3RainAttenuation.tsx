@@ -1,3 +1,4 @@
+import {gasLoss} from '../../chapters/ch10/designModel';
 import { useEffect, useMemo, useState } from 'react';
 import { Database, Layers, RotateCcw, ChevronDown, ChevronUp } from 'lucide-react';
 import {
@@ -6,6 +7,9 @@ import {
   outageFromPercent,
   type RainPolarization,
 } from '../../kernel/propAtmo/index';
+import { useDesign, DesignBar } from '../../chapters/ch10/design.tsx';
+import { LabExpand } from '../ch04/LabExpand.tsx';
+import './atmosphere-labs.css';
 import { MathProse } from '../RichText.tsx';
 import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
 import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
@@ -24,7 +28,7 @@ export interface S3ExternalPreset {
 
 interface S3RainAttenuationProps {
   externalPreset?: S3ExternalPreset | null;
-  onWriteBudget?: (payload: { rainDb: number; detail: string }) => void;
+  onWriteBudget?: (payload: { rainDb: number; detail: string; gasDb:number; detailGas:string }) => void;
   onOpenProvenance?: () => void;
 }
 
@@ -39,30 +43,24 @@ export function S3RainAttenuation({
   onWriteBudget,
   onOpenProvenance,
 }: S3RainAttenuationProps) {
-  const [fGhz, setFGhz] = useState(12);
-  const [pol, setPol] = useState<RainPolarization>('C');
-  const [r001, setR001] = useState(50);
-  const [elDeg, setElDeg] = useState(40);
-  const [latDeg, setLatDeg] = useState(31);
-  const [hsKm, setHsKm] = useState(0);
-  const [h0Km, setH0Km] = useState(4.5);
-  const [pLog, setPLog] = useState(-2); // p = 10^pLog (%): -3 -> 0.001%, -2 -> 0.01%, 0 -> 1%
+  const { id, d, edit } = useDesign('sat');
+  const { fGhz, pol, r001, elDeg, latDeg, hsKm, h0Km } = d;
+  const pVal = Number((100 - d.targetAvailPct).toPrecision(10));
+  const pLog = Math.log10(pVal);
   const [expandedStep, setExpandedStep] = useState<string | null>('LE');
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
     if (!externalPreset) return;
-    if (typeof externalPreset.fGhz === 'number') setFGhz(externalPreset.fGhz);
-    if (typeof externalPreset.r001 === 'number') setR001(externalPreset.r001);
-    if (typeof externalPreset.elDeg === 'number') setElDeg(externalPreset.elDeg);
-    if (typeof externalPreset.latDeg === 'number') setLatDeg(externalPreset.latDeg);
-    if (typeof externalPreset.hsKm === 'number') setHsKm(externalPreset.hsKm);
-    if (typeof externalPreset.h0Km === 'number') setH0Km(externalPreset.h0Km);
-    if (externalPreset.pol) setPol(externalPreset.pol);
-    if (typeof externalPreset.p === 'number') setPLog(Math.log10(Math.max(0.001, Math.min(5, externalPreset.p))));
+    const p = externalPreset;
+    edit({
+      fGhz: p.fGhz ?? fGhz, elDeg: p.elDeg ?? elDeg, r001: p.r001 ?? r001,
+      latDeg: p.latDeg ?? latDeg, hsKm: p.hsKm ?? hsKm, h0Km: p.h0Km ?? h0Km,
+      pol: p.pol === 'linear' ? 'H' : p.pol ?? pol,
+      targetAvailPct: p.p == null ? d.targetAvailPct : 100 - Math.max(.001, Math.min(5, p.p)),
+    });
   }, [externalPreset]);
 
-  const pVal = Math.pow(10, pLog);
   const pCurveList = useMemo(() => {
     const arr: number[] = [];
     for (let i = 0; i <= 36; i++) {
@@ -101,35 +99,33 @@ export function S3RainAttenuation({
     };
   }, [fGhz, elDeg]);
 
+  const inRain = res.Ls > 0;
+  const gamma = specificRain(fGhz, r001, pol, elDeg);
+  const diffDb = res.naiveDb - res.A001;
+  const diff = !inRain ? '站址在雨顶或更高，雨程为零。' : Math.abs(diffDb) < 0.005 ? '两种估计接近。'
+    : `与统计估计相比，用整段几何长度会${diffDb > 0 ? '多' : '少'}算 ${Math.abs(diffDb).toFixed(2)} dB。`;
   // Stepwise P.618 items
   const steps = [
     { key: 'coeff', sym: 'k_R, α_R', val: `${res.kR.toFixed(5)}, ${res.alphaR.toFixed(4)}`, unit: 'P.838-3', formula: '由水平与垂直拟合系数按仰角 θ_e 与极化倾角 τ 组合' },
-    { key: 'gamma', sym: 'γ_R(R₀.₀₁)', val: res.gammaR.toFixed(3), unit: 'dB/km', formula: `γ_R = k_R · R₀.₀₁^α_R = ${res.kR.toFixed(5)} × ${r001}^${res.alphaR.toFixed(4)}` },
+    { key: 'gamma', sym: 'γ_R(R₀.₀₁)', val: gamma.toFixed(3), unit: 'dB/km', formula: `γ_R = k_R · R₀.₀₁^α_R = ${res.kR.toFixed(5)} × ${r001}^${res.alphaR.toFixed(4)}` },
     { key: 'hR', sym: 'h_R', val: res.hR.toFixed(2), unit: 'km', formula: `雨顶高度 h_R = h₀ + 0.36 = ${h0Km.toFixed(2)} + 0.36 km` },
-    { key: 'Ls', sym: 'L_s / L_G', val: `${res.Ls.toFixed(2)} / ${res.LG.toFixed(2)}`, unit: 'km', formula: `斜路径 L_s = (h_R − h_s)/sin θ_e，水平投影 L_G = L_s cos θ_e` },
+    { key: 'Ls', sym: 'L_s / L_G', val: `${res.Ls.toFixed(2)} / ${res.LG.toFixed(2)}`, unit: 'km', formula: `斜路径 L_s = max(h_R − h_s, 0)/sin θ_e，水平投影 L_G = L_s cos θ_e` },
     { key: 'r001', sym: 'r₀.₀₁ (水平)', val: res.r001.toFixed(4), unit: '缩减因子', formula: 'r₀.₀₁ = [1 + 0.78√(L_G γ_R / f) − 0.38(1 − e^{-2 L_G})]^{-1}' },
     { key: 'v001', sym: 'v₀.₀₁ (垂直)', val: res.v001.toFixed(4), unit: `ζ=${res.zetaDeg.toFixed(1)}°`, formula: '计入雨区垂直不均匀性与纬度 χ 修正的垂直调整因子' },
-    { key: 'LE', sym: 'L_E (有效路径)', val: res.LE.toFixed(3), unit: 'km', formula: `L_E = L_R · v₀.₀₁ = ${res.LR.toFixed(3)} × ${res.v001.toFixed(4)}（明显短于几何路径 ${res.Ls.toFixed(2)} km）` },
+    { key: 'LE', sym: 'L_E (有效路径)', val: res.LE.toFixed(3), unit: 'km', formula: `L_E = L_R · v₀.₀₁ = ${res.LR.toFixed(3)} × ${res.v001.toFixed(4)}，几何长度为 ${res.Ls.toFixed(2)} km。有效长度由统计模型折算，可以大于几何长度。` },
     { key: 'A001', sym: 'A₀.₀₁ (仅衰减)', val: res.A001.toFixed(2), unit: 'dB', formula: `A₀.₀₁ = γ_R · L_E（对比朴素估计 γ_R·L_s = ${res.naiveDb.toFixed(2)} dB）` },
   ];
 
   // Top slant cross-section SVG
-  const topW = 940;
-  const topH = 188;
-  const groundY = 158;
-  const gx = 96;
-  const hMaxKm = Math.max(6.2, res.hR + 1.1);
-  const kmToY = (h: number) => groundY - (h / hMaxKm) * 126;
-  const yHs = kmToY(hsKm);
-  const yH0 = kmToY(h0Km);
-  const yHR = kmToY(res.hR);
-  const elRad = (elDeg * Math.PI) / 180;
-  const dxRainPx = ((yHs - yHR) / Math.max(0.12, Math.tan(elRad))) * 0.75;
-  const rainTopX = Math.min(topW - 140, gx + dxRainPx);
-  const effFrac = Math.min(1.2, res.LE / Math.max(0.01, res.Ls));
-  const effX = gx + (rainTopX - gx) * effFrac;
-  const effY = yHs + (yHR - yHs) * effFrac;
-
+  // Uniform spatial scale makes the ray tilt match the chosen elevation.
+  const elRad = elDeg * Math.PI / 180;
+  const unit = Math.min(116 / Math.max(hsKm, res.hR), 308 / Math.max(.01, res.LG));
+  const yHs = 166 - hsKm * unit;
+  const yHR = 166 - res.hR * unit;
+  const yH0 = 166 - h0Km * unit;
+  const topX = 34 + res.LG * unit;
+  const topY = Math.min(yHs, yHR);
+  const longest = Math.max(.000001, res.Ls, res.LE);
   // Bottom-left γ_R-R log-log SVG
   const gW = 290;
   const gH = 210;
@@ -157,13 +153,14 @@ export function S3RainAttenuation({
 
   return (
     <MathProse>
-    <div className="sandbox" id="sandbox-S3">
+    <div className="sandbox sbx atm-lab" id="sandbox-S3">
       <div className="sb-h">
         <div className="sb-title">
           <span className="tag">S3</span>
           <span>雨衰计算台（ITU-R P.838-3 + P.618 逐步法 · 仅衰减）</span>
         </div>
         <div className="sb-acts">
+          <LabExpand />
           <span className="tag-badge" style={{ fontSize: 11, color: 'var(--c-approx)' }}>
             气候：示意预设（实际取 P.837/P.839）
           </span>
@@ -176,21 +173,15 @@ export function S3RainAttenuation({
             type="button"
             className="ibtn sm"
             onClick={() => {
-              setFGhz(12);
-              setPol('C');
-              setR001(50);
-              setElDeg(40);
-              setLatDeg(31);
-              setHsKm(0);
-              setH0Km(4.5);
-              setPLog(-2);
+              edit({ fGhz: 12, pol: 'C', r001: 50, elDeg: 40, latDeg: 31, hsKm: 0, h0Km: 4.5, targetAvailPct: 99.99 });
             }}
           >
-            <RotateCcw size={12} /> 复位贯穿例
+            <RotateCcw size={12} /> 复位到 12 GHz 圆极化
           </button>
         </div>
       </div>
 
+      <DesignBar scope="sat" />
       <HardwareSpecimenStrip
         specimen={SANDBOX_HARDWARE.S3RainAttenuation}
         variant="sandbox"
@@ -209,16 +200,14 @@ export function S3RainAttenuation({
           flexWrap: 'wrap',
         }}
       >
-        <span style={{ fontSize: 12, color: 'var(--c-ink3)' }}>气候示意预设：</span>
+        <span style={{ fontSize: 12, color: 'var(--c-ink3)' }}>同时改变雨强、零度层与纬度</span>
         {CLIMATE_PRESETS.map((cp) => (
           <button
             key={cp.id}
             type="button"
-            className={`ibtn sm${r001 === cp.r001 && h0Km === cp.h0Km ? ' active' : ''}`}
+            className={`ibtn sm${r001 === cp.r001 && h0Km === cp.h0Km && latDeg === cp.latDeg ? ' active' : ''}`}
             onClick={() => {
-              setR001(cp.r001);
-              setH0Km(cp.h0Km);
-              setLatDeg(cp.latDeg);
+              edit({ r001: cp.r001, h0Km: cp.h0Km, latDeg: cp.latDeg });
             }}
           >
             {cp.label}
@@ -237,74 +226,101 @@ export function S3RainAttenuation({
             key={item.id}
             type="button"
             className={`ibtn sm${pol === item.id ? ' active' : ''}`}
-            onClick={() => setPol(item.id)}
+            onClick={() => edit({ pol: item.id })}
           >
             {item.label}
           </button>
         ))}
       </div>
 
-      {/* Top 40%: Slant Path Geometry Cross-section */}
-      <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--c-rule)', background: 'var(--c-paper)' }}>
-        <svg viewBox={`0 0 ${topW} ${topH}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
+      <div className="atm-rain">
+        <svg viewBox="0 0 420 194" aria-label="地面站至雨顶的几何雨程，水平和竖直方向等比例绘制" role="img">
           <defs>
-            <pattern id="ch10-s3-rain" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(20)">
-              <line x1="0" y1="0" x2="0" y2="9" stroke="var(--c-medium-2)" strokeWidth="1.5" strokeOpacity="0.5" />
+            <pattern id="ch10-s3-rain" width="12" height="15" patternUnits="userSpaceOnUse">
+              <path d="M5 4l-2 6" stroke="#74afcb" strokeWidth="1.4"/>
             </pattern>
           </defs>
-          {/* Ice crystal region above h_R */}
-          <rect x="0" y="6" width={topW} height={Math.max(4, yHR - 6)} fill="var(--c-medium-4)" fillOpacity="0.06" />
-          <text x="16" y="22" fontSize="11" fill="var(--c-ink3)">
-            零度层上方：冰晶区（微波衰减极小，仅轻微去极化）
-          </text>
-
-          {/* Rain block below h_R */}
-          <rect x={gx - 12} y={yHR} width={Math.max(120, rainTopX - gx + 90)} height={groundY - yHR} fill="url(#ch10-s3-rain)" stroke="var(--c-medium-2)" strokeOpacity="0.4" rx="4" />
-
-          {/* h_R and h_0 horizontal dashed lines */}
-          <line x1="0" y1={yHR} x2={topW} y2={yHR} stroke="var(--c-phase)" strokeWidth="1.3" strokeDasharray="6 3" />
-          <text x={topW - 14} y={yHR - 5} textAnchor="end" fontSize="11" fill="var(--c-phase)" fontWeight="600" className="num">
-            雨顶 h_R = h₀ + 0.36 = {res.hR.toFixed(2)} km
-          </text>
-          <line x1="0" y1={yH0} x2={topW} y2={yH0} stroke="var(--c-geom)" strokeWidth="1" strokeDasharray="3 4" />
-          <text x={topW - 14} y={yH0 + 13} textAnchor="end" fontSize="10.5" fill="var(--c-geom)" className="num">
-            零度层 h₀ = {h0Km.toFixed(1)} km
-          </text>
-
-          {/* Geometric slant path L_s */}
-          <line x1={gx} y1={yHs} x2={rainTopX} y2={yHR} stroke="var(--c-ink3)" strokeWidth="2.5" strokeDasharray="5 4" />
-          {/* Effective rain path L_E bold highlight */}
-          <line x1={gx} y1={yHs} x2={effX} y2={effY} stroke="var(--c-phase)" strokeWidth="5.5" strokeLinecap="round" />
-          {/* Extension to satellite */}
-          <line
-            x1={rainTopX}
-            y1={yHR}
-            x2={Math.min(topW - 24, rainTopX + 80 * Math.cos(elRad))}
-            y2={Math.max(10, yHR - 80 * Math.sin(elRad))}
-            stroke="var(--c-beam)"
-            strokeWidth="2"
-            strokeDasharray="4 3"
-          />
-
-          {/* Rulers callouts */}
-          <text x={effX + 10} y={effY + 4} fontSize="11.5" fill="var(--c-phase)" fontWeight="700" className="num">
-            有效路径 L_E = {res.LE.toFixed(2)} km
-          </text>
-          <text x={rainTopX + 10} y={yHR + 16} fontSize="11" fill="var(--c-ink2)" className="num">
-            几何雨程 L_s = {res.Ls.toFixed(2)} km (水平 L_G = {res.LG.toFixed(2)} km)
-          </text>
-
-          {/* Ground line & terminal */}
-          <rect x="0" y={groundY} width={topW} height={topH - groundY} fill="var(--c-sunk)" />
-          <line x1="0" y1={groundY} x2={topW} y2={groundY} stroke="var(--c-ink2)" strokeWidth="1.4" />
-          <circle cx={gx} cy={yHs} r="5" fill="var(--c-ink)" />
-          <text x={gx} y={groundY + 18} textAnchor="middle" fontSize="11" fill="var(--c-ink2)" className="num">
-            地面站 (h_s={hsKm.toFixed(1)} km, θ_e={elDeg}°)
-          </text>
+          <rect width="420" height="166" fill="#f2f8fe" />
+          <rect y={yHR} width="420" height={166-yHR} fill="#dcecf8"/>
+          <rect y={yHR} width="420" height={166-yHR} fill="url(#ch10-s3-rain)" />
+          <path d={`M0 ${yHR}H420`} stroke="#1c6599" strokeDasharray="6 4"/>
+          <path d={`M0 ${yH0}H420`} stroke="#4c5970" strokeDasharray="2 4"/>
+          <text x="410" y={16} textAnchor="end" fill="#1c6599">雨顶 {res.hR.toFixed(2)} km</text>
+          <text x="410" y={34} textAnchor="end" fill="#4c5970">零度层 {h0Km.toFixed(1)} km</text>
+          <rect y={166} width="420" height={28} fill="#f1e7d7"/>
+          <path d={`M0 166V${yHs}H34L60 166 Z`} fill="#d2bda0"/>
+          <path d={`M34 ${yHs}L${topX} ${topY}l${36*Math.cos(elRad)} ${-36*Math.sin(elRad)}`}
+            stroke="#306499" strokeDasharray="4 3" fill="none" strokeWidth={2.5} />
+          {inRain && <line x1={34} y1={yHs} x2={topX} y2={topY} stroke="#af5229" strokeWidth={4} strokeLinecap="round"/>}
+          <circle cx={34} cy={yHs} r={5} fill="#1d4566" stroke="white"/>
+          <text x="12" y="184">地面站 {hsKm.toFixed(1)} km · 仰角 {elDeg}°</text>
+          <text x="407" y="184" textAnchor="end">水平投影 {res.LG.toFixed(2)} km</text>
         </svg>
+        <div>
+          <strong>沿整段路径都下着同样大的雨吗？</strong>
+          <div className="atm-key">
+            {[15, 40, 80].map(el => <button key={el} className="ibtn sm" type="button" aria-pressed={elDeg === el}
+              onClick={() => edit({ elDeg: el })}>仰角 {el}°</button>)}
+          </div>
+          {[
+            { name:'几何长度', length:res.Ls, loss:res.naiveDb, color:'var(--c-efield)' },
+            { name:'有效长度', length:res.LE, loss:res.A001, color:'var(--c-beam)' },
+          ].map(x => <div className="atm-bars" key={x.name} style={{ color: x.color }}>
+            <span>{x.name} {x.length.toFixed(2)} km</span>
+            <span>× {gamma.toFixed(3)} dB/km</span>
+            <b>{x.loss.toFixed(2)} dB</b>
+            <i style={{ width: `${x.length/longest*100}%`, background:x.color }}/>
+          </div>)}
+          {diff}
+          <div>两种算法都用年超越概率 0.01%。有效长度等于统计衰减除以比衰减，可长于或短于橙色线段。下方另按所选可用度换算。</div>
+        </div>
       </div>
 
-      {/* Bottom 3-column grid: γ_R–R log-log | P.618 Stepwise Strip | Exceedance Curve Ap(p) */}
+      {/* Parameter sliders */}
+      <div className="ctrl-grid" style={{ padding: '12px 16px' }}>
+        <label className="ctrl">
+          <span>
+            频率 f <strong className="num">{fGhz} GHz</strong>
+          </span>
+          <input type="range" min={4} max={80} step={.001} value={fGhz} onChange={(e) => edit({ fGhz: Number(e.target.value) })} />
+        </label>
+        <label className="ctrl">
+          <span>
+            雨强 R₀.₀₁ <strong className="num">{r001} mm/h</strong>
+          </span>
+          <input type="range" min={5} max={150} step={1} value={r001} onChange={(e) => edit({ r001: Number(e.target.value) })} />
+        </label>
+        <label className="ctrl">
+          <span>
+            仰角 θ_e <strong className="num">{elDeg}°</strong>
+          </span>
+          <input type="range" min={5} max={id === 'W1' ? 85 : 90} step={.1} value={elDeg} onChange={(e) => edit({ elDeg: Number(e.target.value) })} />
+        </label>
+        <label className="ctrl">
+          <span>
+            时间百分比 p <strong className="num">{pVal < 0.05 ? pVal.toFixed(3) : pVal.toFixed(2)}%</strong>
+          </span>
+          <input type="range" min={-3} max={.699} step={.001} value={pLog} onChange={(e) => edit({ targetAvailPct: 100 - Math.min(5, 10**Number(e.target.value)) })} />
+        </label>
+        <label className="ctrl">
+          <span>
+            零度层高度 h₀ <strong className="num">{h0Km.toFixed(1)} km</strong>
+          </span>
+          <input type="range" min={1} max={6} step={0.1} value={h0Km} onChange={(e) => edit({ h0Km: Number(e.target.value) })} />
+        </label>
+        <label className="ctrl">
+          <span>地面站海拔 <strong className="num">{hsKm.toFixed(1)} km</strong></span>
+          <input type="range" min={0} max={5} step={0.1} value={hsKm} onChange={e=>edit({hsKm:Number(e.target.value)})}/>
+        </label>
+        <label className="ctrl">
+          <span>
+            站址纬度 φ <strong className="num">{latDeg}°</strong>
+          </span>
+          <input type="range" min={-70} max={70} step={1} value={latDeg} onChange={(e) => edit({ latDeg: Number(e.target.value) })} />
+        </label>
+      </div>
+
+      {/* Bottom 3-column      {/* Bottom 3-column grid: γ_R–R log-log | P.618 Stepwise Strip | Exceedance Curve Ap(p) */}
       <div
         style={{
           display: 'grid',
@@ -317,7 +333,7 @@ export function S3RainAttenuation({
         {/* Col 1: γ_R–R */}
         <div style={{ padding: '10px 10px 6px', borderRight: '1px solid var(--c-rule)', background: 'var(--c-paper)' }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--c-ink)', marginBottom: 4 }}>
-            雨衰率 γ_R–R（{fGhz} GHz，H / V / C）
+            比衰减 γ_R（dB/km）与雨强（{fGhz} GHz，H / V / C）
           </div>
           <svg viewBox={`0 0 ${gW} ${gH}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
             {[0.01, 0.1, 1, 10, 50].map((g) => (
@@ -339,7 +355,7 @@ export function S3RainAttenuation({
             <path d={gPath(gammaCurves.H)} fill="none" stroke="var(--c-warn)" strokeWidth="2" />
             <path d={gPath(gammaCurves.C)} fill="none" stroke="var(--c-phase)" strokeWidth="2" strokeDasharray="4 2" />
             <path d={gPath(gammaCurves.V)} fill="none" stroke="var(--c-beam)" strokeWidth="2" />
-            <circle cx={gMapX(r001)} cy={gMapY(res.gammaR)} r="4.5" fill="var(--c-phase)" stroke="var(--c-paper)" strokeWidth="1.5" />
+            <circle cx={gMapX(r001)} cy={gMapY(gamma)} r="4.5" fill="var(--c-phase)" stroke="var(--c-paper)" strokeWidth="1.5" />
             <text x={gW / 2 + 12} y={gH - 3} textAnchor="middle" fontSize="10" fill="var(--c-ink2)">
               雨强 R (mm/h) · 红 H / 紫 C / 蓝 V
             </text>
@@ -441,7 +457,10 @@ export function S3RainAttenuation({
               className="ibtn sm"
               style={{ justifyContent: 'center', marginTop: 4 }}
               onClick={() => {
+                edit({ rainMode: 'p618' });
                 onWriteBudget({
+                  gasDb:gasLoss(d),
+                  detailGas: id+' · '+fGhz+' GHz · '+elDeg+'° · '+(d.gasMode==='manual'?'天顶 0.1 dB 换算':'P.676 斜路径'),
                   rainDb: apCurrent,
                   detail: `A_${pVal.toFixed(pVal < 0.05 ? 3 : 2)}% = ${apCurrent.toFixed(2)} dB（${fGhz} GHz, ${pol}, R₀.₀₁=${r001} mm/h 示意预设, θ_e=${elDeg}°, 仅衰减）`,
                 });
@@ -449,57 +468,17 @@ export function S3RainAttenuation({
                 setTimeout(() => setToast(null), 3000);
               }}
             >
-              <Layers size={12} /> 写入雨衰 A_p 到瀑布图
+              <Layers size={12} /> 写入同一方案的气体与雨衰
             </button>
           )}
           {toast && <div style={{ fontSize: 11, color: 'var(--c-ok)', textAlign: 'center', marginTop: 3 }}>✓ {toast}</div>}
         </div>
       </div>
 
-      {/* Parameter sliders */}
-      <div className="ctrl-grid" style={{ padding: '12px 16px' }}>
-        <label className="ctrl">
-          <span>
-            频率 f <strong className="num">{fGhz} GHz</strong>
-          </span>
-          <input type="range" min={4} max={80} step={1} value={fGhz} onChange={(e) => setFGhz(Number(e.target.value))} />
-        </label>
-        <label className="ctrl">
-          <span>
-            点雨强 R₀.₀₁ (示意) <strong className="num">{r001} mm/h</strong>
-          </span>
-          <input type="range" min={5} max={150} step={1} value={r001} onChange={(e) => setR001(Number(e.target.value))} />
-        </label>
-        <label className="ctrl">
-          <span>
-            仰角 θ_e <strong className="num">{elDeg}°</strong>
-          </span>
-          <input type="range" min={5} max={90} step={1} value={elDeg} onChange={(e) => setElDeg(Number(e.target.value))} />
-        </label>
-        <label className="ctrl">
-          <span>
-            时间百分比 p <strong className="num">{pVal < 0.05 ? pVal.toFixed(3) : pVal.toFixed(2)}%</strong>
-          </span>
-          <input type="range" min={-3} max={0.699} step={0.02} value={pLog} onChange={(e) => setPLog(Number(e.target.value))} />
-        </label>
-        <label className="ctrl">
-          <span>
-            零度层高度 h₀ <strong className="num">{h0Km.toFixed(1)} km</strong>
-          </span>
-          <input type="range" min={1} max={6} step={0.1} value={h0Km} onChange={(e) => setH0Km(Number(e.target.value))} />
-        </label>
-        <label className="ctrl">
-          <span>
-            站址纬度 φ <strong className="num">{latDeg}°</strong>
-          </span>
-          <input type="range" min={0} max={70} step={1} value={latDeg} onChange={(e) => setLatDeg(Number(e.target.value))} />
-        </label>
-      </div>
-
       {/* Readout strip obeying Iron Rule #2 (full disclosure of p, R_0.01, θ_e) & M5 contrast */}
       <div className="ro-grid" style={{ padding: '10px 16px 14px', borderTop: '1px solid var(--c-rule)' }}>
         <div className="ro">
-          <div className="ro-l">当前超越雨衰 A_p（仅衰减）</div>
+          <div className="ro-l">雨衰 A_p（仅衰减）</div>
           <div className="ro-v num" style={{ color: 'var(--c-phase)' }}>
             {apCurrent.toFixed(2)} dB
           </div>
@@ -508,19 +487,19 @@ export function S3RainAttenuation({
           </div>
         </div>
         <div className="ro">
-          <div className="ro-l">对应全年超过时长</div>
+          <div className="ro-l">按目标允许的年超限时间</div>
           <div className="ro-v num">
             {outage.minutes >= 120 ? `${outage.hours.toFixed(2)} h` : `${outage.minutes.toFixed(1)} min`}
           </div>
-          <div className="ro-s">可用度 {(100 - pVal).toFixed(pVal < 0.05 ? 3 : 2)}%（按 8766 h/年）</div>
+          <div className="ro-s">目标可用度 {(100 - pVal).toFixed(pVal < 0.05 ? 3 : 2)}%（按 8766 h/年）</div>
         </div>
         <div className="ro">
-          <div className="ro-l">M5 对照：朴素估计 γ_R · L_s</div>
+          <div className="ro-l">朴素估计 γ_R · L_s</div>
           <div className="ro-v num" style={{ color: 'var(--c-warn)' }}>
             {res.naiveDb.toFixed(2)} dB
           </div>
           <div className="ro-s">
-            比 P.618 A₀.₀₁ ({res.A001.toFixed(2)} dB) 高估 {((res.naiveDb / Math.max(0.01, res.A001) - 1) * 100).toFixed(0)}%
+            统计模型 A₀.₀₁ 为 {res.A001.toFixed(2)} dB
           </div>
         </div>
         <div className="ro">

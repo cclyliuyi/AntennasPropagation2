@@ -129,7 +129,7 @@ export function runLiveGoldenBenchmarks(forceRecompute = false): GoldenBenchmark
     makeEntry({
       id: 'CH01-G01',
       chapter: 1,
-      section: '1.1',
+      section: '1.7',
       name: '自由空间波阻抗精确基准 η₀',
       inputsSummary: 'μ₀ = 4π×10⁻⁷ H/m, c₀ = 299 792 458 m/s',
       formulaTex: '\\eta_0 = \\mu_0 c_0 = \\sqrt{\\frac{\\mu_0}{\\varepsilon_0}}',
@@ -144,7 +144,7 @@ export function runLiveGoldenBenchmarks(forceRecompute = false): GoldenBenchmark
     makeEntry({
       id: 'CH01-G02',
       chapter: 1,
-      section: '1.1',
+      section: '1.7',
       name: '2.4 GHz 自由空间半波长尺度',
       inputsSummary: 'f = 2.400 GHz',
       formulaTex: '\\frac{\\lambda_0}{2} = \\frac{c_0}{2 f}',
@@ -159,7 +159,7 @@ export function runLiveGoldenBenchmarks(forceRecompute = false): GoldenBenchmark
     makeEntry({
       id: 'CH01-G03',
       chapter: 1,
-      section: '1.4',
+      section: '1.3',
       name: '真空介电常数 ε₀ 与光速自洽校验',
       inputsSummary: '1 / √(μ₀ ε₀)',
       formulaTex: 'c_0 = \\frac{1}{\\sqrt{\\mu_0 \\varepsilon_0}}',
@@ -180,8 +180,8 @@ export function runLiveGoldenBenchmarks(forceRecompute = false): GoldenBenchmark
     makeEntry({
       id: 'CH02-G01',
       chapter: 2,
-      section: '2.2',
-      name: '赫兹偶极子辐射/感应场交界点（kr = 1）',
+      section: '2.3',
+      name: '赫兹偶极子三项等幅点（kr = 1）',
       inputsSummary: 'r/λ = 1/(2π) ≈ 0.159155',
       formulaTex: '\\frac{|E_{\\mathrm{ind}}|}{|E_{\\mathrm{rad}}|} = \\frac{1}{kr}',
       computedValue: hertzAtBoundary.term2,

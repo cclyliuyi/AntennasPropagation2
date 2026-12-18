@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { DesignActions, useRouteDesign } from '../../chapters/ch09/SharedDesign.tsx';
+import { defaults } from '../../chapters/ch09/design.ts';
+import { useEffect, useMemo } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import {
   GROUND_PRESETS,
@@ -33,24 +35,17 @@ const GROUNDS: Array<{ id: GroundPresetId; label: string; color: string }> = [
 ];
 
 export function S7GroundWave({ externalPreset }: S7GroundWaveProps) {
-  const [logFreqMhz, setLogFreqMhz] = useState<number>(Math.log10(1.0)); // 1 MHz default
-  const [groundId, setGroundId] = useState<GroundPresetId>('average');
-  const [pKw, setPKw] = useState<number>(10);
-  const [logDKm, setLogDKm] = useState<number>(Math.log10(50)); // 50 km default
-  const [thresholdMv, setThresholdMv] = useState<number>(0.5);
-  const [pol, setPol] = useState<'v' | 'h'>('v');
+  const {draft,patch,replace} = useRouteDesign('W3');
+  const {freqMhz,dKm,groundId,pKw,thresholdMv,pol} = draft;
+  const logFreqMhz = Math.log10(freqMhz);
+  const logDKm = Math.log10(dKm);
 
   useEffect(() => {
     if (!externalPreset) return;
-    if (typeof externalPreset.freqMhz === 'number') setLogFreqMhz(Math.log10(Math.max(0.1, externalPreset.freqMhz)));
-    if (externalPreset.groundId && externalPreset.groundId !== 'ideal_grazing') setGroundId(externalPreset.groundId);
-    if (typeof externalPreset.pKw === 'number') setPKw(externalPreset.pKw);
-    if (typeof externalPreset.dKm === 'number') setLogDKm(Math.log10(Math.max(1, externalPreset.dKm)));
-    if (externalPreset.pol) setPol(externalPreset.pol);
-  }, [externalPreset]);
+    const {nonce,...params} = externalPreset;
+    patch(Object.fromEntries(Object.entries(params).filter(([,v])=>v!==undefined && v!=='ideal_grazing')));
+  }, [externalPreset,patch]);
 
-  const freqMhz = Math.pow(10, logFreqMhz);
-  const dKm = Math.pow(10, logDKm);
   const activeGround = GROUND_PRESETS[groundId];
   const validMaxKm = validGroundWaveRangeKm(freqMhz);
 
@@ -141,23 +136,31 @@ export function S7GroundWave({ externalPreset }: S7GroundWaveProps) {
           <span className="sb-title">诺顿（Norton）平地表面波衰减与适用域边界</span>
         </div>
         <div className="sb-h-r">
-          <button type="button" className={`ibtn sm${pol === 'v' ? ' on' : ''}`} onClick={() => setPol('v')}>
+          <button type="button" className={`ibtn sm${pol === 'v' ? ' on' : ''}`} onClick={() => patch({pol:'v'})}>
             垂直极化 V（支持表面波）
           </button>
-          <button type="button" className={`ibtn sm${pol === 'h' ? ' on' : ''}`} onClick={() => setPol('h')}>
+          <button type="button" className={`ibtn sm${pol === 'h' ? ' on' : ''}`} onClick={() => patch({pol:'h'})}>
             水平极化 H
           </button>
         </div>
       </div>
 
+      {pol === 'v' && <div className="r9-state" data-no-math="true">
+        <span>{freqMhz.toFixed(2)} MHz · {dKm.toFixed(1)} km · {pKw.toFixed(1)} kW</span>
+        {activeEval.inValidRange ? <>
+          <b>场强 {activeEval.eMvPerM.toPrecision(4)} mV/m</b>
+          <span>{activeEval.eMvPerM >= thresholdMv ? '达到' : '未达到'} {thresholdMv.toFixed(2)} mV/m 门限</span>
+        </> : <b>超过平地模型适用上限 {validMaxKm.toFixed(1)} km，需另作球面修正。</b>}
+      </div>}
       <div className="sb-ctrl" style={{ borderBottom: '1px solid var(--c-rule)' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, width: '100%' }}>
           {GROUNDS.map((g) => (
             <button
               key={g.id}
+              aria-pressed={groundId === g.id}
               type="button"
               className={`ibtn sm${groundId === g.id ? ' on' : ''}`}
-              onClick={() => setGroundId(g.id)}
+              onClick={() => patch({groundId:g.id})}
             >
               {g.label}
             </button>
@@ -165,16 +168,16 @@ export function S7GroundWave({ externalPreset }: S7GroundWaveProps) {
           <button
             type="button"
             className="ibtn sm ghost"
-            onClick={() => {
-              setLogFreqMhz(Math.log10(1.0));
-              setGroundId('average');
-              setPKw(10);
-              setLogDKm(Math.log10(50));
-              setPol('v');
-            }}
+            onClick={()=>replace(defaults.W3)}
           >
             重置 1 MHz 中波广播
           </button>
+          <button type="button" className="ibtn sm" onClick={() => replace({...defaults.W3, groundId: 'dry'})}>
+            50 km 干地 · 10 kW
+          </button>
+          {groundId === 'dry' && pol === 'v' && activeEval.inValidRange &&
+            [16.1, 16.2].map(kW => <button key={kW} type="button" className="ibtn sm"
+              aria-pressed={pKw === kW} onClick={() => patch({pKw:kW})}>只改到 {kW} kW</button>)}
         </div>
       </div>
 
@@ -189,8 +192,8 @@ export function S7GroundWave({ externalPreset }: S7GroundWaveProps) {
             min={Math.log10(0.1)}
             max={Math.log10(30)}
             step={0.02}
-            value={logFreqMhz}
-            onChange={(e) => setLogFreqMhz(Number(e.target.value))}
+            aria-label="中波频率" value={logFreqMhz}
+            onChange={(e) => patch({freqMhz:10**Number(e.target.value)})}
           />
         </div>
 
@@ -199,7 +202,7 @@ export function S7GroundWave({ externalPreset }: S7GroundWaveProps) {
             <span>发射功率 P_t</span>
             <span className="num">{pKw >= 1 ? `${pKw.toFixed(1)} kW` : `${(pKw * 1000).toFixed(0)} W`}</span>
           </div>
-          <input type="range" min={0.1} max={100} step={0.5} value={pKw} onChange={(e) => setPKw(Number(e.target.value))} />
+          <input type="range" min={0.1} max={100} step={0.1} aria-label="发射功率" value={pKw} onChange={(e) => patch({pKw:Number(e.target.value)})} />
         </div>
 
         <div className="ctrl-item">
@@ -212,8 +215,8 @@ export function S7GroundWave({ externalPreset }: S7GroundWaveProps) {
             min={0}
             max={Math.log10(800)}
             step={0.01}
-            value={logDKm}
-            onChange={(e) => setLogDKm(Number(e.target.value))}
+            aria-label="观测距离" value={logDKm}
+            onChange={(e) => patch({dKm:10**Number(e.target.value)})}
           />
         </div>
 
@@ -227,8 +230,8 @@ export function S7GroundWave({ externalPreset }: S7GroundWaveProps) {
             min={0.1}
             max={5}
             step={0.1}
-            value={thresholdMv}
-            onChange={(e) => setThresholdMv(Number(e.target.value))}
+            aria-label="场强门限" value={thresholdMv}
+            onChange={(e) => patch({thresholdMv:Number(e.target.value)})}
           />
         </div>
       </div>
@@ -246,9 +249,9 @@ export function S7GroundWave({ externalPreset }: S7GroundWaveProps) {
               color: 'var(--c-ink)',
             }}
           >
-            <strong style={{ color: 'var(--c-warn)' }}>水平极化无法形成有效远距地表面波：</strong>
-            水平电场与导电大地切向平行，在地面边界处被迅速“短路”（镜像电流与原电流反相，掠射反射系数 Γ_h → −1）。
-            因此中波、长波广播塔无一例外全部采用<strong>垂直极化</strong>铁塔（切向电流在地面上方感应出同相垂直分量，波前略向前倾，沿地表贴行传播）。
+            <strong style={{ color: 'var(--c-warn)' }}>换成水平极化，为什么曲线消失了？</strong>
+            水平电场平行于高导电地面，近掠射时反射波和直达波往往接近反相，远距地表面波很弱。这里的诺顿场强公式只适用于垂直极化。
+            请切回垂直极化，再比较海面和干地。
           </div>
         ) : (
           <>
@@ -450,6 +453,7 @@ export function S7GroundWave({ externalPreset }: S7GroundWaveProps) {
           </>
         )}
       </div>
+      <DesignActions route="W3" />
     </div>
       </MathProse>
   );

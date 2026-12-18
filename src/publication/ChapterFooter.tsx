@@ -33,7 +33,9 @@ export function ChapterFooter({ currentChapter }: ChapterFooterProps) {
     <section className="pub-reader-footer" aria-label="教材章节前后翻页与阅读状态">
       <div className="pub-reader-footer-inner">
         <aside className="chapter-reflection">
-          <div className="edition-kicker">章末思考　/　{meta.numStr}</div>
+          <div className="edition-kicker">
+            {next ? `带着这个问题读第 ${next.id} 章` : '回到《写给读者》'}
+          </div>
           <p>{questions[currentChapter][1]}</p>
         </aside>
         <div className="pub-reader-footer-status">

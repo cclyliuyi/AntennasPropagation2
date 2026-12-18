@@ -1,7 +1,12 @@
+import { E2E_PRESETS, runE2ELink } from '../../kernel/channel/e2e.ts';
+import { linkSlots, snapshotNote, waterfallValues, signed } from './capstone.ts';
 import { X } from 'lucide-react';
 import { MathProse } from '../RichText.tsx';
 
+type Margin = { lossDb: number; label: string; source: string; lit: boolean; from?: 'S1' | 'S2' | 'S6' | '上次记录' };
+
 export interface Ch12WaterfallSlots {
+  snapshot: { origin: 'S8' | '默认算例'; plan: string; requiredDb: number; inRange: boolean };
   txEirpDbm: number;
   fsplDb: number;
   rxGainDb: number;
@@ -9,17 +14,12 @@ export interface Ch12WaterfallSlots {
   groundSlot: { lossDb: number; label: string; source: string; lit: boolean };
   atmoSlot: { lossDb: number; label: string; source: string; lit: boolean };
   ionoSlot?: { lossDb: number; label: string; source: string; lit: boolean };
-  fadingShadow: { lossDb: number; label: string; source: string; lit: boolean };
-  fadingSmall: { lossDb: number; label: string; source: string; lit: boolean };
+  fadingShadow: Margin;
+  fadingSmall: Margin;
 }
 
 export const DEFAULT_CH12_WATERFALL: Ch12WaterfallSlots = {
-  txEirpDbm: 51.06,
-  fsplDb: 101.39,
-  rxGainDb: 11.02,
-  noiseDbm: -80.96,
-  groundSlot: { lossDb: 8.27, label: '地面/街道超额 (Ch9/12)', source: 'ch12.S8 (3GPP UMi LOS)', lit: true },
-  atmoSlot: { lossDb: 0.92, label: '大气与雨 (25 mm/h, Ch10)', source: 'ch10.propAtmo/rain', lit: true },
+  ...linkSlots(runE2ELink({...E2E_PRESETS.w1_mmwave_los, shadowSigmaDb:0}), '默认算例'),
   fadingShadow: { lossDb: 0, label: '阴影余量（待写入）', source: '未写入 — 可从 S1 / S8 写入', lit: false },
   fadingSmall: { lossDb: 0, label: '多径衰落余量（待写入）', source: '未写入 — 可从 S2 / S6 / S8 写入', lit: false },
 };
@@ -28,6 +28,7 @@ interface Ch12WaterfallDrawerProps {
   open: boolean;
   onClose: () => void;
   slots: Ch12WaterfallSlots;
+  previousSlots?: Partial<Ch12WaterfallSlots>;
   onReset: () => void;
   onJumpTo?: (targetId: string) => void;
 }
@@ -36,29 +37,22 @@ export function Ch12WaterfallDrawer({
   open,
   onClose,
   slots,
+  previousSlots,
   onReset,
   onJumpTo,
 }: Ch12WaterfallDrawerProps) {
   if (!open) return null;
 
   const fadingLit = slots.fadingShadow.lit || slots.fadingSmall.lit;
-  const fadingTotalDb = slots.fadingShadow.lossDb + slots.fadingSmall.lossDb;
-  const ionoLossDb = slots.ionoSlot?.lit ? slots.ionoSlot.lossDb : 0;
-  const prMedian =
-    slots.txEirpDbm -
-    slots.fsplDb -
-    slots.groundSlot.lossDb -
-    slots.atmoSlot.lossDb -
-    ionoLossDb +
-    slots.rxGainDb;
-  const prFinal = prMedian - fadingTotalDb;
-  const snrFinal = prFinal - slots.noiseDbm;
+  const { fading:fadingTotalDb, ground, atmo, prFinal, snrFinal } = waterfallValues(slots);
+  const previous = previousSlots ?? slots;
+  const records = [previous.groundSlot, previous.atmoSlot, previous.ionoSlot].filter(item => item && !item.lit);
 
   const rows = [
     { label: '发射 EIRP', val: slots.txEirpDbm, unit: 'dBm', color: 'var(--c-ok)', slot: '基础 (Ch3/5)', lit: true, target: 'sandbox-S8' },
     { label: '自由空间损耗 FSPL', val: -slots.fsplDb, unit: 'dB', color: 'var(--c-ink-3)', slot: '基础 (Ch3/9)', lit: true, target: 'sandbox-S1' },
-    { label: `槽位① 地面/遮挡：${slots.groundSlot.label}`, val: -slots.groundSlot.lossDb, unit: 'dB', color: 'var(--c-geom)', slot: slots.groundSlot.source, lit: slots.groundSlot.lit, target: 'sandbox-S1' },
-    { label: `槽位② 大气与雨：${slots.atmoSlot.label}`, val: -slots.atmoSlot.lossDb, unit: 'dB', color: 'var(--c-phase)', slot: slots.atmoSlot.source, lit: slots.atmoSlot.lit, target: 'sandbox-S7' },
+    { label: `① ${slots.groundSlot.label}`, val: -ground, unit: 'dB', color: 'var(--c-geom)', slot: slots.groundSlot.source, lit: slots.groundSlot.lit, target: 'sandbox-S1' },
+    { label: `② ${slots.atmoSlot.label}`, val: slots.atmoSlot.lit ? -slots.atmoSlot.lossDb : 0, unit: 'dB', color: 'var(--c-phase)', slot: slots.atmoSlot.source, lit: slots.atmoSlot.lit, target: 'sandbox-S7' },
     ...(slots.ionoSlot?.lit
       ? [
           {
@@ -74,8 +68,8 @@ export function Ch12WaterfallDrawer({
       : []),
     { label: '接收天线/阵列增益', val: slots.rxGainDb, unit: 'dBi', color: 'var(--c-ok)', slot: '基础 (Ch3–7)', lit: true, target: 'sandbox-S8' },
     {
-      label: `槽位③a 阴影余量：${slots.fadingShadow.label}`,
-      val: -slots.fadingShadow.lossDb,
+      label: `③a ${slots.fadingShadow.label}`,
+      val: slots.fadingShadow.lit ? -slots.fadingShadow.lossDb : 0,
       unit: 'dB',
       color: 'var(--c-amp)',
       slot: slots.fadingShadow.source,
@@ -83,8 +77,8 @@ export function Ch12WaterfallDrawer({
       target: 'sandbox-S1',
     },
     {
-      label: `槽位③b 多径/分集余量：${slots.fadingSmall.label}`,
-      val: -slots.fadingSmall.lossDb,
+      label: `③b ${slots.fadingSmall.label}`,
+      val: slots.fadingSmall.lit ? -slots.fadingSmall.lossDb : 0,
       unit: 'dB',
       color: 'var(--c-beam)',
       slot: slots.fadingSmall.source,
@@ -99,7 +93,7 @@ export function Ch12WaterfallDrawer({
     <MathProse>
     <div className="drawer-backdrop" onClick={onClose}>
       <aside
-        className="drawer-panel"
+        className="drawer-panel last12-budget"
         style={{ width: 'min(520px, 94vw)' }}
         onClick={(e) => e.stopPropagation()}
         aria-label="全书链路预算瀑布图"
@@ -110,7 +104,7 @@ export function Ch12WaterfallDrawer({
               全书链路预算瀑布图 · 三槽位总成
             </div>
             <h3 style={{ margin: '2px 0 0', fontSize: '1.08rem' }}>
-              {fadingLit ? '全部三大传播槽位已点亮' : '前两槽位已亮 · 槽位③“衰落余量”待点亮'}
+              {fadingLit ? '扣除衰落余量后，还剩多少信噪比？' : '尚未计入阴影与多径余量'}
             </h3>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="关闭瀑布图抽屉">
@@ -119,17 +113,23 @@ export function Ch12WaterfallDrawer({
         </div>
 
         <div className="drawer-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div>{snapshotNote(slots)}</div>
+          {records.length > 0 && <details>
+            <summary>前章记录 · 仅供对照</summary>
+            {records.map((item,i) => item && <p key={i}>{item.label}　{signed(-item.lossDb)} dB · {item.source}</p>)}
+            <p>这些链路的频率和路径可能不同。地面蜂窝链路不经过电离层，卫星链路请在 S8 选星地预设重新核算。</p>
+          </details>}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
             <div className="card" style={{ padding: '8px 10px', borderLeft: '3px solid var(--c-geom)' }}>
               <div style={{ fontSize: '0.7rem', color: 'var(--c-ink-3)' }}>槽位① 地面/遮挡</div>
               <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '0.92rem' }}>
-                {slots.groundSlot.lit ? `−${slots.groundSlot.lossDb.toFixed(2)} dB` : '未写入'}
+                {slots.groundSlot.lit ? signed(-ground) + ' dB' : '未计入'}
               </div>
             </div>
             <div className="card" style={{ padding: '8px 10px', borderLeft: '3px solid var(--c-phase)' }}>
-              <div style={{ fontSize: '0.7rem', color: 'var(--c-ink-3)' }}>槽位② 大气与雨</div>
+              <div style={{ fontSize: '0.7rem', color: 'var(--c-ink-3)' }}>槽位② 大气及极化</div>
               <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '0.92rem' }}>
-                {slots.atmoSlot.lit ? `−${slots.atmoSlot.lossDb.toFixed(2)} dB` : '未写入'}
+                {slots.atmoSlot.lit || slots.ionoSlot?.lit ? signed(-atmo) + ' dB' : '未计入'}
               </div>
             </div>
             <div
@@ -169,9 +169,9 @@ export function Ch12WaterfallDrawer({
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '0.82rem' }}>
-                    <span style={{ fontWeight: 600, color: 'var(--c-ink)' }}>{r.label}</span>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: r.lit ? r.color : 'var(--c-ink-3)' }}>
-                      {r.val >= 0 ? `+${r.val.toFixed(2)}` : r.val.toFixed(2)} {r.unit}
+                    <span data-no-math="true" style={{ fontWeight: 600, color: 'var(--c-ink)' }}>{r.label}</span>
+                    <span style={{ whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', fontWeight: 700, color: r.lit ? r.color : 'var(--c-ink-3)' }}>
+                      {r.lit && r.val >= 0 ? `+${r.val.toFixed(2)}` : r.val.toFixed(2)} {r.unit}
                     </span>
                   </div>
                   <div style={{ height: 6, background: 'var(--c-surface-2)', borderRadius: 3, margin: '5px 0 3px', overflow: 'hidden' }}>
@@ -214,7 +214,7 @@ export function Ch12WaterfallDrawer({
                   fontFamily: 'var(--font-mono)',
                   fontWeight: 700,
                   fontSize: '1.02rem',
-                  color: snrFinal >= 0 ? 'var(--c-ok)' : 'var(--c-warn)',
+                  color: !slots.snapshot.inRange || snrFinal < slots.snapshot.requiredDb ? 'var(--c-warn)' : 'var(--c-ink)',
                 }}
               >
                 {snrFinal >= 0 ? `+${snrFinal.toFixed(2)}` : snrFinal.toFixed(2)} dB
@@ -224,7 +224,7 @@ export function Ch12WaterfallDrawer({
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '0.76rem', color: 'var(--c-ink-3)' }}>
-              点击任意环节可跳转至对应仿真实验重新核算
+              点击环节可跳转到对应实验。灰色项暂不计入。
             </span>
             <button type="button" className="btn btn-sm" onClick={onReset}>
               恢复默认槽位

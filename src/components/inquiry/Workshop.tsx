@@ -1,3 +1,4 @@
+import { sectionForActivity } from '../../data/ch01Outline.ts';
 import { Activity, lazy, Suspense, useRef, useState, useSyncExternalStore } from 'react';
 import { ArrowRight, ArrowLeft, ArrowUpRight, BookMarked, Check, ChevronDown, Download, PenLine, Plus } from 'lucide-react';
 import { Formula } from '../Formula.tsx';
@@ -278,7 +279,7 @@ export function ChapterInquiry({chapter}:{chapter:ActiveChapter}) {
   const [position,move]=useState<Position>({stage:0});
   const level=chapter<5?'跟着示例提炼':chapter<9?'比较两种情境':'独立提出方法';
   return <section className="th-root th-chapter" tabIndex={-1} data-no-math="true" data-thought-chapter={chapter} aria-label={'从公式到思想 · 第 '+chapter+' 章'}>
-    <div className="th-kicker">从公式到思想　/　§{task.section}　·　{level}</div>
+    <div className="th-kicker">从公式到思想　/　§{sectionForActivity(task.section)}　·　{level}</div>
     <h3>{task.ask}</h3>
     {chapter<5?<p>{task.cue}</p>:<details className="th-guide"><summary>{chapter<9?'给我一条线索':'想好后看追问'}</summary><p>{task.cue}</p></details>}
     <div className="th-row">
@@ -286,9 +287,11 @@ export function ChapterInquiry({chapter}:{chapter:ActiveChapter}) {
         {expanded?'收起实验':chapter<9?'动手对照 · '+m.name:'用一个相关实验检验想法'} <ChevronDown size={15}/></button>
       <button type="button" className="th-link" onClick={e=>{
         const lesson=e.currentTarget.ownerDocument.querySelector(`[data-lesson="${task.section}"]`);
+        const reading = lesson?.closest('details.m3-more');
+        if (reading) reading.setAttribute('open', '');
         lesson?.scrollIntoView({block:'start',behavior:'instant'});
         lesson?.querySelector<HTMLElement>('[aria-current="step"]')?.focus({preventScroll:true});
-      }}><ArrowLeft size={15}/>回到 §{task.section}</button>
+      }}><ArrowLeft size={15}/>回到 §{sectionForActivity(task.section)}</button>
       <button type="button" className="th-link" onClick={()=>{lastTopic=m.id;onReturnToBook('methodology');}}>主页研读全部方法 <ArrowUpRight size={15}/></button>
     </div>
     {expanded&&<Experiment chapter={chapter} position={position} move={move} m={m} key={m.id}/>}

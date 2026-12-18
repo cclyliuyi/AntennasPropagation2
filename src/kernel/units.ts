@@ -228,7 +228,7 @@ export function computeLinkBudget(input: LinkBudgetInput): LinkBudgetResult {
 
   let cur = input.ptDbm;
   const steps: LinkBudgetResult['steps'] = [
-    { id: 'tx', label: '发射机输出', deltaDb: input.ptDbm, levelDbm: cur, kind: 'start', chapterRef: '1.6' },
+    { id: 'tx', label: '发射机输出', deltaDb: input.ptDbm, levelDbm: cur, kind: 'start', chapterRef: '1.8' },
   ];
 
   cur -= input.txFeedLossDb;

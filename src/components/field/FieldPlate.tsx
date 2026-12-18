@@ -1,3 +1,4 @@
+import { sectionForActivity } from '../../data/ch01Outline.ts';
 import { useEffect, useRef, useState, useMemo, type PointerEvent } from 'react';
 import { ArrowRight, ArrowUpRight, Download, EyeOff, Maximize2, Pause, Play, RotateCcw, StepForward, X } from 'lucide-react';
 import { inquiries } from '../../data/inquiries.ts';
@@ -332,7 +333,7 @@ export function FieldPlate({
         </div>
         <div className="field-story">
           <div className="field-kicker">
-            § {p.id} <i />
+            § {sectionForActivity(p.id)} <i />
             {book ? p.picture : p.topic + '观测'}
           </div>
           <h3>{p.title}</h3>
@@ -462,8 +463,8 @@ export function FieldAtlas() {
         <p className="atlas-assumptions"><span>图注</span>{p.caption}</p>
         <div className="atlas-links">
           <button type="button"
-            onClick={() => onSelectChapter(Number(p.id.split('.')[0]) as ActiveChapter, p.id)}>
-            进入教材 § {p.id} <ArrowUpRight size={16} />
+            onClick={() => onSelectChapter(Number(p.id.split('.')[0]) as ActiveChapter, sectionForActivity(p.id))}>
+            进入教材 § {sectionForActivity(p.id)} <ArrowUpRight size={16} />
           </button>
           <button type="button" onClick={advance}>
             {next ? '下一图 · ' + next.topic : '换一张图试试'} <ArrowRight size={16} />

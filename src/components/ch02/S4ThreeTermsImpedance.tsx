@@ -15,6 +15,14 @@ import { MathProse } from '../RichText.tsx';
 type CompMode = 'Etheta' | 'Hphi' | 'Er';
 type SourceMode = 'both' | 'electric' | 'magnetic';
 
+// All electric-field amplitudes in the upper graph share the broadside
+// radiation term at kr = 1 as their reference. Neither Er term radiates.
+export function radialTerms(kr: number, onAxis: boolean) {
+  const induction = onAxis ? 2 / kr ** 2 : 0;
+  const staticField = induction / kr;
+  return { induction, staticField, total: Math.hypot(induction, staticField) };
+}
+
 interface S4ThreeTermsImpedanceProps {
   externalPreset?: Record<string, unknown> | null;
   g2Passed: boolean;
@@ -24,10 +32,12 @@ interface S4ThreeTermsImpedanceProps {
 export function S4ThreeTermsImpedance({ externalPreset, g2Passed, onG2Pass }: S4ThreeTermsImpedanceProps) {
   const [kr, setKr] = useState(1.0);
   const [comp, setComp] = useState<CompMode>('Etheta');
+  const [radialOnAxis, setRadialOnAxis] = useState(false);
+  const radialZero = comp === 'Er' && !radialOnAxis;
   const [sourceMode, setSourceMode] = useState<SourceMode>('both');
   const [showStatic, setShowStatic] = useState(true);
   const [showShieldCard, setShowShieldCard] = useState(false);
-  const [freqMHz, setFreqMHz] = useState(300); // optional physical distance converter
+  const [freqMHz, setFreqMHz] = useState(C0 / 1e6); // λ = 1 m
 
   useEffect(() => {
     if (!externalPreset) return;
@@ -51,7 +61,7 @@ export function S4ThreeTermsImpedance({ externalPreset, g2Passed, onG2Pass }: S4
   const hStaticDevPct = (Math.sqrt(1 + kr * kr) - 1) * 100;
   const eStaticDevPct = Math.abs(Math.sqrt(1 - kr * kr + kr ** 4) - 1) * 100;
   const maxStaticDevPct = Math.max(hStaticDevPct, eStaticDevPct);
-  const g2NowOk = kr <= 0.3205;
+  const g2NowOk = maxStaticDevPct <= 5;
 
   useEffect(() => {
     if (g2NowOk && !g2Passed) {
@@ -109,12 +119,13 @@ export function S4ThreeTermsImpedance({ externalPreset, g2Passed, onG2Pass }: S4
         pTot.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${toY(tot).toFixed(1)}`);
         pStat.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${toY(t2).toFixed(1)}`);
       } else {
-        // Er: 2/v^2 and 2/v^3
-        const tot = 2 * Math.sqrt(1 + 1 / (v * v)) / (v * v);
-        pInd.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${toY(2 * t2).toFixed(1)}`);
-        pQs.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${toY(2 * t3).toFixed(1)}`);
-        pTot.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${toY(tot).toFixed(1)}`);
-        pStat.push(`${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${toY(2 * t3).toFixed(1)}`);
+        const { induction, staticField, total } = radialTerms(v, radialOnAxis);
+        if (total === 0) continue; // A genuine zero cannot be placed on a log scale.
+        const start = (i === 0 ? 'M' : 'L') + x.toFixed(1) + ',';
+        pInd.push(start + toY(induction).toFixed(1));
+        pQs.push(start + toY(staticField).toFixed(1));
+        pTot.push(start + toY(total).toFixed(1));
+        pStat.push(start + toY(staticField).toFixed(1));
       }
     }
     return {
@@ -125,7 +136,7 @@ export function S4ThreeTermsImpedance({ externalPreset, g2Passed, onG2Pass }: S4
       stat: pStat.join(' '),
       toY,
     };
-  }, [comp]);
+  }, [comp, radialOnAxis]);
 
   // Bottom plot: |Zw| (1 Ω to 100 kΩ = 10^0..10^5) & phase (-90..+90)
   const botPlot = useMemo(() => {
@@ -174,12 +185,12 @@ export function S4ThreeTermsImpedance({ externalPreset, g2Passed, onG2Pass }: S4
       <div className="sbx" id="sbx-S4">
         <div className="sbx-h">
           <span className="sb-id">S4</span>
-          <span className="sb-t">三项对决（双对数）与电/磁波阻抗谱</span>
+          <span className="sb-t">各场分量随距离的变化与波阻抗</span>
           <span style={{ flex: 1 }} />
           <div className="seg">
             <button type="button" aria-pressed={comp === 'Etheta'} onClick={() => setComp('Etheta')}>|E_θ| 三项</button>
             <button type="button" aria-pressed={comp === 'Hphi'} onClick={() => setComp('Hphi')}>|H_φ| 两项</button>
-            <button type="button" aria-pressed={comp === 'Er'} onClick={() => setComp('Er')}>|E_r| 两项</button>
+            <button type="button" aria-pressed={comp === 'Er'} onClick={() => {setComp('Er'); setRadialOnAxis(false);}}>|E_r| 两项</button>
           </div>
           <div className="seg">
             <button type="button" aria-pressed={sourceMode === 'both'} onClick={() => setSourceMode('both')}>电+磁</button>
@@ -189,6 +200,22 @@ export function S4ThreeTermsImpedance({ externalPreset, g2Passed, onG2Pass }: S4
         </div>
 
         <div style={{ padding: '10px 14px', background: 'var(--c-paper)', display: 'grid', gap: 6 }}>
+          <div className="r2-presets" data-no-math="true">
+            <button type="button" className="ibtn sm" onClick={() => {
+              setComp('Etheta'); setSourceMode('both'); setShowStatic(true); setShowShieldCard(false); setKr(1); setFreqMHz(C0 / 1e6);
+            }}>复位到等长处</button>
+            <button type="button" className="ibtn sm" onClick={() => {setKr(6 * Math.PI); setFreqMHz(C0 / 1e6); setComp('Etheta');}}>三米正侧面</button>
+            <span>kr = {kr.toFixed(3)}　{comp === 'Etheta' && <>横向电场幅度 ÷ 辐射项幅度 = {terms.sumOverFar.toPrecision(4)}</>}</span>
+          </div>
+          {comp === 'Er' && <div data-no-math="true">
+            <div className="r2-presets" role="group" aria-label="上图电振子径向场的观察方向">
+              <button type="button" className="ibtn sm" aria-pressed={!radialOnAxis} onClick={() => setRadialOnAxis(false)}>正侧面 90°</button>
+              <button type="button" className="ibtn sm" aria-pressed={radialOnAxis} onClick={() => setRadialOnAxis(true)}>轴上 0°</button>
+              <span role="status">{radialZero ? 'cos θ = 0，径向电场的两项都为零。' :
+                'cos θ = 1，径向电场只剩 1/r² 和 1/r³ 两项，合成幅度为 ' + radialTerms(kr, true).total.toPrecision(4) + ' 倍。'}</span>
+            </div>
+            <small>上图以 kr = 1 时正侧面的横向辐射项为 1。切换方向只改变上图，下图仍比较正侧面的横向波阻抗。</small>
+          </div>}
           {/* Top plot: 3 terms */}
           <svg viewBox={`0 0 ${W} ${H1}`} style={{ width: '100%', height: 225, display: 'block' }}>
             {/* kr < 1 reactive near-field tint */}
@@ -227,10 +254,10 @@ export function S4ThreeTermsImpedance({ externalPreset, g2Passed, onG2Pass }: S4
             {topPlot.qs && <path d={topPlot.qs} fill="none" stroke="var(--c-reactive)" strokeWidth={1.6} strokeDasharray="2 3" />}
 
             {/* Static approximation overlay (A2) */}
-            {showStatic && <path d={topPlot.stat} fill="none" stroke="var(--c-warn)" strokeWidth={1.4} strokeDasharray="5 3" opacity={0.75} />}
+            {showStatic && topPlot.stat && <path d={topPlot.stat} fill="none" stroke="var(--c-warn)" strokeWidth={1.4} strokeDasharray="5 3" opacity={0.75} />}
 
             {/* Exact total field */}
-            <path d={topPlot.tot} fill="none" stroke="var(--c-efield)" strokeWidth={2.4} />
+            {topPlot.tot && <path d={topPlot.tot} fill="none" stroke="var(--c-efield)" strokeWidth={2.4} />}
 
             {/* Slope labels */}
             {comp === 'Etheta' && (
@@ -246,13 +273,18 @@ export function S4ThreeTermsImpedance({ externalPreset, g2Passed, onG2Pass }: S4
               <g>
                 <circle cx={krToX(Math.SQRT2)} cy={topPlot.toY(Math.sqrt(3) / (2 * Math.SQRT2))} r={3.5} fill="var(--c-current)" />
                 <text x={krToX(Math.SQRT2) + 6} y={topPlot.toY(Math.sqrt(3) / (2 * Math.SQRT2)) + 12} fontSize={9.5} fill="var(--c-current)" fontFamily="var(--f-mono)">
-                  kr=√2 谷值 0.866×远场
+                  kr=√2 比值最小
                 </text>
               </g>
             )}
 
             {/* Cursor line */}
             <line x1={curX} y1={padT} x2={curX} y2={H1 - padB} stroke="var(--c-ink)" strokeWidth={1.4} />
+            {radialZero && <g>
+              <rect x="110" y="65" width="500" height="88" rx="7" fill="var(--c-paper)" stroke="var(--c-rule)" />
+              <text x={W/2} y="101" textAnchor="middle" fontSize="22" fill="var(--c-ink)">正侧面　|Eᵣ| = 0</text>
+              <text x={W/2} y="133" textAnchor="middle" fontSize="17" fill="var(--c-ink2)">对数轴上无法画出零值。切到轴上，再看两项怎样衰减。</text>
+            </g>}
           </svg>
 
           {/* Bottom plot: Wave Impedance |Zw| and phase */}
@@ -336,11 +368,11 @@ export function S4ThreeTermsImpedance({ externalPreset, g2Passed, onG2Pass }: S4
               <span style={{ fontSize: 12, color: 'var(--c-ink3)' }}>换算频率</span>
               <input
                 type="number"
-                value={freqMHz}
+                aria-label="换算频率，兆赫" value={freqMHz}
                 min={0.01}
-                step={10}
-                onChange={(e) => setFreqMHz(Math.max(0.01, parseFloat(e.target.value) || 300))}
-                style={{ width: 72, height: 28, border: '1px solid var(--c-rule2)', borderRadius: 5, padding: '0 6px', background: 'var(--c-panel)', fontFamily: 'var(--f-mono)', fontSize: 12 }}
+                step="any"
+                onChange={(e) => setFreqMHz(Math.max(0.01, parseFloat(e.target.value) || C0 / 1e6))}
+                style={{ width: 104, height: 28, border: '1px solid var(--c-rule2)', borderRadius: 5, padding: '0 6px', background: 'var(--c-panel)', fontFamily: 'var(--f-mono)', fontSize: 12 }}
               />
               <span className="num" style={{ fontSize: 12 }}>MHz ⇒ r = {physDistM < 1 ? `${(physDistM * 100).toFixed(1)} cm` : `${physDistM.toFixed(2)} m`}</span>
             </div>
@@ -350,8 +382,8 @@ export function S4ThreeTermsImpedance({ externalPreset, g2Passed, onG2Pass }: S4
             <div className="row" style={{ gap: 6 }}>
               {[
                 { lb: 'kr=0.1 (近场)', v: 0.1 },
-                { lb: 'kr=0.30 (G2)', v: 0.3 },
-                { lb: 'kr=1 (三项相等)', v: 1.0 },
+                { lb: 'kr=0.30', v: 0.3 },
+                { lb: 'kr=1 (电场三项等幅)', v: 1.0 },
                 { lb: 'kr=√2 (0.866谷)', v: Math.SQRT2 },
                 { lb: 'kr=2π (r=λ)', v: 2 * Math.PI },
               ].map((p) => (
@@ -371,7 +403,7 @@ export function S4ThreeTermsImpedance({ externalPreset, g2Passed, onG2Pass }: S4
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
             <div style={{ padding: '7px 10px', borderRadius: 6, background: 'var(--c-sunk)' }}>
-              <div style={{ fontSize: 11, color: 'var(--c-ink3)' }}>主导项 · 合成/远场比</div>
+              <div style={{ fontSize: 11, color: 'var(--c-ink3)' }}>电振子横向电场 · 合成/辐射项</div>
               <div className="num" style={{ fontSize: 13, fontWeight: 700, color: 'var(--c-ink)' }}>
                 {terms.dominant === 'radiation' ? '辐射项 1/r' : terms.dominant === 'boundary' ? '边界 kr≈1' : '准静态 1/r³'} · {terms.sumOverFar.toFixed(3)}×
               </div>
@@ -399,7 +431,7 @@ export function S4ThreeTermsImpedance({ externalPreset, g2Passed, onG2Pass }: S4
           {showShieldCard && (
             <div style={{ padding: '10px 12px', borderRadius: 6, border: '1px solid var(--c-rule2)', background: 'var(--c-sunk)', fontSize: 12.5, lineHeight: '20px' }}>
               <span className="tag-badge" style={{ marginRight: 6 }}>示意 · EMC 屏蔽直觉</span>
-              金属薄板的表面阻抗极低（mΩ 级）。<strong>高阻电场源</strong>（电振子近场 |Z_w| ≫ 377 Ω）遇上低阻铜箔会产生巨大的阻抗失配，<strong>反射损耗极大</strong>，一层薄铜箔就能轻松挡住；而<strong>低阻磁场源</strong>（开关电源线圈 |Z_w| ≪ 377 Ω）与金属阻抗接近、几乎不反射，必须依赖高磁导率材料（铁氧体/坡莫合金）的磁分流与吸收损耗。
+              在相同的近场测距下，先看哪种场占优势。电场耦合较强时，可先试导电屏蔽。若干扰主要来自低频线圈，优先减小回路面积、增加间距，也可试用高磁导率材料引导磁通。屏蔽效果还取决于频率、厚度和缝隙。固定接收位置，比较加屏蔽前后的感应电压，才能检验方案。
             </div>
           )}
         </div>
@@ -413,10 +445,10 @@ export function S4ThreeTermsImpedance({ externalPreset, g2Passed, onG2Pass }: S4
         statusChips={[
           { label: `当前 kr = ${kr.toFixed(3)}`, ok: g2NowOk },
           { label: `静态偏差 ${maxStaticDevPct > 200 ? '>200%' : `${maxStaticDevPct.toFixed(2)}%`}`, ok: g2NowOk, warn: !g2NowOk },
-          { label: '目标 ≤ 5% (kr ≤ 0.32)', ok: g2Passed },
+          { label: '目标 ≤ 5%', ok: g2Passed },
         ]}
-        hintText="H_φ 的静态偏差为 √(1+(kr)²)−1 ≤ 5%，需要把 kr 往左拖到 0.32 以下（即 r ≤ 0.051λ）。"
-        passMessage="已达标！在 kr ≤ 0.32 范围内，传播时间滞后可忽略，瞬时电磁场分布与静电偶极子及毕奥–萨伐尔定律高度一致，即“准静态近似 A2”。"
+        hintText="先让 H_φ 的幅度偏差 √(1+(kr)²)−1 不超过 5%，再看电场是否也满足要求。"
+        passMessage="在 kr 约为 0.32 及以下时，这两种静态近似的幅度偏差均不超过 5%。若仪器还测相位，需要另行核对。"
       />
     </div>
       </MathProse>

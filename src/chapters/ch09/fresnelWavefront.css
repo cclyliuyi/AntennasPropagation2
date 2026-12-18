@@ -1,0 +1,121 @@
+figure.fw9 {
+  --fw-blue: #226395;
+  --fw-orange: #b34611;
+  --fw-ridge: #e5d9c4;
+  --fw-ridge-line: #917655;
+  --fw-paper: var(--c-sheet, #fffcf7);
+  --fw-ink: var(--c-ink, #182529);
+  --fw-muted: var(--c-caption, #506263);
+  --fw-rule: var(--c-binding, #dcd8cb);
+  background: var(--fw-paper);
+  color: var(--fw-ink);
+  container-type: inline-size;
+  margin: 20px 0;
+  padding: 14px clamp(10px, 1.5vw, 20px);
+  min-width: 0;
+  border-block: 1px solid var(--fw-rule);
+  font: 400 15px/1.65 var(--f-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+[data-theme="dark"] figure.fw9 {
+  --fw-blue: #97cef9;
+  --fw-orange: #ffae78;
+  --fw-ridge: #453c32;
+  --fw-ridge-line: #b5977a;
+}
+.fw9 .fw9-head, .fw9 .fw9-slider, .fw9 .fw9-sample {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fw9 .fw9-head { justify-content: space-between; margin-bottom: 10px; }
+.fw9 .fw9-head strong { font: 650 clamp(18px, 2.15cqw, 23px)/1.5 var(--f-edition, serif); }
+.fw9 .fw9-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 12px clamp(18px, 3.8cqw, 55px);
+  align-items: center;
+}
+.fw9 .fw9-grid > div { min-width: 0; }
+.fw9 .fw9-units { text-align: center; color: var(--fw-muted); font-size: 14px; }
+.fw9 .fw9-profile, .fw9 .fw9-clock {
+  display: block;
+  height: auto;
+  width: 100%;
+  max-width: 510px;
+  margin: 3px auto;
+  font: 500 18px var(--f-ui, sans-serif);
+  user-select: none;
+}
+.fw9 .fw9-grip { cursor: ns-resize; touch-action: none; }
+.fw9 .fw9-slider { white-space: nowrap; margin: 4px 0; font-size: 14px; }
+.fw9 .fw9-slider input[type="range"] {
+  flex: 1;
+  min-width: 32px;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--fw-orange);
+  cursor: ew-resize;
+}
+.fw9 .fw9-slider b { color: var(--fw-orange); min-width: 7ch; text-align: right; }
+.fw9 .fw9-options { display: flex; gap: 5px; }
+.fw9 button {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  color: var(--fw-ink);
+  background: transparent;
+  border: 1px solid var(--fw-rule);
+  border-radius: 5px;
+  cursor: pointer;
+  padding: 5px 3px;
+  font: 500 14px/1.5 var(--f-ui, sans-serif);
+}
+.fw9 .fw9-head button { flex: none; color: var(--fw-muted); padding-inline: 7px; border-color: transparent; }
+.fw9 button:is(:hover, [aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--fw-blue) 7%, var(--fw-paper));
+  border-color: var(--fw-blue);
+  color: var(--fw-blue);
+}
+.fw9 :is(input, button):focus-visible { outline: 2px solid var(--fw-blue); outline-offset: 3px; }
+.fw9 .fw9-sample { justify-content: center; gap: 8%; }
+.fw9 .fw9-clock { width: 43%; max-width: 156px; margin: 0; }
+.fw9 .fw9-sample b {
+  display: block;
+  line-height: 1.45;
+  font-size: clamp(18px, 2.3cqw, 22px);
+  color: var(--fw-orange);
+  white-space: nowrap;
+}
+.fw9 .fw9-ref { color: var(--fw-blue); font-weight: 600; }
+.fw9 .fw9-observe { display: block; margin: 8px 0 0; color: var(--fw-ink); min-height: 3.3em; }
+.fw9 .fw9-result { display: flex; gap: 12px; align-items: center; margin: 8px 0 0; font-size: 14px; color: var(--fw-muted); }
+.fw9 .fw9-result output { display: block; color: var(--fw-ink); }
+.fw9 .fw9-section { flex: none; width: 28%; max-width: 100px; height: auto; }
+.fw9 .fw9-result b { color: var(--fw-blue); white-space: nowrap; }
+.fw9 .fw9-question { border-top: 1px solid var(--fw-rule); margin: 10px 0; padding-top: 9px; font-weight: 600; }
+.fw9 figcaption {
+  font: 400 14px/1.65 var(--f-ui, sans-serif);
+  color: var(--fw-muted);
+  border-top: 1px solid var(--fw-rule);
+  margin-top: 10px;
+  padding-top: 8px;
+  text-align: left;
+}
+@container (max-width: 710px) {
+  .fw9 .fw9-grid { grid-template-columns: 1fr; }
+  .fw9 .fw9-profile { max-width: 410px; }
+  .fw9 .fw9-clock { max-width: 132px; }
+  .fw9 .fw9-observe, .fw9 .fw9-result { min-height: auto; }
+}
+@container (max-width: 365px) {
+  .fw9 .fw9-profile { font-size: 20px; }
+  .fw9 .fw9-grid > :first-child .fw9-options { display: grid; grid-template-columns: 1fr 1fr; }
+  .fw9 .fw9-options { gap: 4px; }
+  .fw9 .fw9-units { font-size: 13px; }
+}

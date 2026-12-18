@@ -614,7 +614,9 @@ export default function App() {
       ) {
         return;
       }
-      if (isStandaloneSection(parsed.section) || isStandaloneSection(active?.section)) {
+      // Chapter 4 has direct section and S1–S8 links on the same mounted page.
+      // Track each hash visit so a return to the first lab is not discarded as a duplicate.
+      if (parsed.view === 4 || isStandaloneSection(parsed.section) || isStandaloneSection(active?.section)) {
         const next = pushNavHistory(cur, parsed, captureCurrentSnapshot());
         navHistoryRef.current = next;
         setNavHistory(next);

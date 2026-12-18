@@ -9,6 +9,9 @@ import { UnifiedKnowledgeGraph } from '../UnifiedKnowledgeGraph.tsx';
 import { UnifiedReviewCards } from '../UnifiedReviewCards.tsx';
 import { ChapterMethodologyBridge } from '../ChapterMethodologyBridge.tsx';
 
+const reviewCards = ALL_CHAPTER_REVIEW_BUNDLES[9].cards.map(card =>
+  card.section === 'surface-wave' ? { ...card, section: '9.6 地表面波', sectionId: 'surface-wave' } : card);
+
 interface Ch09KnowledgeGraphProps {
   budgetSlot: GroundBudgetSlot;
   onJumpBudgetSource: (slot: GroundBudgetSlot) => void;
@@ -28,6 +31,7 @@ export function Ch09KnowledgeGraph({
   const bundle = ALL_CHAPTER_REVIEW_BUNDLES[9];
 
   const handleNavigateSection = (sec: string) => {
+    if (sec.startsWith('9.6')) return onJumpSection?.('surface-wave');
     const clean = sec.replace(/^§\s*/, '').split('/')[0];
     onJumpSection?.(clean.startsWith('s') ? clean : `s${clean.replace('.', '-')}`);
   };
@@ -43,7 +47,7 @@ export function Ch09KnowledgeGraph({
               h_c ≥ 0.6 r₁
             </div>
             <div style={{ fontSize: 13, lineHeight: '21px', color: 'var(--c-ink2)' }}>
-              看得见 ≠ 通。视线擦过山顶时已损耗 6 dB；必须把地球凸起（含 k_e 变化）加到地形上，让出 0.6 倍第一菲涅耳半径才接近自由空间。
+              理想薄刃刚触及视线，损耗约 6 dB。把地球凸起计入地形后，再按常用的六成第一菲涅耳半径检查净空。
             </div>
           </div>
 
@@ -53,7 +57,7 @@ export function Ch09KnowledgeGraph({
               d_bp = 4 h_t h_r / λ
             </div>
             <div style={{ fontSize: 13, lineHeight: '21px', color: 'var(--c-ink2)' }}>
-              掠射极限下 Γ → −1。过断点距离后直/反射两路近乎反相抵消，路径损耗从 20 陡跌到 40 dB/十倍程（远区 d⁴ 衰减律），且远区与频率无关。
+              理想掠射下，随距离增大，两条路径长度趋近，两个场相互抵消。足够远时，损耗的局部斜率才逐渐接近 40 dB/十倍程。
             </div>
           </div>
 
@@ -63,13 +67,13 @@ export function Ch09KnowledgeGraph({
               ν = 0 ⇒ 6.02 dB
             </div>
             <div style={{ fontSize: 13, lineHeight: '21px', color: 'var(--c-ink2)' }}>
-              阴影区不是“黑洞”。科纽螺线给出平滑衰减（ν=1 → 13.9 dB，ν=2 → 19.1 dB）；频率再低至中/长波，垂直极化可沿导电地表贴行传远。
+              阴影区不是“黑洞”。科努螺线给出平滑衰减（ν=1 → 13.9 dB，ν=2 → 19.1 dB）；频率再低至中/长波，垂直极化可沿导电地表贴行传远。
             </div>
           </div>
         </div>
 
         {/* 2. "The Same Ruler r_1" Unifying Card + Embedded LinkBudgetWaterfall */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16, alignItems: 'start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px,100%), 1fr))', gap: 16, alignItems: 'start' }}>
           <div className="sb" style={{ margin: 0 }}>
             <div className="sb-h">
               <div className="sb-h-l">
@@ -83,19 +87,19 @@ export function Ch09KnowledgeGraph({
                   sec: '§9.3 菲涅耳区余隙',
                   eq: 'h_c ≥ 0.6 r₁',
                   color: 'var(--c-beam)',
-                  desc: '第一菲涅耳椭球是电波的能量“管道”。让出 0.6 r₁，才能保住同相叠加的波前主体。',
+                  desc: '以半波长程差确定第一菲涅耳区边界。净空比例可帮助判断是否需要抬高天线。',
                 },
                 {
                   sec: '§9.4 双径断点距离',
                   eq: 'd_bp = 4 h_t h_r / λ',
                   color: 'var(--c-geom)',
-                  desc: '几何上恰恰对应地面反射点第一次切入第一菲涅耳椭球边界——超出它，地面把通道切破，链路即进入远区 d⁴ 衰减区。',
+                  desc: '程差约为半个波长时，反射翻转和传播滞后抵消。相对自由空间的增强接近最后一个峰值。',
                 },
                 {
                   sec: '§9.5 刃形绕射参数',
                   eq: 'ν = √2 · (h / r₁)',
                   color: 'var(--c-phase)',
-                  desc: '障碍物高出视线多少个 r₁，直接决定了科纽螺线上的积分起点 ν 与精确绕射损耗 J(ν)。',
+                  desc: '障碍物高出视线多少个 r₁，直接决定了科努螺线上的积分起点 ν 与精确绕射损耗 J(ν)。',
                 },
               ].map((item) => (
                 <div
@@ -199,7 +203,7 @@ export function Ch09KnowledgeGraph({
         {/* 5. Unified Review Cards */}
         <UnifiedReviewCards
           chapter={9}
-          cards={bundle.cards}
+          cards={reviewCards}
           onNavigateSection={handleNavigateSection}
         />
 
@@ -214,8 +218,8 @@ export function Ch09KnowledgeGraph({
           <div className="sb-b" style={{ padding: 14 }}>
             <div style={{ fontSize: 13.5, lineHeight: '22px', color: 'var(--c-ink2)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <span>
-                本章用 k_e = 4/3 把大气折射先“打包”进了等效地球半径，点亮了链路预算的「地面/遮挡」槽位。
-                第 10 章将揭开这层打包：看温度、湿度、气压如何让 dN/dh 冲破 −157 N/km 形成海上蒸发波导，并计算氧气、水蒸气与暴雨对星地链路的衰减与噪声双项劣化。
+                在 W1 记下两座塔的高度和不利条件下的余隙。要让第十章读到这次试调，请先点“采用这次设计”。
+                第十章将从温度、湿度和气压的垂直变化解释这个系数，再研究大气波导、气体吸收和降雨对链路的影响。
               </span>
               {onSelectChapter && (
                 <button type="button" className="ibtn primary" onClick={() => onSelectChapter(10)}>

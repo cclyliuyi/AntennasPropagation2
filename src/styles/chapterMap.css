@@ -1,0 +1,34 @@
+nav.chapter-map {
+  container: chapter-map / inline-size;
+  /* Inline-size containment needs an explicit width in the grid-based chapters. */
+  width: min(100%, 1120px); min-width: 0; box-sizing: border-box; margin-inline: auto; text-align: left;
+  margin-block: 24px; padding-block: 22px 8px;
+  border-block: 2px solid var(--c-pine);
+}
+nav.chapter-map h3 { font: 650 23px/1.45 var(--f-edition); margin: 0 0 18px; color: var(--c-pine); }
+nav.chapter-map .chapter-map-group {
+  display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  column-gap: clamp(22px, 6vw, 92px); border-top: 1px solid var(--c-binding);
+}
+nav.chapter-map .chapter-map-group h4 { display: flex; gap: 16px; text-wrap: balance; font: 600 18px/1.7 var(--f-edition); margin: 17px 0; color: var(--c-pine); }
+nav.chapter-map .chapter-map-group h4 span { font: 600 14px/2 var(--f-mono); color: var(--c-copper); flex: 0 0 2em; }
+nav.chapter-map .chapter-map-group button {
+  padding: 13px 4px; display: grid; grid-template-columns: 3.1em minmax(0, 1fr) 20px;
+  text-align: left; align-items: baseline; width: 100%; font: 15px/1.65 var(--f-ui);
+  background: transparent; border: 0; border-radius: 0; color: var(--c-pine); cursor: pointer;
+}
+nav.chapter-map .chapter-map-group button + button { border-top: 1px dashed var(--c-binding); }
+nav.chapter-map .chapter-map-group button > span:first-child { color: var(--c-copper); font: 500 14px var(--f-mono); }
+nav.chapter-map .chapter-map-group small { display: block; font: 14px/1.75 var(--f-ui); color: var(--c-caption); }
+nav.chapter-map .chapter-map-group svg { align-self: center; color: var(--c-copper); }
+nav.chapter-map .chapter-map-group button:hover b { text-decoration: underline; text-underline-offset: 4px; }
+nav.chapter-map .chapter-map-group button:focus-visible { outline: 2px solid var(--c-copper); outline-offset: 2px; }
+nav.chapter-map .chapter-map-group em {
+  display: inline-block; margin-left: 10px; font: 12px/1.6 var(--f-ui);
+  padding-inline: 6px; color: var(--c-pine); background: color-mix(in srgb, var(--c-pine) 8%, transparent);
+}
+@container chapter-map (max-width: 690px) {
+  nav.chapter-map .chapter-map-group { grid-template-columns: 1fr; padding-block: 6px 12px; }
+  nav.chapter-map .chapter-map-group h4 { margin: 8px 0; font-size: 17px; }
+  nav.chapter-map .chapter-map-group button { padding: 9px 0; }
+}

@@ -1,3 +1,8 @@
+import { ChapterQuestionMap } from '../publication/ChapterQuestionMap.tsx';
+import { StationProvider, OpeningTrial, WaveLab, AirControls, EqualEarth, WeatherLink, ClosingQuestion, LinkQuestion } from './ch10/Sounding.tsx';
+import { DesignProvider } from './ch10/design.tsx';
+import { FixedLinkBudget } from '../components/ch10/FixedLinkBudget.tsx';
+import './ch10/reading.css';
 import { scrollToChapterTarget as scrollToEl } from './scrollToChapterTarget.ts';
 import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
@@ -110,13 +115,13 @@ const STORAGE_KEY = 'em_ch10_progress_v1';
 
 const CH10_SECTIONS: Array<{ id: string; num: string; title: string; lane: Ch10LaneId }> = [
   { id: 's10-0', num: '10.0', title: '开篇：对流层大气对电磁波的影响', lane: 'refract' },
-  { id: 's10-1', num: '10.1', title: '大气折射率 N、超折射与波导效应', lane: 'refract' },
+  { id: 's10-1', num: '10.1', title: '折射度、等效地球半径与大气波导', lane: 'refract' },
   { id: 's10-2', num: '10.2', title: 'ITU-R P.676 氧气水汽吸收与大气窗口', lane: 'absorb' },
   { id: 's10-3', num: '10.3', title: '降雨衰减（P.838/P.618）与雨致去极化', lane: 'absorb' },
-  { id: 's10-4', num: '10.4', title: '星地链路、雨衰余量与可用度', lane: 'satlink' },
+  { id: 's10-4', num: '10.4', title: '固定星地链路的功率与余量', lane: 'satlink' },
   { id: 'leo-pass', num: '10.5', title: '低轨卫星过境与动态仰角', lane: 'satlink' },
   { id: 'rain-noise', num: '10.6', title: '雨致噪声温升与链路可用度', lane: 'satlink' },
-  { id: 's10-w', num: '10.7', title: 'Ka 频段卫星综合设计实验与知识图谱', lane: 'satlink' },
+  { id: 's10-w', num: '10.7', title: '怎样设计一条可靠的无线链路？', lane: 'satlink' },
   { id: 's10-r', num: '10.8', title: '本章回顾与知识图谱', lane: 'satlink' },
 ];
 
@@ -170,7 +175,7 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
       init.rain = { valueDb: saved.rainDb, label: '雨致信号衰减', detail: saved.label, source: 'ch10.S3', sectionId: 's10-3' };
     }
     if (saved.noiseDb > 0) {
-      init.noise = { valueDb: saved.noiseDb, label: '雨致噪声温升', detail: saved.label, source: 'ch10.S6', sectionId: 's10-4' };
+      init.noise = { valueDb: saved.noiseDb, label: '雨致噪声温升', detail: saved.label, source: 'ch10.S6', sectionId: 'rain-noise' };
     }
     return init;
   });
@@ -235,8 +240,8 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
   const handleG1Update = useCallback((next: S1GateStatus) => {
     startTransition(() => {
       setG1State((prev) =>
-        Math.round(prev.localDndh) === Math.round(next.localDndh) &&
-        Math.round(prev.localDmdh) === Math.round(next.localDmdh) &&
+      prev.localDndh === next.localDndh &&
+      prev.localDmdh === next.localDmdh &&
         prev.trappedRays === next.trappedRays &&
         prev.hasInversionIn50m === next.hasInversionIn50m &&
         prev.passed === next.passed
@@ -249,8 +254,8 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
   const handleG2Update = useCallback((next: S2GateStatus) => {
     startTransition(() => {
       setG2State((prev) =>
-        Math.abs(prev.freqGhz - next.freqGhz) < 0.05 &&
-        Math.abs(prev.gammaTotal - next.gammaTotal) < 0.002 &&
+      prev.freqGhz === next.freqGhz &&
+      prev.gammaTotal === next.gammaTotal &&
         prev.inRange === next.inRange &&
         prev.passed === next.passed
           ? prev
@@ -271,8 +276,7 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
       detailGas: string;
       detailCloud?: string;
     }) => {
-      setAtmoSlot((prev) => ({
-        ...prev,
+      setAtmoSlot(() => ({
         gas: { valueDb: gasDb, label: '晴空气体吸收', detail: detailGas, source: 'ch10.S2', sectionId: 's10-2' },
         ...(cloudDb > 0 && detailCloud
           ? { cloud: { valueDb: cloudDb, label: '云雾衰减', detail: detailCloud, source: 'ch10.S2', sectionId: 's10-2' } }
@@ -347,12 +351,20 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
   // Unified preset dispatcher for Derivations, Misconceptions & What-If buttons
   const dispatchSandboxPreset = useCallback((sandbox: string, preset: Record<string, unknown>, shouldScroll = true) => {
     const seq = Date.now() + Math.floor(Math.random() * 1000);
+    // Advancing a derivation must not replace a reader's draft. The explicit
+    // experiment button still applies its calibrated parameters and scrolls.
+    if (!shouldScroll) return;
     const target = typeof preset.sandbox === 'string' ? preset.sandbox : sandbox;
 
-    if (target === 'S1') {
+    if (target === '固定站收支实验') {
+      if (shouldScroll) scrollToEl('sandbox-fixed');
+    } else if (target === 'S1') {
       setS1Preset({
         seq,
         preset: typeof preset.preset === 'string' ? (preset.preset as ProfilePresetId) : undefined,
+        txHeightM: typeof preset.txHeightM === 'number' ? preset.txHeightM : undefined,
+        ductThicknessM: typeof preset.ductThicknessM === 'number' ? preset.ductThicknessM : undefined,
+        deltaM: typeof preset.deltaM === 'number' ? preset.deltaM : undefined,
         gradient: typeof preset.gradient === 'number' ? preset.gradient : undefined,
         plotMode: preset.plotMode === 'N' || preset.plotMode === 'M' ? preset.plotMode : undefined,
         freqGhz: typeof preset.freqGhz === 'number' ? preset.freqGhz : undefined,
@@ -360,7 +372,7 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
         T_c: typeof preset.T_c === 'number' ? preset.T_c : undefined,
         e: typeof preset.e === 'number' ? preset.e : undefined,
       });
-      if (shouldScroll) scrollToEl('sandbox-S1');
+      if (shouldScroll) scrollToEl(preset.panel === 'meteo'?'at-probes':'sandbox-S1');
     } else if (target === 'S2') {
       setS2Preset({
         seq,
@@ -384,6 +396,8 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
         fGhz: typeof preset.fGhz === 'number' ? preset.fGhz : undefined,
         r001: typeof preset.r001 === 'number' ? preset.r001 : undefined,
         elDeg: typeof preset.elDeg === 'number' ? preset.elDeg : undefined,
+        hsKm: typeof preset.hsKm === 'number' ? preset.hsKm : undefined,
+        latDeg: typeof preset.latDeg === 'number' ? preset.latDeg : undefined,
         h0Km: typeof preset.h0Km === 'number' ? preset.h0Km : undefined,
         pol: preset.pol === 'H' || preset.pol === 'V' || preset.pol === 'C' ? (preset.pol as RainPolarization) : undefined,
         p: typeof preset.p === 'number' ? preset.p : undefined,
@@ -425,6 +439,9 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
         seq,
         fGhz: typeof preset.fGhz === 'number' ? preset.fGhz : undefined,
         direction: preset.direction === 'downlink' || preset.direction === 'uplink' ? preset.direction : undefined,
+        elDeg: typeof preset.elDeg === 'number' ? preset.elDeg : undefined,
+        r001: typeof preset.r001 === 'number' ? preset.r001 : undefined,
+        tClearK: typeof preset.tClearK === 'number' ? preset.tClearK : undefined,
         availableMarginDb: typeof preset.availableMarginDb === 'number' ? preset.availableMarginDb : undefined,
         targetAvail: typeof preset.targetAvail === 'number' ? preset.targetAvail : undefined,
       });
@@ -436,12 +453,12 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
   // Live Kernel Values for Prose Binding (Iron Rule #1: ZERO hardcoded gas numbers!)
   // ============================================================
   const liveProse = useMemo(() => {
-    const g22 = specificGas(22.235, 1013.25, 288.15, 7.5);
+
     const g60 = specificGas(60.0, 1013.25, 288.15, 7.5);
-    const g60TwoKmFactor = Math.round(Math.pow(10, (g60.total * 2) / 10));
+
     const g35 = specificGas(35.0, 1013.25, 288.15, 7.5);
     const g94 = specificGas(94.0, 1013.25, 288.15, 7.5);
-    const slant12at40 = slantGasEquivalent(12, 40, 1013.25, 288.15, 7.5);
+
 
     const cloudTable = [12, 20, 30, 80].map((f) => ({
       f,
@@ -469,7 +486,7 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
       return { ...row, ...m, out };
     });
 
-    return { g22, g60, g60TwoKmFactor, g35, g94, slant12at40, cloudTable, rainRateTable, kuAvailRows };
+    return { g60, g35, g94, cloudTable, rainRateTable, kuAvailRows };
   }, []);
 
   // Live Golden Verification Snapshot for Kernel Peek Drawer (G-01 ~ G-12), computed lazily when drawer opens
@@ -510,7 +527,7 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
     );
 
     return [
-      { id: 'G-01', name: '海平面标准折射率 N', val: `${g01.N.toFixed(2)} (干${g01.dry.toFixed(1)}+湿${g01.wet.toFixed(1)})`, ref: '318.69' },
+      { id: 'G-01', name: '海平面标准折射度 N', val: `${g01.N.toFixed(2)} (干${g01.dry.toFixed(1)}+湿${g01.wet.toFixed(1)})`, ref: '318.69' },
       { id: 'G-02', name: '参考指数大气 N(1 km)', val: `${refAtmosphere(1).toFixed(1)}`, ref: '274.9' },
       { id: 'G-03', name: '标准梯度 −39 N/km → k_e', val: `${keFromGradient(-39).toFixed(3)}`, ref: '1.331 (≈4/3)' },
       { id: 'G-04', name: '20 m / ΔM=10 蒸发波导', val: `θ_c=${trappingAngleDeg(10).toFixed(3)}°, f_min=${g04c.fMinGhz.toFixed(2)} GHz`, ref: '0.256° / 1.90 GHz' },
@@ -535,7 +552,7 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
 
   return (
     <MathProse>
-    <div id="top">
+    <DesignProvider><div id="top" className="chapter-ten">
       {/* ---------- Sticky Topbar ---------- */}
       <header className="topbar">
         <a
@@ -634,6 +651,9 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
       <section className="hero-ch01" id="s10-0">
         <div className="hero-ch01-inner">
           <ChapterOpening chapter={10} />
+          <p className="at-bridge">先回到 9.3 的 40 km 山谷，用 57 m 双塔复现一次清晨的告警。标准大气下刚够六成净空，天线、发射功率和山上的树都没变，单凭空气的变化能解释这次异常吗？再想想 9.7 加高到 67.5 m 的方案，它能经得住这次变化吗？</p>
+          <OpeningTrial />
+          <p className="at-bridge">若只看接收机告警，绕射损耗变大和空气吸收增强都说得通。先检查跨山路径是否还留有足够净空，再查频率和天气对损耗的影响。最后把地面站对准卫星，看看为什么雨停之前把信号补强也未必能恢复通信。</p>
           <ChapterHeroStage stageId="ch10" />
 
           {/* Cross-chapter Link Budget Slot Progress Strip */}
@@ -653,7 +673,7 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 600, color: 'var(--c-ink)' }}>全书链路预算槽位：</span>
+              <span style={{ fontWeight: 600, color: 'var(--c-ink)' }}>各章已记录的链路损耗</span>
               {globalBudget.ground ? (
                 <button
                   type="button"
@@ -671,13 +691,13 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
                   className="tag-badge"
                   style={{ cursor: 'pointer', border: '1px dashed var(--c-rule2)' }}
                   onClick={() => onSelectChapter?.(9)}
-                  title="尚未在第 9 章写入地面/遮挡槽位，点击前往点亮"
+                  title="前往第九章记录地形引起的损耗"
                 >
-                  ？ 地面 / 遮挡（前往第 9 章点亮）
+                  地面与遮挡（去第九章计算）
                 </button>
               )}
               <span className={`tag-badge${filledSlotCount > 0 ? ' ok' : ''}`}>
-                {filledSlotCount > 0 ? `★ 大气与雨（已写入 ${filledSlotCount}/4 子项）` : '？ 大气与雨（本章待点亮）'}
+                {filledSlotCount > 0 ? `★ 大气与雨（已写入 ${filledSlotCount}/4 子项）` : '大气与雨（本章计算）'}
               </span>
               <span className={`tag-badge${globalBudget.fading ? ' ok' : ''}`} style={{ opacity: globalBudget.fading ? 1 : 0.65 }}>
                 {globalBudget.fading
@@ -686,86 +706,76 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
               </span>
             </div>
             <button type="button" className="ibtn sm" onClick={() => setBudgetOpen(true)}>
-              <Layers size={12} /> 打开瀑布图槽位面板
+              <Layers size={12} /> 查看链路收支
             </button>
           </div>
 
-          {/* Three-Question Contract Cards */}
-          <div className="q3">
-            <div>
-              <div className="k">问题 1 · 主线① 折射</div>
-              <div className="q">kₑ = 4/3 这个数是谁定的？它会变吗？</div>
-              <a
-                href="#s10-1"
-                className={`a${g1Passed ? ' got' : ''}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  scrollToEl('s10-1');
-                }}
-              >
-                {g1Passed ? '✓ 已达标 G1 · 返回 10.1' : '→ 10.1 折射率梯度与大气波导'}
-              </a>
-            </div>
-            <div>
-              <div className="k">问题 2 · 主线② 吸收</div>
-              <div className="q">为什么偏偏是 60 GHz 传不远？</div>
-              <a
-                href="#s10-2"
-                className={`a${g2Passed ? ' got' : ''}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  scrollToEl('s10-2');
-                }}
-              >
-                {g2Passed ? '✓ 已达标 G2 · 返回 10.2' : '→ 10.2 分子吸收谱与压力展宽'}
-              </a>
-            </div>
-            <div>
-              <div className="k">问题 3 · 主线③ 星地</div>
-              <div className="q">下雨天卫星电视为什么会花屏——而且比你算的雨衰还严重？</div>
-              <a
-                href="#s10-4"
-                className={`a${g3Passed ? ' got' : ''}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  scrollToEl('s10-4');
-                }}
-              >
-                {g3Passed ? '✓ 已达标 G3 · 返回 10.4' : '→ 10.3–10.4 雨衰、噪声温升与链路可用度'}
-              </a>
-            </div>
-          </div>
+          <ChapterQuestionMap chapter={10}
+            practiced={{ '10.1': g1Passed, '10.2': g2Passed, '10.6': g3Passed }} />
         </div>
       </section>
 
       {/* ========================================================================
        * §10.1 对流层折射指数与射线弯曲
        * ======================================================================== */}
+      <StationProvider>
       <section className="sec" id="s10-1">
-        <InquiryLesson id="10.1" />
-
+        <div className="wide"><h2 className="at-section"><span>10.1</span>折射度、等效地球半径与大气波导</h2></div>
         <div className="col">
-
-          <div className="hasnote">
-            <p>
-              在第 9 章计算无线电视距时，我们说过“空气越往上越稀，射线向下弯”，然后直接使用了等效地球半径因子{' '}
-              <Formula tex="k_e = 4/3" />。现在补上这一课：<strong>真正决定射线弯曲的不是折射率本身，而是折射率随高度的垂直梯度</strong>{' '}
-              <Formula tex="dN/dh" />。
-            </p>
-            <aside className="mnote">
-              <b>湿项的威力</b>
-              海平面标准条件（1013 hPa, 15 ℃, e=10.2 hPa）下 N = 318.7；湿热夏季海边（30 ℃, e=30 hPa）下 N 迅速升至 380.3，其中湿项从 45.8 大幅增至 121.8。
-              <span className="echo">参考：ITU-R P.453-14</span>
-            </aside>
-          </div>
-
+          <p>山顶少掉的那几米从哪里来？先设想一列波从塔顶水平出发。还记得《电磁场与电磁波》中平面波的相速度吗？在弱损耗、近似非磁性的大气里，气体分子对电场的极化响应使相速度略低于真空光速。</p>
+          <div className="at-math"><Formula tex="v=\frac{1}{\sqrt{\mu\varepsilon}}=\frac c n,\qquad N=10^6(n-1)" /></div>
+          <p>地面空气的折射率可能是 1.0003187。为了看清小数点后面的变化，我们把超出 1 的部分放大一百万倍，记为<strong>折射度 N</strong>，这次就是 318.7。先让两列波赛跑，再看一列波的上下两端如果快慢不同，方向会怎么变。</p>
+          <WaveLab />
+          <h3>地面湿度计为什么给不出弯曲方向？</h3>
+          <p>同一时刻的波面总与局部射线垂直。要判断它往哪边转，至少要比较两个高度。把第二支探头升到 100 m，量出总气压 P、水汽分压 e 和气温。气压和水汽压用 hPa，气温必须先换成开尔文。</p>
+          <div className="at-math"><Formula tex="N\simeq77.6\frac{P}{T}+3.73\times10^5\frac{e}{T^2}" /></div>
+          <p>第一项随空气密度变化。水分子有永久电偶极矩，取向极化对温度敏感，水汽分压即使只有总压的百分之一左右，第二项也不能随意舍掉。下面先点「恢复探空例」，看看哪一项在抵消另外两项。</p>
+        </div>
+        <div className="wide"><AirControls/></div>
+        <div className="col">
+          <details className="at-proof"><summary>逐项代入 · 降温为什么可能得到两种结论？</summary>
+            <p>地面取 1013.25 hPa、15 ℃、水汽压 10.2 hPa。气温换为 288.15 K，代入上式得到 318.694。先只把总压降到 1001.25 hPa，第一项少约 3.23。再降温到 14.35 ℃，两项合计增加约 0.82。最后将水汽压降至 9.8 hPa，又少约 1.81。</p>
+            <p>相对湿度 RH 是实际水汽压占饱和水汽压的百分比，<Formula tex="e=(RH/100)e_s(T)" />。固定水汽压降温时，分母变小，两项都增大。固定相对湿度降温时，饱和水汽压也会减小，第二项可能反而下降。在上方切换锁定方式，让同一支探头降温 1 ℃ 再试。</p>
+            <p>按 ITU-R P.453，较完整的表达式为 <Formula tex="N=77.6(P-e)/T+72e/T+3.75\times10^5 e/T^2" />。合并前两项后，教材的近似式把较小的修正并入水汽系数。它是气体响应的经验关系，系数需由实验确定。</p>
+          </details>
+          <p>百米内折射度少了约 4.22，折算成每千米就是 <Formula tex="G=\Delta N/\Delta h\simeq-42.2\ \mathrm{N/km}" />。负号告诉我们高处的波跑得快，法线向下转。试把上下层设成完全一样，回看波前。传播有时延，方向却不再变化。</p>
+          <h3>电波向下弯，为什么反而更容易越过山顶？</h3>
+          <p>刚才跟着一个水平发射的波面走。现在要求射线连接两座固定的塔。向下弯的路径要先略微抬头才能到达对岸，因而在中段拱到了两端连线的上方。地球也向下弯，真正影响净空的是两条曲线之间的距离。</p>
+        </div>
+        <div className="wide"><EqualEarth/></div>
+        <div className="col">
+          <p>把向下弯曲的射线曲率记为正，实际地球半径记为 a。要把射线画直，地球的曲率也要减去同样多。近水平传播时有</p>
+          <div className="at-math"><Formula tex="\frac1{a_e}=\frac1a-\frac1\rho\simeq\frac1a+\frac{dn}{dh},\qquad k_e=\frac{a_e}a\simeq\frac1{1+10^{-6}aG}" /></div>
+          <p>取 a = 6371 km，G 用 N/km。常用的 4/3 模型对应 G 约为 −39.24 N/km，通常简写为 −39。计算临界净空时保留原系数。这个近似要求沿途梯度基本一致，不能套到整条星地路径上。</p>
           <DerivationTheater
-            spec={CH10_DERIVATIONS.D1}
+            fullReading spec={CH10_DERIVATIONS.D1}
             onSyncSandbox={dispatchSandboxPreset}
             onCheckpointPass={markDerivCompleted}
           />
+          <p className="at-task">回到清晨的山谷。在“双塔验收”中点“复位探头与双塔”，记录最差余隙。百米水汽压从 9.8 hPa 提到 10.2 hPa，再提到 11.6 hPa。在哪一步失去六成净空？又在哪一步才失去通视？</p>
         </div>
-
+        <div className="wide"><WeatherLink/></div>
+        <div className="col">
+          <p>保持 11.6 hPa，点“9.7 双塔 67.5 m”。通视恢复了，六成净空也回来了吗？点“只恢复课本双塔”可回到 57 m，也可带入第九章已采用的 W1。这里用的是合成气象读数。</p>
+          <details className="at-proof"><summary>核对三次余隙，给清晨的山谷重新选塔高</summary>
+            <p>中点要留出约 13.41 m。57 m 双塔的三次余隙约为 14.05 m、10.44 m 和 −2.20 m。第二次还看得见对面，第三次连直射线也被山挡住。加高 10.5 m 后余隙回到约 8.30 m，仍差 5.11 m。展开“两端等量加高，至少还差多少？”，点“两塔按整米补足”，核对施工高度是否为 73 m。</p>
+            <p>这只能说明折射变化足以引发告警。若要确认当天的原因，还要对照两端气象记录和接收功率。</p>
+          </details>
+          <h3>如果射线和地球弯得一样快呢？</h3>
+          <p>当 G 接近 −157 N/km，二者相对曲率接近零，等效地面趋于平坦。所谓半径趋于无穷大只是一种画法，通信距离仍受损耗和地形限制。再往下调，正的等效半径已无法表达这种相对弯曲。</p>
+          <p>干脆将地表展平，把地球曲率计入折射度。高度 h 以 km 计，定义修正折射度 <Formula tex="M=N+10^6 h/a\simeq N+157h" />。现在只要看 <Formula tex="dM/dh=G+157" /> 的符号，就能预判水平发出的射线相对地面的弯曲方向。</p>
+        </div>
+        <InquiryLesson id="10.1" />
+        <div className="col">
+          <p>这次在 40 m 高处水平发射。把梯度从 −40 调到 −157 N/km，29 km 处的射线就从离地约 89 m 回到 40 m。修正梯度为零，射线与地面等距。刚才验收双塔时固定的是两个端点，起射角随天气改变。</p>
+          <p>如果一段高度内 M 递减，某些低仰角的电波会折回。能量能否被限制在这层空气中，还要看强度、层厚、波长、天线位置和入射角。先问一条射线能否折返，再问这种厚度能否支持所选频率。S1 左图的暖色线段指示 M 递减的高度范围。悬空波导的陷获区还可能延伸到这段的下方。</p>
+          <DerivationTheater
+            fullReading spec={CH10_DERIVATIONS.D2}
+            onSyncSandbox={dispatchSandboxPreset}
+            onCheckpointPass={markDerivCompleted}
+          />
+          <p className="at-task">S1 起初沿用双探头测得的梯度。选“表面波导”，改用独立的 100 m 厚剖面。先记下 20 m 高处发射的陷获条数，再点“120 m”把天线移到层顶以上。波导层还在，原来的射线还能被留住吗？</p>
+        </div>
         <div className="wide">
           <S1RefractionDuct
             externalPreset={s1Preset}
@@ -777,40 +787,22 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
         <div className="col">
           <WhatIfStrip items={CH10_WHATIFS.slice(0, 2)} onApply={dispatchSandboxPreset} />
 
-          <div className="hasnote">
-            <p>
-              当近地面存在强烈逆温或湿度骤降、使梯度陡过临界值 <Formula tex="dN/dh < -157\ \mathrm{N/km}" /> 时，射线向下弯曲的曲率已经超过地球本身的曲率。
-              把地球展平后，用<strong>修正折射率</strong> <Formula tex="M = N + 157\,h" /> 就能一眼认出波导：凡是 <Formula tex="M" /> 曲线向左折回（<Formula tex="dM/dh < 0" />）的层段，就是一个天然的电磁“势阱”。
-            </p>
-            <aside className="mnote">
-              <b>波导是福是祸？</b>
-              海上雷达借助蒸发波导实现超视距探测；但波导顶上方会出现射线稀疏的“无线电空洞”，且沿海微波接力会遭遇深衰落与远方同频串扰。
-              <span className="echo">▶ 第 12 章 多径衰落</span>
-            </aside>
-          </div>
-
-          <DerivationTheater
-            spec={CH10_DERIVATIONS.D2}
-            onSyncSandbox={dispatchSandboxPreset}
-            onCheckpointPass={markDerivCompleted}
-          />
-
           <GateCard
             id="G1"
-            title="造一个波导"
-            task="在上方 S1 仿真实验中调整近地面 50 m 内的折射率梯度（或选择蒸发/表面波导预设），让近地面出现 dM/dh < 0 反转且至少 1 条射线被波导陷获。"
-            passed={g1Passed}
+            title="找到能陷获射线的近地层"
+            task="在 S1 找到一段下边界不高于 50 m、修正折射度随高度减小的空气层，并使至少一条射线被陷获。"
+            passed={g1State.passed}
             statusChips={[
-              { label: `近地 dN/dh = ${g1State.localDndh.toFixed(0)} N/km`, ok: g1State.localDndh < -157 },
-              { label: `dM/dh = ${g1State.localDmdh.toFixed(0)} M/km`, ok: g1State.hasInversionIn50m },
+              { label: `近地 dN/dh = ${Number(g1State.localDndh.toFixed(2))} N/km`, ok: g1State.hasInversionIn50m },
+              { label: `dM/dh = ${Number(g1State.localDmdh.toFixed(2))} M/km`, ok: g1State.hasInversionIn50m },
               { label: `陷获射线 ${g1State.trappedRays} 条`, ok: g1State.trappedRays >= 1 },
             ]}
-            hintText="试试把线性梯度拖到 −180 N/km 以下，或者直接点一下「蒸发波导 (20m)」预设按钮！"
-            passMessage="洞察卡：M 曲线向左折回的地方，就是波导！只有发射仰角小于零点几度（θ_c = √(2ΔM×10⁻⁶)）且频率高于截止频率的波才能被困住。"
+            hintText="先找 M 剖面向左倾斜的那一段。若陷获条数仍为零，检查天线高度和射线扇半角。"
+            passMessage="你找到了 M 随高度下降的层段，并观察到至少一条射线折返。改一下天线高度，检查结论是否仍成立。"
           />
 
           <p>
-            除了宏观大气折射与波导陷获之外，对流层中永不停息的温湿湍流还会形成随机起伏的折射率不均匀体。工程上利用这一物理机制构建了<strong>对流层散射通信（Troposcatter）</strong>：在典型 <strong>C 波段（4.4–5.0 GHz）</strong>以低仰角将高增益双抛物面天线的窄波束对准地平线上方的公共散射体，依靠前向微弱散射即可跨越山脉与海面实现 <strong>80–300 km</strong> 超视距通信（单跳总传输损耗通常达 190–230 dB，必须配合空间/频率分集与高功率功放）。
+            还有一种越过地平线的办法。温湿湍流会形成折射率随机起伏的小区域，少量能量在这里沿其他方向散出。看下图，在两端天线的波束之间寻找公共散射区。<strong>对流层散射通信</strong>依靠这部分很弱的能量，需要高增益天线和足够的链路余量。它与波导内连续折返的路径有不同的物理起因。
           </p>
         </div>
 
@@ -819,6 +811,7 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
         </div>
 
         <div className="col">
+          <ClosingQuestion />
           <MisconceptionCard item={CH10_MISCONCEPTIONS.M1} onTryPreset={dispatchSandboxPreset} />
 
           <MicroCheckGroup
@@ -827,6 +820,7 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
             completedIds={completedChecksMap}
             onComplete={(id, ok) => { if (ok) markCheckSolved(id); }}
           />
+          <p className="at-next">射线越过了山顶。接下来，即使把路上的障碍物都移走，接收机能收到多少功率？</p>
         </div>
       </section>
 
@@ -838,12 +832,10 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
 
         <div className="col">
 
-          <p>
-            大气复折射率同时包含实部与虚部：实部决定电磁波的相速与射线弯曲，虚部则对应分子谐振吸收并将电磁能量不可逆地转化为热能。当入射波频率与大气极性分子的量子转动或自旋能级跃迁频率一致时，便会出现剧烈的选择性吸收峰。在海平面标准大气（1013.25 hPa、15 ℃、<Formula tex="\rho = 7.5\ \mathrm{g/m^3}" />）下，ITU-R P.676-13 逐线模型实时算得：<Formula tex="22.235\ \mathrm{GHz}" /> 水汽弱峰比衰减为 <strong className="num">{liveProse.g22.total.toFixed(3)} dB/km</strong>，而 <Formula tex="60\ \mathrm{GHz}" /> 氧气吸收带高达 <strong className="num">{liveProse.g60.total.toFixed(2)} dB/km</strong>——每传输 <Formula tex="2\ \mathrm{km}" />，信号功率便衰减为原来的约 <strong className="num">{liveProse.g60TwoKmFactor.toLocaleString()}</strong> 分之一；相比之下，<Formula tex="35\ \mathrm{GHz}" /> 与 <Formula tex="94\ \mathrm{GHz}" /> 大气窗口中的晴空气体比衰减分别仅为 <strong className="num">{liveProse.g35.total.toFixed(3)}</strong> 与 <strong className="num">{liveProse.g94.total.toFixed(3)} dB/km</strong>。
-          </p>
-          <p>
-            低空高压环境中，分子间高频碰撞导致各条孤立吸收谱线发生<strong>压力展宽</strong>，使 <Formula tex="50\text{–}70\ \mathrm{GHz}" /> 区间内三十余条氧气精细谱线相互重叠，融合成一座宽阔的高衰减高原；升至 <Formula tex="20\ \mathrm{km}" /> 以上平流层后气压锐降，谱线才会重新分离成尖锐的独立梳齿。工程上并非一味避开吸收峰：远程微波与星地通信选择低谷处的 <strong>Ka（35 GHz）、E（71–86 GHz）、W（94 GHz）大气窗口</strong>，而短距室内高速无线局域网（如 60 GHz WiGig）及高空星间链路则主动利用 60 GHz 氧气强衰减实现天然空间隔离，大幅提升频谱复用率并降低地面同频干扰。
-          </p>
+          <p>折射率的实部告诉我们波前怎样推进。若分子从电磁场中吸收能量，就还要考虑损耗。把空气分成许多薄层，每一层损失的分贝数等于比衰减乘以该层的路径长度。沿路相加，得到</p>
+          <div className="at-math"><Formula tex="A_{\rm gas}=\int_L [\gamma_{\rm O}(f,h)+\gamma_{\rm W}(f,h)]\,ds" /></div>
+          <p>在 15 ℃、1013.25 hPa、水汽密度 7.5 g/m³ 的近地空气中，35 GHz 的比衰减约为 {liveProse.g35.total.toFixed(3)} dB/km，60 GHz 达到 {liveProse.g60.total.toFixed(2)} dB/km，到 94 GHz 又回到 {liveProse.g94.total.toFixed(3)} dB/km。这些峰分别由哪些分子造成？</p>
+          <p>分子会在特定频率附近强烈吸收电波。低空碰撞频繁，相邻谱线因<strong>压力展宽</strong>连成一片。升到高空再看，同一频段会露出一根根细峰。</p>
 
           {/* Molecular Origin Two Cards (Interactive sync to S2) */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12, margin: '18px 0' }}>
@@ -872,7 +864,7 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
                 <span>氧气 O₂ · 永久磁偶极跃迁</span>
               </div>
               <div className="card-b" style={{ fontSize: 13.5, lineHeight: '22px' }}>
-                氧分子对称无电偶极矩，但有两个未配对电子带来<strong>永久磁偶极矩</strong>；自旋–转动耦合在 <strong>50–70 GHz</strong> 产生一簇 30 余条密集谱线，另在 <strong>118.75 GHz</strong> 有一条孤立线。
+                氧分子没有永久电偶极矩，两个未配对电子使它具有<strong>永久磁偶极矩</strong>。自旋与转动的耦合在 <strong>50–70 GHz</strong> 产生一簇 30 余条密集谱线，另在 <strong>118.75 GHz</strong> 有一条孤立线。
                 <div style={{ marginTop: 10 }}>
                   <button
                     type="button"
@@ -885,6 +877,12 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
               </div>
             </div>
           </div>
+          <DerivationTheater
+            fullReading spec={CH10_DERIVATIONS.D3}
+            onSyncSandbox={dispatchSandboxPreset}
+            onCheckpointPass={markDerivCompleted}
+          />
+          <p className="at-task">在 S2 点“复位”，再点“带入探头的地面水汽”。在 22.235 GHz 锁定参考曲线并清零水汽，比较两线的间隔。保持水汽为零，改选 60 GHz，哪座峰保留得更完整？</p>
         </div>
 
         <div className="wide">
@@ -897,35 +895,39 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
         </div>
 
         <div className="col">
+          <p>去掉水汽后，22.235 GHz 附近的峰明显缩小，60 GHz 的强吸收仍在。换成地面回传任务，不能只看频谱有没有低谷，还得把每千米的衰减乘上路径长度。</p>
           <WhatIfStrip items={[CH10_WHATIFS[2]]} onApply={dispatchSandboxPreset} />
 
-          <DerivationTheater
-            spec={CH10_DERIVATIONS.D3}
-            onSyncSandbox={dispatchSandboxPreset}
-            onCheckpointPass={markDerivCompleted}
-          />
 
           <GateCard
             id="G2"
             title="找到大气窗口"
-            task="在上方 S2 频谱仪中，为一条 5 km 地面毫米波链路在 30–110 GHz 之间选一个频点，使晴空气体比衰减不超过该区间最小值的 1.5 倍（落在 35 GHz 或 71–95 GHz 窗口内）。"
-            passed={g2Passed}
+            task="在 S2 点“载入 G2 · 水平 5 km”，仪器会切到 W3 地面回传。先在 60 GHz 比较同一空气中走 20 m 和 5 km 的损耗。再只换频率，在 30–110 GHz 内找一个频点，使 5 km 晴空气体损耗不超过区间最小值的 1.5 倍。"
+            passed={g2State.passed}
             statusChips={[
-              { label: `游标 f = ${g2State.freqGhz.toFixed(1)} GHz`, ok: g2State.inRange },
-              { label: `γ_gas = ${g2State.gammaTotal.toFixed(3)} dB/km`, ok: g2State.passed },
-              { label: `达标门槛 ≤ ${(g2State.minIn30to110 * 1.5).toFixed(3)} dB/km`, ok: g2State.passed },
+              { label: `游标 f = ${Number(g2State.freqGhz.toFixed(3))} GHz`, ok: g2State.inRange },
+              { label: `5 km 标准气体损耗 ${(5 * g2State.gammaTotal).toFixed(2)} dB`, ok: g2State.passed },
+              { label: `上限 ${(g2State.minIn30to110 * 7.5).toFixed(2)} dB`, ok: g2State.passed },
             ]}
-            hintText="拖动 S2 游标避开 60 GHz 氧气高原，移到约 35 GHz（Ka 窗口）或 75–94 GHz（E/W 窗口）谷底！"
-            passMessage="漂亮！你找到了毫米波大气窗口——Ka (35 GHz)、E (71–86 GHz) 与 W (94 GHz) 业务频段正是坐落在这些低谷里。别忘了点 S2 右下角把晴空气体衰减写入链路预算槽位！"
+            hintText="先避开氧气的强吸收带，比较它两侧各一处较低的读数。别忘了检查选频范围的两个端点。"
+            passMessage="这个频点符合当前限制。局部吸收谷未必都能满足同一个门槛，试把游标移到 80 GHz 再比较。"
             extraAction={{
               label: '查看链路预算「大气与雨」槽位',
               onClick: () => setBudgetOpen(true),
             }}
           />
 
+          <LinkQuestion ask="把 5 km 回传改成短距室内通信，还希望隔壁街区少收到干扰。60 GHz 的强吸收意味着什么？" answer={2} options={[
+            ['只要有吸收就不能用', '标准空气中每千米约损失 14.66 dB。只走 20 m，气体损耗约 0.29 dB，先核对短链路余量。'],
+            ['可以忽略所有传播损耗', '即使气体损耗只有零点几分贝，扩散、墙体和遮挡仍要计入。S2 只单列了大气贡献。'],
+            ['可能有利于远处复用同一频率', '同样的空气，20 m 内损失很小，1 km 外却多约 14.66 dB 衰减。是否能复用还取决于天线方向和干扰门限。'],
+          ]}/>
+          <details className="at-proof"><summary>再查湿度、高度和路径长度对吸收的影响</summary>
           <MisconceptionCard item={CH10_MISCONCEPTIONS.M2} onTryPreset={dispatchSandboxPreset} />
           <MisconceptionCard item={CH10_MISCONCEPTIONS.M3} onTryPreset={dispatchSandboxPreset} />
           <MisconceptionCard item={CH10_MISCONCEPTIONS.M4} onTryPreset={dispatchSandboxPreset} />
+          </details>
+          <p className="at-next">晴空时挑好了频率。雨区只覆盖路径的一段，整条链路还可以用同一个比衰减吗？</p>
 
           <MicroCheckGroup
             section="10.2"
@@ -939,15 +941,14 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
       {/* ========================================================================
        * §10.3 雨衰、雾雪散射与去极化
        * ======================================================================== */}
+      </StationProvider>
       <section className="sec" id="s10-3">
         <InquiryLesson id="10.3" />
 
         <div className="col">
 
           <p>
-            气体吸收是稳定可预期的“过路费”；雨不一样——它偶尔才来，来了就可能让链路彻底中断。
-            雨滴直径约 0.1–6 mm：低于 6 GHz 时波长远大于雨滴，衰减微弱；超过 10 GHz 后，波长与雨滴尺度相当，吸收与散射急剧增大。
-            下表由 ITU-R P.838-3 模型实时计算（水平极化）：
+            晴空的频谱窗口里也会下雨。频率越高，波长越接近雨滴尺度，吸收与散射往往越明显。怎样把每小时的雨量换成每千米损耗？在选定频率和极化下，ITU-R P.838 用观测与散射计算拟合出幂律 <Formula tex="\gamma_R=k_R R^\alpha" />。下表固定水平极化，比较雨强和频率的影响。
           </p>
 
           {/* Live Kernel-Computed Rain Rate Table */}
@@ -987,19 +988,20 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
           </div>
 
           <DerivationTheater
-            spec={CH10_DERIVATIONS.D4}
+            fullReading spec={CH10_DERIVATIONS.D4}
             onSyncSandbox={dispatchSandboxPreset}
             onCheckpointPass={markDerivCompleted}
           />
+          <p className="at-task">在 S3 点“复位到 12 GHz 圆极化”。先读 40° 仰角下地面站到雨顶的几何长度，假设整段都在下同样大的雨。再看有效长度一行。两次计算的比衰减一样，为什么总损耗差了好几分贝？</p>
         </div>
 
         <div className="wide">
           <S3RainAttenuation
             externalPreset={s3Preset}
             onOpenProvenance={() => setProvenanceOpen(true)}
-            onWriteBudget={({ rainDb, detail }) => {
-              setAtmoSlot((prev) => ({
-                ...prev,
+            onWriteBudget={({ rainDb, detail, gasDb, detailGas }) => {
+              setAtmoSlot(() => ({
+                gas: {valueDb: gasDb, label: '晴空气体吸收',detail: detailGas,source:'ch10.S2',sectionId:'s10-2'},
                 rain: { valueDb: rainDb, label: '斜路径雨衰 A_p', detail, source: 'ch10.S3', sectionId: 's10-3' },
               }));
             }}
@@ -1007,16 +1009,15 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
         </div>
 
         <div className="col">
+          <p>同取年超越概率 0.01%，按均匀强雨算，7.56 km 要损失约 16.56 dB。按这组气候资料折算，有效长度为 4.33 km，损失约 9.49 dB。有效长度是把统计结果换算成距离，不能从中推断雨区的实际边界。改成 80° 仰角，再检查这两种长度。</p>
           <WhatIfStrip items={[CH10_WHATIFS[3]]} onApply={dispatchSandboxPreset} />
 
-          <h3>雨滴不是球：交叉极化去极化（XPD）</h3>
-          <p>
-            下落的大雨滴受上升气流托举，底部被压平、呈扁椭球状。长轴接近水平，因此水平极化雨衰总是大于垂直极化（12 GHz、50 mm/h 下 2.44 对 1.98 dB/km）。
-            更麻烦的是：只要入射电场不严格沿雨滴主轴，两主轴的<strong>差分衰减 ΔA</strong> 与<strong>差分相移 Δφ</strong> 就会把一部分能量“扭”进正交极化，破坏双极化频率复用隔离度。
-          </p>
+          <h3>另一副极化天线为什么也收到了信号？</h3>
+          <p>第八章用正交极化分开两路信息。下落的大雨滴会变扁，沿两条主轴的电场可能经历不同的衰减和相移。把入射电场分解到主轴上，分别传播，再投影回接收天线的两个端口，原先正交的端口便可能出现信号。</p>
+          <p>以期望端口和正交端口的功率之比定义交叉极化鉴别度 <Formula tex="XPD=10\log_{10}(P_{\rm co}/P_{\rm cross})" />。在 S3 点“复位到 12 GHz 圆极化”，确认仰角回到 40°。在 S4 点“复位”，保持右旋圆极化，先点“球形”，再点“扁平”。看正交端口功率怎样变。换成垂直线极化，把与短轴的夹角从 0° 调到 45°，为什么又出现了泄漏？</p>
 
           <DerivationTheater
-            spec={CH10_DERIVATIONS.D5}
+            fullReading spec={CH10_DERIVATIONS.D5}
             onSyncSandbox={dispatchSandboxPreset}
             onCheckpointPass={markDerivCompleted}
           />
@@ -1027,6 +1028,12 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
         </div>
 
         <div className="col">
+          <LinkQuestion ask="换成另一种介质。两轴都损失 3 dB，相移也完全相同。入射圆极化会怎样？" answer={0} options={[
+            ['期望端口变弱，理想正交端口仍读零', '两个分量都乘上同一个复数，幅度比和相位差不变。回到 S4 选“球形”，看两条归一化轨迹是否重合。'],
+            ['一半功率转到正交端口', '3 dB 表示透过的功率约减半。吸收和散射消耗的功率未必会出现在另一接收端口。'],
+            ['转为线极化', '圆极化要求两分量等幅且相差四分之一周期。两轴变化完全一致，这两个条件都还成立。'],
+          ]}/>
+          <details className="at-proof"><summary>换成云雾、雪和冰晶，哪些损耗还要计算？</summary>
           {/* Cloud / Fog / Snow / Ice Comparison Card (Live P.840 kernel values) */}
           <div className="card" style={{ margin: '22px 0' }}>
             <div className="card-h">
@@ -1044,36 +1051,16 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
                 ))}
               </div>
               <p style={{ margin: 0, color: 'var(--c-ink2)', lineHeight: '21px' }}>
-                <strong>云雾</strong>是极小液态水滴，服从瑞利吸收，衰减随频率近似平方增长并与含水量成正比；
-                <strong>干雪与高空冰晶</strong>的介电损耗极小，衰减几乎可忽略，但冰晶取向仍会引发去极化；
+                <strong>云雾</strong>由细小液态水滴组成。固定频率和温度时，液态含水量加倍，比衰减也加倍。
+                <strong>干雪与高空冰晶</strong>的介电损耗通常较小，冰晶的定向排列仍可能引起去极化。
                 零度层下方湿雪半融的<strong>融化层（雷达“亮带”）</strong>则衰减偏大。
               </p>
             </div>
           </div>
 
-          {/* Rain's Second Bill Highlight */}
-          <div
-            style={{
-              padding: '16px 18px',
-              borderRadius: 10,
-              background: 'color-mix(in srgb, var(--c-warn) 9%, var(--c-paper))',
-              border: '1px solid color-mix(in srgb, var(--c-warn) 35%, var(--c-rule))',
-              margin: '20px 0',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700, color: 'var(--c-warn)', fontSize: 14 }}>
-              <AlertTriangle size={15} /> 降雨的双重效应：吸收介质同时产生热噪声辐射（参见 3.5 节天线噪声温度）
-            </div>
-            <p style={{ margin: '8px 0 6px', fontSize: 15, lineHeight: '26px', color: 'var(--c-ink)' }}>
-              在下行链路中，雨区挡住了多少卫星信号，就以自身的物理等效温度 <Formula tex="T_m \approx 275\ \mathrm{K}" /> 向接收天线辐射多少热噪声：
-              <Formula tex="\Delta T = T_m(1 - 10^{-A/10})" />。
-              一场仅 <strong>3 dB</strong> 的雨衰，会向天线灌入 <strong>137.2 K</strong> 噪声；对晴空系统噪声 120 K 的接收站，总噪声升到 257.2 K，
-              G/T 再掉 <strong>3.31 dB</strong>——<strong>信号少 3 dB，噪声多 3.31 dB，合计损失 6.31 dB！</strong>
-            </p>
-          </div>
-
+          </details>
+          <p className="at-next">现在已经能估算载波在雨里损失了多少。把这笔损耗写到地面站的预算里，怎样判断接收机还能不能解调？</p>
           <MisconceptionCard item={CH10_MISCONCEPTIONS.M5} onTryPreset={dispatchSandboxPreset} />
-          <MisconceptionCard item={CH10_MISCONCEPTIONS.M6} onTryPreset={dispatchSandboxPreset} />
           <MisconceptionCard item={CH10_MISCONCEPTIONS.M7} onTryPreset={dispatchSandboxPreset} />
 
           <MicroCheckGroup
@@ -1089,44 +1076,93 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
        * §10.4 卫星通信链路综合
        * ======================================================================== */}
       <section className="sec" id="s10-4">
-        <InquiryLesson id="10.4" />
-
+        <div className="wide"><h2 className="at-section"><span>10.4</span>固定星地链路的功率与余量</h2></div>
         <div className="col">
-
-          <p>
-            地球静止卫星（GEO）挂在 35 786 km 高空相对地面一动不动，链路预算是一张静态的表；
-            而 550 km 高的低轨卫星（LEO）单圈可见时间只有 <strong>4–5 分钟</strong>——斜距从 550 km 拉长到 1123 km，
-            平板终端扫描损失从 0 涨到 4.5 dB，大气气体路径按 <Formula tex="1/\sin\theta_e" /> 放大，多普勒在 ±253 kHz 之间飞速滑过。
-            点击下方 S5 播放一次真实轨道过顶，观察动态链路预算随过顶仰角的变化。
-          </p>
-
+          <p>固定一座地面站，卫星也暂时停在同一个方向。载波到了接收机，怎样知道它够不够强？先把第三章的增益、第六章的口径和第九章的扩散损耗放在同一张表里。</p>
+          <div className="at-math"><Formula tex="C=\mathrm{EIRP}+G_r-L_{\rm fs}-A_{\rm gas}-A_R-L_{\rm other}" /></div>
+          <p>这里 C 用 dBW，增益和损耗按分贝加减。只有功率还不够，接收机要在带宽 B 内分辨信号。热噪声功率是 <Formula tex="k_BT_{\rm sys}B" />，带宽加倍，噪声功率也加倍。把载噪比与解调门限相减，剩下的才是可以消耗的余量。</p>
+          <div className="at-math"><Formula tex="m=(C/N)_{\rm dB}-(C/N)_{\rm req,dB}" /></div>
           <DerivationTheater
-            spec={CH10_DERIVATIONS.D6}
+            fullReading spec={CH10_DERIVATIONS.D6}
             onSyncSandbox={dispatchSandboxPreset}
             onCheckpointPass={markDerivCompleted}
           />
+          <p className="at-task">点“保留本方案”，再点“恢复 W2 初值”。选“试一试 · 0.9 m 遇 3 dB 雨衰”，对照同一口径的晴空和雨天余量。发射端不能加功率，试把接收口径依次改成 1.30 m、1.35 m。哪一档刚刚越过门限？</p>
         </div>
+        <div className="wide"><FixedLinkBudget onOpenProvenance={handleOpenProvenance}/></div>
+        <div className="col">
+          <p>初始的 0.9 m 口径有约 2.89 dB 晴空余量。加上这场雨，余量降到约 −3.42 dB。除了载波损失的 3 dB，噪声还增加约 3.31 dB，原因留到 10.6。口径增至 1.35 m，只剩约 0.11 dB 余量，还没有计入指向偏差等损耗。</p>
+          <LinkQuestion ask="仍用 1.35 m 天线，载波功率、噪声温度和解调门限不变。带宽从 240 MHz 加到 480 MHz，余量还够吗？" answer={2} options={[
+            ['够，载波功率没变', '接收机同时收进了更宽频带里的噪声。只看载波读数会漏掉这一步。'],
+            ['够，口径比原来大一半', '口径增益已经计入当前 0.11 dB 余量。改带宽时不能把这份增益再加一次。'],
+            ['不够，余量约为 −2.90 dB', '带宽翻倍，噪声增加约 3.01 dB。点“只改带宽 480 MHz”核对，再考虑降低速率或继续增大口径。'],
+          ]}/>
+          <MicroCheckGroup
+            section="10.4"
+            checks={checksBySec('10.4')}
+            completedIds={completedChecksMap}
+            onComplete={(id, ok) => { if (ok) markCheckSolved(id); }}
+          />
+          <p>地面站刚才只验了一场雨。合同若要求全年可用度，先把百分数换成允许中断的分钟数。下面用六场假想降雨做这一步，10.6 再从当地统计资料反算余量。</p>
+        </div>
+        <InquiryLesson id="10.4" />
+        <div className="col"><p className="at-next">静止卫星的方向近似不变。换成低轨卫星，即使晴空无雨，地面站每次又能连续工作多久？</p></div>
+      </section>
 
+      <section id="leo-pass" className="sec section-anchor">
+        <div className="wide"><h2 className="at-section"><span>10.5</span>低轨卫星过境与动态仰角</h2></div>
+        <div className="col"><p>刚才把卫星固定在天空的一点。换成高 550 km 的低轨卫星，若地面站只按天顶那一刻验收，升起和落下时会怎样？</p></div>
+        <InquiryLesson id="10.5" />
+        <div className="col">
+          <p>画出地心、地面站和卫星组成的三角形。当地水平线垂直于地球半径，所以地面站处的内角比直角多一个仰角 e。记轨道高度为 H，地球半径为 a，余弦定理给出斜距 d 的正根。</p>
+          <div className="at-math"><Formula tex="d=\sqrt{a^2\sin^2 e+2aH+H^2}-a\sin e" /></div>
+          <p>同样的斜距可以出现两次。用 d 算自由空间损耗，知道信号有多弱。用 d 的变化率算多普勒频移 <Formula tex="f_D\simeq-(f/c)\,\mathrm{d}d/\mathrm{d}t" />，才知道信号频率为什么先高后低。靠近时斜距在缩短，所以频移为正。</p>
+          <DerivationTheater
+            fullReading spec={CH10_DERIVATIONS.D7}
+            onSyncSandbox={dispatchSandboxPreset}
+            onCheckpointPass={markDerivCompleted}
+          />
+          <p className="at-task">有一份数据要连续传四分钟。在 S5 点“复位到 550 km”，再点“锁定升起 25°”和“换到另一侧同仰角”。先比斜距，再看频移的正负。保留方案，只把最低仰角调到 35°。边缘信号更强了，时间还够吗？</p>
+        </div>
         <div className="wide">
-          <div id="leo-pass" className="section-anchor">
-            <InquiryLesson id="10.5" />
             <S5LeoPassBudget
               externalPreset={s5Preset}
               onOpenProvenance={() => setProvenanceOpen(true)}
             />
-          </div>
         </div>
-
         <div className="col">
+          <p>在这次晴空过顶算例中，最低仰角从 25° 提到 35°，最小余量由约 5.24 dB 提高到 8.90 dB，工作窗口却从约 269 s 缩短到 193 s。若任务要求连续传送四分钟，后者即使每一秒都能解调也来不及。</p>
+          <LinkQuestion ask="接收机在升起时测到 +250 kHz 频移。同一次对称过境，在落下的相同仰角，应预期多大的频移？" answer={1} options={[
+            ['仍为 +250 kHz', '同仰角保证斜距相同。多普勒还要看斜距随时间增大还是减小。'],
+            ['约 −250 kHz', '圆轨道、忽略地球自转时，径向速度反号。用 S5 的“换到另一侧同仰角”核对。'],
+            ['约为零', '斜距在最高仰角处取最小值，这时变化率才为零。回到 S5 的最高仰角读频移。'],
+          ]}/>
           <WhatIfStrip items={[CH10_WHATIFS[4], CH10_WHATIFS[5]]} onApply={dispatchSandboxPreset} />
+          <MisconceptionCard item={CH10_MISCONCEPTIONS.M8} onTryPreset={dispatchSandboxPreset} />
+          <MicroCheckGroup
+            section="10.5"
+            checks={checksBySec('10.5')}
+            completedIds={completedChecksMap}
+            onComplete={(id, ok) => { if (ok) markCheckSolved(id); }}
+          />
+          <p className="at-next">过境时长由轨道和仰角决定。即使在可见的几分钟里也可能下雨，能否只靠补回载波功率解决？</p>
+        </div>
+      </section>
 
-          </div>
-          <div id="rain-noise" className="wide section-anchor"><InquiryLesson id="10.6" /></div>
-          <div className="col">
-          <p>
-            雨衰是随机变量。“留多少雨衰余量”本质上是在回答一个工程契约问题：<strong>你能接受一年里中断多少分钟？</strong>
-            下表为 GEO Ku 12 GHz 下行（仰角 40°、R₀.₀₁ = 50 mm/h 示意预设、T_晴 = 120 K）的实时计算结果：
-          </p>
+      <section id="rain-noise" className="sec section-anchor">
+        <div className="wide"><h2 className="at-section"><span>10.6</span>雨致噪声温升与链路可用度</h2></div>
+        <div className="col"><p>保持卫星位置和带宽不变。先在图中把吸收损耗调到 3 dB，看雨层自身贡献的亮温。稍后在 S6 只补回载波，检查噪声造成的损失还在不在。</p></div>
+        <InquiryLesson id="10.6" />
+        <div className="col">
+          <p>第三章讲过，天线也接收来自环境的热辐射。把雨区近似成温度为 275 K 的均匀吸收层，透过的功率比例为 <Formula tex="\tau=10^{-A/10}" />。若忽略反射、散射和被遮蔽的背景，吸收率为 <Formula tex="1-\tau" />，也就是它的发射率。</p>
+          <div className="at-math"><Formula tex="\Delta T\simeq T_m(1-\tau),\qquad L_{C/N}=A+10\log_{10}\frac{T_{\rm clear}+\Delta T}{T_{\rm clear}}" /></div>
+          <p>晴空系统温度为 120 K 时，3 dB 雨衰让系统多出约 137 K。带宽相同，噪声就高了 3.31 dB。即使载波已经恢复，还要补偿这 3.31 dB。若使用实测雨天系统温度，这部分已经包含在读数里。</p>
+          <DerivationTheater
+            fullReading spec={CH10_DERIVATIONS.D8}
+            onSyncSandbox={dispatchSandboxPreset}
+            onCheckpointPass={markDerivCompleted}
+          />
+          <p>10.4 用 365 天把可用度换成分钟。下表和 S6 按平均年 365.25 天折算，所以 99.99% 对应约 52.60 min，和六场雨算例的 52.56 min 略有差别。要知道这段时间里会遇到多强的雨，还需要当地的年超越概率。</p>
 
           <div className="card" style={{ margin: '14px 0' }}>
             <div className="card-h">
@@ -1163,46 +1199,48 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
         </div>
 
         <div className="wide">
+          <p className="at-task">点“载入 G3 · 12 GHz 下行”，独立练习会保留共享设计。先在一场雨里选“只补回载波”，再到年度曲线选“只留载波衰减”。两次看似补足了损失，还差哪一项？</p>
           <S6AvailabilityMargin
             externalPreset={s6Preset}
             onGate3Update={setG3State}
             onOpenProvenance={() => setProvenanceOpen(true)}
-            onWriteBudget={({ rainDb, noiseDb, detailRain, detailNoise }) => {
+            onWriteBudget={({ gasDb, detailGas, rainDb, noiseDb, detailRain, detailNoise }) => {
               setAtmoSlot((prev) => ({
                 ...prev,
-                gas: prev.gas ?? {
-                  valueDb: liveProse.slant12at40.totalDb,
-                  label: '晴空气体吸收',
-                  detail: `12 GHz 斜路径 θ_e=40°（P.676-13 自动补齐）`,
-                  source: 'ch10.S2',
-                  sectionId: 's10-2',
-                },
-                rain: { valueDb: rainDb, label: '雨致信号衰减 A_p', detail: detailRain, source: 'ch10.S6', sectionId: 's10-4' },
-                noise: { valueDb: noiseDb, label: '雨致噪声温升恶化', detail: detailNoise, source: 'ch10.S6', sectionId: 's10-4' },
+                cloud: undefined,
+                gas: {valueDb:gasDb,label:'晴空气体吸收', detail:detailGas,source:'ch10.S2',sectionId:'s10-2'},
+                rain: { valueDb: rainDb, label: '雨致信号衰减 A_p', detail: detailRain, source: 'ch10.S6', sectionId: 'rain-noise' },
+                noise: { valueDb: noiseDb, label: '雨致噪声温升恶化', detail: detailNoise, source: 'ch10.S6', sectionId: 'rain-noise' },
               }));
             }}
           />
         </div>
 
         <div className="col">
+          <LinkQuestion ask="站点仍是 G3 的 12 GHz 下行，最多能留 7.5 dB。把全年目标从 99.9% 提到 99.99%，原来的预算还能满足吗？" answer={0} options={[
+            ['不能，还差约 6.81 dB', '在 S6 切到 99.99%，点“按上限 7.5 dB”。此时雨衰和噪声合计约 14.31 dB，比上限多 6.81 dB。'],
+            ['能，原先只需要 6.71 dB', '6.71 dB 对应 99.9%。允许中断的时间缩为十分之一，需要跨过更强的降雨。'],
+            ['不能，恰好差 7.60 dB', '7.60 dB 是两种目标所需余量的差值。原预算上限为 7.5 dB，比原目标的最低要求还多约 0.79 dB。'],
+          ]}/>
+          <p>若从原目标的最低要求算起，新目标要再补约 7.60 dB。用口径、站址或业务速率来换，各要付出什么代价？</p>
           {/* Three Countermeasure Cards */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10, margin: '18px 0' }}>
             <div className="card" style={{ margin: 0 }}>
               <div className="card-h"><span className="tag">对策 1</span><span>功率 / 口径余量</span></div>
               <div className="card-b" style={{ fontSize: 13, lineHeight: '21px' }}>
-                最直接也最昂贵：多留 7.6 dB 意味着功放功率或天线面积接近翻 6 倍，超过 15–20 dB 通常撞上物理与成本墙。
+                在天线效率不变时，单靠天线多留 7.6 dB，面积要增加到原来的约 5.75 倍，口径约为原来的 2.4 倍。
               </div>
             </div>
             <div className="card" style={{ margin: 0 }}>
               <div className="card-h"><span className="tag">对策 2</span><span>站点分集 (Site Diversity)</span></div>
               <div className="card-b" style={{ fontSize: 13, lineHeight: '21px' }}>
-                相距 25–40 km 的两座关口站极少同时处在强暴雨核心之下，用空间冗余躲开 30–50 dB 极端深衰落。
+                把两座站设在不同地点，强降雨未必同时覆盖它们。分集收益需用两地降雨的联合统计核验。
               </div>
             </div>
             <div className="card" style={{ margin: 0 }}>
               <div className="card-h"><span className="tag">对策 3</span><span>自适应编码调制 (ACM)</span></div>
               <div className="card-b" style={{ fontSize: 13, lineHeight: '21px' }}>
-                晴天跑高阶调制赚吞吐量，雨来时实时降速换取更低解调门限，用“速率弹性”保住链路不断线。
+                雨天换用较低阶调制或更强纠错，以较低净速率换取更低解调门限。若合同还规定最低速率，降档后必须重新验收。
               </div>
             </div>
           </div>
@@ -1211,8 +1249,8 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
           <GateCard
             id="G3"
             title="让链路在雨里闭合"
-            task="在上方 S6 设计台中，为 Ku 12 GHz 下行链路（40°、R₀.₀₁=50 示意、T_晴=120 K）设定合适的雨衰余量，使真实可用度达到 99.9%（合理经济区间 6.7–7.5 dB）。"
-            passed={g3Passed}
+            task="回到 S6 的“载入 G3 · 12 GHz 下行”。沿用 40° 仰角、示意雨强 50 mm/h、晴空系统温度 120 K。余量上限 7.5 dB，以 0.1 dB 为一档，让年可用度达到 99.9%。"
+            passed={g3State.passed}
             statusChips={[
               { label: `方向：${g3State.direction === 'downlink' ? '下行' : '上行'}`, ok: g3State.direction === 'downlink' },
               { label: `频率：${g3State.fGhz} GHz`, ok: g3State.fGhz === 12 },
@@ -1224,36 +1262,42 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
             ]}
             hintText={
               g3State.onlyAttenuationTrap
-                ? '⚠️ 漏算了雨致噪声温升（常见误区 M6）：3.3 dB 仅为信号衰减 A_0.1，而 145 K 降雨亮度温度还会导致 3.44 dB 的载噪比劣化，请将总余量调至 6.7–7.5 dB。'
-                : '把 S6 下方的“设定链路可用雨衰余量”滑块（或点击图内水平线）调到 6.7–7.5 dB 区间，以同时覆盖雨致信号衰减与接收噪声温升两项劣化。'
+                ? '这份余量接近雨引起的载波衰减。看看接收机噪声温度增加了多少，再把噪声代价换成分贝加进去。'
+                : '核对频率和目标，再对比“年允许中断”与“按余量估计”。若估计时间更长，需要增加余量，同时别超过题设上限。'
             }
-            passMessage="已达标！降雨造成的下行载噪比总劣化包含两项贡献：3.26 dB 信号衰减与 3.44 dB 噪声温升，合计 6.70 dB。现在可点击 S6 中的写入按钮更新链路预算中的「大气与雨」项。"
+            passMessage="载波损失约 3.26 dB，噪声代价约 3.45 dB。合计约 6.71 dB，按 0.1 dB 向上取整，最低一档是 6.8 dB。可用 S6 的写入按钮更新链路预算。"
             extraAction={{
-              label: '查看已点亮的「大气与雨」槽位',
+              label: '查看已记录的大气与雨损耗',
               onClick: () => setBudgetOpen(true),
             }}
           />
 
-          <MisconceptionCard item={CH10_MISCONCEPTIONS.M8} onTryPreset={dispatchSandboxPreset} />
+          <MisconceptionCard item={CH10_MISCONCEPTIONS.M6} onTryPreset={dispatchSandboxPreset} />
           <MisconceptionCard item={CH10_MISCONCEPTIONS.M9} onTryPreset={dispatchSandboxPreset} />
-
           <MicroCheckGroup
-            section="10.4"
-            checks={checksBySec('10.4')}
+            section="10.6"
+            checks={checksBySec('10.6')}
             completedIds={completedChecksMap}
             onComplete={(id, ok) => { if (ok) markCheckSolved(id); }}
           />
         </div>
+        <div className="wide">
+          <div style={{ marginTop: 20 }}>
+            {g3State.report && <LabExportToolbar report={g3State.report} />}
+          </div>
+        </div>
       </section>
 
       {/* ========================================================================
-       * §10.W 综合设计实验：给链路买一份“天气保险”
+       * §10.7 综合设计实验
        * ======================================================================== */}
       <section className="sec" id="s10-w">
-        <InquiryLesson id="10.7" />
-
+        <div className="wide"><h2 className="at-section"><span>10.7</span>怎样设计一条可靠的无线链路？</h2></div>
         <div className="col">
+          <p>地面站已经测得雨天系统温度 240 K，晴空为 120 K。仪器给出了总温度，图中的滑块只调节相对晴空增加的温度。若再把上一节吸收层算出的 137 K 加进去，哪一份噪声会被重复计算？</p>
         </div>
+        <InquiryLesson id="10.7" />
+        <div className="col"><p className="at-task">附加 120 K 后总温度正好翻倍，噪声增加约 3.01 dB。这一次测量能代表全年吗？在 W2 静止站保留原方案，点“恢复 W2 初值”。把 10.4 里刚能过关的 1.35 m 天线用到这份 99.99% 的合同上。只增大口径，增到上限 6 m 够不够？</p></div>
 
         <div className="wide">
           <Ch10Workshop
@@ -1268,58 +1312,14 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
             }}
           />
 
-          <div style={{ marginTop: 20 }}>
-            <LabExportToolbar
-              report={{
-                labId: 'ch10',
-                chapterNum: 10,
-                sectionLabel: '§10.W',
-                labTitle: 'Ka/Ku 波段卫星下行降雨衰减与可用度预算设计',
-                scenarioName: `${g3State.fGhz} GHz 卫星${g3State.direction === 'downlink' ? '下行' : '上行'}（仰角 ${(g3State.elDeg ?? 40).toFixed(1)}° · R₀.₀₁ = ${(g3State.r001 ?? 50).toFixed(0)} mm/h）· 余量 ${g3State.marginDb.toFixed(1)} dB`,
-                objective: '联立 ITU-R P.838 降雨幂律比衰减与雨介质 275 K 黑体热噪声温升模型，核算卫星下行链路总 C/N 劣化与目标年可用度余量。',
-                formulaTex: '\\gamma_{\\mathrm{R}} = k R^\\alpha,\\qquad \\Delta(C/N)_{\\mathrm{dB}} = A_{\\mathrm{rain}} + 10\\lg\\!\\left(1 + \\frac{T_{\\mathrm{m}}(1 - 10^{-A_{\\mathrm{rain}}/10})}{T_{\\mathrm{clear}}}\\right)',
-                parameters: [
-                  { name: '卫星工作频率', symbolTex: 'f', value: String(g3State.fGhz), unit: 'GHz' },
-                  { name: '地面站仰角', symbolTex: '\\theta_{\\mathrm{el}}', value: (g3State.elDeg ?? 40).toFixed(1), unit: '°' },
-                  { name: '0.01% 年降雨率', symbolTex: 'R_{0.01}', value: (g3State.r001 ?? 50).toFixed(1), unit: 'mm/h' },
-                  { name: '晴空系统噪声温度', symbolTex: 'T_{\\mathrm{clear}}', value: (g3State.tClearK ?? 120).toFixed(1), unit: 'K' },
-                ],
-                metrics: [
-                  {
-                    name: `目标 ${(g3State.targetAvail ?? 99.9).toFixed(2)}% 所需总余量`,
-                    symbolTex: '\\Delta(C/N)_{\\mathrm{req}}',
-                    value: (g3State.reqTotalDb ?? 7.1).toFixed(2),
-                    unit: 'dB',
-                    status: 'info',
-                    note: `含雨衰 ${(g3State.reqRainDb ?? 3.3).toFixed(2)} dB + 噪声恶化 ${(g3State.reqNoiseDb ?? 3.8).toFixed(2)} dB`,
-                  },
-                  {
-                    name: '当前设定链路雨衰余量',
-                    symbolTex: 'M_{\\mathrm{rain}}',
-                    value: g3State.marginDb.toFixed(1),
-                    unit: 'dB',
-                    status: g3State.marginDb >= (g3State.reqTotalDb ?? 7.1) ? 'pass' : 'warn',
-                    note:
-                      g3State.achievedAvailPct !== undefined
-                        ? `实测达成可用度 ${g3State.achievedAvailPct.toFixed(3)}%`
-                        : g3State.passed
-                          ? '已覆盖信号衰减与噪声温升双重劣化'
-                          : '需同步计入雨致天线噪声温升',
-                  },
-                ],
-                numericParams: {
-                  freqGhz: g3State.fGhz,
-                  elevDeg: Number((g3State.elDeg ?? 40).toFixed(1)),
-                  rainRateMmH: Number((g3State.r001 ?? 50).toFixed(1)),
-                  tClearK: Number((g3State.tClearK ?? 120).toFixed(1)),
-                },
-                conclusionNotes: [
-                  '高于 10 GHz 时降雨既吸收散射信号（A_rain），又以约 275 K 等效物理温度向低噪放辐射热噪声，下行链路必须合并核算两项劣化。',
-                  '仰角越低斜距越长，穿透雨层的有效路径按 1/sin(θ_el) 增长，工程设计常辅以自适应编码调制（ACM）兼顾晴空速率与雨天连通性。',
-                ],
-              }}
-            />
-          </div>
+        </div>
+        <div className="col">
+          <p>这条 20 GHz 下行链路要预留约 31.06 dB。口径从 1.35 m 增到 6 m，晴空余量从约 6.42 dB 增到 19.37 dB，仍差约 11.69 dB。如果合同不许降速，还能靠第二座站补上吗？换做 W1，要交代连续可解调秒数。换做 W3，还要核对站距改变后的气体和雨区损耗。</p>
+            <LinkQuestion ask="两地可以建第二座站，但还没有同步雨量记录。设计书能直接把两站中断概率相乘吗？" answer={1} options={[
+            ['能，站址不同就行', '一次强降雨可能同时覆盖两个站址。只凭站间距离，无法判定两站中断是否独立。'],
+            ['先核验两站同时中断的时间', '要估计两站都不可用的概率，需同步资料或适用的联合统计模型，还要计入切换时间。'],
+            ['直接把中断时间减半', '若两站总在同一时段失效，增设一站几乎没有帮助。先核查两处记录的重叠区间。'],
+          ]}/>
         </div>
       </section>
 
@@ -1330,7 +1330,7 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
         <ChapterExperiment id="10.8" />
         <div className="col">
           <p>
-            比较 12、20 和 30 GHz 的衰减，将气体吸收、雨衰和天空噪声分别记入预算。
+            只看载噪比的下降曲线，两条记录几乎一样。打开仰角和噪声读数后，哪些证据能排除你的第一个猜测？再回到章首，想想要判断山谷链路失效是否由折射引起，还需要采集哪些高度的气象数据。
           </p>
         </div>
 
@@ -1342,7 +1342,7 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
               <div className="k">回收问题 1 · 10.1</div>
               <div className="q">k_e = 4/3 是谁定的？会变吗？</div>
               <div className="a got">
-                它只是标准折射率梯度 −39 N/km 的换算，随天气剧变：+40 时缩为 0.80，−157 时等效平地，更陡即成大气波导。
+                标准折射下，向下弯的电波抵消了约四分之一的地球曲率。梯度接近 −157 N/km 时相对曲率接近零，更陡的负梯度可能形成波导。
               </div>
             </div>
             <div>
@@ -1353,14 +1353,15 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
               </div>
             </div>
             <div>
-              <div className="k">回收问题 3 · 10.3–10.4</div>
-              <div className="q">下雨天卫星电视为什么比雨衰更严重？</div>
+              <div className="k">回收问题 3 · 10.3–10.6</div>
+              <div className="q">卫星电视雨天断续，为什么把载波补强 3 dB 还不够？</div>
               <div className="a got">
-                降雨对下行链路具有双重影响：既造成信号衰减 <Formula tex="A_p" />，又以约 275 K 的等效温度产生热噪声辐射 <Formula tex="\Delta T" />，从而抬高系统噪声温度。3 dB 雨衰对 120 K 接收站共损失 6.31 dB！
+                这场雨让载波衰减了 3 dB，还让接收站的系统噪温从 120 K 升到约 257 K。载波补回以后，噪声仍比晴空高约 3.31 dB。
               </div>
             </div>
           </div>
 
+          <p className="at-next">从山谷抬头看卫星，我们一直把空气当作近似中性的介质。继续向上，太阳辐射使一部分气体电离。为什么短波可能从高空折回地面，卫星导航信号却能穿过同一层大气？</p>
           <Ch10KnowledgeGraph
             onJumpToSection={scrollToEl}
             onSelectChapter={onSelectChapter}
@@ -1426,7 +1427,7 @@ export function Chapter10({ theme, onToggleTheme, onSelectChapter }: Chapter10Pr
           </div>
         </div>
       )}
-    </div>
+    </div></DesignProvider>
       </MathProse>
   );
 }

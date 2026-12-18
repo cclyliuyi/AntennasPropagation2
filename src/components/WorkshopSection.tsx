@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Copy,
   Download,
   ExternalLink,
@@ -48,7 +49,7 @@ interface OfficialCase {
 const OFFICIAL_CASES: Record<CaseId, OfficialCase> = {
   W1: {
     id: 'W1',
-    title: 'W1 · 岸基对潜通信',
+    title: '岸基对潜通信',
     subtitle: '水下 20 m · 海水 σ = 4 S/m',
     brief: '潜艇位于水下 20 m（海水电导率 σ = 4 S/m，εr = 80）；岸上发射天线场地不限但必须“造得出来”；数据率要求极低（文字电报）。',
     constraints: {
@@ -65,24 +66,24 @@ const OFFICIAL_CASES: Record<CaseId, OfficialCase> = {
   },
   W2: {
     id: 'W2',
-    title: 'W2 · 智能手表的三副天线',
+    title: '智能手表的三副天线',
     subtitle: '表壳直径 4 cm · GNSS / 蓝牙 / 700 MHz',
-    brief: '直径 4 cm 的表壳内，需要同时容纳 GNSS L1（1575.42 MHz）、蓝牙（2.4 GHz）和蜂窝低频段（700 MHz）三副天线。',
+    brief: '手表要同时支持蜂窝通信、卫星导航和蓝牙。选出一副最需要调整布局的天线。表中假定距离均为 100 m，只为比较自由空间路径损耗，未计入手腕和表壳的影响。',
     constraints: {
       distanceM: 100,
       maxAntM: 0.04,
       medium: 'body',
-      dataRate: '中等（Mbps 级）',
+      dataRate: '按各业务分别核算',
     },
     defaultCandidatesHz: [700e6, 1575.42e6, 2.4e9],
-    recommendedHz: 2.4e9,
+    recommendedHz: 700e6,
     defaultBandwidthHz: 80e6,
     referenceSummary:
-      '三频段 λ/4 分别为 10.7 cm、4.76 cm、3.06 cm。蓝牙可直接容纳；GNSS 需弯折或介质加载（εr ≥ 1.42 即可压到 4 cm）；700 MHz 电尺寸 ℓ/λ ≤ 0.093，必为电小天线（需借用金属表框辐射，带宽与效率最吃紧）。',
+      '在 700 MHz，四分之一波长约 10.71 cm，4 cm 表壳直径只占波长的 9.3%。可以考虑让金属表圈参与辐射，随后实测佩戴时的匹配、带宽和效率。卫星导航 L1 需要约 4.76 cm 的直线长度，可尝试弯折或介质加载。蓝牙在 2.4 GHz 时只需约 3.12 cm，仍要检查三副天线之间的耦合。',
   },
   W3: {
     id: 'W3',
-    title: 'W3 · 车载雷达：24 GHz 还是 77 GHz',
+    title: '车载雷达选 24 GHz 还是 77 GHz',
     subtitle: '5 cm×5 cm 口径 · 150 m · 分辨 10 cm 目标',
     brief: '保险杠后方天线口径固定为 5 cm × 5 cm，探测距离 150 m，希望分辨距离相差 10 cm 的两个前方目标。',
     constraints: {
@@ -99,13 +100,18 @@ const OFFICIAL_CASES: Record<CaseId, OfficialCase> = {
   },
 };
 
+function displayFrequency(hz: number) {
+  return hz === 1575.42e6 ? '1575.42 MHz' : formatFreq(hz);
+}
+
 export function WorkshopSection({
   onJumpToS1,
   onJumpToS6,
   onChallengeScore,
 }: WorkshopSectionProps) {
-  const [caseId, setCaseId] = useState<CaseId>('W1');
+  const [caseId, setCaseId] = useState<CaseId>('W2');
   const activeCase = OFFICIAL_CASES[caseId];
+  const isWatch = caseId === 'W2';
 
   // User editable custom candidate frequency (MHz or Hz) + bandwidth + tradeoff justification
   const [customFreqHz, setCustomFreqHz] = useState<number>(activeCase.recommendedHz);
@@ -173,7 +179,7 @@ export function WorkshopSection({
       alerts.push({
         level: 'warn',
         title: relBwPct > 10 ? '“又小又宽带”物理预警（Chu 极限）' : '电小天线标注（ℓ/λ < 0.05）',
-        message: `所选频率下天线电尺寸 ℓ/λ = ${chosenRow.eSize.toFixed(4)}（相对带宽 ${relBwPct.toFixed(1)}%）。电小天线并非做不出来，但它的带宽和效率存在硬上限——记下这个矛盾，第 4 章 4.6 节 Chu 极限会给出精确公式。`,
+        message: `所选频率下天线电尺寸 ℓ/λ = ${chosenRow.eSize.toFixed(4)}（相对带宽 ${relBwPct.toFixed(1)}%）。电小天线并非做不出来，但它的带宽和效率存在硬上限——记下这个矛盾，第 4 章 4.7 节将讨论 Chu 极限的适用条件。`,
       });
     }
 
@@ -187,8 +193,8 @@ export function WorkshopSection({
       '',
       `## 1. 场景约束`,
       `- 任务简述：${activeCase.brief}`,
-      `- 通信距离：${formatLength(activeCase.constraints.distanceM)}`,
-      `- 允许最大天线尺寸：${formatLength(activeCase.constraints.maxAntM)}`,
+      `- ${isWatch ? '比较距离' : '通信距离'}：${formatLength(activeCase.constraints.distanceM)}`,
+      `- ${isWatch ? '可用直线长度' : '允许最大天线尺寸'}：${formatLength(activeCase.constraints.maxAntM)}`,
       `- 传播介质：${activeCase.constraints.medium === 'seawater' ? '海水 (σ = 4 S/m, 深 20 m)' : activeCase.constraints.medium === 'body' ? '人体旁/自由空间' : '空气/自由空间'}`,
       `- 数据率/带宽需求：${activeCase.constraints.dataRate}`,
       '',
@@ -197,17 +203,17 @@ export function WorkshopSection({
       `|---|---|---|---|---|---|---|`,
       ...candidateRows.map(
         (r) =>
-          `| ${formatFreq(r.f)} | ${r.band.code} | ${formatLength(r.lam0, 4)} | ${formatLength(r.qLam, 4)} | ${r.eSize < 0.01 ? r.eSize.toExponential(2) : r.eSize.toFixed(3)} | ${r.fspl.toFixed(1)} dB | ${r.skin ? `${(r.skin.attenuationDb ?? 0).toFixed(1)} dB (${r.skin.goodConductor ? '良导体' : '非良导体'})` : '—'} |`
+          `| ${displayFrequency(r.f)} | ${r.band.code} | ${formatLength(r.lam0, 4)} | ${formatLength(r.qLam, 4)} | ${r.eSize < 0.01 ? r.eSize.toExponential(2) : r.eSize.toFixed(3)} | ${r.fspl.toFixed(1)} dB | ${r.skin ? `${(r.skin.attenuationDb ?? 0).toFixed(1)} dB (${r.skin.goodConductor ? '良导体' : '非良导体'})` : '—'} |`
       ),
       '',
-      `## 3. 终审选择与工程代价`,
-      `- 选定频率：**${formatFreq(chosenFreqHz)}**`,
-      `- 我放弃了什么（工程代价）：${tradeoffText.trim() || '（待补充）'}`,
+      '## 3. 设计建议与工程代价',
+      `- ${isWatch ? '优先调整的频段' : '选定频率'}：**${displayFrequency(chosenFreqHz)}**`,
+      `- ${isWatch ? '方案与待验证指标' : '工程代价'}：${tradeoffText.trim() || '（待补充）'}`,
       '',
       `> 参考权衡：${activeCase.referenceSummary}`,
     ];
     return lines.join('\n');
-  }, [activeCase, candidateRows, chosenFreqHz, tradeoffText]);
+  }, [activeCase, candidateRows, chosenFreqHz, isWatch, tradeoffText]);
 
   const handleCopy = () => {
     navigator.clipboard?.writeText(markdownReport);
@@ -231,17 +237,17 @@ export function WorkshopSection({
       {/* Part A: 6-Node Frequency Selection Capstone Canvas */}
       <div className="sb" id="sb-workshop" style={{ margin: 0 }}>
         <div className="sb-head">
-          <span className="sb-id">Capstone</span>
-          <span className="sb-title">工程选频与尺度决策画布（6 节点）</span>
+          <span className="sb-id">设计实验</span>
+          <span className="sb-title">比较天线尺寸与路径损耗</span>
           <span className="sp" />
           <span className="num" style={{ fontSize: 12, color: 'var(--c-ink3)' }}>
-            全量实时计算 · 物理约束自动校验
+            选取一行，比较读数
           </span>
         </div>
 
         {/* Case Selector Tabs */}
         <div className="tabs" role="tablist">
-          {(['W1', 'W2', 'W3'] as CaseId[]).map((id) => (
+          {(['W2', 'W1', 'W3'] as CaseId[]).map((id) => (
             <button
               key={id}
               type="button"
@@ -259,7 +265,7 @@ export function WorkshopSection({
             chapter={1}
             caseId={caseId}
             liveMetrics={[
-              { label: '选定频率', value: formatFreq(chosenFreqHz) },
+              { label: '选定频率', value: displayFrequency(chosenFreqHz) },
               { label: 'λ₀/4', value: formatLength(wavelength(chosenFreqHz, 1) / 4, 3) },
               { label: '允许尺寸', value: formatLength(activeCase.constraints.maxAntM) },
             ]}
@@ -268,14 +274,14 @@ export function WorkshopSection({
           {/* Node 1: Scenario Constraints */}
           <div style={{ padding: 14, borderRadius: 8, background: 'var(--c-sunk)', border: '1px solid var(--c-rule)' }}>
             <div style={{ fontSize: 12, color: 'var(--c-ink3)', fontFamily: 'var(--f-mono)', marginBottom: 4 }}>
-              NODE 1 · 场景约束
+              设计条件
             </div>
             <p style={{ margin: '0 0 10px', fontFamily: 'var(--f-body)', fontSize: 16, lineHeight: '26px' }}>
               {activeCase.brief}
             </p>
             <div className="row" style={{ gap: 8 }}>
-              <span className="tag-badge num">距离：{formatLength(activeCase.constraints.distanceM)}</span>
-              <span className="tag-badge num">最大天线：{formatLength(activeCase.constraints.maxAntM)}</span>
+              <span className="tag-badge num">{isWatch ? '比较距离' : '距离'}：{formatLength(activeCase.constraints.distanceM)}</span>
+              <span className="tag-badge num">{isWatch ? '可用直线长度' : '最大天线尺寸'}：{formatLength(activeCase.constraints.maxAntM)}</span>
               <span className="tag-badge">介质：{activeCase.constraints.medium === 'seawater' ? '海水 (σ=4 S/m)' : activeCase.constraints.medium === 'body' ? '人体旁' : '自由空间'}</span>
               <span className="tag-badge">数据率：{activeCase.constraints.dataRate}</span>
             </div>
@@ -285,11 +291,12 @@ export function WorkshopSection({
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
               <div style={{ fontSize: 12, color: 'var(--c-ink3)', fontFamily: 'var(--f-mono)' }}>
-                NODE 2–4 · 候选频段 × 电尺寸核算 × 损耗粗估（点击任一行设为你的选择）
+                {isWatch ? '选出最需要调整布局的频段' : '比较各频段的电尺寸与路径损耗'}
               </div>
               <div className="row" style={{ gap: 6 }}>
-                <span style={{ fontSize: 12, color: 'var(--c-ink2)' }}>试探其他频率：</span>
+                <label htmlFor="ws-candidate" style={{ fontSize: 12, color: 'var(--c-ink2)' }}>试探其他频率</label>
                 <select
+                  id="ws-candidate"
                   className="sel"
                   value={customFreqHz}
                   onChange={(e) => {
@@ -344,12 +351,13 @@ export function WorkshopSection({
                           <input
                             type="radio"
                             name="ws-choice"
+                              aria-label={`选择 ${displayFrequency(row.f)}`}
                             checked={isSel}
                             onChange={() => setChosenFreqHz(row.f)}
                           />
                         </td>
                         <td>
-                          <strong className="num">{formatFreq(row.f)}</strong>
+                          <strong className="num">{displayFrequency(row.f)}</strong>
                           <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--c-ink3)' }}>{row.band.code}</span>
                         </td>
                         <td className="num">{formatLength(row.qLam, 4)}</td>
@@ -376,7 +384,7 @@ export function WorkshopSection({
                                 onJumpToS1(row.f);
                               }}
                             >
-                              <ExternalLink size={11} /> S1
+                              <ExternalLink size={11} /> 标尺
                             </button>
                             <button
                               type="button"
@@ -386,7 +394,7 @@ export function WorkshopSection({
                                 onJumpToS6(row.f, activeCase.constraints.distanceM);
                               }}
                             >
-                              <ExternalLink size={11} /> S6
+                              <ExternalLink size={11} /> 链路
                             </button>
                           </div>
                         </td>
@@ -434,14 +442,14 @@ export function WorkshopSection({
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: 16 }} className="cols-2">
             <div style={{ padding: 12, border: '1px solid var(--c-rule)', borderRadius: 6 }}>
               <div style={{ fontSize: 12, color: 'var(--c-ink3)', fontFamily: 'var(--f-mono)', marginBottom: 8 }}>
-                NODE 5 · 带宽直觉核算
+                {isWatch ? '假设三者需要相同带宽，比较各自的占比' : '估算相对带宽'}
               </div>
               <div className="sl" data-tok="phase">
                 <label htmlFor="ws-bw">所需带宽</label>
                 <input
                   id="ws-bw"
                   type="range"
-                  min={0.001}
+                  min={isWatch ? 1 : 0.001}
                   max={4000}
                   step={1}
                   value={Math.min(4000, customBwMHz)}
@@ -461,11 +469,14 @@ export function WorkshopSection({
 
             <div style={{ padding: 12, border: '1px solid var(--c-rule)', borderRadius: 6 }}>
               <div style={{ fontSize: 12, color: 'var(--c-ink3)', fontFamily: 'var(--f-mono)', marginBottom: 6 }}>
-                NODE 6 · 终审与论证（必须写明“放弃了什么”才能放行）
+                {isWatch ? '写下调整方案和待验证指标' : '说明方案的工程代价'}
               </div>
               <textarea
                 rows={2}
-                placeholder={`你选了 ${formatFreq(chosenFreqHz)}。请用一句话写明你为此付出的工程代价（例如：天线尺寸、路径损耗或带宽受限）……`}
+                aria-label="设计建议"
+                placeholder={isWatch
+                  ? `针对 ${displayFrequency(chosenFreqHz)}，你会怎样布置天线？准备如何检验？`
+                  : `选取 ${displayFrequency(chosenFreqHz)}，需要在尺寸、损耗或带宽上作出什么取舍？`}
                 value={tradeoffText}
                 onChange={(e) => setTradeoffText(e.target.value)}
                 style={{
@@ -500,7 +511,7 @@ export function WorkshopSection({
           {reportSubmitted && (
             <div style={{ padding: 14, borderRadius: 6, background: 'var(--c-sunk)', borderLeft: '3px solid var(--c-ok)' }}>
               <div style={{ fontWeight: 600, fontSize: 13, color: 'var(--c-ok)', marginBottom: 4 }}>
-                论证单已签发 · 专家参考权衡对照
+                对照参考方案，检查自己的判断
               </div>
               <p style={{ margin: 0, fontFamily: 'var(--f-body)', fontSize: 15, lineHeight: '26px' }}>
                 {activeCase.referenceSummary}
@@ -511,7 +522,10 @@ export function WorkshopSection({
       </div>
 
       {/* Part B: Parameterized Clearance Challenges C1, C2, C3 (§11.3) */}
-      <ClearanceChallenges onScore={onChallengeScore} />
+      <details className="ch1-further">
+        <summary><span>再练习 · 口袋天线、电路板走线与场区判断</span><ChevronDown size={17} aria-hidden="true" /></summary>
+        <ClearanceChallenges onScore={onChallengeScore} />
+      </details>
     </div>
     </MathProse>
   );

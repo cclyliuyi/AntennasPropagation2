@@ -24,6 +24,14 @@ export interface S5ToleranceState {
   showMonteCarlo: boolean; // A4 toggle
 }
 
+// The configured errors stay on the sliders while temporarily excluded from the calculation.
+export function appliedErrors(
+  state: Pick<S5ToleranceState, 'epsMm' | 'blockRatio'>,
+  enabled: Record<string, boolean>,
+) {
+  return { epsMm: enabled.ruze ? state.epsMm : 0, blockRatio: enabled.block ? state.blockRatio : 0 };
+}
+
 interface S5ToleranceBlockageProps {
   state: S5ToleranceState;
   onChange: (next: Partial<S5ToleranceState>) => void;
@@ -47,11 +55,12 @@ export function S5ToleranceBlockage({
   });
 
   const lambdaMm = (C0 / (state.freqGhz * 1e9)) * 1e3;
-  const epsOverLambda = state.epsMm / lambdaMm;
-  const etaRuze = ruzeEfficiency(state.epsMm, state.freqGhz);
-  const lossRuzeDb = ruzeLossDb(state.epsMm, state.freqGhz);
-  const fPeakGhz = ruzePeakFreqGhz(state.epsMm);
-  const blk = blockageEfficiency(state.blockRatio);
+  const { epsMm, blockRatio } = appliedErrors(state, enabledMap);
+  const epsOverLambda = epsMm / lambdaMm;
+  const etaRuze = ruzeEfficiency(epsMm, state.freqGhz);
+  const lossRuzeDb = ruzeLossDb(epsMm, state.freqGhz);
+  const fPeakGhz = ruzePeakFreqGhz(epsMm);
+  const blk = blockageEfficiency(blockRatio);
 
   const areaLimitDbi = 10 * Math.log10(Math.pow((Math.PI * state.diameterM) / (lambdaMm * 1e-3), 2));
 
@@ -59,8 +68,8 @@ export function S5ToleranceBlockage({
     { id: 'spill', label: '溢漏', symbol: 'η_s', eta: state.etaSpill, color: 'var(--c-warn)', enabled: enabledMap.spill, note: '越过反射面边缘' },
     { id: 'illum', label: '照射', symbol: 'η_t', eta: state.etaIllum, color: 'var(--c-amp)', enabled: enabledMap.illum, note: '口面锥削' },
     { id: 'phase', label: '相位', symbol: 'η_φ', eta: state.etaPhase, color: 'var(--c-phase)', enabled: enabledMap.phase, note: '离焦/相差' },
-    { id: 'block', label: '遮挡', symbol: 'η_b', eta: blk.etaB, color: 'var(--c-geom)', enabled: enabledMap.block, note: `d/Dₐ=${(state.blockRatio * 100).toFixed(0)}%` },
-    { id: 'ruze', label: '公差', symbol: 'η_R', eta: etaRuze, color: '#9a3412', enabled: enabledMap.ruze, note: `ε=${state.epsMm.toFixed(2)} mm` },
+    { id: 'block', label: '遮挡', symbol: 'η_b', eta: blk.etaB, color: 'var(--c-geom)', enabled: enabledMap.block, note: `d/Dₐ=${(blockRatio * 100).toFixed(0)}%` },
+    { id: 'ruze', label: '公差', symbol: 'η_R', eta: etaRuze, modelLossDb: lossRuzeDb, color: 'var(--c-copper)', enabled: enabledMap.ruze, note: `ε=${epsMm.toFixed(2)} mm` },
     { id: 'ohmic', label: '欧姆', symbol: 'η_Ω', eta: state.etaOhmic, color: 'var(--c-ink3)', enabled: enabledMap.ohmic, note: '金属/馈线' },
   ];
 
@@ -79,20 +88,20 @@ export function S5ToleranceBlockage({
     const nPts = 64;
     for (let i = 0; i < nPts; i++) {
       const f = Math.pow(10, (2 * i) / (nPts - 1)); // 1 to 100 GHz
-      const res = dishGainWithRuze(state.diameterM, etaBaseline, state.epsMm, f);
+      const res = dishGainWithRuze(state.diameterM, etaBaseline, epsMm, f);
       pts.push({ f, idealDbi: res.idealDbi, actualDbi: res.actualDbi });
     }
     return pts;
-  }, [state.diameterM, etaBaseline, state.epsMm]);
+  }, [state.diameterM, etaBaseline, epsMm]);
 
   // A4: 20-run seeded Monte Carlo band across 9 frequencies when toggled ON
   const mcBand = useMemo(() => {
-    if (!state.showMonteCarlo || state.epsMm <= 0.01) return null;
+    if (!state.showMonteCarlo || epsMm <= 0.01) return null;
     const sampleFreqs = [3, 6, 10, 15, 22, 30, 45, 65, 90];
     return sampleFreqs.map((f) => {
       const lamMm = (C0 / (f * 1e9)) * 1e3;
-      const epsLam = state.epsMm / lamMm;
-      const res = dishGainWithRuze(state.diameterM, etaBaseline, state.epsMm, f);
+      const epsLam = epsMm / lamMm;
+      const res = dishGainWithRuze(state.diameterM, etaBaseline, epsMm, f);
       const mc = ruzeMonteCarlo(12, epsLam, 0.8, 20, 101 + Math.round(f * 17), 32);
       return {
         f,
@@ -101,7 +110,7 @@ export function S5ToleranceBlockage({
         meanDbi: res.idealDbi - mc.meanLossDb,
       };
     });
-  }, [state.showMonteCarlo, state.epsMm, state.diameterM, etaBaseline]);
+  }, [state.showMonteCarlo, epsMm, state.diameterM, etaBaseline]);
 
   // A5: 2D FFT Numerical Blockage comparison (10λ circular aperture with & without central disk cutout)
   const blockageCompare = useMemo(() => {
@@ -130,14 +139,14 @@ export function S5ToleranceBlockage({
     });
     const impaired = computeAperture2D({
       ...baseCfg,
-      blockageRatio: enabledMap.block ? state.blockRatio : 0,
-      randomEpsLambda: enabledMap.ruze ? Math.min(0.1, epsOverLambda) : 0,
+      blockageRatio: blockRatio,
+      randomEpsLambda: Math.min(0.1, epsOverLambda),
     });
     const gainDropDb =
       10 * Math.log10(Math.max(1e-6, clean.etaAp)) -
       10 * Math.log10(Math.max(1e-6, impaired.etaAp));
     return { clean, impaired, gainDropDb };
-  }, [state.blockRatio, epsOverLambda, enabledMap.block, enabledMap.ruze]);
+  }, [blockRatio, epsOverLambda]);
 
   // SVG plot helpers
   const w = 380;
@@ -150,13 +159,15 @@ export function S5ToleranceBlockage({
   const ph = h - pT - pB;
 
   const yMax = Math.ceil((dishGainWithRuze(state.diameterM, etaBaseline, 0, 100).idealDbi + 2) / 10) * 10;
-  const yMin = Math.max(10, yMax - 50);
+  const yMin = yMax - 50;
   const mapF = (f: number) => pL + (Math.log10(Math.max(1, Math.min(100, f))) / 2) * pw;
   const mapG = (g: number) => pT + ((yMax - Math.max(yMin, Math.min(yMax, g))) / (yMax - yMin)) * ph;
 
-  const curPoint = dishGainWithRuze(state.diameterM, etaBaseline, state.epsMm, state.freqGhz);
+  const curPoint = dishGainWithRuze(state.diameterM, etaBaseline, epsMm, state.freqGhz);
+  const roofTrial = state.freqGhz === 12 && state.diameterM === .65;
+  const margin = curPoint.actualDbi - 36;
   const peakPoint = Number.isFinite(fPeakGhz) && fPeakGhz >= 1 && fPeakGhz <= 100
-    ? dishGainWithRuze(state.diameterM, etaBaseline, state.epsMm, fPeakGhz)
+    ? dishGainWithRuze(state.diameterM, etaBaseline, epsMm, fPeakGhz)
     : null;
 
   return (
@@ -164,7 +175,7 @@ export function S5ToleranceBlockage({
     <div className="sb" id="sb-S5">
       <div className="sb-head">
         <span className="sb-id">S5</span>
-        <span className="sb-title">六环效率链 × Ruze 表面公差 × 口径遮挡实验台</span>
+        <span className="sb-title">面形误差和遮挡会损失多少增益？</span>
         <span className="sp" />
         <button
           type="button"
@@ -176,11 +187,22 @@ export function S5ToleranceBlockage({
             })
           }
         >
-          同步 S4 的 η_s / η_t
+          仅对照 S4 当前照明
         </button>
       </div>
 
       <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="ap6-actions">
+          <span>只改面误差</span>
+          {[.4,.8,1].map(v=><button type="button" key={v} aria-pressed={state.epsMm===v} onClick={()=>onChange({epsMm:v})}>{v.toFixed(2)} mm</button>)}
+          <small>临时开关作用于本台的增益和曲线。采用方案时仍按滑块设定计入全部损耗。</small>
+          {roofTrial && <span aria-live="polite">
+            {rings.every(r => r.enabled) ? '屋顶方案' : '临时排除损耗，仅作对照'}　{curPoint.actualDbi.toFixed(2)} dBi，
+            {margin < 0 ? '距 36 dBi 还差 ' + (-margin).toFixed(2) + ' dB。'
+              : '高出 36 dBi ' + margin.toFixed(2) + ' dB。预留 0.50 dB 后' +
+                (margin >= .5 ? '还剩 ' : '还差 ') + Math.abs(margin - .5).toFixed(2) + ' dB。'}
+          </span>}
+        </div>
         {/* Full 6-Ring Toggleable Efficiency Chain */}
         <EfficiencyChain
           title="完整六环口径效率连乘链（点击右侧勾选独立开关每一环损耗）"
@@ -193,7 +215,7 @@ export function S5ToleranceBlockage({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,320px), 1fr))',
             gap: 12,
           }}
         >
@@ -208,12 +230,13 @@ export function S5ToleranceBlockage({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6, gap: 6, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--c-ink)' }}>
-                Ruze 增益—频率折返曲线（Dₐ={state.diameterM.toFixed(1)} m，ε={state.epsMm.toFixed(2)} mm）
+                {enabledMap.ruze ? 'Ruze 增益随频率变化' : '已排除公差，实线与理想面曲线重合'}（Dₐ={state.diameterM.toFixed(2)} m，ε={epsMm.toFixed(2)} mm）
               </span>
               <label style={{ fontSize: 11, color: 'var(--c-ink2)', display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
                 <input
                   type="checkbox"
-                  checked={state.showMonteCarlo}
+                  disabled={epsMm <= .01}
+                  checked={epsMm > .01 && state.showMonteCarlo}
                   onChange={(e) => onChange({ showMonteCarlo: e.target.checked })}
                 />
                 A4 蒙特卡洛 10–90% 误差带
@@ -312,10 +335,12 @@ export function S5ToleranceBlockage({
               />
             </svg>
 
-            <div className="num" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--c-ink2)', borderTop: '1px solid var(--c-rule)', paddingTop: 6 }}>
-              <span>ε/λ = {epsOverLambda.toFixed(4)} (≈ λ/{epsOverLambda > 1e-4 ? (1 / epsOverLambda).toFixed(1) : '∞'})</span>
+            <div className="num" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', fontSize: 11, color: 'var(--c-ink2)', borderTop: '1px solid var(--c-rule)', paddingTop: 6 }}>
+              <span>{state.freqGhz.toFixed(1)} GHz · {curPoint.actualDbi.toFixed(2)} dBi · ε/λ = {epsOverLambda.toFixed(4)}</span>
+              {curPoint.actualDbi < yMin && <span>当前点低于纵轴下限，图中贴底显示。</span>}
+              {epsOverLambda > .1 && <span>此处只看公式外推趋势。副瓣对照按 0.10λ 截限，不能据此验收。</span>}
               <span style={{ color: lossRuzeDb > 2 ? 'var(--c-warn)' : 'var(--c-ok)' }}>
-                Ruze 损失 −{lossRuzeDb.toFixed(2)} dB · f_pk = {Number.isFinite(fPeakGhz) ? `${fPeakGhz.toFixed(2)} GHz` : '∞'}
+                Ruze 损失 {lossRuzeDb.toFixed(2)} dB · {Number.isFinite(fPeakGhz) ? `f_pk = ${fPeakGhz.toFixed(2)} GHz` : '无折返'}
               </span>
             </div>
           </div>
@@ -331,7 +356,7 @@ export function S5ToleranceBlockage({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, flexWrap: 'wrap', gap: 6 }}>
               <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--c-ink)' }}>
-                A5 遮挡与随机面误差对远场副瓣的真实冲击（10λ 圆口径 2D FFT）
+                副瓣对照 · 固定 10λ 圆口径，误差最多演示到 0.10λ
               </span>
             </div>
             <div className="num" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11, marginBottom: 4 }}>
@@ -339,7 +364,7 @@ export function S5ToleranceBlockage({
                 ┄ 理想无遮挡 (SLL {blockageCompare.clean.sllXDb.toFixed(1)} dB)
               </span>
               <span style={{ color: 'var(--c-warn)', fontWeight: 500 }}>
-                ━ 含遮挡与公差 (SLL {blockageCompare.impaired.sllXDb.toFixed(1)} dB)
+                ━ {blockRatio && epsMm ? '遮挡与公差' : blockRatio ? '只计遮挡' : epsMm ? '只计公差' : '无附加误差'} (SLL {blockageCompare.impaired.sllXDb.toFixed(1)} dB)
               </span>
             </div>
 
@@ -397,8 +422,8 @@ export function S5ToleranceBlockage({
             </svg>
 
             <div className="num" style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--c-ink2)', borderTop: '1px solid var(--c-rule)', paddingTop: 6 }}>
-              <span>公式遮挡损失 −{blk.lossDb.toFixed(2)} dB · FFT 实测 −{Math.max(0, blockageCompare.gainDropDb).toFixed(2)} dB</span>
-              <span>第一副瓣抬升 {Math.max(0, blockageCompare.impaired.sllXDb - blockageCompare.clean.sllXDb).toFixed(1)} dB</span>
+              <span>单计遮挡 −{blk.lossDb.toFixed(2)} dB · FFT 合计 −{Math.max(0, blockageCompare.gainDropDb).toFixed(2)} dB</span>
+              <span>第一副瓣变化 {(blockageCompare.impaired.sllXDb - blockageCompare.clean.sllXDb).toFixed(1)} dB</span>
             </div>
           </div>
         </div>
@@ -408,7 +433,7 @@ export function S5ToleranceBlockage({
       <div className="ctrl ctrl-grid" style={{ borderTop: '1px solid var(--c-rule)' }}>
         <label className="sl">
           <span className="lb">
-            表面均方根误差 ε <b className="num">{state.epsMm.toFixed(2)} mm</b>
+            表面均方根误差 ε{!enabledMap.ruze && '（未计入）'} <b className="num">{state.epsMm.toFixed(2)} mm</b>
           </span>
           <input
             type="range"
@@ -428,7 +453,7 @@ export function S5ToleranceBlockage({
             type="range"
             min={1}
             max={100}
-            step={0.5}
+            step={0.1}
             value={state.freqGhz}
             onChange={(e) => onChange({ freqGhz: Number(e.target.value) })}
           />
@@ -436,27 +461,28 @@ export function S5ToleranceBlockage({
 
         <label className="sl">
           <span className="lb">
-            口径 Dₐ <b className="num">{state.diameterM.toFixed(1)} m</b>
+            口径 Dₐ <b className="num">{state.diameterM.toFixed(2)} m</b>
           </span>
           <input
             type="range"
-            min={0.5}
-            max={300}
-            step={0.5}
-            value={state.diameterM}
-            onChange={(e) => onChange({ diameterM: Number(e.target.value) })}
+            min={Math.log10(.3)}
+            max={Math.log10(300)}
+            step="any"
+            value={Math.log10(state.diameterM)}
+            aria-valuetext={state.diameterM.toFixed(2)+' m'}
+            onChange={(e) => onChange({ diameterM: Math.round(20*10**Number(e.target.value))/20 })}
           />
         </label>
 
         <label className="sl">
           <span className="lb">
-            中心遮挡比 d/Dₐ <b className="num">{(state.blockRatio * 100).toFixed(0)}%</b>
+            中心遮挡比 d/Dₐ{!enabledMap.block && '（未计入）'} <b className="num">{(state.blockRatio * 100).toFixed(0)}%</b>
           </span>
           <input
             type="range"
             min={0}
-            max={0.4}
-            step={0.01}
+            max={0.95}
+            step={0.001}
             value={state.blockRatio}
             onChange={(e) => onChange({ blockRatio: Number(e.target.value) })}
           />

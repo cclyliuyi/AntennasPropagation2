@@ -1,3 +1,4 @@
+import { introActivityTitles, sectionForActivity } from '../../../data/ch01Outline.ts';
 import { useState, type Ref, useImperativeHandle, type ComponentType } from 'react';
 import { ArrowLeftRight, Pause, Pin, Play, RotateCcw, SkipForward, X } from 'lucide-react';
 import { BOOK_CHAPTERS } from '../../../data/bookCatalog.ts';
@@ -6,7 +7,7 @@ import { Formula } from '../../Formula.tsx';
 import { useCycle } from '../useCycle.ts';
 import type { LessonOpeningProps } from '../InquiryLesson.tsx';
 import { OpeningPath } from '../OpeningPage.tsx';
-import { axisText, positions, stepTo, studyPositions, type Axis, type Positions, type Study } from './study.ts';
+import { axisText, positions, stepTo, studyClock, studyPositions, type Axis, type Positions, type Study } from './study.ts';
 import { studies } from './registry.ts';
 import '../../../styles/radiationOpenings.css';
 import '../../../styles/discovery.css';
@@ -62,7 +63,8 @@ function Display({
   pause?: Ref<() => void>;
 }) {
   const { id, period, picture, primary = 0, axes } = study;
-  const cycle = useCycle(period || 1, 0.16, !!period);
+  const clock = studyClock(study, p[0]);
+  const cycle = useCycle(clock.periodMs, 0.16, !!period);
   useImperativeHandle(pause, () => () => cycle.play(false), [cycle.play]);
   const [x, y, z] = p;
   const description = study
@@ -71,7 +73,7 @@ function Display({
     .join('，');
   return (
     <div className="story-stage" ref={cycle.ref}>
-      <svg viewBox="0 0 500 310" className="disc-figure" role="img" aria-label={id + '　' + description}>
+      <svg viewBox="0 0 500 310" className="disc-figure" role="img" aria-label={sectionForActivity(id) + '　' + description}>
         {picture({ x, y, z, t: cycle.time, set, setXY })}
       </svg>
       {period && (
@@ -85,11 +87,11 @@ function Display({
             aria-label="演示进度"
             min="0"
             max="1"
-            step=".005"
+            step={study.cycleRate ? .0025 : .005}
             value={cycle.time}
             onChange={e => cycle.seek(+e.target.value)}
           />
-          <button type="button" onClick={() => cycle.seek((cycle.time + 0.125) % 1)}>
+          <button type="button" onClick={() => cycle.seek((cycle.time + clock.step) % 1)}>
             <SkipForward size={14} />
             单步
           </button>
@@ -184,10 +186,10 @@ function Discovery({
   }
   return (
     <div className="opening-story discovery" data-discovery={id}>
-      <h2>
-        <span>{id}</span>
-        {headings.get(id)}
-      </h2>
+      {['10.1','10.4','10.5','10.6','10.7'].includes(id) ? null : id === '2.6' ? <h3>2.6.4　暗室选距与测量练习</h3> : <h2>
+        <span>{sectionForActivity(id)}</span>
+        {introActivityTitles[id] ?? headings.get(sectionForActivity(id))}
+      </h2>}
       <p className="story-lead">{lead}</p>
       <div className="story-pair">
         <Display study={study} p={p} set={set} setXY={setXY} pause={pause} />
@@ -321,7 +323,9 @@ function TemporaryExperiment({ study }: { study: Study }) {
           },
         }}
       />
-      <OpeningPath id={id} />
+      {id === '1.9'
+        ? <details><summary>延伸阅读 · 两个源也能相消吗？</summary><OpeningPath id={id} /></details>
+        : <OpeningPath id={id} />}
     </div>
   );
 }

@@ -276,6 +276,37 @@ describe('Chapter 1 Property Tests (P1 ~ P8)', () => {
     }
   });
 
+  it('A transverse velocity field in the retarded basis is not radiation', () => {
+    const traj = createTrajectory({ preset: 'uniform', vOverC: 0.3, tau: 0.5 });
+    const probe = fieldLW(traj, 2.2, 1.6, 2.8);
+    assertAbsClose(probe.ratioAbs, 0.234798, 1e-6, 'total transverse ratio');
+    assert.equal(probe.radiationMagnitude, 0);
+    assert.equal(probe.radiationRatioAbs, 0);
+    const line = tsienFieldLine(traj, Math.PI / 2, 2.8, 5);
+    assert.ok(line.every(p => p.radiationRatioAbs === 0));
+    assert.ok(line.some(p => p.transverseFrac > 0.1));
+  });
+
+  it('The radiation pulse is delayed, vanishes on axis and matches the highlight', () => {
+    const traj = createTrajectory({ preset: 'kick', vOverC: 0.05, tau: 0.5 });
+    const t = 3.2;
+    assert.ok(fieldLW(traj, 0, 3, t).radiationRatioAbs > 0.05);
+    assert.equal(fieldLW(traj, 0, 6, t).radiationMagnitude, 0);
+    assert.equal(fieldLW(traj, 3, 0, t).radiationMagnitude, 0);
+    // Two observers on the same emitted side ray receive the pulse at different times.
+    const x = traj.pos(0.2);
+    const near = fieldLW(traj, x, 3, 3.2);
+    const far = fieldLW(traj, x, 6, 6.2);
+    assertAbsClose(near.radiationMagnitude / far.radiationMagnitude, 2, 1e-8, 'field ratio');
+    const line = tsienFieldLine(traj, Math.PI / 2, t, 5);
+    const pulse = line.filter(p => p.radiationRatioAbs >= 0.05);
+    assert.ok(pulse.length > 0);
+    for (const p of pulse) {
+      assert.ok(p.tEmit > 0 && p.tEmit < 0.5);
+      assertAbsClose(fieldLW(traj, p.x, p.y, t).radiationRatioAbs, p.radiationRatioAbs, 1e-8, 'highlight');
+    }
+  });
+
   it('P3: Tsien field-line tangent matches exact LW electric field direction within < 0.5°', () => {
     const traj = createTrajectory({ preset: 'oscillate', vOverC: 0.45, tau: 0.6 });
     const t = 4.2;
@@ -307,7 +338,7 @@ describe('Chapter 1 Property Tests (P1 ~ P8)', () => {
     const tKick = 5.0;
     const rShell = tKick - 0.1; // center of kink shell
     const lwKick = fieldLW(kickTraj, 0, rShell, tKick);
-    assertRelClose(lwKick.ratioAbs, lwKick.thomsonRatioAbs, 0.08, 'Low-speed Thomson kink match');
+    assertRelClose(lwKick.radiationRatioAbs, lwKick.thomsonRatioAbs, 0.08, 'Low-speed Thomson kink match');
   });
 
   it('P4: Gauss law flux integral over sphere enclosing charge equals 4*pi (dimensionless q/eps0)', () => {

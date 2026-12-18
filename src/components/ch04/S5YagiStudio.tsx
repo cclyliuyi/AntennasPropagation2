@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Maximize2, Minimize2, Play, Pause, Plus, Trash2, RotateCcw } from 'lucide-react';
-import { solveYagi, YAGI_PRESETS, type YagiElement } from '../../kernel/wire/index.ts';
+import {
+  solveYagi, YAGI_PRESETS, type YagiElement, type YagiElementCurrent, type YagiResult,
+} from '../../kernel/wire/index.ts';
 import { ModelValidityBadge } from './ModelValidityBadge.tsx';
 import { WireScene, type WireSegment3D } from './WireScene.tsx';
 import { useElementVisible } from '../../hooks/useElementVisible.ts';
-import { MathProse } from '../RichText.tsx';
-import { HardwareSpecimenStrip } from '../HardwareSpecimenStrip.tsx';
-import { SANDBOX_HARDWARE } from '../../data/hardwareRealismCatalog.ts';
 
 export interface S5State {
   elements: YagiElement[];
@@ -21,509 +20,539 @@ interface S5YagiStudioProps {
   onJumpToLineage?: () => void;
 }
 
-/**
- * S5: Flagship Yagi-Uda Parasitic Array Design Studio (Spec §8 S5).
- * Features:
- * - Interactive top-down boom editor: drag any element horizontally (x/λ) or drag its tip vertically (L/λ)
- * - Live per-element current phasor dials (|I_n/I_1| ∠ φ_n)
- * - 3D WireScene view toggle with standing-wave current ribbons & parasitic short bars
- * - Synchronized E-plane (xz) and H-plane (xy) polar cuts (+x forward)
- * - Editable element table, 5 golden presets, reflector spacing sweep, and live P6 power balance meter
- */
+const presets = [
+  ['single', '单振子 (0.47λ)'], ['with_reflector', '双杆 · 反射器'], ['with_director', '双杆 · 引向器'],
+  ['yagi3', '三单元八木'], ['yagi6', '六单元八木'], ['gate_g3', '挑战 8 dB'],
+] as const;
+const directorCounts = [0, 1, 2, 3, 4, 5, 6];
+const rad = Math.PI / 180;
+const round = (v: number) => Math.round(v * 1000) / 1000;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, round(v)));
+const signed = (v: number, digits = 2) => {
+  const value = Math.abs(v).toFixed(digits);
+  return (+value === 0 ? '' : v < 0 ? '−' : '+') + value;
+};
+const sameArray = (a: YagiElement[], b: YagiElement[]) => a.length === b.length && a.every((e, i) =>
+  e.x === b[i].x && e.L === b[i].L && !!e.driven === !!b[i].driven);
+
+// Fix the driven element and reflector. Only append equal directors at the chosen pitch.
+// Do not use the six-element preset here: it changes both director lengths and spacing.
+export function directorSeries(pitch: number, aLambda: number) {
+  return directorCounts.map(count => {
+    const elements: YagiElement[] = [
+      ...YAGI_PRESETS.with_reflector.elements,
+      ...Array.from({ length: count }, (_, i) => ({ L: .44, x: round(pitch * (i + 1)) })),
+    ];
+    const { dForwardDbi, boomLambda } = solveYagi(elements, { aLambda });
+    return { elements, dForwardDbi, boomLambda };
+  });
+}
+
+export function rodBounds(elements: YagiElement[], idx: number) {
+  const left = elements[idx - 1], right = elements[idx + 1];
+  // Keep the order on the boom when dragging. The feed stays at x = 0.
+  return [left ? round(left.x + .05) : -1, right ? round(right.x - .05) : 2] as const;
+}
+
+function roleColor(e:YagiElementCurrent) {
+  return e.driven ? 'var(--c-current)' : e.role === 'reflector' ? 'var(--w-blue)' : 'var(--yg-director)';
+}
+
+function rodName(e: YagiElementCurrent, feed: number) {
+  if (e.driven) return '有源振子';
+  if (e.role === 'reflector') return feed === 1 ? '后杆' : '后杆 ' + (feed - e.index);
+  return '前杆 ' + (e.index - feed);
+}
+
+export function currentPhase(e: YagiElementCurrent) {
+  const phi = e.iRelPhaseDeg;
+  if (e.driven) return '相位参考 0°';
+  if (e.iRelMag < 1e-6) return '电流接近零';
+  if (Math.abs(phi) < .05) return '同相';
+  if (Math.abs(phi) > 179.95) return '反相';
+  return (phi > 0 ? '超前 ' : '滞后 ') + Math.abs(phi).toFixed(1) + '°';
+}
+
+// Relative current at u = z/(L/2). The solver returns centre currents, not maxima.
+export function rodCurrent(e: YagiElementCurrent, u: number) {
+  return e.iRelMag * Math.sin(Math.PI * e.L * (1 - Math.abs(u))) / Math.sin(Math.PI * e.L);
+}
+
+function wireSegments(res: YagiResult): WireSegment3D[] {
+  const minX = res.elements[0].x - .08, maxX = res.elements[res.elements.length - 1].x + .08;
+  const scale = Math.min(2.65, 2.1 / (maxX - minX));
+  const x = (v: number) => (v - (minX + maxX) / 2) * scale;
+  const segments: WireSegment3D[] = [
+    { points: [[x(minX), 0, 0], [x(maxX), 0, 0]], radius: .016, color: '#738493' },
+  ];
+  for (const e of res.elements) {
+    const h = scale * e.L / 2;
+    segments.push({
+      points: [[x(e.x), 0, -h], [x(e.x), 0, h]],
+      radius: e.driven ? .023 : .017, color: e.driven ? '#c85c21' : e.role === 'reflector' ? '#3871ab' : '#2e7d5b',
+      feedAt: e.driven ? 'center' : 'none', shortedCenter: !e.driven,
+      currentProfile: Array.from({ length: 19 }, (_, k) => rodCurrent(e, k / 9 - 1)),
+    });
+  }
+  return segments;
+}
+
+interface RodProps {
+  result: YagiResult;
+  selected: number;
+  select: (n: number) => void;
+  update: (n: number, patch: Partial<YagiElement>) => void;
+  visible: boolean;
+}
+
+function Boom({ result: res, selected, select, update, visible }: RodProps) {
+  const [playing, play] = useState(false);
+  const [phase, setPhase] = useState(0);
+  const drag = useRef<{
+    mode: 'x' | 'L'; pointer: number; index: number; start: DOMPoint;
+    original: YagiElement; pxPerWave: number; left: number;
+  } | null>(null);
+  const elements = res.elements;
+  const left = elements[0].x;
+  const scale = 334 / Math.max(.8, res.boomLambda);
+  const offset = 204 - (left + res.boomLambda / 2) * scale;
+  const px = (x: number) => x * (drag.current?.pxPerWave ?? scale) + (drag.current?.left ?? offset);
+  const cell = 394 / elements.length;
+  const imax = Math.max(...elements.map(e => e.iRelMag));
+  const showLengths = elements.every((el,j) => el.L <= .55 && (!j || px(el.x)-px(elements[j-1].x)>62));
+
+  useEffect(() => {
+    if (!playing || !visible) return;
+    const timer = window.setInterval(() => setPhase(t => (t + 4) % 360), 50);
+    return () => window.clearInterval(timer);
+  }, [playing, visible]);
+
+  function local(e: PointerEvent<SVGElement>) {
+    const svg = e.currentTarget.ownerSVGElement ?? e.currentTarget as SVGSVGElement;
+    const transform = svg.getScreenCTM();
+    return transform && new DOMPoint(e.clientX, e.clientY).matrixTransform(transform.inverse());
+  }
+  function startDrag(e: PointerEvent<SVGElement>, index: number, mode: 'x' | 'L') {
+    if (!e.isPrimary || e.button !== 0) return;
+    const start = local(e);
+    if (!start) return;
+    select(index);
+    if (mode === 'x' && elements[index].driven) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { mode, pointer: e.pointerId, index, start, original: elements[index], pxPerWave: scale, left: offset };
+  }
+  function move(e: PointerEvent<SVGSVGElement>) {
+    const d = drag.current;
+    if (!d || d.pointer !== e.pointerId || !elements[d.index]) return;
+    const p = local(e);
+    if (!p) return;
+    if (d.mode === 'x') {
+      update(d.index, { x: d.original.x + (p.x - d.start.x) / d.pxPerWave });
+    } else {
+      const direction = d.start.y < 111 ? -1 : 1;
+      update(d.index, { L: d.original.L + direction * (p.y - d.start.y) / 125 });
+    }
+  }
+  function endDrag() {
+    if (!drag.current) return;
+    const i = drag.current.index;
+    drag.current = null;
+    if (elements[i]) update(i, {});
+  }
+
+  return <>
+    <svg className="yg-boom" viewBox="0 0 408 297" aria-label="天线结构和各杆相对于有源振子的中心电流相量"
+      onPointerMove={move} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}>
+      <g className="yg-label">
+        <text x="7" y="15">← 后方</text><text x="401" y="15" textAnchor="end">前方 →</text>
+        <text x="204" y="15" textAnchor="middle">主梁跨度 {res.boomLambda.toFixed(3)} λ</text>
+      </g>
+      {elements.length > 1 && <g>
+        <path d={'M' + (px(left) - 17) + ' 111h' + (px(left + res.boomLambda) - px(left) + 34)}
+          stroke="var(--w-muted)" strokeWidth="6" opacity=".64" />
+        <path d={'M' + (px(left) - 17) + ' 110h' + (px(left + res.boomLambda) - px(left) + 34)}
+          stroke="var(--w-paper)" strokeWidth="1.4" opacity=".8" />
+      </g>}
+      {elements.map((e, i) => {
+        const sx = px(e.x);
+        const h = e.L * 125;
+        const cx = 7 + (i + .5) * cell;
+        const color = roleColor(e);
+        const amplitude = e.iRelMag / imax;
+        const angle = e.iRelPhaseDeg * rad;
+        const current = amplitude * Math.cos(angle + phase * rad);
+        const envelope = Array.from({ length: 25 }, (_, k) => {
+          const u = k / 12 - 1;
+          return (sx + 26 * rodCurrent(e, u) / imax).toFixed(1) + ',' + (111 - u * h).toFixed(1);
+        }).join(' ');
+        return <g key={i}>
+          <path d={'M' + sx + ' ' + (121 + h) + 'V203L' + cx + ' 217'} fill="none" stroke="var(--w-line)" />
+          <rect x={sx-Math.max(3,amplitude*10)} y={111-h} width={Math.max(6,amplitude*20)}
+            height={2*h} fill={color} opacity=".12" rx="6"/>
+          {showLengths && <text x={sx} y={111-h-13} fill={color} textAnchor="middle" fontSize="12" fontWeight="650">
+            {e.driven?'源':e.role==='reflector'?'反':'引'} {e.L.toFixed(3)}
+          </text>}
+          <polygon points={envelope} stroke={color} fill={color} strokeWidth="1.25" fillOpacity=".15" />
+          <line x1={sx} y1={111 - h} x2={sx} y2={111 + h} stroke={color} strokeWidth={i === selected ? 6 : 4} />
+          {e.driven
+            ? <g><circle cx={sx} cy="111" r="8" fill="var(--w-paper)" stroke={color} strokeWidth="2"/>
+              <path d={'M'+(sx-5)+' 111q2.5 -6 5 0t5 0'} stroke={color} fill="none" strokeWidth="1.8"/></g>
+            : <rect x={sx - 4} y="107" width="8" height="8" fill={color} />}
+          {Math.abs(current) > .075 && <g transform={'translate('+(sx-13)+' 111) scale(1 '+(current > 0 ? 1 : -1)+')'} fill={color}>
+            <line y1={34 * Math.abs(current)} y2={-34 * Math.abs(current)} stroke={color} strokeWidth="2.6" />
+            <path transform={'translate(0 '+(-34 * Math.abs(current))+')'} d="M0 -6L-5 3H5Z" />
+          </g>}
+          <line x1={sx} y1={111-h} x2={sx} y2={111+h} stroke="transparent" strokeWidth="32"
+            style={{cursor:e.driven ? 'pointer' : 'ew-resize'}} onPointerDown={event => startDrag(event,i,'x')} />
+          {[-h,h].map(dy => <g key={Math.sign(dy)} transform={'translate('+sx+' '+(111+dy)+')'} style={{cursor:'ns-resize'}}
+            onPointerDown={event => startDrag(event,i,'L')}>
+            <circle r="6" fill="var(--w-paper)" stroke={color} strokeWidth="2" /><circle r="15" fill="transparent" />
+          </g>)}
+          <g transform={'translate('+cx+' 241)'} style={{cursor:'pointer'}} onClick={() => select(i)}>
+            <rect x={-cell/2+1} y="-24" width={cell-2} height="79" rx="6" fill={selected===i ? 'var(--w-soft)' : 'transparent'} />
+            <circle r="18" fill="var(--w-paper)" stroke="var(--w-line)" />
+            <path d="M-18 0H18M0 -18V18" stroke="var(--w-line)" />
+            <g transform={'rotate('+(-e.iRelPhaseDeg)+')'} stroke={color} strokeWidth="2.5">
+              <line x2={17*amplitude} /><circle cx={17*amplitude} r="1.3" fill={color} />
+            </g>
+            <g fill={color} textAnchor="middle" fontSize={elements.length > 6 ? 12 : 14} fontWeight={selected===i ? 700 : 500}>
+              <text y="35">{e.driven ? '有源' : rodName(e,res.drivenIndex)}</text>
+              <text y="50">{signed(e.iRelPhaseDeg,0)}°</text>
+            </g>
+          </g>
+        </g>;
+      })}
+    </svg>
+    <div className="yg-tools yg-slow">
+      <button type="button" aria-pressed={playing} onClick={() => play(!playing)}>
+        {playing ? <Pause size={14}/> : <Play size={14}/>} {playing ? '暂停电流' : '慢放电流'}
+      </button>
+      <span className="yg-note">箭头指示瞬时电流，表盘显示相对相位。</span>
+    </div>
+  </>;
+}
+
+function polarPoints(data: YagiResult['ePlane']) {
+  return data.map(s => {
+    const a = s.angleDeg * rad, r = 77 * s.mag;
+    return (r * Math.cos(a)).toFixed(1) + ',' + (-r * Math.sin(a)).toFixed(1);
+  }).join(' ');
+}
+
+function Pattern({ label, data, width, reference, color }: {
+  label: string; color: string; data: YagiResult['ePlane']; width: number; reference?: YagiResult['ePlane'];
+}) {
+  // A constant cut has no pair of −3 dB crossings.
+  const allAround = data.every(s => s.mag >= data[0].mag - 1e-9 && s.mag <= data[0].mag + 1e-9);
+  return <div className="yg-pattern">
+    <div className="yg-cut-label"><b>{label}</b>
+      <span>{allAround ? '面内全向' : width === 0 ? '未降到半功率' : 'HPBW '+width.toFixed(1)+'°'}</span>
+    </div>
+    <svg viewBox="-104 -88 208 176" role="img" aria-label={label + '归一化场幅方向图，右为正前方'}>
+      <g fill="none" stroke="var(--w-line)">
+        <circle r="77" />
+        <circle r={77*Math.SQRT1_2} strokeDasharray="4 3"/>
+        <circle r="27" strokeDasharray="2 3"/>
+        <path d="M-80 0H80 M0 -80V80 M-54 -54L54 54 M-54 54L54 -54"/>
+      </g>
+      <polygon points={polarPoints(data)} fill={color} fillOpacity=".20" stroke={color} strokeWidth="2" />
+      {reference && <polygon points={polarPoints(reference)} fill="none" stroke="var(--w-muted)" strokeWidth="1.75" strokeDasharray="4 3" />}
+      <circle cx={77*data[0].mag} r="3.7" fill="var(--w-orange)" />
+      <g className="yg-label" textAnchor="middle"><text x="93" y="5">前</text><text x="-93" y="5">后</text></g>
+    </svg>
+  </div>;
+}
+
+function DirectorPlot({ state, load, pitch, setPitch }: {
+  state: S5State; load: (elements: YagiElement[]) => void;
+  pitch: number; setPitch: (pitch:number) => void;
+}) {
+  const series = useMemo(() => directorSeries(pitch, state.aLambda), [pitch, state.aLambda]);
+  const active = series.findIndex(row => sameArray(row.elements, state.elements));
+  const point = series[active];
+  const available = series.filter(row => row.boomLambda <= 1.25 + 1e-9);
+  const strongest = available.reduce((a,b) => a.dForwardDbi >= b.dForwardDbi ? a : b);
+  const diff = (n: number) => series[n].dForwardDbi - series[n-1].dForwardDbi;
+  const maxD = Math.ceil(Math.max(...series.map(row => row.dForwardDbi)) + 1);
+  const x = (i: number) => (i+.5)/series.length * 700;
+  const y = (d: number) => 115 - d / maxD * 95;
+  function setSpacing(value: number) {
+    setPitch(value);
+    if (active > 0) {
+      load(point.elements.map(e => e.x > 0 ? {...e,x:round(e.x / pitch * value)} : e));
+    }
+  }
+  return <div className="yg-series">
+    <div className="yg-tools">
+      <strong>再添一根引向器，能多得多少？</strong>
+      <div className="yg-tools" role="group" aria-label="引向器统一间距">
+        <span>间距</span>
+        {[.20,.25,.30].map(s => <button type="button" key={s} aria-pressed={pitch===s}
+          onClick={() => setSpacing(s)}>{s.toFixed(2)} λ</button>)}
+      </div>
+    </div>
+    <p>后杆和有源振子不动，向前等距加装 0.44 λ 的短杆。主梁可用跨度只有 1.25 λ。点选下图试装，哪一种能放得下，正前方又最强？</p>
+    <div className="yg-chart-label"><b>正向方向性 / dBi</b><span>下排为每添一根带来的变化 / dB</span></div>
+    <div className="yg-chart" role="group" aria-label="选择引向器根数并装入仿真">
+      <svg viewBox="0 0 700 120" preserveAspectRatio="none" aria-hidden="true">
+        {[0, .33, .67].map(t => <line key={t} x1="0" y1={y(t*maxD)} x2="700" y2={y(t*maxD)}
+          stroke="var(--w-line)" strokeDasharray={t ? '4 3' : undefined}/>)}
+        <polyline points={series.map((row,i) => x(i)+','+y(row.dForwardDbi)).join(' ')}
+          fill="none" stroke="var(--w-blue)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+      </svg>
+      {series.map((row,i) => <button type="button" key={i} aria-pressed={i===active}
+        aria-label={'装入 '+i+' 根引向器，正向方向性 '+row.dForwardDbi.toFixed(2)+' dBi，主梁跨度 '+row.boomLambda.toFixed(2)+' 波长'}
+        onClick={() => load(row.elements)}>
+        <span style={{top:y(row.dForwardDbi)}}>{row.dForwardDbi.toFixed(2)}</span>
+        <b>{i} 根</b>
+        <small className={i && diff(i)<0 ? 'yg-drop' : undefined}>{i ? signed(diff(i)) : '基准'}</small>
+      </button>)}
+    </div>
+    <p role="status">{point ? <>
+      <b>{active} 根引向器，主梁跨度 {point.boomLambda.toFixed(2)} λ。</b>
+      {active > 0 ? '多占 '+pitch.toFixed(2)+' λ，正向方向性比少一根时'+(diff(active)<0 ? '降低 ' : '提高 ')+Math.abs(diff(active)).toFixed(2)+' dB。' : '这是只装后杆的基准。'}
+    </> : '当前天线与这组对照的尺寸不同。点上方任一列，换成同一系列中的方案。'}
+      {point && (point.boomLambda > 1.25+1e-9
+        ? '超过可用跨度 '+(point.boomLambda-1.25).toFixed(2)+' λ。试试减小间距或少装一根。'
+        : point !== strongest ? '装得下。保持这一间距，还有正向方向性更高且能装下的方案。'
+        : '这是当前间距下能装入的方案中正向方向性最高的。再换一个间距试试。')}
+    </p>
+  </div>;
+}
+
+// Commit on blur or Enter so intermediate input such as “−” and “0.” is allowed.
+function Dimension({ value, label, min, max, apply, disabled }: {
+  value: number; label: string; min: number; max: number; apply: (v: number) => void; disabled?: boolean;
+}) {
+  const [draft, edit] = useState<string>();
+  return <input type="number" value={draft ?? value.toFixed(3)} min={min} max={max}
+    step={.001} aria-label={label} disabled={disabled} onChange={e => edit(e.target.value)}
+    onBlur={e => {
+      if (draft !== undefined && Number.isFinite(e.target.valueAsNumber)) apply(e.target.valueAsNumber);
+      edit(undefined);
+    }}
+    onKeyDown={e => {
+      if (e.key === 'Enter') e.currentTarget.blur();
+      if (e.key === 'Escape') edit(undefined);
+    }} />;
+}
+
+function Details({ state, res, update, remove, change, select, selected }: {
+  state: S5State; res: YagiResult; update: RodProps['update']; remove: (idx:number) => void;
+  change: S5YagiStudioProps['onChange']; select: (idx: number) => void; selected: number;
+}) {
+  return <div className="yg-more">
+    <div className="yg-tools yg-feed">
+      <label>全体导线半径 a <b>{state.aLambda.toFixed(4)} λ</b>
+        <input type="range" min={-4} max={-2} step={.001} aria-label="导线半径" aria-valuetext={state.aLambda.toFixed(5)+" λ"}
+          value={Math.log10(state.aLambda)} onChange={e => change({aLambda:10**e.target.valueAsNumber})} /></label>
+      <div className="yg-tools" role="group" aria-label="馈线特性阻抗">馈线
+        {([50,75,300] as const).map(z => <button type="button" key={z} aria-pressed={state.z0===z}
+          onClick={() => change({z0:z})}>Z₀={z}Ω</button>)}
+      </div>
+      <button type="button" aria-pressed={state.foldedDriven} onClick={() => change({foldedDriven:!state.foldedDriven})}>
+        有源折合 ×4 {state.foldedDriven ? '已开' : ''}
+      </button>
+    </div>
+    {state.foldedDriven && <p>按理想等径折合振子估算端口阻抗 ×4，电流与方向图仍按直杆求解。</p>}
+    <div className="yg-table">
+      <table className="tbl" aria-label="单元尺寸与电流相量表">
+        <thead><tr><th>#</th><th>角色</th><th>长度 L / λ</th><th>位置 x / λ</th><th>电流幅度 |Iₙ/I源|</th><th>相对相位 ∠Iₙ</th><th>移除</th></tr></thead>
+        <tbody>{res.elements.map((e,i) => {
+          const [lo,hi] = rodBounds(state.elements, i);
+          return <tr key={i} className={selected===i ? 'yg-chosen' : undefined}>
+            <td>{i+1}</td>
+            <td><button type="button" style={{color:roleColor(e)}} onClick={() => select(i)} aria-pressed={selected===i}>
+              {e.driven ? '有源振子' : e.role==='reflector' ? '反射器' : '引向器 '+(i-res.drivenIndex)}
+            </button></td>
+            <td data-field="总长 / λ"><Dimension value={e.L} label={'单元 '+(i+1)+' 长度'} min={.3} max={.6} apply={L => update(i,{L})}/></td>
+            <td data-field="位置 / λ"><Dimension value={e.x} label={'单元 '+(i+1)+' 位置'} min={lo} max={hi} disabled={e.driven} apply={x => update(i,{x})}/></td>
+            <td data-field="相对电流幅度">{e.iRelMag.toFixed(4)}</td>
+            <td data-field="相对相位">{signed(e.iRelPhaseDeg,1)}°</td>
+            <td>{!e.driven && <button type="button" aria-label={'删除单元 '+(i+1)} onClick={() => remove(i)}><Trash2 size={15}/></button>}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+  </div>;
+}
+
 export function S5YagiStudio({ state, onChange, onJumpToLineage }: S5YagiStudioProps) {
   const { elements, aLambda, foldedDriven, z0 } = state;
-  const [viewMode, setViewMode] = useState<'topdown' | '3d'>('topdown');
-  const [fullscreen, setFullscreen] = useState(false);
-  const [selectedIdx, setSelectedIdx] = useState(0);
-  const [sweepingRefl, setSweepingRefl] = useState(false);
-  const [dragState, setDragState] = useState<{ idx: number; kind: 'x' | 'L' } | null>(null);
-  const boomSvgRef = useRef<SVGSVGElement>(null);
+  const [three, showThree] = useState(false);
+  const [compare, setCompare] = useState(false);
+  const [pitch, setPitch] = useState(.25);
+  const reference = useMemo(() => compare ? solveYagi(YAGI_PRESETS.with_reflector.elements, { aLambda }) : undefined,
+    [compare, aLambda]);
+  const [fullscreen, enlarge] = useState(false);
+  const [index, setIndex] = useState(0);
+  const [scanning, scan] = useState(false);
+  const visual = useRef<HTMLDivElement>(null);
+  const visible = useElementVisible(visual);
+  const res = useMemo(() => solveYagi(elements, { aLambda, foldedDriven, z0 }), [elements,aLambda,foldedDriven,z0]);
+  const segments = useMemo(() => wireSegments(res), [res]);
+  const selected = elements[index] ? index : 0;
+  const rod = res.elements[selected];
+  const [lo, hi] = rodBounds(elements, selected);
+  const end = elements[elements.length - 1].x;
+  const task = !scanning && elements.length === 2 && res.drivenIndex === 1 && elements[0].x === -.2
+    && elements[1].L === .47 && aLambda === .003 && !foldedDriven;
+  const canScan = res.drivenIndex === 1;
+  const passive = !rod.driven;
+  const behind = rod.role === 'reflector';
 
-  const res = useMemo(
-    () => solveYagi(elements, { aLambda, foldedDriven, z0 }),
-    [elements, aLambda, foldedDriven, z0],
-  );
-
-  const isVisible = useElementVisible(boomSvgRef);
-
-  // Reflector spacing sweep 0.10 -> 0.30λ (Spec §8 S5 / G-09, dt-clamped & throttled ~20fps, pauses offscreen)
   useEffect(() => {
-    if (!sweepingRefl || !isVisible) return;
-    let alive = true;
-    let raf = 0;
-    let last = performance.now();
-    let lastCommit = last;
-    let elapsed = 0;
-    const tick = (now: number) => {
-      if (!alive) return;
-      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
-      last = now;
-      elapsed = (elapsed + dt) % 5.0;
-      if (now - lastCommit >= 50) {
-        lastCommit = now;
-        const d = 0.1 + (elapsed / 5.0) * 0.2;
-        const nextEl: YagiElement[] = [
-          { L: 0.5, x: -Math.round(d * 1000) / 1000, label: '反射器' },
-          { L: 0.47, x: 0, driven: true, label: '有源' },
-        ];
-        onChange({ elements: nextEl });
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => {
-      alive = false;
-      cancelAnimationFrame(raf);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sweepingRefl, isVisible]);
+    if (!fullscreen) return;
+    const key = (ev: KeyboardEvent) => { if (ev.key === 'Escape') enlarge(false); };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [fullscreen]);
 
-  // Boom coordinate mapping for interactive SVG editor
-  const xBounds = useMemo(() => {
-    let minX = -0.4;
-    let maxX = 0.6;
-    for (const el of elements) {
-      if (el.x - 0.18 < minX) minX = el.x - 0.18;
-      if (el.x + 0.18 > maxX) maxX = el.x + 0.18;
-    }
-    return { minX, maxX };
-  }, [elements]);
+  // Move only the rear rod and preserve every other setting. Stop on manual edits,
+  // removal of the lone rear rod or leaving the experiment.
+  useEffect(() => {
+    if (!scanning) return;
+    if (!visible || !canScan) { scan(false); return; }
+    const timer = window.setTimeout(() => {
+      const d = -elements[0].x;
+      const x = d < .1 || d >= .3 ? -.1 : -Math.min(.3, round(d+.002));
+      onChange({elements: [{...elements[0],x}, ...elements.slice(1)]});
+    },55);
+    return () => window.clearTimeout(timer);
+  },[scanning, visible, canScan, elements, onChange]);
 
-  const mapBoomX = (xLam: number) => 38 + ((xLam - xBounds.minX) / (xBounds.maxX - xBounds.minX)) * 344;
-  const unmapBoomX = (svgX: number) => xBounds.minX + ((svgX - 38) / 344) * (xBounds.maxX - xBounds.minX);
-
-  const handleBoomPointerMove = (clientX: number, clientY: number) => {
-    if (!dragState || !boomSvgRef.current) return;
-    const rect = boomSvgRef.current.getBoundingClientRect();
-    const svgX = ((clientX - rect.left) / rect.width) * 420;
-    const svgY = ((clientY - rect.top) / rect.height) * 244;
-    const idx = dragState.idx;
-    if (idx < 0 || idx >= elements.length) return;
-
-    const next = elements.map((el, i) => {
-      if (i !== idx) return el;
-      if (dragState.kind === 'x') {
-        if (el.driven) return el; // Keep driven anchored at x=0 for clarity
-        let newX = Math.round(unmapBoomX(svgX) * 200) / 200;
-        newX = Math.max(-0.8, Math.min(1.8, newX));
-        // Enforce minimum separation 0.05λ from all other elements
-        for (let j = 0; j < elements.length; j++) {
-          if (j !== idx && Math.abs(newX - elements[j].x) < 0.05) {
-            newX = elements[j].x + (newX >= elements[j].x ? 0.05 : -0.05);
-          }
-        }
-        return { ...el, x: Math.round(newX * 1000) / 1000 };
-      } else {
-        const halfPx = Math.abs(svgY - 122);
-        const newL = Math.max(0.3, Math.min(0.6, Math.round(((halfPx / 156) * 1.0) * 1000) / 1000));
-        return { ...el, L: newL };
-      }
+  function select(i:number) {
+    scan(false);
+    setIndex(i);
+  }
+  function change(patch: Partial<S5State>, i = selected) {
+    select(i);
+    onChange(patch);
+  }
+  function update(i:number, patch:Partial<YagiElement>) {
+    const next = elements.map((e,j) => {
+      if (j !== i) return e;
+      const x = e.driven || patch.x === undefined ? e.x : clamp(patch.x,...rodBounds(elements,i));
+      return {...e, x, L:clamp(patch.L ?? e.L,.3,.6)};
     });
-    onChange({ elements: next });
-  };
-
-  // Build E-plane & H-plane polar polygons (+x forward points RIGHT at 0 deg)
-  const polarPaths = useMemo(() => {
-    const R = 64;
-    const toPoly = (pts: Array<{ angleDeg: number; mag: number }>) =>
-      pts
-        .filter((_, idx) => idx % 2 === 0)
-        .map((p) => {
-          const rad = (p.angleDeg * Math.PI) / 180;
-          const r = p.mag * R;
-          return `${(r * Math.cos(rad)).toFixed(1)},${(-r * Math.sin(rad)).toFixed(1)}`;
-        })
-        .join(' ');
-    return {
-      ePoly: toPoly(res.ePlane),
-      hPoly: toPoly(res.hPlane),
-    };
-  }, [res.ePlane, res.hPlane]);
-
-  // 3D segments for WireScene
-  const segments3D = useMemo<WireSegment3D[]>(() => {
-    const scale = elements.length > 4 ? 1.15 : 1.6;
-    const xCenter = elements.reduce((acc, e) => acc + e.x, 0) / Math.max(1, elements.length);
-    const minX = Math.min(...elements.map((e) => e.x)) - 0.08;
-    const maxX = Math.max(...elements.map((e) => e.x)) + 0.08;
-
-    const segs: WireSegment3D[] = [
-      // Boom rod along x
-      {
-        points: [
-          [(minX - xCenter) * scale, 0, 0],
-          [(maxX - xCenter) * scale, 0, 0],
-        ],
-        radius: 0.016,
-        color: '#6e7682',
-      },
-    ];
-
-    res.elements.forEach((el) => {
-      const xPos = (el.x - xCenter) * scale;
-      const halfL = (el.L / 2) * scale;
-      const prof = Array.from({ length: 15 }, (_, k) => {
-        const u = -1 + (2 * k) / 14;
-        return el.iRelMag * Math.sin(Math.PI * el.L * (1 - Math.abs(u))) * (Math.cos((el.iRelPhaseDeg * Math.PI) / 180) >= 0 ? 1 : -1);
-      });
-      segs.push({
-        points: [
-          [xPos, 0, -halfL],
-          [xPos, 0, halfL],
-        ],
-        radius: el.driven ? 0.024 : 0.019,
-        color: el.driven ? '#d9483b' : el.role === 'reflector' ? '#2c5d8a' : '#2e7d5b',
-        feedAt: el.driven ? 'center' : 'none',
-        shortedCenter: !el.driven,
-        currentProfile: prof,
-      });
-    });
-
-    return segs;
-  }, [elements, res.elements]);
-
-  const updateElement = (idx: number, patch: Partial<YagiElement>) => {
-    setSweepingRefl(false);
-    const next = elements.map((el, i) => (i === idx ? { ...el, ...patch } : el));
-    onChange({ elements: next });
-  };
-
-  const addParasitic = (role: 'reflector' | 'director') => {
-    if (elements.length >= 8) return;
-    setSweepingRefl(false);
-    if (role === 'reflector') {
-      const minX = Math.min(...elements.map((e) => e.x));
-      onChange({
-        elements: [{ L: 0.5, x: Math.round((minX - 0.22) * 100) / 100, label: '反射器' }, ...elements],
-      });
-    } else {
-      const maxX = Math.max(...elements.map((e) => e.x));
-      onChange({
-        elements: [...elements, { L: 0.43, x: Math.round((maxX + 0.25) * 100) / 100, label: `引向 ${elements.length}` }],
-      });
-    }
-  };
-
-  const removeElement = (idx: number) => {
-    if (elements.length <= 1 || elements[idx].driven) return;
-    setSweepingRefl(false);
-    onChange({ elements: elements.filter((_, i) => i !== idx) });
-    setSelectedIdx(0);
-  };
-
-  const presetKeys = ['single', 'with_reflector', 'with_director', 'yagi3', 'yagi6'] as const;
-
-  return (
-    <MathProse>
-    <div
-      className="sbx"
-      id="S5"
-      style={
-        fullscreen
-          ? {
-              position: 'fixed',
-              inset: 16,
-              zIndex: 80,
-              overflow: 'auto',
-              boxShadow: '0 20px 60px rgba(0,0,0,0.35)',
-            }
-          : undefined
-      }
-    >
-      <div className="sbx-h">
+    change({elements:next}, i);
+  }
+  function load(key: keyof typeof YAGI_PRESETS, reset = false) {
+    const p = YAGI_PRESETS[key];
+    change({ elements:p.elements.map(e=>({...e})), aLambda:p.aLambda, foldedDriven:false,
+      ...(reset || key === 'gate_g3' ? {z0:50} : {}) }, key==='with_director' || key==='yagi3' ? p.elements.length-1 : 0);
+    showThree(false);
+    if (key === 'yagi3') setPitch(.25);
+    if (reset) setCompare(false);
+  }
+  function remove(i:number) {
+    if (elements[i].driven) return;
+    change({elements:elements.filter((_,j) => i!==j)}, Math.max(0,i-1));
+  }
+  function add(rear:boolean) {
+    const next = rear
+      ? [{ L:.5, x:round(elements[0].x-.25) }, ...elements]
+      : [...elements, { L:.44, x:round(end+.25) }];
+    change({elements:next},rear ? 0 : next.length-1);
+  }
+  return <div id="S5" className={'sbx yg-lab'+(fullscreen?' yg-full':'')} data-no-math="true">
+      <div className="sbx-h yg-head">
         <span className="tag">S5 · 旗舰</span>
         <strong>八木-宇田寄生阵设计台（[Z][I] = [V] 互耦实时求解）</strong>
         <span style={{ flex: 1 }} />
         <ModelValidityBadge
           modelValid={res.modelValid}
-          shapeLabel="八木-宇田"
-          onJumpToLineage={onJumpToLineage}
+          shapeLabel="实物与结构" jumpTitle="回到本节的八木天线工程图谱"
+          onJumpToLineage={fullscreen ? undefined : onJumpToLineage}
         />
         <button
           type="button"
-          className="ibtn sm ghost"
-          onClick={() => setFullscreen((f) => !f)}
+          className="ibtn sm ghost yg-expand"
+          onClick={() => enlarge((f) => !f)}
           aria-label={fullscreen ? '退出全屏' : '全屏展开设计台'}
         >
-          {fullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+          {fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}{fullscreen ? "退出全屏" : "全屏"}
         </button>
       </div>
 
-      <HardwareSpecimenStrip
-        specimen={SANDBOX_HARDWARE.S5YagiStudio}
-        variant="sandbox"
-        liveStatus={`${elements.length} 单元八木阵 · 方向性 ${res.directivityDbi.toFixed(2)} dBi · 前后比 ${res.fbDb.toFixed(1)} dB · 输入阻抗 ${res.zin.re.toFixed(1)}${res.zin.im >= 0 ? '+' : ''}j${res.zin.im.toFixed(1)} Ω`}
-      />
-
-      <div className="sbx-b" style={{ display: 'grid', gap: 12 }}>
-        {/* Preset toolbar */}
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          {presetKeys.map((pk) => {
-            const p = YAGI_PRESETS[pk];
-            return (
-              <button
-                key={pk}
-                type="button"
-                className="ibtn sm"
-                title={p.desc}
-                onClick={() => {
-                  setSweepingRefl(false);
-                  onChange({ elements: p.elements.map((e) => ({ ...e })), aLambda: p.aLambda });
-                }}
-              >
-                {p.name}
-              </button>
-            );
-          })}
-          <span style={{ flex: 1 }} />
-          <button
-            type="button"
-            className={`ibtn sm${sweepingRefl ? ' pri' : ''}`}
-            onClick={() => setSweepingRefl((s) => !s)}
-          >
-            {sweepingRefl ? <Pause size={12} /> : <Play size={12} />}
-            <span>{sweepingRefl ? '停止间距扫描' : '反射器间距扫描 0.10→0.30λ'}</span>
-          </button>
-          <div className="seg" role="group" aria-label="结构视图">
-            <button type="button" aria-pressed={viewMode === 'topdown'} onClick={() => setViewMode('topdown')}>交互拖杆 + 相量</button>
-            <button type="button" aria-pressed={viewMode === '3d'} onClick={() => setViewMode('3d')}>3D 立体结构</button>
-          </div>
-          <button
-            type="button"
-            className="ibtn sm ghost"
-            onClick={() => {
-              setSweepingRefl(false);
-              onChange({
-                elements: YAGI_PRESETS.yagi3.elements.map((e) => ({ ...e })),
-                aLambda: 0.003,
-                foldedDriven: false,
-                z0: 50,
-              });
-            }}
-          >
-            <RotateCcw size={12} /> 重置
+      <div className="sbx-b">
+        <div className="row yg-presets" role="group" aria-label="装入实验结构">
+          {presets.map(([key,label]) => <button type="button" key={key} className="ibtn sm"
+            title={YAGI_PRESETS[key].desc} aria-pressed={key==='gate_g3' ? task : sameArray(elements,YAGI_PRESETS[key].elements)}
+            onClick={() => load(key)}>{label}</button>)}
+          <button type="button" className="ibtn sm" onClick={() => load('yagi3',true)} aria-label="重置为三单元八木">
+            <RotateCcw size={13}/> 重置
           </button>
         </div>
+        <div className="yg-tools yg-switches">
+          <div className="seg" role="group" aria-label="结构视图">
+            <button type="button" aria-pressed={!three} onClick={()=>showThree(false)}>交互拖杆 + 相量</button>
+            <button type="button" aria-pressed={three} onClick={()=>showThree(true)} aria-label="3D 结构">3D 立体结构</button>
+          </div>
+          <button type="button" aria-pressed={scanning} onClick={()=>{
+            if (!canScan) {
+              const model = YAGI_PRESETS.with_reflector;
+              onChange({aLambda:model.aLambda,foldedDriven:false,elements:model.elements.map((e,i)=>i?{...e}:{...e,x:-.10})});
+            } else if (!scanning) {
+              onChange({elements:[{...elements[0],x:-.10},...elements.slice(1)]});
+            }
+            setIndex(0);
+            scan(!scanning);
+          }}>
+            {scanning ? <Pause size={13}/> : <Play size={13}/>}
+            {scanning ? '停止间距扫描' : canScan ? '反射器间距扫描 0.10→0.30λ' : '载入双杆并扫描间距'}
+          </button>
+          <button type="button" aria-pressed={compare} onClick={()=>setCompare(!compare)}>与双杆反射器对照</button>
+        </div>
+        {task && <p role="status"><b>两杆相距 0.20 λ。只调左杆长度，让前后比达到 8 dB。</b>
+          {res.fbDb>=8 ? ' 已达标。再看输入阻抗，接到 '+z0+' Ω 馈线上匹配吗？' :
+            res.fbDb<0 ? ' 后方更强，试着把左杆拉长一些。' : ' 继续微调杆长，观察后瓣。'}</p>}
 
-        {/* Flagship 3-column layout: Structure/Phasors | E & H Polar Cuts | Readouts */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(280px, 1.45fr) minmax(210px, 1fr) minmax(175px, 0.85fr)',
-            gap: 12,
-            alignItems: 'stretch',
-          }}
-        >
-          {/* Left: Interactive Boom Editor + Phasor Dials OR 3D WireScene */}
-          <div
-            style={{
-              background: 'var(--c-sunk)',
-              border: '1px solid var(--c-rule)',
-              borderRadius: 8,
-              padding: 10,
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              gap: 8,
-            }}
-          >
-            <div style={{ fontSize: 11, fontFamily: 'var(--f-mono)', color: 'var(--c-ink2)', display: 'flex', justifyContent: 'space-between' }}>
-              <span>{viewMode === 'topdown' ? '拖杆体改位置 x/λ · 拖端点改长度 L/λ' : '3D 八木阵列与感应电流分布'}</span>
-              <span style={{ color: 'var(--c-beam)' }}>+x 辐射方向 →</span>
+        <div className="yg-main" ref={visual}>
+          <div className="yg-boombox">
+            <div className="yg-guide">
+              <span>{three ? '3D 八木阵列与感应电流分布' : '拖杆身改位置 x/λ · 拖端点改长度 L/λ'}</span>
+              {!three && <b>正前方 +x →</b>}
             </div>
-
-            {viewMode === 'topdown' ? (
-              <svg
-                ref={boomSvgRef}
-                width="100%"
-                height={244}
-                viewBox="0 0 420 244"
-                style={{ touchAction: 'none', userSelect: 'none', display: 'block' }}
-                onPointerMove={(e) => handleBoomPointerMove(e.clientX, e.clientY)}
-                onPointerUp={() => setDragState(null)}
-                onPointerLeave={() => setDragState(null)}
-              >
-                {/* Boom axis */}
-                <line x1={22} y1={122} x2={404} y2={122} stroke="var(--c-rule2)" strokeWidth={2.5} />
-                <polygon points="406,122 396,117 396,127" fill="var(--c-beam)" />
-                <text x={392} y={110} textAnchor="end" fontSize={9.5} fill="var(--c-beam)" fontFamily="var(--f-mono)">主波束 +x</text>
-
-                {res.elements.map((el, i) => {
-                  const sx = mapBoomX(el.x);
-                  const halfH = el.L * 156;
-                  const col = el.driven ? 'var(--c-current)' : el.role === 'reflector' ? 'var(--c-beam)' : 'var(--c-geom)';
-                  const isSel = selectedIdx === i;
-                  const phRad = (el.iRelPhaseDeg * Math.PI) / 180;
-                  const dialR = 13;
-                  const vecLen = Math.min(1, el.iRelMag) * (dialR - 2);
-
-                  return (
-                    <g key={i}>
-                      {/* Current magnitude glow envelope */}
-                      <rect
-                        x={sx - Math.max(3, el.iRelMag * 10)}
-                        y={122 - halfH}
-                        width={Math.max(6, el.iRelMag * 20)}
-                        height={halfH * 2}
-                        rx={6}
-                        fill={col}
-                        opacity={0.14}
-                      />
-
-                      {/* Element rod (drag x) */}
-                      <line
-                        x1={sx}
-                        y1={122 - halfH}
-                        x2={sx}
-                        y2={122 + halfH}
-                        stroke={col}
-                        strokeWidth={isSel ? 5.5 : 4}
-                        strokeLinecap="round"
-                        style={{ cursor: el.driven ? 'pointer' : 'ew-resize' }}
-                        onPointerDown={(e) => {
-                          (e.target as Element).setPointerCapture(e.pointerId);
-                          setSelectedIdx(i);
-                          setSweepingRefl(false);
-                          if (!el.driven) setDragState({ idx: i, kind: 'x' });
-                        }}
-                      />
-
-                      {/* Driven feed dot or shorted center bar */}
-                      {el.driven ? (
-                        <circle cx={sx} cy={122} r={5} fill="var(--c-panel)" stroke="var(--c-current)" strokeWidth={2.5} />
-                      ) : (
-                        <rect x={sx - 4} y={119} width={8} height={6} rx={1.5} fill="var(--c-ink)" />
-                      )}
-
-                      {/* Top draggable length handle */}
-                      <circle
-                        cx={sx}
-                        cy={122 - halfH}
-                        r={6.5}
-                        fill="var(--c-panel)"
-                        stroke={col}
-                        strokeWidth={2}
-                        style={{ cursor: 'ns-resize' }}
-                        onPointerDown={(e) => {
-                          (e.target as Element).setPointerCapture(e.pointerId);
-                          setSelectedIdx(i);
-                          setSweepingRefl(false);
-                          setDragState({ idx: i, kind: 'L' });
-                        }}
-                      />
-
-                      {/* Element label above top tip */}
-                      <text x={sx} y={122 - halfH - 10} textAnchor="middle" fontSize={9} fill={col} fontFamily="var(--f-mono)" fontWeight={700}>
-                        {el.driven ? '源' : el.role === 'reflector' ? '反' : `引${i}`} {el.L.toFixed(2)}
-                      </text>
-
-                      {/* Mini Phasor Dial below element */}
-                      <g transform={`translate(${sx}, 222)`}>
-                        <circle cx={0} cy={0} r={dialR} fill="var(--c-panel)" stroke="var(--c-rule2)" strokeWidth={1} />
-                        <line x1={-dialR} y1={0} x2={dialR} y2={0} stroke="var(--c-rule)" strokeWidth={0.7} />
-                        <line x1={0} y1={-dialR} x2={0} y2={dialR} stroke="var(--c-rule)" strokeWidth={0.7} />
-                        <line
-                          x1={0}
-                          y1={0}
-                          x2={vecLen * Math.cos(phRad)}
-                          y2={-vecLen * Math.sin(phRad)}
-                          stroke={col}
-                          strokeWidth={2}
-                          strokeLinecap="round"
-                        />
-                        <circle cx={vecLen * Math.cos(phRad)} cy={-vecLen * Math.sin(phRad)} r={2.2} fill={col} />
-                      </g>
-                    </g>
-                  );
-                })}
-                <text x={8} y={225} fontSize={8.5} fill="var(--c-ink3)" fontFamily="var(--f-mono)">相量</text>
-              </svg>
-            ) : (
-              <WireScene
-                segments={segments3D}
-                height={244}
-                cameraPos={[1.9, 1.35, 2.3]}
-                svgFallbackTitle="八木-宇田阵列三维视图"
-              />
-            )}
-
-            {/* Add element buttons */}
-            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              <button type="button" className="ibtn sm" disabled={elements.length >= 8} onClick={() => addParasitic('reflector')}>
-                <Plus size={12} /> 加反射器
-              </button>
-              <button type="button" className="ibtn sm" disabled={elements.length >= 8} onClick={() => addParasitic('director')}>
-                <Plus size={12} /> 加引向器
-              </button>
-              <span style={{ fontSize: 11, fontFamily: 'var(--f-mono)', color: 'var(--c-ink3)', marginLeft: 'auto' }}>
-                {elements.length} / 8 单元
-              </span>
+            {three ? <>
+              <WireScene segments={segments} height={265} cameraPos={[1.9,1.35,2.3]} svgFallbackTitle="八木-宇田阵列三维视图"/>
+              <span className="yg-note">橙色振子接馈线，蓝色为后杆，绿色为前杆。主梁仅作支撑示意。</span>
+            </> : <Boom result={res} selected={selected} select={select} update={update} visible={visible}/>}
+            <div className="yg-tools">
+              <button type="button" disabled={elements.length>=8 || elements[0].x<-.75} onClick={()=>add(true)}><Plus size={13}/>加反射器</button>
+              <button type="button" disabled={elements.length>=8 || end>1.75} onClick={()=>add(false)}><Plus size={13}/>加引向器</button>
+              <span className="yg-note">{elements.length} / 8 单元</span>
             </div>
           </div>
 
-          {/* Center: Stacked E-plane (xz) and H-plane (xy) polar cuts */}
-          <div style={{ display: 'grid', gridTemplateRows: '1fr 1fr', gap: 10 }}>
-            {[
-              { title: 'E 面方向图 (xz 平面)', poly: polarPaths.ePoly, hpbw: res.hpbwEDeg, color: 'var(--c-beam)' },
-              { title: 'H 面方向图 (xy 平面)', poly: polarPaths.hPoly, hpbw: res.hpbwHDeg, color: 'var(--c-current)' },
-            ].map((pl) => (
-              <div
-                key={pl.title}
-                style={{
-                  background: 'var(--c-panel)',
-                  border: '1px solid var(--c-rule)',
-                  borderRadius: 8,
-                  padding: '6px 10px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                }}
-              >
-                <div style={{ fontSize: 10.5, fontFamily: 'var(--f-mono)', color: 'var(--c-ink2)', width: '100%', display: 'flex', justifyContent: 'space-between' }}>
-                  <span>{pl.title}</span>
-                  <span>HPBW {pl.hpbw.toFixed(1)}°</span>
-                </div>
-                <svg width={152} height={134} viewBox="-76 -67 152 134">
-                  {[0.33, 0.67, 1].map((f) => (
-                    <circle key={f} cx={0} cy={0} r={f * 64} fill="none" stroke="var(--c-rule)" strokeDasharray={f < 1 ? '2 2' : undefined} />
-                  ))}
-                  <line x1={-68} y1={0} x2={68} y2={0} stroke="var(--c-rule2)" />
-                  <line x1={0} y1={-65} x2={0} y2={65} stroke="var(--c-rule2)" />
-                  <polygon
-                    points={pl.poly}
-                    fill={`color-mix(in srgb, ${pl.color} 20%, transparent)`}
-                    stroke={pl.color}
-                    strokeWidth={2}
-                  />
-                  <text x={52} y={-4} fontSize={8} fill="var(--c-ink3)" fontFamily="var(--f-mono)">+x</text>
-                  <text x={-66} y={-4} fontSize={8} fill="var(--c-ink3)" fontFamily="var(--f-mono)">−x</text>
-                </svg>
-              </div>
-            ))}
+          <div className="yg-cuts">
+            <Pattern label="E 面方向图 (xz 平面)" color="var(--c-beam)" data={res.ePlane} width={res.hpbwEDeg} reference={reference?.ePlane}/>
+            <Pattern label="H 面方向图 (xy 平面)" color="var(--c-current)" data={res.hPlane} width={res.hpbwHDeg} reference={reference?.hPlane}/>
           </div>
 
-          {/* Right: Live metrics + P6 power conservation meter */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="yg-stats" aria-label="实时读数">
             <div className="ro">
               <div className="k">最大方向性 D</div>
               <div className="v num">{res.directivityDbi.toFixed(2)} dBi <small>({res.directivity.toFixed(2)})</small></div>
             </div>
             <div className="ro">
-              <div className="k">前后比 F/B (±30°最差)</div>
-              <div className="v num">{res.fbDb.toFixed(2)} dB <small>({res.fbWorst30Db.toFixed(1)})</small></div>
+              <div className="k">正向方向性 D(+x)</div>
+              <div className="v num">{res.dForwardDbi.toFixed(2)} dBi</div>
+              {reference && <div className="yg-delta">比双杆 {signed(res.dForwardDbi-reference.dForwardDbi)} dB</div>}
             </div>
             <div className="ro">
-              <div className="k">HPBW (E面 / H面)</div>
-              <div className="v num">{res.hpbwEDeg.toFixed(1)}° / {res.hpbwHDeg.toFixed(1)}°</div>
+              <div className="k">前后比 F/B · H 面后方 ±30° 最差值</div>
+              <div className="v num">{res.fbDb.toFixed(2)} dB <small>({res.fbWorst30Db.toFixed(1)} dB)</small></div>
+              {reference && <div className="yg-delta">比双杆 {signed(res.fbDb-reference.fbDb)} dB</div>}
             </div>
             <div className="ro">
-              <div className="k">输入阻抗 Z_in ({foldedDriven ? '折合×4' : '普通'})</div>
+              <div className="k">输入阻抗 Z<sub>in</sub> ({foldedDriven ? '折合×4' : '普通'})</div>
               <div className="v num" style={{ fontSize: 13 }}>
                 {res.zin.re.toFixed(1)} {res.zin.im >= 0 ? '+' : '−'} j{Math.abs(res.zin.im).toFixed(1)} Ω
               </div>
             </div>
             <div className="ro">
-              <div className="k">VSWR ({z0} Ω) · 臂长</div>
+              <div className="k">VSWR ({z0} Ω) · 主梁跨度</div>
               <div className="v num">
                 {res.vswr < 99 ? res.vswr.toFixed(2) : '>99'} · {res.boomLambda.toFixed(2)}λ
               </div>
@@ -531,130 +560,38 @@ export function S5YagiStudio({ state, onChange, onJumpToLineage }: S5YagiStudioP
             <div
               className="ro"
               style={{
-                borderColor: res.powerBalanceErrPct < 0.5 ? 'var(--c-geom)' : 'var(--c-warn)',
+                borderColor: res.powerBalanceErrPct < 0.5 ? 'var(--c-ok)' : 'var(--c-warn)',
                 background: 'var(--c-sunk)',
               }}
             >
-              <div className="k">P6 功率守恒核验 (P_in vs P_rad)</div>
-              <div className="v num" style={{ fontSize: 12, color: res.powerBalanceErrPct < 0.5 ? 'var(--c-geom)' : 'var(--c-warn)' }}>
+              <div className="k">P6 功率守恒核验 · 直杆端口 1 V 峰值</div>
+              <div className="k">输入 {(res.pInW*1e3).toFixed(3)} / 辐射 {(res.pRadW*1e3).toFixed(3)} mW</div>
+              <div className="v num" style={{ fontSize: 12, color: res.powerBalanceErrPct < 0.5 ? 'var(--c-ok)' : 'var(--c-warn)' }}>
                 误差 {res.powerBalanceErrPct.toFixed(3)}% {res.powerBalanceErrPct < 0.5 ? '✔' : '!'}
               </div>
             </div>
           </div>
         </div>
-
-        {/* Global controls */}
-        <div className="ctrls" style={{ gridTemplateColumns: 'minmax(200px, 1fr) auto auto', alignItems: 'center', gap: 10 }}>
-          <label className="sl">
-            <span className="lb">
-              <span>全体导线半径 a / λ</span>
-              <b className="num">{aLambda.toFixed(4)} λ</b>
-            </span>
-            <input
-              type="range"
-              min={-4}
-              max={-2}
-              step={0.04}
-              value={Math.log10(Math.max(1e-4, Math.min(1e-2, aLambda)))}
-              onChange={(e) => onChange({ aLambda: Math.pow(10, parseFloat(e.target.value)) })}
-            />
-          </label>
-          <button
-            type="button"
-            className={`ibtn sm${foldedDriven ? ' pri' : ''}`}
-            onClick={() => onChange({ foldedDriven: !foldedDriven })}
-          >
-            有源折合 ×4 {foldedDriven ? '（已开）' : ''}
-          </button>
-          <div className="seg" role="group" aria-label="匹配阻抗 Z0">
-            {([50, 75, 300] as const).map((z) => (
-              <button key={z} type="button" aria-pressed={z0 === z} onClick={() => onChange({ z0: z })}>
-                Z₀={z}Ω
-              </button>
-            ))}
-          </div>
+        <div className="yg-edit">
+        <div className="yg-current">
+          <select value={selected} onChange={e=>select(+e.target.value)} aria-label="选择待调的振子">
+            {res.elements.map((e,i)=><option value={i} key={i}>{rodName(e,res.drivenIndex)}</option>)}
+          </select>
+          <span>{passive ? <>中心电流幅度为有源杆的 <b>{rod.iRelMag.toFixed(2)}</b> 倍，相位<b>{currentPhase(rod)}</b>。</>
+            : '有源振子接馈线。以它的中心电流为参考，幅度为 1，相位为 0°。'}</span>
         </div>
-
-        {/* Editable element table */}
-        <div style={{ overflowX: 'auto' }}>
-          <table className="tbl" style={{ width: '100%', fontSize: 12 }}>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>角色</th>
-                <th>长度 L / λ (0.30–0.60)</th>
-                <th>位置 x / λ</th>
-                <th>感应电流 |Iₙ/I₁|</th>
-                <th>相位 ∠Iₙ</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {res.elements.map((el, i) => (
-                <tr key={i} style={selectedIdx === i ? { background: 'color-mix(in srgb, var(--c-beam) 8%, transparent)' } : undefined}>
-                  <td className="num">{i + 1}</td>
-                  <td>
-                    <span
-                      style={{
-                        fontWeight: 600,
-                        color: el.driven ? 'var(--c-current)' : el.role === 'reflector' ? 'var(--c-beam)' : 'var(--c-geom)',
-                      }}
-                    >
-                      {el.driven ? '有源振子' : el.role === 'reflector' ? '反射器' : '引向器'}
-                    </span>
-                  </td>
-                  <td>
-                    <input
-                      type="number"
-                      min={0.3}
-                      max={0.6}
-                      step={0.005}
-                      value={Number(el.L.toFixed(3))}
-                      aria-label={`单元 ${i + 1} 长度`}
-                      onChange={(e) => {
-                        const v = parseFloat(e.target.value);
-                        if (Number.isFinite(v)) updateElement(i, { L: Math.max(0.3, Math.min(0.6, v)) });
-                      }}
-                      style={{ width: 74, fontFamily: 'var(--f-mono)', padding: '2px 5px', borderRadius: 4, border: '1px solid var(--c-rule2)', background: 'var(--c-panel)', color: 'var(--c-ink)' }}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      type="number"
-                      min={-1.0}
-                      max={2.0}
-                      step={0.01}
-                      disabled={el.driven}
-                      value={Number(el.x.toFixed(3))}
-                      aria-label={`单元 ${i + 1} 位置`}
-                      onChange={(e) => {
-                        const v = parseFloat(e.target.value);
-                        if (Number.isFinite(v)) updateElement(i, { x: Math.max(-1, Math.min(2, v)) });
-                      }}
-                      style={{ width: 74, fontFamily: 'var(--f-mono)', padding: '2px 5px', borderRadius: 4, border: '1px solid var(--c-rule2)', background: el.driven ? 'var(--c-sunk)' : 'var(--c-panel)', color: 'var(--c-ink)' }}
-                    />
-                  </td>
-                  <td className="num">{el.iRelMag.toFixed(4)}</td>
-                  <td className="num">{el.iRelPhaseDeg >= 0 ? '+' : ''}{el.iRelPhaseDeg.toFixed(1)}°</td>
-                  <td>
-                    {!el.driven && (
-                      <button
-                        type="button"
-                        className="ibtn sm ghost"
-                        aria-label={`删除单元 ${i + 1}`}
-                        onClick={() => removeElement(i)}
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="yg-sliders">
+          <label>杆长 <b>{rod.L.toFixed(3)} λ</b>
+            <input type="range" min={.3} max={.6} step={.001} value={rod.L} aria-label="选中振子的总长" onChange={e=>update(selected,{L:e.target.valueAsNumber})}/></label>
+          {passive && <label>距有源杆 <b>{Math.abs(rod.x).toFixed(3)} λ</b>
+            <input type="range" min={behind?-hi:lo} max={behind?-lo:hi} step={.001}
+              value={Math.abs(rod.x)} aria-label="选中振子与有源杆的距离" onChange={e=>update(selected,{x:(behind?-1:1)*e.target.valueAsNumber})}/></label>}
         </div>
+        </div>
+        {reference && <div className="yg-note">虚线是双杆基准（后杆长 0.50 λ、间距 0.25 λ）。两幅方向图都按各自的峰值归一，比较正前方的强弱请看 D(+x) 的读数。</div>}
+        {res.dForwardDbi < res.directivityDbi-.02 && <div className="yg-note">最强方向偏离正前方，峰值为 {res.directivityDbi.toFixed(2)} dBi。</div>}
+        <Details state={state} res={res} update={update} remove={remove} change={change} select={select} selected={selected}/>
+        <DirectorPlot state={state} pitch={pitch} setPitch={setPitch} load={rows => change({elements:rows.map(e=>({...e}))}, rows.length===2 ? 0 : rows.length-1)}/>
       </div>
-    </div>
-      </MathProse>
-  );
+    </div>;
 }

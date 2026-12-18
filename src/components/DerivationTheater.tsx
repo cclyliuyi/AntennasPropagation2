@@ -13,6 +13,7 @@ import { MathProse } from './RichText.tsx';
 
 interface DerivationTheaterProps {
   spec: DerivationSpec;
+  fullReading?: boolean;
   onSyncSandbox?: (sandboxId: string, preset: Record<string, unknown>, shouldScroll?: boolean) => void;
   onCheckpointPass?: (id: string) => void;
   renderStepEval?: (step: DerivationStep) => ReactNode;
@@ -22,6 +23,7 @@ interface DerivationTheaterProps {
 
 export const DerivationTheater = memo(function DerivationTheater({
   spec,
+  fullReading = false,
   onSyncSandbox,
   onCheckpointPass,
   renderStepEval,
@@ -31,9 +33,9 @@ export const DerivationTheater = memo(function DerivationTheater({
   const { depthMode } = usePublication();
   const [drawerOpen, setDrawerOpen] = useState(() => depthMode === 'grad');
   const [showDetail, setShowDetail] = useState(
-    () => LEARNING_DEPTH_METAS[depthMode].defaultShowDerivationDetail,
+    () => fullReading || LEARNING_DEPTH_METAS[depthMode].defaultShowDerivationDetail,
   );
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useState(fullReading);
   const [curIdx, setCurIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, { val: string; correct: boolean }>>({});
   const [numInputs, setNumInputs] = useState<Record<string, string>>({});
@@ -45,10 +47,10 @@ export const DerivationTheater = memo(function DerivationTheater({
   const rootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    setShowDetail(LEARNING_DEPTH_METAS[depthMode].defaultShowDerivationDetail);
+    setShowDetail(fullReading || LEARNING_DEPTH_METAS[depthMode].defaultShowDerivationDetail);
     if (depthMode === 'grad') setDrawerOpen(true);
     setCurIdx(0);
-  }, [depthMode]);
+  }, [depthMode, fullReading]);
 
   const visibleSteps = useMemo(
     () => (showDetail ? spec.steps : spec.steps.filter((s) => s.depth === 'core')),
@@ -131,11 +133,11 @@ export const DerivationTheater = memo(function DerivationTheater({
         onClick={() => setDrawerOpen((v) => !v)}
       >
         <span className="reinforce-trigger-left">
-          <span className="reinforce-kicker">进阶数学推导 · {spec.id}</span>
+          <span className="reinforce-kicker">{fullReading ? '逐行推导' : '进阶数学推导'} · {spec.id}</span>
           <span className="reinforce-title">{spec.title}</span>
         </span>
         <span className="reinforce-meta">
-          共 {spec.steps.length} 步 · {drawerOpen ? '收起推导' : '展开推导'}
+          共 {spec.steps.length} 步 · {drawerOpen ? '收起推导' : fullReading ? '展开详细推导' : '展开推导'}
           <ChevronDown
             size={14}
             style={{
@@ -164,8 +166,8 @@ export const DerivationTheater = memo(function DerivationTheater({
         }}
       >
       <div className="th-head">
-        <span className="sb-id">推导 {spec.id}</span>
-        <h4>{spec.title}</h4>
+        {!fullReading && <><span className="sb-id">推导 {spec.id}</span>
+        <h4>{spec.title}</h4></>}
         <span className="num th-head-meta">
           联动 {spec.sandbox} · {spec.lo}
         </span>
@@ -194,7 +196,7 @@ export const DerivationTheater = memo(function DerivationTheater({
                 setCurIdx(0);
               }}
             />
-            细节步
+            {fullReading ? '保留中间步骤' : '细节步'}
           </label>
           <button
             type="button"
@@ -206,6 +208,7 @@ export const DerivationTheater = memo(function DerivationTheater({
           </button>
         </div>
         {spec.gist && <div className="gist">{spec.gist}</div>}
+        {fullReading && <small className="r2-legend">深色序号标出关键步骤，浅色序号展开中间计算。</small>}
       </div>
 
       <div className="th-steps">
@@ -292,7 +295,7 @@ export const DerivationTheater = memo(function DerivationTheater({
                         tex={step.tex}
                         display
                         annotateSymbols
-                        eqNum={`${spec.section}-${spec.steps.indexOf(step) + 1}`}
+                        eqNum={`${fullReading ? spec.section + '·' + spec.id : spec.section}-${spec.steps.indexOf(step) + 1}`}
                       />
                     </div>
                     {cloze && isClozeSolved && (
@@ -378,12 +381,12 @@ export const DerivationTheater = memo(function DerivationTheater({
                       </div>
                     ))}
 
-                  {step.why && (
+                  {step.why && (fullReading ? <p className="r2-step-why">{step.why}</p> : (
                     <details className="why" onClick={(e) => e.stopPropagation()}>
                       <summary>为什么这一步成立？</summary>
                       <div>{step.why}</div>
                     </details>
-                  )}
+                  ))}
 
                   {step.checkpoint && (
                     <div className="ck" onClick={(e) => e.stopPropagation()}>

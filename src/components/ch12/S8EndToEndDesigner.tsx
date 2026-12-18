@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Check, Copy, ArrowDownToLine, AlertCircle, CheckCircle2 } from 'lucide-react';
 import {
   E2E_PRESETS,
@@ -11,8 +11,16 @@ import { type PathLossModelId } from '../../kernel/channel/pathloss';
 import { type Ch12WaterfallSlots } from './Ch12WaterfallDrawer';
 import { MathProse } from '../RichText.tsx';
 
+import { useStreet } from '../../chapters/ch12/StreetContext.tsx';
+import { budgetVerdict, linkSlots, probeStreet, rateRequirement, scenarioValidity, streetDesign } from './capstone.ts';
+import { LinkChallenge } from './LinkChallenge.tsx';
+import './capstone.css';
+
 interface S8EndToEndDesignerProps {
+  externalPreset?: Record<string, unknown> | null;
+  onSendToWorkshop?: (config: E2EConfig) => void;
   onSyncWaterfall?: (slots: Ch12WaterfallSlots) => void;
+  currentBudget?: Ch12WaterfallSlots;
 }
 
 type StageGroup = 'tx' | 'tx_ant' | 'geom' | 'env' | 'margin' | 'rx_ant' | 'rx';
@@ -37,75 +45,66 @@ const PRESET_ORDER: E2EPresetId[] = [
   'ch10_ku_leo',
 ];
 
-export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps) {
+export function S8EndToEndDesigner({ onSyncWaterfall, currentBudget, externalPreset, onSendToWorkshop }: S8EndToEndDesignerProps) {
   const [config, setConfig] = useState<E2EConfig>(() => ({ ...E2E_PRESETS.w1_mmwave_los }));
+  const { street } = useStreet();
+  const [reference, setReference] = useState<E2EConfig>(E2E_PRESETS.w1_mmwave_los);
+  const [copyFailed, setCopyFailed] = useState('');
   const [activeGroup, setActiveGroup] = useState<StageGroup>('env');
   const [copied, setCopied] = useState(false);
-  const [syncedMsg, setSyncedMsg] = useState('');
+  const [lastSync, setLastSync] = useState<{ config: E2EConfig; slots: Ch12WaterfallSlots } | null>(null);
 
   const result = useMemo(() => runE2ELink(config), [config]);
+  const issues = scenarioValidity(config);
+  const probe = useMemo(() => config.id === 'street'
+    ? probeStreet({ ...street, freqGhz: config.freqGhz }, result) : null,
+    [config.id, config.freqGhz, result, street]);
+
+  // Only the explicit preset action imports a new street budget. Moving the
+  // phone later must not reset a student's choice of antennas or bandwidth.
+  useEffect(() => {
+    if (!externalPreset) return;
+    const id = externalPreset.preset as E2EPresetId | 'street';
+    if (id !== 'street' && !PRESET_ORDER.includes(id)) return;
+    const next = id === 'street' ? streetDesign(street) : { ...E2E_PRESETS[id] };
+    for (const key of ['indoorPenLossDb', 'txElements', 'rxElements', 'distM'] as const) {
+      const v = externalPreset[key];
+      if (typeof v === 'number' && Number.isFinite(v)) next[key] = v;
+    }
+    setConfig(next);
+    setActiveGroup('env');
+  }, [externalPreset]);
+
   const deferredConfig = useDeferredValue(config);
   const sensitivity = useMemo(() => runE2ESensitivity(deferredConfig), [deferredConfig]);
 
   const update = (patch: Partial<E2EConfig>) => {
     setConfig((prev) => ({ ...prev, ...patch }));
-    setSyncedMsg('');
   };
 
   const loadPreset = (id: E2EPresetId) => {
     setConfig({ ...E2E_PRESETS[id] });
-    setSyncedMsg('');
+    setActiveGroup('env');
   };
 
   const handleSyncWaterfall = () => {
-    const groundLoss = result.stages
-      .filter((s) => s.waterfallSlot === 'ground')
-      .reduce((acc, s) => acc + Math.max(0, -s.deltaDb), 0);
-    const atmoLoss = result.stages
-      .filter((s) => s.waterfallSlot === 'atmo')
-      .reduce((acc, s) => acc + Math.max(0, -s.deltaDb), 0);
-
-    onSyncWaterfall?.({
-      txEirpDbm: result.eirpDbm,
-      fsplDb: result.fsplDb,
-      rxGainDb: result.rxAntGainDbi - config.rxFeederLossDb,
-      noiseDbm: result.noiseDbm,
-      groundSlot: {
-        lossDb: groundLoss,
-        label: config.isSatellite ? '星地自由空间为主' : `${config.pathLossModel} 超额`,
-        source: 'ch12.S8 端到端链路',
-        lit: true,
-      },
-      atmoSlot: {
-        lossDb: atmoLoss,
-        label: config.includeFaraday ? '气体+雨衰+极化/法拉第' : '气体+雨衰 (Ch10)',
-        source: 'ch12.S8 → 第 10/11 章模型',
-        lit: true,
-      },
-      fadingShadow: {
-        lossDb: result.shadowMarginDb,
-        label: `阴影余量 (边缘覆盖 ${config.edgeCoveragePct}%)`,
-        source: 'ch12.S8 → channel/shadow',
-        lit: result.shadowMarginDb > 0,
-      },
-      fadingSmall: {
-        lossDb: result.smallFadeMarginDb,
-        label: `多径衰落余量 (${config.fadeOutagePct}% 中断, L=${config.diversityL})`,
-        source: 'ch12.S8 → channel/fading+ber',
-        lit: result.smallFadeMarginDb > 0,
-      },
-    });
-    setSyncedMsg('已将全部三槽位同步至全书瀑布图抽屉！');
+    const slots = linkSlots(result);
+    onSyncWaterfall?.(slots);
+    setLastSync({ config, slots });
   };
 
-  const handleCopyReport = () => {
+  const handleCopyReport = async () => {
     const lines = [
       `# 无线链路端到端核算报告 — ${config.name}`,
       `- 载频：${config.freqGhz} GHz | 距离：${result.effectiveDistM >= 1000 ? `${(result.effectiveDistM / 1000).toFixed(2)} km` : `${result.effectiveDistM.toFixed(0)} m`} | 带宽：${(config.bandwidthHz / 1e6).toFixed(1)} MHz`,
       `- EIRP：${result.eirpDbm.toFixed(2)} dBm | 中值接收功率：${result.prMedianDbm.toFixed(2)} dBm | 边缘接收功率：${result.prEdgeDbm.toFixed(2)} dBm`,
       `- 热噪声基底：${result.noiseDbm.toFixed(2)} dBm | 边缘 SNR：${result.snrEdgeDb.toFixed(2)} dB | 边缘香农速率：${(result.rateEdgeBps / 1e6).toFixed(1)} Mbps`,
-      `- 判定：${result.feasible ? '链路可行' : '链路不可行'}（距目标 SNR 余量 ${result.marginOverTargetDb >= 0 ? '+' : ''}${result.marginOverTargetDb.toFixed(2)} dB）`,
+      `- 判定：${issues.length ? '超出模型范围，不能验收' : result.feasible ? '满足两项指标' : '未达标'}（距目标 SNR 余量 ${result.snrEdgeDb >= rateRequirement(config) ? '+' : ''}${(result.snrEdgeDb - rateRequirement(config)).toFixed(2)} dB）`,
       '',
+      '- 目标 ' + config.targetRateMbps + ' Mbit/s，接收门限 ' + config.targetSnrDb + ' dB，编码差距 ' + config.shannonGapDb + ' dB',
+      '- 对照方案 ' + reference.name + '，边缘速率 ' + (runE2ELink(reference).rateEdgeBps / 1e6).toFixed(1) + ' Mbit/s',
+      ...(probe ? ['- 街道探针 ' + street.xM.toFixed(4) + ' m，' + street.offsetMHz + ' MHz，' + street.rays.length + ' 路的瞬时速率估计 ' + (probe.rateBps / 1e6).toFixed(1) + ' Mbit/s'] : []),
+      ...issues.map(message => '- 范围校验 ' + message),
       '## 逐级可溯源瀑布表',
       '| 环节 | 贡献 (dB/dBm) | 累计 (dBm) | 来源章节 | 计算模块 | 说明 |',
       '|---|---:|---:|---|---|---|',
@@ -114,11 +113,24 @@ export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps)
           `| ${s.label} | ${s.deltaDb >= 0 ? '+' : ''}${s.deltaDb.toFixed(2)} | ${s.cumulativeDbm.toFixed(2)} | ${s.sourceChapter} | \`${s.sourceKernel}\` | ${s.detail} |`,
       ),
     ];
-    navigator.clipboard?.writeText(lines.join('\n')).catch(() => {});
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    const report = lines.join('\n');
+    try {
+      await navigator.clipboard.writeText(report);
+      setCopied(true);
+      setCopyFailed('');
+      setTimeout(() => setCopied(false), 1800);
+    } catch { setCopyFailed(report); }
   };
 
+  const stageLabels: Record<StageGroup,string> = {
+    tx: '频率和阵列保持不动。发射功率增加 3 dB，边缘速率也会翻倍吗？',
+    tx_ant: '发射总功率固定。阵元数翻倍，理想相干阵列多约 3 dB。实际还要考虑天线尺寸、扫描损失和对准。',
+    geom: config.isSatellite ? '同一高度下，仰角下降会拉长斜距。' : '选择传播模型时也要核对其频段和距离范围。',
+    env: config.isSatellite ? '比较室外和室内。增加 20 dB 穿墙损耗后，检查接收门限。' : '这里显示总中值相对自由空间的差额。切换场景只改变路径模型与天线高度，统计余量另调。',
+    margin: '边缘覆盖率按地点统计。小尺度中断率在局部平均功率给定时计算，两者分别设定。',
+    rx_ant: '同相接收阵列的理想增益随阵元数增加。若要单独检查分集的效果，保持接收增益固定，切换到统计余量。',
+    rx: '收窄带宽，噪声功率降低，但可承载信息的频带也缩小。先固定总接收功率，比较两次速率。'
+  };
   const maxAbsStage = Math.max(40, ...result.stages.map((s) => Math.abs(s.deltaDb)));
   const maxSens = Math.max(3, ...sensitivity.map((s) => Math.abs(s.deltaSnrDb)));
 
@@ -128,7 +140,7 @@ export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps)
       <div className="sandbox-head">
         <div>
           <span className="sandbox-kicker">交互仿真实验 S8 · 全书综合设计端到端无线链路设计器</span>
-          <h4 className="sandbox-title">从发射机到比特速率：各级损耗均直接调用对应章节物理模型实时计算，杜绝未归因的“其他损耗”</h4>
+          <h4 className="sandbox-title">一条街道、两套方案，哪一套够用？</h4>
         </div>
         <div className="sandbox-actions">
           <button type="button" className="btn btn-sm" onClick={handleCopyReport}>
@@ -140,7 +152,24 @@ export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps)
         </div>
       </div>
 
-      {/* 7 Preset Chips */}
+      {lastSync && <p role="status" className="last12-note">
+          {currentBudget && currentBudget !== lastSync.slots
+            ? '瀑布图已复位或另有余量写入。要核对这组参数，请重新同步。'
+            : config !== lastSync.config
+              ? 'S8 参数已重新设置，瀑布图仍保留上次同步的预算。'
+              : '已同步这组参数和三项预算。工坊里的后续调整不会改动这份记录。'}
+        </p>}
+        {copyFailed && <label className="ctrl-label">浏览器未允许自动复制，请在此选取本次报告
+        <textarea rows={4} readOnly value={copyFailed} onFocus={e => e.target.select()} /></label>}
+      <LinkChallenge result={result} reference={reference} issues={issues} probe={probe}
+        apply={setConfig}
+        importStreet={() => setConfig(streetDesign(street))}
+        pin={() => setReference(config)}
+        sendPlan={onSendToWorkshop && (() => {
+          onSendToWorkshop({ ...config });
+          document.getElementById('s12-w')?.scrollIntoView({ block: 'start' });
+        })} />
+      <h5 className="last12-label">换一个现场 · 以下按钮重载独立算例，保留对照</h5>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
         {PRESET_ORDER.map((id) => (
           <button
@@ -274,9 +303,9 @@ export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps)
                 <span>传播距离 d = <strong>{config.distM >= 1000 ? `${(config.distM / 1000).toFixed(2)} km` : `${config.distM} m`}</strong></span>
                 <input
                   type="range"
-                  min={20}
-                  max={config.distM > 5000 ? 40000 : 3000}
-                  step={20}
+                  min={10}
+                  max={config.id === 'ch09_relay' ? 40000 : Math.max(3000, config.distM)}
+                  step={1}
                   value={config.distM}
                   onChange={(e) => update({ distM: Number(e.target.value) })}
                 />
@@ -291,20 +320,33 @@ export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps)
               <label className="ctrl-label">
                 <span>地面/城区路径模型</span>
                 <select
-                  value={config.pathLossModel}
-                  onChange={(e) => update({ envMode: 'empirical', pathLossModel: e.target.value as PathLossModelId })}
+                  value={config.envMode === 'knife_edge' ? 'knife_edge' : config.pathLossModel}
+                  onChange={(e) => {
+                    const model = e.target.value;
+                    if (model === 'knife_edge') update({ envMode: 'knife_edge' });
+                    else update({
+                      envMode: 'empirical', pathLossModel: model as PathLossModelId,
+                      hbM: model.includes('uma') ? 25 : model.includes('umi') ? 10 : 30,
+                      hmM: 1.5,
+                    });
+                  }}
                   style={{ padding: '4px 6px', borderRadius: 6, border: '1px solid var(--c-line)', background: 'var(--c-surface)', color: 'var(--c-ink)' }}
                 >
+                  <option value="knife_edge">单刀刃绕射（路径中点）</option>
                   <option value="fspl">自由空间 FSPL</option>
                   <option value="tr38901_umi_los">3GPP UMi 视距</option>
                   <option value="tr38901_umi_nlos">3GPP UMi 非视距</option>
                   <option value="tr38901_uma_los">3GPP UMa 视距</option>
                   <option value="tr38901_uma_nlos">3GPP UMa 非视距</option>
                   <option value="hata_urban">Okumura-Hata 城区</option>
-                  <option value="cost231_urban">COST-231 Hata 城区</option>
+                  <option value="cost231_metro">COST-231 Hata 城区</option>
                 </select>
               </label>
             )}
+            {config.envMode === 'knife_edge' && <label className="ctrl-label">
+              刃顶高出视线 {config.obstacleHeightM} m
+              <input type="range" min={-40} max={40} value={config.obstacleHeightM} onChange={e => update({ obstacleHeightM: Number(e.target.value) })} />
+            </label>}
             <label className="ctrl-label">
               <span>降雨强度 = <strong>{config.rainRateMmH} mm/h</strong></span>
               <input type="range" min={0} max={80} step={5} value={config.rainRateMmH} onChange={(e) => update({ rainRateMmH: Number(e.target.value) })} />
@@ -318,10 +360,23 @@ export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps)
                 <input type="checkbox" checked={config.includeGas} onChange={(e) => update({ includeGas: e.target.checked })} />
                 计入第 10 章大气气体吸收
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+              {config.isSatellite && <label style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
                 <input type="checkbox" checked={config.includeFaraday} onChange={(e) => update({ includeFaraday: e.target.checked })} />
-                计入第 11 章电离层法拉第旋转 (TEC={config.tecTecu})
-              </label>
+                计入第 11 章法拉第旋转 ({result.faradayDeg.toFixed(1)}°)
+              </label>}
+              {config.isSatellite && config.includeFaraday && <>
+                <label className="ctrl-label">
+                  斜向电子含量 {config.tecTecu} TECU
+                  <input type="range" min={0} max={120} step={1} value={config.tecTecu} onChange={e => update({ tecTecu: Number(e.target.value) })}/>
+                </label>
+                <label className="ctrl-label">发射极化 · 失配 {result.polMismatchDb.toFixed(2)} dB
+                  <select value={config.txPol} onChange={e => update({ txPol: e.target.value as E2EConfig['txPol'] })}>
+                    <option value="rhcp">右旋圆极化</option><option value="linear">线极化</option>
+                  </select>
+                </label>
+                接收端为{config.rxPol === 'linear' ? '线极化' : '右旋圆极化'}。试改变电子含量，看哪种组合对旋转角敏感。
+              </>}
+              {!config.isSatellite && <span>地面链路不经过电离层。第十一章的旋转角只在星地算例中使用。</span>}
             </div>
           </div>
         )}
@@ -329,12 +384,12 @@ export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps)
         {activeGroup === 'margin' && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 12 }}>
             <label className="ctrl-label">
-              <span>阴影标准差 σ_s = <strong>{config.shadowSigmaDb} dB</strong></span>
-              <input type="range" min={0} max={12} step={0.5} value={config.shadowSigmaDb} onChange={(e) => update({ shadowSigmaDb: Number(e.target.value) })} />
+              <span>阴影标准差 σ_s = <strong>{config.shadowSigmaDb.toFixed(2)} dB</strong></span>
+              <input type="range" min={0} max={Math.max(12, config.shadowSigmaDb)} step={0.01} value={config.shadowSigmaDb} onChange={(e) => update({ shadowSigmaDb: Number(e.target.value) })} />
             </label>
             <label className="ctrl-label">
               <span>边缘覆盖概率 = <strong>{config.edgeCoveragePct}%</strong></span>
-              <input type="range" min={50} max={99} step={1} value={config.edgeCoveragePct} onChange={(e) => update({ edgeCoveragePct: Number(e.target.value) })} />
+              <input type="range" min={50} max={99.5} step={0.5} value={config.edgeCoveragePct} onChange={(e) => update({ edgeCoveragePct: Number(e.target.value) })} />
             </label>
             <label className="ctrl-label">
               <span>接收分集路数 L = <strong>{config.diversityL}</strong></span>
@@ -348,6 +403,8 @@ export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps)
               />
               计入小尺度多径衰落余量 ({config.fadeOutagePct}% 中断)
             </label>
+            {config.includeSmallFadeMargin && <div className="ctrl-label">统计模型采用{Number.isFinite(config.ricianKDb) ? '莱斯 K=' + config.ricianKDb.toFixed(1) + ' dB' : '瑞利'}。
+              {config.diversityL > 1 && '分集收益以独立瑞利支路在误码率 0.001 时所需信噪比差估算，仅供比较。实际中断率还需检验支路相关性。'}</div>}
           </div>
         )}
 
@@ -385,7 +442,7 @@ export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps)
                 onChange={(e) => update({ bandwidthHz: Number(e.target.value) })}
                 style={{ padding: '4px 6px', borderRadius: 6, border: '1px solid var(--c-line)', background: 'var(--c-surface)', color: 'var(--c-ink)' }}
               >
-                {[1e6, 5e6, 20e6, 28e6, 100e6, 250e6, 400e6].map((bw) => (
+                {[...new Set([1e6, 5e6, 10e6, 20e6, 28e6, 100e6, 200e6, 250e6, 400e6, config.bandwidthHz, street.bandwidthMHz*1e6])].sort((a,b)=>a-b).map((bw) => (
                   <option key={bw} value={bw}>{bw / 1e6} MHz</option>
                 ))}
               </select>
@@ -395,18 +452,27 @@ export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps)
               <input type="range" min={1} max={12} step={0.5} value={config.noiseFigureDb} onChange={(e) => update({ noiseFigureDb: Number(e.target.value) })} />
             </label>
             <label className="ctrl-label">
+              <span>接收门限 {config.targetSnrDb} dB</span>
+              <input type="range" min={-10} max={30} value={config.targetSnrDb} onChange={e => update({ targetSnrDb: Number(e.target.value) })} />
+            </label>
+            <label className="ctrl-label">
+              <span>与香农极限的差距 {config.shannonGapDb} dB</span>
+              <input type="range" min={0} max={10} step={0.5} value={config.shannonGapDb} onChange={e => update({ shannonGapDb: Number(e.target.value) })} />
+            </label>
+            <label className="ctrl-label">
               <span>目标速率 = <strong>{config.targetRateMbps} Mbps</strong></span>
-              <input type="range" min={1} max={2000} step={5} value={config.targetRateMbps} onChange={(e) => update({ targetRateMbps: Number(e.target.value) })} />
+              <input type="range" min={1} max={2000} step={1} value={config.targetRateMbps} onChange={(e) => update({ targetRateMbps: Number(e.target.value) })} />
             </label>
           </div>
         )}
       </div>
 
+      <p className="last12-chartkey">{stageLabels[activeGroup]}</p>
       {/* Main Split: Traceable Waterfall (Left) + Verdict & Sensitivity Tornado (Right) */}
       <div className="ch12-s8-grid" style={{ gap: 14 }}>
         <div className="card" style={{ padding: '12px 14px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>可溯源端到端瀑布表（零无名损耗）</span>
+            <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>从发射功率到接收功率</span>
             <span style={{ fontSize: '0.72rem', fontFamily: 'var(--font-mono)', color: 'var(--c-ink-3)' }}>
               {result.stages.length} 个显式环节
             </span>
@@ -434,7 +500,7 @@ export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps)
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '0.78rem' }}>
-                    <span style={{ fontWeight: 600 }}>{st.label}</span>
+                    <span data-no-math="true" style={{ fontWeight: 600 }}>{st.label}</span>
                     <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: barColor }}>
                       {st.deltaDb >= 0 ? `+${st.deltaDb.toFixed(2)}` : st.deltaDb.toFixed(2)}{' '}
                       {st.id === 'tx_power' ? 'dBm' : 'dB'}
@@ -443,8 +509,8 @@ export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps)
                   <div style={{ height: 5, background: 'var(--c-surface-2)', borderRadius: 3, margin: '4px 0 3px', overflow: 'hidden' }}>
                     <div style={{ width: `${pct}%`, height: '100%', background: barColor }} />
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: '0.69rem', fontFamily: 'var(--font-mono)', color: 'var(--c-ink-3)' }}>
-                    <span>{st.sourceChapter} · {st.sourceKernel}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: '0.72rem', fontFamily: 'var(--font-mono)', color: 'var(--c-ink-3)' }}>
+                    <span data-no-math="true">{st.sourceChapter} · {st.sourceKernel}</span>
                     <span>累计 {st.cumulativeDbm.toFixed(1)} dBm</span>
                   </div>
                 </div>
@@ -459,13 +525,13 @@ export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps)
             className="card"
             style={{
               padding: '12px 14px',
-              borderLeft: `4px solid ${result.feasible ? 'var(--c-ok)' : 'var(--c-warn)'}`,
+              borderLeft: `4px solid ${!issues.length && result.feasible ? 'var(--c-ok)' : 'var(--c-warn)'}`,
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 700, fontSize: '0.94rem', color: result.feasible ? 'var(--c-ok)' : 'var(--c-warn)' }}>
-              {result.feasible ? <CheckCircle2 size={17} /> : <AlertCircle size={17} />}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 700, fontSize: '0.94rem', color: !issues.length && result.feasible ? 'var(--c-ok)' : 'var(--c-warn)' }}>
+              {!issues.length && result.feasible ? <CheckCircle2 size={17} /> : <AlertCircle size={17} />}
               <span>
-                {result.feasible ? '链路可行' : '链路余量不足 / 未达目标速率'}（边缘 SNR{' '}
+                {issues.length ? '模型越界，仅供比较' : budgetVerdict(result)}（边缘 SNR{' '}
                 {result.snrEdgeDb >= 0 ? '+' : ''}
                 {result.snrEdgeDb.toFixed(2)} dB）
               </span>
@@ -485,7 +551,7 @@ export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps)
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--c-ink-3)' }}>边缘香农速率上限</div>
+                <div style={{ fontSize: '0.7rem', color: 'var(--c-ink-3)' }}>边缘速率估计</div>
                 <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '0.94rem', color: 'var(--c-beam)' }}>
                   {result.rateEdgeBps >= 1e9
                     ? `${(result.rateEdgeBps / 1e9).toFixed(2)} Gbps`
@@ -502,17 +568,12 @@ export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps)
                 </div>
               </div>
             </div>
-            {syncedMsg && (
-              <div style={{ marginTop: 8, fontSize: '0.74rem', color: 'var(--c-ok)', fontFamily: 'var(--font-mono)' }}>
-                ✓ {syncedMsg}
-              </div>
-            )}
           </div>
 
           {/* Sensitivity Tornado Chart */}
           <div className="card" style={{ padding: '12px 14px' }}>
             <div style={{ fontSize: '0.8rem', fontWeight: 700, marginBottom: 8 }}>
-              局部灵敏度龙卷风图（Top 5 工程杠杆对边缘 SNR 的拉升）
+              每次只改一项，边缘信噪比增加多少？
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
               {sensitivity.map((item) => {
@@ -543,7 +604,7 @@ export function S8EndToEndDesigner({ onSyncWaterfall }: S8EndToEndDesignerProps)
 
           {/* Top 3 Weakest Bottlenecks */}
           <div className="card" style={{ padding: '10px 12px' }}>
-            <div style={{ fontSize: '0.76rem', fontWeight: 700, marginBottom: 5 }}>当前链路前三大损耗瓶颈</div>
+            <div style={{ fontSize: '0.76rem', fontWeight: 700, marginBottom: 5 }}>贡献最大的三项损耗</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {result.weakest.map((wk, idx) => (
                 <div key={wk.label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem' }}>

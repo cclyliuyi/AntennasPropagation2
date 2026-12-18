@@ -16,10 +16,14 @@ import {
   spatialCorrDistanceM,
   welchDopplerSpectrum,
 } from '../../kernel/channel/doppler';
-import { useElementVisible, usePrefersReducedMotion } from '../../hooks/useElementVisible.ts';
+import { useElementVisible } from '../../hooks/useElementVisible.ts';
+import { useStreet } from '../../chapters/ch12/StreetContext.tsx';
+import { streetSeries, wavelengthM } from '../../chapters/ch12/channel.ts';
+import { ProbeHeader, fractions } from './StreetProbe.tsx';
 import { MathProse } from '../RichText.tsx';
 
 interface S4DopplerOscilloscopeProps {
+  externalPreset?: Record<string, unknown> | null;
   onDopplerChange?: (fmHz: number, vKmh: number, freqGhz: number) => void;
 }
 
@@ -31,17 +35,48 @@ const SLOT_OPTIONS = [
   { label: '20 ms (语音帧)', s: 20e-3 },
 ];
 
-export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscopeProps) {
-  const [vKmh, setVKmh] = useState(60);
-  const [freqGhz, setFreqGhz] = useState(3.5);
+export function S4DopplerOscilloscope({ onDopplerChange, externalPreset }: S4DopplerOscilloscopeProps) {
+  const {street, update, preset} = useStreet();
+  const [local, setLocal] = useState(false);
+  const [vRef, setVRef] = useState(60);
+  const [fRef, setFRef] = useState(3.5);
+  const [thRef, setThRef] = useState(-10);
+  const vKmh = local ? vRef : street.speedKmh;
+  const freqGhz = local ? fRef : street.freqGhz;
+  const thrDb = local ? thRef : street.thresholdDb;
+  const setVKmh = (n:number) => local ? setVRef(n) : update({speedKmh:n});
+  const setFreqGhz = (n:number) => local ? setFRef(n) : update({freqGhz:n});
+  const setThrDb = (n:number) => local ? setThRef(n) : update({thresholdDb:n});
+  const staticProbe = vKmh === 0;
+  const lambda = wavelengthM(street);
+  const startM = Math.floor(street.xM / (64 * lambda)) * 64 * lambda;
+  const stepM = lambda / 64;
+  const toReference = () => {
+    if (local) return;
+    setFRef(street.freqGhz); setVRef(Math.max(1, street.speedKmh));
+    setThRef(street.thresholdDb); setLocal(true);
+  };
   const [kMode, setKMode] = useState<'rayleigh' | 'rician'>('rayleigh');
   const [kDb, setKDb] = useState(6);
   const [aoaMode, setAoaMode] = useState<AoaMode>('uniform');
-  const [thrDb, setThrDb] = useState(-10);
+
   const [slotS, setSlotS] = useState(0.5e-3);
   const [seed, setSeed] = useState(42);
   const [playing, setPlaying] = useState(false);
   const [scrollPhase, setScrollPhase] = useState(0);
+
+  useEffect(() => {
+    if (!externalPreset) return;
+    const p = externalPreset;
+    setVRef(typeof p.vKmh === 'number' ? Math.max(1, p.vKmh) : 60);
+    setFRef(typeof p.freqGhz === 'number' ? p.freqGhz : 3.5);
+    setSeed(typeof p.seed === 'number' ? p.seed : 5);
+    setSlotS(typeof p.slotMs === 'number' ? p.slotMs / 1000 : .0005);
+    setAoaMode(p.aoaMode === 'sector' ? 'sector' : 'uniform');
+    setKMode('rayleigh');
+    setLocal(true);
+    setPlaying(false);
+  }, [externalPreset]);
 
   const rafRef = useRef<number | null>(null);
   const lastTsRef = useRef<number | null>(null);
@@ -60,11 +95,11 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const isVisible = useElementVisible(rootRef);
-  const reducedMotion = usePrefersReducedMotion();
+
 
   // Animation loop for oscilloscope scrolling (pauses offscreen or under prefers-reduced-motion)
   useEffect(() => {
-    if (!playing || !isVisible || reducedMotion) {
+    if (!playing || !isVisible || staticProbe) {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       lastTsRef.current = null;
       return;
@@ -80,14 +115,14 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     };
-  }, [playing, isVisible, reducedMotion]);
+  }, [playing, isVisible, staticProbe]);
 
-  // Choose an informative observation window covering ~40 cycles of 1/fm (at least 50 ms, at most 10 s)
+  // Shared street covers 64 wavelengths. The independent statistical reference spans 48.
   const sim = useMemo(() => {
     const effFm = Math.max(0.5, fmHz);
-    const totalDurationS = Math.min(12, Math.max(0.04, 48 / effFm));
+    const totalDurationS = 48 / effFm;
     const nSamples = 4096;
-    const series = generateSosSeries({
+    const series = local ? generateSosSeries({
       seed,
       nSin: 40,
       fmHz: effFm,
@@ -97,7 +132,7 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
       aoaMode,
       sectorCenterDeg: 35,
       sectorWidthDeg: 60,
-    });
+    }) : streetSeries(street, startM, nSamples, 64);
 
     const rhoLin = Math.pow(10, thrDb / 20);
     const lcrSample = sampleLcrAfd(series.env, series.dtS, rhoLin, series.rmsEnv);
@@ -109,11 +144,23 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
     const psd = welchDopplerSpectrum(series.hRe, series.hIm, series.fsHz, 512);
 
     return { series, lcrSample, lcrTheory, afdTheory, acf, psd, totalDurationS, effFm, nSamples };
-  }, [fmHz, kMode, kDb, aoaMode, thrDb, seed]);
+  }, [local, fmHz, freqGhz, kMode, kDb, aoaMode, thrDb, seed, street.offsetMHz, street.rays, startM, staticProbe ? street.xM : 0]);
 
-  // Visible oscilloscope window: 12% of total simulated trace, scrolled by scrollPhase
+  // The visible oscilloscope shows 1/8 of the trace.
   const winCount = 512;
-  const startIdx = Math.floor(scrollPhase * (sim.nSamples - winCount));
+  const probeIndex = staticProbe ? 0 : (street.xM - startM) / stepM;
+  const startIdx = local || (playing && !staticProbe)
+    ? Math.floor(scrollPhase * (sim.nSamples - winCount))
+    : Math.min(sim.nSamples - winCount, Math.max(0, Math.floor(probeIndex / winCount) * winCount));
+  const probeVisible = !local && !staticProbe && probeIndex >= startIdx && probeIndex < startIdx + winCount;
+  const compareSpeed = (speed: number) => {
+    const rate = maxDopplerHz(speed, freqHz);
+    const rho = 10 ** (thrDb / 20);
+    return { n: levelCrossingRate(rate, rho), ms: avgFadeDurationS(rate, rho) * 1e3 };
+  };
+  const slow = compareSpeed(30);
+  const fast = compareSpeed(60);
+  const rayleighReference = local && kMode === 'rayleigh' && aoaMode === 'uniform';
   const winDurationS = winCount * sim.series.dtS;
 
   // Build SVG path for oscilloscope trace + deep fade polygons
@@ -227,30 +274,64 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
 
   const tcLineX = subL + Math.min(1, tcGeomS / acfMaxT) * subW;
   const zeroY = subT + (1.05 / 1.6) * subH;
-  const halfY = subT + (0.55 / 1.6) * subH;
+  // For zero-mean circular Gaussian fading the normalized power covariance is |J0|².
+  // At the half-power-correlation point the field correlation is therefore about 1/√2.
+  const halfY = subT + ((1.05 - Math.SQRT1_2) / 1.6) * subH;
+  const halfX = subL + Math.min(1, tcCorr05S / acfMaxT) * subW;
 
   return (
     <MathProse>
-    <div ref={rootRef} className="sandbox-card" id="sandbox-S4">
+    <div ref={rootRef} className="sandbox-card probe12" id="sandbox-S4">
       <div className="sandbox-head">
         <div>
           <span className="sandbox-kicker">交互仿真实验 S4 · 多普勒与时变衰落示波器</span>
-          <h4 className="sandbox-title">同源 Sum-of-Sinusoids 过程的时域衰落、U 形多普勒谱与自相关</h4>
+          <h4 className="sandbox-title">车速翻倍，是更常跌入深谷，还是在谷底停得更久？</h4>
         </div>
         <div className="sandbox-actions">
           <button
             type="button"
             className={`btn btn-sm ${playing ? 'btn-primary' : ''}`}
-            onClick={() => setPlaying((p) => !p)}
+            disabled={staticProbe}
+            onClick={() => {
+              if (playing && !local) update({xM: Math.max(-100, Math.min(100, startM + (startIdx + winCount/2) * stepM))});
+              setPlaying((p) => !p);
+            }}
           >
             {playing ? <Pause size={13} /> : <Play size={13} />} {playing ? '暂停卷动' : '实时卷动'}
           </button>
-          <button type="button" className="btn btn-sm" onClick={() => setSeed((s) => s + 1)}>
-            <RefreshCw size={13} /> 换一组 (#{seed})
+          <button type="button" className="btn btn-sm" onClick={() => {toReference();setSeed((s) => s + 1)}}>
+            <RefreshCw size={13} /> 统计对照换一组 (#{seed})
           </button>
         </div>
       </div>
 
+      <div className="p12-row">
+        <button type="button" className="p12-tiny" aria-pressed={!local} onClick={() => {setLocal(false); setPlaying(false)}}>跟随共享街道</button>
+        <button type="button" className="p12-tiny" aria-pressed={local} onClick={toReference}>独立统计对照 · 40 路</button>
+        <button type="button" className="p12-tiny" onClick={() => {
+          preset('scatter');
+          update({freqGhz: 3.5, speedKmh: 30, thresholdDb: -10});
+          setLocal(false);
+          setSlotS(0.5e-3);
+          setPlaying(false);
+          setScrollPhase(0);
+        }}>复现街道算例 · 3.5 GHz</button>
+        {!local && <button type="button" className="p12-tiny" onClick={() => {preset('scatter');setPlaying(false)}}>16 路散射</button>}
+        {[30,60].map(speed => <button type="button" key={speed} className="p12-tiny" aria-pressed={vKmh === speed}
+          onClick={() => {setVKmh(speed); setPlaying(false)}}>{speed} km/h</button>)}
+        {!local && <button type="button" className="p12-tiny" aria-pressed={staticProbe} onClick={() => {setVKmh(0);setPlaying(false)}}>停车</button>}
+      </div>
+      {!local && <ProbeHeader s={street} />}
+      <div className="p12-report">
+        {staticProbe ? '停车后散射体也静止。接收功率保持在当前读数，没有下穿事件，也无法从单点估计平均持续时间。' :
+          <>记录 {(sim.nSamples * sim.series.dtS).toFixed(3)} s，共下穿 <strong>{sim.lcrSample.crossings} 次</strong>，折合 <strong>{sim.lcrSample.lcrPerS.toFixed(1)} 次/秒</strong>，低于门限的时间占 <strong>{(100*sim.lcrSample.belowFraction).toFixed(2)}%</strong>。
+            {sim.lcrSample.crossings > 0 && <>平均每次 <strong>{sim.lcrSample.crossings ? fmtTime(sim.lcrSample.afdS) : "未测得"}</strong>。</>}
+            {!local && '切换 30 与 60 km/h，走过的路都长 64λ，深谷位置相同，时间刻度随车速变化。'}
+          </>}
+        <div>均匀散射瑞利模型的对照值　30 → 60 km/h 时，下穿率 {slow.n.toFixed(1)} → {fast.n.toFixed(1)} 次/秒，
+          平均持续 {slow.ms.toFixed(2)} → {fast.ms.toFixed(2)} ms，时间占比均为 {(100*(1-Math.exp(-(10 ** (thrDb/10))))).toFixed(2)}%。
+          这是接收功率低于门限的比例。能否继续传输还取决于纠错、交织和重传。</div>
+      </div>
       {/* Controls row */}
       <div className="ch12-s4-grid" style={{ gap: 14, marginBottom: 14 }}>
         <div className="card" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -259,8 +340,8 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
               <span>移动速度 v = <strong>{vKmh} km/h</strong></span>
               <input
                 type="range"
-                min={1}
-                max={350}
+                min={local ? 1 : 0}
+                max={Math.max(350, vKmh)}
                 step={1}
                 value={vKmh}
                 onChange={(e) => setVKmh(Number(e.target.value))}
@@ -280,7 +361,7 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <div className="p12-row">
               <span style={{ fontSize: '0.76rem', color: 'var(--c-ink-3)' }}>载频:</span>
               {FREQ_OPTIONS.map((f) => (
                 <button
@@ -293,19 +374,19 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
                 </button>
               ))}
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <span style={{ fontSize: '0.76rem', color: 'var(--c-ink-3)' }}>散射角:</span>
+            <div className="p12-row">
+              <span style={{ fontSize: '0.76rem', color: 'var(--c-ink-3)' }}>独立对照来向</span>
               <button
                 type="button"
-                className={`chip-btn ${aoaMode === 'uniform' ? 'active' : ''}`}
-                onClick={() => setAoaMode('uniform')}
+                className={`chip-btn ${local && aoaMode === 'uniform' ? 'active' : ''}`}
+                onClick={() => {toReference();setAoaMode('uniform')}}
               >
                 均匀 360° (Clarke)
               </button>
               <button
                 type="button"
-                className={`chip-btn ${aoaMode === 'sector' ? 'active' : ''}`}
-                onClick={() => setAoaMode('sector')}
+                className={`chip-btn ${local && aoaMode === 'sector' ? 'active' : ''}`}
+                onClick={() => {toReference();setAoaMode('sector')}}
               >
                 扇区 60° (非对称)
               </button>
@@ -313,23 +394,23 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
           </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <span style={{ fontSize: '0.76rem', color: 'var(--c-ink-3)' }}>衰落统计:</span>
+            <div className="p12-row">
+              <span style={{ fontSize: '0.76rem', color: 'var(--c-ink-3)' }}>独立对照模型</span>
               <button
                 type="button"
-                className={`chip-btn ${kMode === 'rayleigh' ? 'active' : ''}`}
-                onClick={() => setKMode('rayleigh')}
+                className={`chip-btn ${local && kMode === 'rayleigh' ? 'active' : ''}`}
+                onClick={() => {toReference();setKMode('rayleigh')}}
               >
                 瑞利 (无直射)
               </button>
               <button
                 type="button"
-                className={`chip-btn ${kMode === 'rician' ? 'active' : ''}`}
-                onClick={() => setKMode('rician')}
+                className={`chip-btn ${local && kMode === 'rician' ? 'active' : ''}`}
+                onClick={() => {toReference();setKMode('rician')}}
               >
                 莱斯 K={kDb} dB
               </button>
-              {kMode === 'rician' && (
+              {local && kMode === 'rician' && (
                 <input
                   type="range"
                   min={0}
@@ -342,7 +423,7 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
                 />
               )}
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <div className="p12-row">
               <span style={{ fontSize: '0.76rem', color: 'var(--c-ink-3)' }}>对比时隙 T_slot:</span>
               <select
                 value={slotS}
@@ -369,23 +450,23 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
         {/* Readout KPIs */}
         <div className="card" style={{ padding: '12px 14px', display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
           <div>
-            <div style={{ fontSize: '0.71rem', color: 'var(--c-ink-3)' }}>最大多普勒 f_m = v/λ</div>
+            <div style={{ fontSize: '0.71rem', color: 'var(--c-ink-3)' }}>可能的最大频移 f_m = v/λ</div>
             <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '1.02rem', color: 'var(--c-beam)' }}>
               {fmHz.toFixed(1)} Hz
             </div>
             <div style={{ fontSize: '0.7rem', color: 'var(--c-ink-3)' }}>
-              走完半波长 {fmtTime(halfWaveS)} · 去相关距离 {(corrDistM * 100).toFixed(1)} cm
+              走完半波长 {fmtTime(halfWaveS)} · 均匀散射首个零相关距离 {(corrDistM * 100).toFixed(1)} cm
             </div>
           </div>
           <div>
             <div style={{ fontSize: '0.71rem', color: 'var(--c-ink-3)' }}>
-              相干时间 T_c（定义：0.423/f_m）
+              均匀散射 T_c 参考值 0.423/f_m
             </div>
             <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '1.02rem', color: 'var(--c-amp)' }}>
               {fmtTime(tcGeomS)}
             </div>
             <div style={{ fontSize: '0.7rem', color: 'var(--c-ink-3)' }}>
-              严格 0.5 相关 9/(16πf_m) = {fmtTime(tcCorr05S)}
+              瑞利功率相关约 0.5 时，9/(16πf_m) ≈ {fmtTime(tcCorr05S)}
             </div>
           </div>
           <div>
@@ -394,7 +475,7 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
             </div>
             <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '0.88rem' }}>
               样本 {sim.lcrSample.lcrPerS.toFixed(1)} /s
-              {kMode === 'rayleigh' && aoaMode === 'uniform' && (
+              {rayleighReference && (
                 <span style={{ color: 'var(--c-ink-3)', marginLeft: 6 }}>
                   理论 {sim.lcrTheory.toFixed(1)} /s
                 </span>
@@ -403,11 +484,11 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
           </div>
           <div>
             <div style={{ fontSize: '0.71rem', color: 'var(--c-ink-3)' }}>
-              平均衰落持续 τ_fade · 快慢判定
+              平均衰落时长 · 快慢估计
             </div>
             <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '0.88rem' }}>
-              {fmtTime(sim.lcrSample.afdS)}
-              {kMode === 'rayleigh' && aoaMode === 'uniform' && (
+              {sim.lcrSample.crossings ? fmtTime(sim.lcrSample.afdS) : "未测得"}
+              {rayleighReference && (
                 <span style={{ color: 'var(--c-ink-3)', marginLeft: 5 }}>
                   (理 {fmtTime(sim.afdTheory)})
                 </span>
@@ -425,7 +506,7 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
                     : 'var(--c-ok)',
               }}
             >
-              T_slot / T_c = {regime.ratio.toFixed(2)} → {regime.label}
+              均匀散射参考 T_slot / T_c = {regime.ratio.toFixed(2)} → {regime.label}
             </div>
           </div>
         </div>
@@ -438,10 +519,15 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
             时域衰落包络 20lg|h(t)|（窗口 {fmtTime(winDurationS)}，红色阴影为低于 {thrDb} dB 深衰落）
           </span>
           <span style={{ fontSize: '0.72rem', fontFamily: 'var(--font-mono)', color: 'var(--c-ink-3)' }}>
-            样本 N = {sim.nSamples} · 40 路正弦叠加 · 种子 #{seed}
+            样本 N = {sim.nSamples} · {local ? '40 路独立对照 · 种子 #' + seed : street.rays.length + ' 路共享切片'}
           </span>
         </div>
-        <svg viewBox={`0 0 ${oscW} ${oscH}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
+        <svg aria-label="功率随时间的变化" onPointerDown={e=>{
+          if (local || staticProbe) return;
+          const i = startIdx + Math.round(Math.min(1, Math.max(0, (fractions(e).u * oscW-padL)/plotW)) * (winCount-1));
+          update({xM: Math.min(100, Math.max(-100, startM + i * stepM))});
+          setPlaying(false);
+        }} viewBox={`0 0 ${oscW} ${oscH}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
           <defs>
             <pattern id="s4-hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
               <line x1="0" y1="0" x2="0" y2="6" stroke="var(--c-warn)" strokeWidth="1.5" strokeOpacity="0.45" />
@@ -473,13 +559,15 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
           </text>
           {/* Fading trace */}
           <path d={tracePath} fill="none" stroke="var(--c-beam)" strokeWidth="1.7" />
+          {probeVisible && <line x1={mapX(probeIndex-startIdx)} x2={mapX(probeIndex-startIdx)} y1={padT} y2={padT+plotH}
+            stroke="var(--c-geom)" strokeWidth="2" />}
           {/* Slot duration bracket */}
           <g transform={`translate(${padL + 16}, ${padT + 10})`}>
             <line x1={0} y1={0} x2={slotWidthPx} y2={0} stroke="var(--c-amp)" strokeWidth="2.5" />
             <line x1={0} y1={-4} x2={0} y2={4} stroke="var(--c-amp)" strokeWidth="1.5" />
             <line x1={slotWidthPx} y1={-4} x2={slotWidthPx} y2={4} stroke="var(--c-amp)" strokeWidth="1.5" />
-            <text x={slotWidthPx + 6} y={4} fontSize="10" fill="var(--c-amp)" fontFamily="var(--font-mono)" fontWeight={700}>
-              时隙 {fmtTime(slotS)}
+            <text x={Math.min(500, slotWidthPx + 6)} y={4} fontSize="10" fill="var(--c-amp)" fontFamily="var(--font-mono)" fontWeight={700}>
+              时隙 {fmtTime(slotS)}{slotS > winDurationS * .9 ? "（截短）" : ""}
             </text>
           </g>
           {/* X axis labels */}
@@ -493,11 +581,17 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
         </svg>
       </div>
 
+      {!local && !staticProbe && <label className="p12-range">点击波形定位，或拖动沿街探针。当前窗口从 {((startM + stepM * startIdx)*100).toFixed(2)} cm 开始。
+        <input type="range" min={0} max={4095} step={1} value={Math.round(probeIndex)}
+          onChange={e => {setPlaying(false);update({xM: Math.max(-100, Math.min(100, startM + +e.target.value * stepM))})}} />
+      </label>}
+      {!staticProbe && <>
+      <div className="p12-note">每一路在运动方向上的速度投影决定频移。{rayleighReference ? '虚线是均匀散射下的理论曲线，实线来自这次样本。' : '实线只画本组样本。要看 U 形谱和贝塞尔相关函数的理论对照，请切换到独立统计对照并选均匀散射、瑞利。'}</div>
       {/* Bottom twin panels: Doppler Spectrum & Temporal Autocorrelation (Wiener-Khinchin pair) */}
       <div className="ch12-s4-grid" style={{ gap: 12 }}>
         <div className="card" style={{ padding: '10px 12px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', marginBottom: 4 }}>
-            <span style={{ fontWeight: 600 }}>多普勒功率谱 S(f)（Welch 样本 vs 理论 U 形谱）</span>
+            <span style={{ fontWeight: 600 }}>多普勒功率谱 · Welch 估计</span>
             <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--c-ink-3)' }}>±f_m = ±{fmHz.toFixed(0)} Hz</span>
           </div>
           <svg viewBox={`0 0 ${psdW} ${psdH}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
@@ -510,7 +604,7 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
               );
             })}
             <path d={psdSamplePath} fill="none" stroke="var(--c-beam)" strokeWidth="1.5" />
-            {aoaMode === 'uniform' && (
+            {rayleighReference && (
               <path d={psdTheoryPath} fill="none" stroke="var(--c-ink)" strokeWidth="1.4" strokeDasharray="4,3" />
             )}
             <text x={subL} y={psdH - 6} fontSize="9.5" fill="var(--c-ink-3)" fontFamily="var(--font-mono)">
@@ -523,28 +617,32 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
               +{fMaxPlot.toFixed(0)} Hz
             </text>
             <text x={subL + 4} y={subT + 10} fontSize="9.5" fill="var(--c-ink-3)" fontFamily="var(--font-mono)">
-              实线: 样本谱 · 虚线: Clarke U形 ({psdMaxVal.toExponential(1)})
+              实线为样本谱{rayleighReference ? '，虚线为 Clarke 谱' : ''} / 刻度上限 {psdMaxVal.toExponential(1)}
             </text>
           </svg>
         </div>
 
         <div className="card" style={{ padding: '10px 12px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', marginBottom: 4 }}>
-            <span style={{ fontWeight: 600 }}>时间自相关 R(Δt) vs J₀(2π f_m Δt)</span>
+            <span style={{ fontWeight: 600 }}>复信道自相关实部与 J₀(2π f_m Δt)</span>
             <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--c-amp)' }}>T_c = {fmtTime(tcGeomS)}</span>
           </div>
           <svg viewBox={`0 0 ${psdW} ${psdH}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
             <line x1={subL} y1={zeroY} x2={psdW - subR} y2={zeroY} stroke="var(--c-line)" />
             <line x1={subL} y1={halfY} x2={psdW - subR} y2={halfY} stroke="var(--c-line)" strokeDasharray="3,3" />
-            <text x={subL - 4} y={halfY + 3} textAnchor="end" fontSize="9.5" fill="var(--c-ink-3)" fontFamily="var(--font-mono)">0.5</text>
+            <text x={subL - 4} y={halfY + 3} textAnchor="end" fontSize="9.5" fill="var(--c-ink-3)" fontFamily="var(--font-mono)">0.707</text>
             <text x={subL - 4} y={zeroY + 3} textAnchor="end" fontSize="9.5" fill="var(--c-ink-3)" fontFamily="var(--font-mono)">0</text>
+            {rayleighReference && <g>
+              <line x1={halfX} y1={halfY} x2={halfX} y2={zeroY} stroke="var(--c-geom)" strokeDasharray="3,2"/>
+              <circle cx={halfX} cy={halfY} r="3" fill="var(--c-geom)"/>
+            </g>}
             {/* T_c vertical marker */}
             <line x1={tcLineX} y1={subT} x2={tcLineX} y2={subT + subH} stroke="var(--c-amp)" strokeWidth="1.5" strokeDasharray="4,2" />
             <text x={Math.min(psdW - 76, tcLineX + 4)} y={subT + 12} fontSize="9.5" fill="var(--c-amp)" fontFamily="var(--font-mono)" fontWeight={700}>
               T_c (0.423/f_m)
             </text>
             <path d={acfSamplePath} fill="none" stroke="var(--c-beam)" strokeWidth="1.6" />
-            {aoaMode === 'uniform' && (
+            {rayleighReference && (
               <path d={acfTheoryPath} fill="none" stroke="var(--c-ink)" strokeWidth="1.4" strokeDasharray="4,3" />
             )}
             <text x={subL} y={psdH - 6} fontSize="9.5" fill="var(--c-ink-3)" fontFamily="var(--font-mono)">0</text>
@@ -552,8 +650,10 @@ export function S4DopplerOscilloscope({ onDopplerChange }: S4DopplerOscilloscope
               Δt = {fmtTime(acfMaxT)}
             </text>
           </svg>
+          <div className="p12-note">均匀散射瑞利模型中，功率相关系数为场相关系数模的平方。功率相关约 0.5 时，场相关约为 0.707。竖实线用另一种常见尺度 0.423/f<sub>m</sub>。</div>
         </div>
       </div>
+      </>}
     </div>
       </MathProse>
   );

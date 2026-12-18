@@ -9,7 +9,7 @@ import {
   solveHertzInwardThreshold,
 } from '../../kernel/radiation/index.ts';
 import { GateCard } from '../PedagogyCards.tsx';
-import { useElementVisible, usePrefersReducedMotion } from '../../hooks/useElementVisible.ts';
+import { useElementVisible } from '../../hooks/useElementVisible.ts';
 import { MathProse } from '../RichText.tsx';
 
 type FlowView = 'instantaneous' | 'average' | 'oscillating';
@@ -26,12 +26,23 @@ function getVar(name: string, fallback: string): string {
   return v || fallback;
 }
 
+export function sphereReading(rLambda: number) {
+  const env = hertzInstPowerEnvelope(rLambda);
+  const power = hertzComplexPower(rLambda);
+  // 2ωt − 2kr + φₓ = π (mod 2π). Use the first dip in the displayed cycle.
+  const troughRad = (env.kr + (Math.PI - env.phiXRad) / 2) % Math.PI;
+  const sideWm2 = power.pRadW * power.directivity / (4 * Math.PI * rLambda ** 2); // λ = 1 m
+  return { env, power, troughRad, sideWm2 };
+}
+
 export function S3PoyntingFlow({ externalPreset, g3Passed, onG3Pass }: S3PoyntingFlowProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [view, setView] = useState<FlowView>('instantaneous');
-  const [rLambda, setRLambda] = useState(0.5);
+  const [rLambda, setRLambda] = useState(3);
   const [showThetaFlow, setShowThetaFlow] = useState(true);
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(false);
+  const [sampledInward, setSampledInward] = useState(false);
+  const [revision, refresh] = useState(0);
   const [omegaT, setOmegaT] = useState(0.3);
 
   useEffect(() => {
@@ -48,10 +59,10 @@ export function S3PoyntingFlow({ externalPreset, g3Passed, onG3Pass }: S3Poyntin
   }, [externalPreset]);
 
   const isVisible = useElementVisible(canvasRef);
-  const reducedMotion = usePrefersReducedMotion();
+  // These animations start paused. An explicit play request still works with reduced motion.
 
   useEffect(() => {
-    if (!playing || !isVisible || reducedMotion) return;
+    if (!playing || !isVisible) return;
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
@@ -65,19 +76,30 @@ export function S3PoyntingFlow({ externalPreset, g3Passed, onG3Pass }: S3Poyntin
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, isVisible, reducedMotion]);
+  }, [playing, isVisible]);
 
-  const cpow = hertzComplexPower(rLambda);
-  const env = hertzInstPowerEnvelope(rLambda);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const redraw = () => refresh(prev => prev + 1);
+    const resize = new ResizeObserver(redraw);
+    const theme = new MutationObserver(redraw);
+    resize.observe(canvas);
+    theme.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+    return () => { resize.disconnect(); theme.disconnect(); };
+  }, []);
+
+  const { env, power: cpow, troughRad, sideWm2 } = useMemo(() => sphereReading(rLambda), [rLambda]);
   const g3Threshold = useMemo(() => solveHertzInwardThreshold(0.01), []);
 
   // Auto-check Gate G3: min_t p(t) >= -0.01 P_rad
   const g3NowOk = env.minOverP >= -0.01;
   useEffect(() => {
-    if (g3NowOk && !g3Passed && rLambda !== 0.5) {
+    if (!g3NowOk) setSampledInward(true);
+    if (sampledInward && g3NowOk && !g3Passed) {
       onG3Pass();
     }
-  }, [g3NowOk, g3Passed, rLambda, onG3Pass]);
+  }, [g3NowOk, g3Passed, sampledInward, onG3Pass]);
 
   // Draw left meridional energy flow canvas
   useEffect(() => {
@@ -106,9 +128,9 @@ export function S3PoyntingFlow({ externalPreset, g3Passed, onG3Pass }: S3Poyntin
     ctx.fillStyle = cPaper;
     ctx.fillRect(0, 0, cssW, cssH);
 
-    const halfX = Math.max(0.8, Math.min(3.2, rLambda * 1.8));
-    const halfY = halfX * (cssH / cssW);
-    const scale = cssW / (2 * halfX);
+    const scale = Math.min(cssW, cssH) / (2 * Math.max(.1, rLambda * 1.23));
+    const halfX = cssW / (2 * scale);
+    const halfY = cssH / (2 * scale);
     const cx = cssW / 2;
     const cy = cssH / 2;
 
@@ -132,8 +154,8 @@ export function S3PoyntingFlow({ externalPreset, g3Passed, onG3Pass }: S3Poyntin
     ctx.lineTo(cx, cssH);
     ctx.stroke();
 
-    const cols = 25;
-    const rows = 17;
+    const cols = 2 * Math.min(18, Math.floor(cssW / 44)) + 1;
+    const rows = 2 * Math.min(14, Math.floor(cssH / 44)) + 1;
     for (let j = 0; j < rows; j++) {
       const z = -halfY + ((j + 0.5) / rows) * 2 * halfY;
       for (let i = 0; i < cols; i++) {
@@ -208,7 +230,7 @@ export function S3PoyntingFlow({ externalPreset, g3Passed, onG3Pass }: S3Poyntin
     ctx.stroke();
 
     ctx.restore();
-  }, [view, rLambda, showThetaFlow, omegaT]);
+  }, [view, rLambda, showThetaFlow, omegaT, revision]);
 
   // Build p(t) / P_rad SVG curve over one full cycle [0, 2pi]
   const pCurve = useMemo(() => {
@@ -270,9 +292,9 @@ export function S3PoyntingFlow({ externalPreset, g3Passed, onG3Pass }: S3Poyntin
     return { W, H, padL, padT, plotW, plotH, zeroY, avgY, lineD, negSegs, curX, curY, yMax, yMin };
   }, [rLambda, cpow.pRadW, env.maxOverP, env.minOverP, omegaT]);
 
-  // Logarithmic slider mapping for rLambda in [0.03, 3.0]
-  const rToSlider = (r: number) => (Math.log10(r) - Math.log10(0.03)) / (Math.log10(3.0) - Math.log10(0.03));
-  const sliderToR = (u: number) => 0.03 * Math.pow(3.0 / 0.03, u);
+  // Logarithmic slider mapping for rLambda in [0.03, 6.0]
+  const rToSlider = (r: number) => (Math.log10(r) - Math.log10(0.03)) / (Math.log10(6.0) - Math.log10(0.03));
+  const sliderToR = (u: number) => 0.03 * Math.pow(6.0 / 0.03, u);
 
   return (
     <MathProse>
@@ -287,14 +309,37 @@ export function S3PoyntingFlow({ externalPreset, g3Passed, onG3Pass }: S3Poyntin
             <button type="button" aria-pressed={view === 'average'} onClick={() => setView('average')}>时间平均 Re(S)</button>
             <button type="button" aria-pressed={view === 'oscillating'} onClick={() => setView('oscillating')}>纯振荡分量</button>
           </div>
-          <button type="button" className="ibtn sm" onClick={() => setPlaying((p) => !p)}>
+          <button type="button" className="ibtn sm" onClick={() => setPlaying((p) => !p)} aria-label={playing ? "暂停能流变化" : "播放能流变化"}>
             {playing ? <Pause size={13} /> : <Play size={13} />}
           </button>
         </div>
 
+        <div className="r2-presets" data-no-math="true">
+          <button type="button" className="ibtn sm" onClick={() => {
+            setRLambda(3); setView('instantaneous'); setPlaying(false); setOmegaT(.3); setShowThetaFlow(true); setSampledInward(false);
+          }}>复位到 3 m</button>
+          <button type="button" className="ibtn sm" onClick={() => { setRLambda(.05); setView('instantaneous'); setPlaying(false); }}>移到 5 cm</button>
+            <button type="button" className="ibtn sm" onClick={() => {
+              setOmegaT(troughRad); setPlaying(false); setView('instantaneous');
+            }}>停在功率谷底</button>
+            <button type="button" className="ibtn sm" onClick={() => setRLambda(6)}>移到 6 m</button>
+            <span>理想点源 · 峰值 1 A · 等效长度 2 cm · λ = 1 m</span>
+            <span>正侧面平均能流密度 {sideWm2 < .1 ? (sideWm2 * 1000).toPrecision(4) + ' mW/m²' : sideWm2.toPrecision(4) + ' W/m²'}</span>
+            <span>整个球面　平均 {cpow.pRadW.toFixed(4)} W　瞬时 {hertzInstPower(rLambda, omegaT).toFixed(4)} W</span>
+        </div>
+
         <div className="ch02-s3-grid">
           <div style={{ position: 'relative' }}>
-            <canvas ref={canvasRef} style={{ width: '100%', height: 360, display: 'block' }} />
+            <canvas ref={canvasRef} role="img" aria-label="圆圈是观测球面的截线，箭头给出局部能流方向" style={{ width: '100%', height: 310, display: 'block' }} />
+            <div style={{padding: '6px 12px', fontSize: 13}}>
+              圆圈是观测球面的截线。图随半径缩放，箭头长度经压缩。
+              {view === 'instantaneous' ? '紫色箭头有向内的分量。' : view === 'average' ? '只画周期平均值。' : '紫色箭头表示扣除周期平均值后的变化。'}
+            </div>
+            <label className="sl" style={{padding: '0 12px'}}>
+              <span className="lb">源相位 {Math.round(omegaT * 180 / Math.PI)}°</span>
+              <input type="range" min={0} max={360} value={Math.round(omegaT * 180 / Math.PI)}
+                onChange={e => { setPlaying(false); setOmegaT(Number(e.target.value)*Math.PI/180); }}/>
+            </label>
             <div style={{ padding: '8px 12px', borderTop: '1px solid var(--c-rule)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
               <label className="sl" data-tok="geom" style={{ flex: 1, minWidth: 200 }}>
                 <span className="lb">
@@ -351,15 +396,15 @@ export function S3PoyntingFlow({ externalPreset, g3Passed, onG3Pass }: S3Poyntin
                 </div>
               </div>
               <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--c-sunk)' }}>
-                <div style={{ fontSize: 11, color: 'var(--c-ink3)' }}>无功功率 |Q| 与 |Q|/P</div>
+                <div style={{ fontSize: 11, color: 'var(--c-ink3)' }}>无功功率的绝对值 |Q|</div>
                 <div className="num" style={{ fontSize: 15, fontWeight: 700, color: 'var(--c-reactive)' }}>
-                  {Math.abs(cpow.qOverP) >= 100 ? Math.abs(cpow.qOverP).toFixed(0) : Math.abs(cpow.qOverP).toFixed(2)}×P
+                  {Math.abs(cpow.qOverP) >= 100 ? Math.abs(cpow.qOverP).toFixed(0) : Math.abs(cpow.qOverP).toPrecision(3)}×P
                 </div>
               </div>
               <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--c-sunk)' }}>
                 <div style={{ fontSize: 11, color: 'var(--c-ink3)' }}>谷值 min p(t) / P_rad</div>
                 <div className="num" style={{ fontSize: 15, fontWeight: 700, color: env.minOverP < -0.01 ? 'var(--c-reactive)' : 'var(--c-ok)' }}>
-                  {env.minOverP.toFixed(4)}
+                  {env.minOverP.toPrecision(3)}
                 </div>
               </div>
               <div style={{ padding: '8px 10px', borderRadius: 6, background: 'var(--c-sunk)' }}>
@@ -375,16 +420,14 @@ export function S3PoyntingFlow({ externalPreset, g3Passed, onG3Pass }: S3Poyntin
                 { lb: '0.05λ', r: 0.05 },
                 { lb: 'kr=1 (0.159λ)', r: 1 / (2 * Math.PI) },
                 { lb: '0.30λ', r: 0.3 },
-                { lb: '0.31λ (G3)', r: 0.31 },
+                { lb: '0.31λ', r: 0.31 },
               ].map((p) => (
                 <button
                   key={p.lb}
                   type="button"
                   className="ibtn sm"
-                  onClick={() => {
-                    setRLambda(p.r);
-                    if (hertzInstPowerEnvelope(p.r).minOverP >= -0.01) onG3Pass();
-                  }}
+                  aria-pressed={p.r === rLambda}
+                  onClick={() => setRLambda(p.r)}
                 >
                   {p.lb}
                 </button>
@@ -396,16 +439,16 @@ export function S3PoyntingFlow({ externalPreset, g3Passed, onG3Pass }: S3Poyntin
 
       <GateCard
         id="G3"
-        title="让能量只出不进"
-        task="拖动 S3 的观察球面滑块，先往里看能量回流，再往外找到使任意时刻回流功率都不超过平均辐射功率 1%（min p(t) ≥ −0.01 P_rad）的距离。"
+        title="把回流功率限制在 1% 以内"
+        task="先把球面移到 5 cm，再向外拖动，比较 0.30λ 和 0.31λ 两档。若任一时刻的回流功率都不能超过平均辐射功率的 1%（min p(t) ≥ −0.01 P_rad），能选较近的一档吗？"
         passed={g3Passed}
         statusChips={[
           { label: `当前 r = ${rLambda.toFixed(3)}λ`, ok: g3NowOk },
-          { label: `min p / P = ${env.minOverP.toFixed(4)}`, ok: g3NowOk, warn: !g3NowOk },
-          { label: `理论门限 ≥ ${g3Threshold.toFixed(3)}λ`, ok: g3Passed },
+          { label: `min p / P = ${env.minOverP.toPrecision(3)}`, ok: g3NowOk, warn: !g3NowOk },
+          { label: g3Passed ? `理论门限约 ${g3Threshold.toFixed(4)}λ` : '先移近观察回流，再向外找界限', ok: sampledInward || g3Passed },
         ]}
-        hintText="r = 0.30λ 时 min p = −0.0111 P_rad（仍差一点点），再往外拉到约 0.31λ 即可。"
-        passMessage="已达标！在 r ≥ 0.305λ 以外，瞬时能量回流基本消失。无功功率并非热损耗，而是在馈源与近场之间每半个周期往返交换一次。"
+        hintText="从 5 cm 向外移，比较谷值与 −0.01，注意负号。回流时间占比衡量的是时长。"
+        passMessage="从约 0.3052λ 起，回流峰值已不超过平均辐射功率的 1%。在 0.31λ 处，峰值约占 0.91%，回流时长仍占周期的 4.3%。"
       />
     </div>
       </MathProse>

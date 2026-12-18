@@ -1,0 +1,60 @@
+.ch04-root #S2.gi-lab { container-type:inline-size; color:var(--w-ink); margin-block:20px; font:14px/1.6 var(--f-ui); font-variant-numeric:tabular-nums; }
+.ch04-root #S2.lab-expanded {margin:0;}
+.gi-lab .sbx-h .tag { color:var(--w-orange); font-size:15px; white-space:nowrap; }
+.gi-lab .sbx-h strong {font:650 18px/1.5 var(--f-edition);}
+.gi-lab .sbx-b { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); }
+.gi-lab .gi-row,.gi-lab .gi-key {display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px;}
+.gi-lab .gi-row button {
+  color:var(--w-blue); cursor:pointer; border:1px solid var(--w-line); background:var(--w-paper);
+  padding:6px 10px; min-height:34px; border-radius:5px; display:inline-flex; gap:5px; align-items:center; justify-content:center;
+  font:550 13px/1.45 var(--f-ui);
+}
+.gi-lab .gi-row button[aria-pressed=true],.gi-lab .gi-row button:enabled:hover {background:var(--w-soft); border-color:var(--w-blue); }
+.gi-lab .gi-row button:disabled {cursor:default; opacity:.55;}
+.gi-lab .gi-panels { display:grid; grid-template-columns:1.1fr repeat(2,minmax(0,1fr)); gap:10px; }
+.gi-panel { border:1px solid var(--w-line); border-radius:8px; padding:10px; display:flex; flex-direction:column; gap:8px; min-width:0; }
+.gi-panel:first-child {background:var(--c-sunk);}
+.gi-panel > svg, .gi-panel > canvas {display:block; width:100%; max-width:390px; margin:auto; font:14px var(--f-ui); user-select:none; }
+.gi-panel > .gi-probe {cursor:crosshair; touch-action:none;}
+.gi-lab .gi-key {min-height:34px;justify-content:space-between;}
+.gi-key span:first-child,.gi-detail b {color:var(--w-blue);}
+.gi-key b,.gi-key span:nth-child(2) {color:var(--w-orange);}
+.gi-lab .gi-sliders {display:flex; flex-wrap:wrap; gap:10px 28px; }
+.gi-lab .gi-sliders label { flex:1 1 214px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.gi-sliders label b {color:var(--w-blue); min-width:4em;}
+.gi-sliders input[type=range]{ width:auto; flex:1 1 120px; min-width:90px; accent-color:var(--w-blue); cursor:pointer; }
+.ch04-root .gi-lab .gi-observe { font:16px/1.7 var(--f-edition); background:var(--w-soft); color:var(--w-ink); padding:9px 12px; margin:0; letter-spacing:0; text-indent:0; }
+.gi-observe b {color:var(--w-orange);}
+.gi-lab .gi-detail {font:14px/1.6 var(--f-ui); color:var(--w-muted); text-indent:0; margin:0; letter-spacing:normal;}
+.gi-lab .gi-meters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,164px),1fr)); gap:8px; }
+.gi-lab .gi-meters > div { padding:8px 10px; border-block:1px solid var(--w-line); color:var(--w-muted); }
+.gi-lab .gi-meters b {display:block; color:var(--w-ink); font-size:15px; }
+@container (max-width:870px) {
+  .gi-lab .gi-panels {grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .gi-lab .gi-panel:first-child {grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;}
+  .gi-panel:first-child > :is(svg,canvas) {grid-column:2;grid-row:1/3;}
+  .gi-lab .sbx-h > div[style]{position:static!important;}
+  .gi-lab .sbx-h > div[style] > div[style]{left:0!important;max-width:100%!important;}
+  .gi-lab .sbx-h{position:relative;}
+}
+.gi-lab .gi-mini {display:none;}
+@container (max-width:560px) {
+  .gi-lab .gi-mini {display:flex; flex-wrap:nowrap; gap:4px;}
+  .gi-lab .gi-mini button {flex:1; white-space:nowrap; padding:4px 2px;}
+  .gi-lab .gi-panels[data-active="0"] .gi-panel:not(:nth-child(1)),
+  .gi-lab .gi-panels[data-active="1"] .gi-panel:not(:nth-child(2)),
+  .gi-lab .gi-panels[data-active="2"] .gi-panel:not(:nth-child(3)) {display:none;}
+  .gi-lab .gi-panel > .gi-detail {font-size:13px;}
+  .gi-lab .sbx-b > .gi-row:first-child > button:nth-child(5) {grid-column:1/-1;}
+  .gi-lab .gi-sliders {gap:4px;}
+  .gi-lab .gi-sliders input[type=range] {flex-basis:86px; min-height:30px;}
+
+  .gi-lab .gi-panels {grid-template-columns:minmax(0,1fr);}
+  .gi-lab .gi-panel:first-child{display:flex;align-items:stretch;}
+  .gi-lab .gi-panel {padding:7px;}
+  .gi-lab .sbx-b {padding:10px;}
+  .gi-lab .gi-meters {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .gi-lab .gi-row button {min-height:38px;padding-inline:6px;}
+  .gi-lab .gi-panel > svg,.gi-lab .gi-panel > canvas {max-width:300px;}
+  .gi-lab .sbx-b > .gi-row:first-child {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+}

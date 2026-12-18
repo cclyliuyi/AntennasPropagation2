@@ -313,7 +313,7 @@ const plates: Record<string, (x: number, y: number) => ReactNode> = {
     return (
       <>
         {curve((u) => surface(6371, 0.28 * u), green)}
-        {curve((u) => surface(6971, 0.46 * u), pale)}
+        {curve((u) => surface(6921, 0.409 * u), pale)}
         {line(o, [483, 188], fine, 1.5, '5 4')}
         {line(o, v, gold, 3)}
         {dot(o, green, 6)}

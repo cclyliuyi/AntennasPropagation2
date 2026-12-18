@@ -1,3 +1,5 @@
+import { C0 } from '../constants.ts';
+import { edgeTaperBreakdown, reflectorApertureField } from './reflector.ts';
 import { fft2d, fftshift2d } from '../core/fft.ts';
 import { lineAnalyticMetrics, extractCutMetrics } from './line.ts';
 import { jincAnalyticMetrics, pedestalParabolicMetrics } from './circular.ts';
@@ -20,20 +22,66 @@ export interface ApertureConfig {
   bLambda: number; // height along y (for rect)
   ringInnerRatio: number; // inner/outer diameter ratio for 'ring' (0..0.9)
   taper: ApertureTaperType;
-  edgeDb: number; // pedestal edge taper in dB (-30..0)
+  edgeDb: number; // pedestal edge taper in dB (-40..0)
+  rightPhaseDeg?: number; // additional phase on x > 0
+  reflectorFeed?: {
+    fOverD: number;
+    n: number;
+    sourceDiameterLambda: number;
+    sourceEpsLambda: number;
+    sourceBlockRatio: number;
+  };
   tiltU0: number; // linear phase steering u0 in [-0.85, 0.85]
   tiltV0: number; // linear phase steering v0 in [-0.85, 0.85]
   defocusSx: number; // quadratic phase edge lag along x (wavelengths)
   defocusSy: number; // quadratic phase edge lag along y (wavelengths)
-  randomEpsLambda: number; // RMS surface error in wavelengths (0..0.1)
+  randomEpsLambda: number; // RMS surface error in wavelengths (0..0.2)
   randomCorrLambda: number; // correlation length in wavelengths
   randomSeed: number;
   blockageRatio: number; // center circular blockage d / Da (0..0.45)
   strutWidthLambda: number; // cross-strut width in wavelengths (0..0.5)
   obliquityOn: boolean; // toggle 0.5*(1 + cos(theta)) obliquity factor (A2)
+  previewUV?: boolean; // resample the complex FFT for the interactive map
   widthLambda?: number; // canvas physical span W_lambda (default 32)
   ns?: number; // aperture sample grid (default 128 interactive, 256/512 high-res)
   nf?: number; // zero-padded FFT size (default 256 interactive, 512/1024 high-res)
+}
+
+export const S2_MAX_DIAMETER = 28;
+export const S2_MAX_EPS = 0.20;
+export const S2_MAX_BLOCKAGE = 0.45;
+
+/** S4's radial field, sampled here on a bounded square grid. No spillover, defocus or gain transfer. */
+export function reflectorS2Preset(input: {
+  diameterM: number;
+  freqGhz: number;
+  fOverD: number;
+  n: number;
+  epsMm: number;
+  blockRatio: number;
+}): ApertureConfig {
+  const { diameterM, freqGhz, fOverD, n, epsMm, blockRatio } = input;
+  const lambdaM = C0 / (freqGhz * 1e9);
+  const sourceDiameterLambda = diameterM / lambdaM;
+  const sourceEpsLambda = epsMm / (lambdaM * 1000);
+  const diameter = Math.max(1, Math.min(S2_MAX_DIAMETER, sourceDiameterLambda));
+  return {
+    shape: 'circle', aLambda: diameter, bLambda: diameter,
+    reflectorFeed: { fOverD, n, sourceDiameterLambda, sourceEpsLambda, sourceBlockRatio: blockRatio },
+    // Only a fallback for manual changes from feed illumination to a parabolic pedestal.
+    taper: 'pedestal', edgeDb: Math.max(-40, edgeTaperBreakdown(n, fOverD).totalEdgeTaperDb),
+    tiltU0: 0, tiltV0: 0, defocusSx: 0, defocusSy: 0,
+    randomEpsLambda: Math.min(S2_MAX_EPS, Math.max(0, sourceEpsLambda)),
+    randomCorrLambda: 0.8, randomSeed: 42, ringInnerRatio: 0.5,
+    blockageRatio: Math.min(S2_MAX_BLOCKAGE, Math.max(0, blockRatio)),
+    strutWidthLambda: 0, obliquityOn: false,
+  };
+}
+
+/** Keep 96 samples across the long side, Δx < λ/2 through 28λ, and an even split at x = 0. */
+export function s2Sampling(cfg: ApertureConfig) {
+  const span = cfg.shape === 'rect' ? Math.max(cfg.aLambda, cfg.bLambda) : cfg.aLambda;
+  return { ns: 128, nf: 512, previewUV: true, widthLambda: span * (4 / 3) };
 }
 
 export interface AnalyticComparison {
@@ -55,6 +103,7 @@ export interface ApertureFFTResult {
   ampGrid: Float32Array; // ns x ns amplitude [0..1]
   phaseGrid: Float32Array; // ns x ns wrapped phase [-pi, pi]
   maskGrid: Uint8Array; // ns x ns (1 inside aperture)
+  previewUV?: { db: Float32Array; size: number; range: number };
   uvDb: Float32Array; // nf x nf fftshifted dB spectrum (peak = 0 dB)
   // High-resolution 1D principal cuts (u in [-1, 1] at v = peakV, v in [-1, 1] at u = peakU)
   cutAxis: Float64Array;
@@ -62,6 +111,17 @@ export interface ApertureFFTResult {
   cutVDb: Float64Array;
   cutUMag: Float64Array;
   cutVMag: Float64Array;
+  obliquityOn: boolean;
+  // Fields normalized to the same aperture area and ∫|Ea|² with uniform illumination.
+  broadside: {
+    left: { re: number; im: number };
+    right: { re: number; im: number };
+    power: number;
+    peakPower: number;
+  };
+  uCutPeakPower: number;
+  uCutAtV: number;
+  vCutAtU: number;
   // Metrics
   peakU: number;
   peakV: number;
@@ -105,6 +165,8 @@ export function getAnalyticReference(
 ): AnalyticComparison | null {
   if (
     hasBrushEdits ||
+    cfg.reflectorFeed ||
+    Math.abs(cfg.rightPhaseDeg ?? 0) > 1e-6 ||
     Math.abs(cfg.tiltU0) > 1e-6 ||
     Math.abs(cfg.tiltV0) > 1e-6 ||
     Math.abs(cfg.defocusSx) > 1e-6 ||
@@ -208,7 +270,7 @@ export function getAnalyticReference(
     if (cfg.taper === 'pedestal') {
       const m = pedestalParabolicMetrics(cfg.edgeDb);
       return {
-        label: `圆口径 ${cfg.edgeDb.toFixed(0)} dB 基座解析解`,
+        label: `圆口径 ${Number(cfg.edgeDb.toFixed(1))} dB 基座解析解`,
         hpbwXDeg: degFromU((0.5 * m.hpbwRadFactor) / Da),
         hpbwYDeg: degFromU((0.5 * m.hpbwRadFactor) / Da),
         firstNullU: m.firstNullFactor / Da,
@@ -286,7 +348,7 @@ function getFt2dScratch(ns: number, nf: number, cutPoints: number): Ft2dScratch 
 
 /**
  * Full 2D Aperture Field Synthesizer + Zero-Padded Radix-2 2D FFT + High-Resolution Principal Cut Evaluator.
- * Guarantees FFT vs Analytic HPBW error < 0.2% and SLL error < 0.03 dB (Iron Rule #1).
+ * Precision depends on Δx, visible cut extent and the requested cut spacing.
  */
 export function computeAperture2D(
   cfg: ApertureConfig,
@@ -339,6 +401,9 @@ export function computeAperture2D(
   const hasDefocusX = Math.abs(cfg.defocusSx) > 1e-9;
   const hasDefocusY = Math.abs(cfg.defocusSy) > 1e-9;
 
+  const halfPhase = (cfg.rightPhaseDeg ?? 0) * Math.PI / 180;
+  let leftRe = 0;
+  let leftIm = 0;
   let sumRe = 0;
   let sumIm = 0;
   let sumAbs = 0;
@@ -425,7 +490,7 @@ export function computeAperture2D(
         rho = absX / Math.max(1e-6, 0.5 * arrL);
       }
 
-      if (cov <= 0) continue;
+      if (cov <= 1e-12) continue;
 
       unblockedMaskArea += cov * dx * dx;
 
@@ -438,7 +503,9 @@ export function computeAperture2D(
       if (blocked) {
         amp = 0;
       } else {
-        if (cfg.taper === 'uniform') {
+        if (cfg.shape === 'circle' && cfg.reflectorFeed) {
+          amp = reflectorApertureField(rho, cfg.reflectorFeed.n, cfg.reflectorFeed.fOverD);
+        } else if (cfg.taper === 'uniform') {
           amp = 1.0;
         } else if (cfg.taper === 'te10' || cfg.taper === 'cosX') {
           amp = Math.max(0, Math.cos((Math.PI * Math.min(halfA, absX)) / (2 * halfA)));
@@ -461,6 +528,7 @@ export function computeAperture2D(
       // Phase terms:
       let phase = -twoPi * (x * cfg.tiltU0 + y * cfg.tiltV0);
 
+      if (x > 0) phase += halfPhase;
       if (hasDefocusX) {
         const xn = x / halfA;
         phase -= twoPi * cfg.defocusSx * xn * xn;
@@ -500,6 +568,10 @@ export function computeAperture2D(
       rePad[padRowOff + (ix + padOff)] = re;
       imPad[padRowOff + (ix + padOff)] = im;
 
+      if (x < 0) {
+        leftRe += re;
+        leftIm += im;
+      }
       sumRe += re;
       sumIm += im;
       sumAbs += effAmp;
@@ -517,7 +589,6 @@ export function computeAperture2D(
   const scaleInv = nf * nf;
   const nf2 = nf * nf;
   let energySpectralSum = 0;
-  let peakMag = 0;
   for (let i = 0; i < nf2; i++) {
     const r = rePad[i] * scaleInv;
     const im = imPad[i] * scaleInv;
@@ -525,7 +596,6 @@ export function computeAperture2D(
     energySpectralSum += m2;
     const m = Math.sqrt(m2);
     magPad[i] = m;
-    if (m > peakMag) peakMag = m;
   }
   const energySpectral = energySpectralSum / nf2;
 
@@ -534,9 +604,7 @@ export function computeAperture2D(
   const du = 1 / (nf * dx);
   const halfNf = nf >> 1;
 
-  // Convert u-v heatmap to dB (with optional obliquity factor inside visible circle)
-  const uvDb = new Float32Array(nf2);
-  const invSafePeak = 1 / (peakMag > 1e-12 ? peakMag : 1);
+  // Apply obliquity before locating and normalizing to the visible peak.
   let peakU = cfg.tiltU0;
   let peakV = cfg.tiltV0;
   let maxVisMag = -1;
@@ -552,27 +620,21 @@ export function computeAperture2D(
       if (cfg.obliquityOn && r2 <= 1) {
         const cosTh = Math.sqrt(Math.max(0, 1 - r2));
         m *= 0.5 * (1 + cosTh);
+        shiftedMag[rowOff + ix] = m;
       }
       if (r2 <= 1 && m > maxVisMag) {
         maxVisMag = m;
         peakU = u;
         peakV = v;
       }
-      const ratio = m * invSafePeak;
-      uvDb[rowOff + ix] = ratio > 1e-6 ? 20 * Math.log10(ratio) : -120;
     }
   }
 
-  // If no tilt & no brush phase & no random error, snap peak to exact (0, 0) for cleanest principal cut
-  if (
-    Math.abs(cfg.tiltU0) < 1e-6 &&
-    Math.abs(cfg.tiltV0) < 1e-6 &&
-    !hasBrushEdits &&
-    cfg.randomEpsLambda < 1e-6
-  ) {
-    peakU = 0;
-    peakV = 0;
-  } else if (!hasBrushEdits && cfg.randomEpsLambda < 1e-6) {
+  // A linear phase ramp has a known peak. A phase step, defocus or an edited
+  // aperture can put a null there, so retain the measured FFT peak instead.
+  const linearOnly = !hasBrushEdits && !hasDefocusX && !hasDefocusY &&
+    !halfPhase && cfg.randomEpsLambda < 1e-6 && !cfg.obliquityOn;
+  if (linearOnly && cfg.tiltU0 ** 2 + cfg.tiltV0 ** 2 <= 1) {
     peakU = cfg.tiltU0;
     peakV = cfg.tiltV0;
   }
@@ -701,6 +763,7 @@ export function computeAperture2D(
       const r2 = uv2 + peakV2;
       if (r2 <= 1) mu *= 0.5 * (1 + Math.sqrt(1 - r2));
     }
+    if (uv2 + peakV2 > 1 + 1e-12) mu = 0;
     cutUMag[k] = mu;
     if (mu > peakCutU) peakCutU = mu;
 
@@ -711,6 +774,7 @@ export function computeAperture2D(
       const r2 = peakU2 + uv2;
       if (r2 <= 1) mv *= 0.5 * (1 + Math.sqrt(1 - r2));
     }
+    if (uv2 + peakU2 > 1 + 1e-12) mv = 0;
     cutVMag[k] = mv;
     if (mv > peakCutV) peakCutV = mv;
   }
@@ -746,17 +810,27 @@ export function computeAperture2D(
       ? (sumAbs * sumAbs * areaCell) / (unblockedMaskArea * sumAbs2)
       : 0;
 
-  // Phase efficiency along peak steering direction (peakCutU represents |sum E_a exp(+j k (x u0 + y v0))|)
-  const etaPh =
-    sumAbs > 1e-15
-      ? Math.min(1, (peakCutU * peakCutU) / (sumAbs * sumAbs))
-      : 0;
-
-  // Broadside-equivalent directivity D = (4*pi/lambda^2) * |f(peakU, peakV)|^2 / (sum |Ea|^2 * dA)
-  // Using peakCutU * dA as |iint E_a exp(+jk(x u0 + y v0)) dS|
-  const peakIntSq = (peakCutU * areaCell) * (peakCutU * areaCell);
+  // Never renormalize the broadside value to the strongest lobe. A split
+  // aperture can retain all its amplitude and still cancel exactly on axis.
+  const ref = Math.sqrt(unblockedMaskArea * sumAbs2 / areaCell);
+  const invRef = ref > 1e-15 ? 1 / ref : 0;
+  const peak = Math.max(peakCutU, peakCutV, maxVisMag);
+  const uvDb = new Float32Array(nf2);
+  const invSafePeak = peak > 1e-12 ? 1 / peak : 0;
+  for (let i = 0; i < nf2; i++) {
+    const ratio = shiftedMag[i] * invSafePeak;
+    uvDb[i] = ratio > 1e-6 ? 20 * Math.log10(ratio) : -120;
+  }
+  const broadside = {
+    left: { re: leftRe * invRef, im: leftIm * invRef },
+    right: { re: (sumRe - leftRe) * invRef, im: (sumIm - leftIm) * invRef },
+    power: Math.min(1, (sumRe ** 2 + sumIm ** 2) * invRef ** 2),
+    peakPower: Math.min(1, (peak * invRef) ** 2),
+  };
+  const etaPh = sumAbs > 1e-15 ? Math.min(1, (peak / sumAbs) ** 2) : 0;
+  const peakIntSq = (peak * areaCell) ** 2;
   const powerInt = sumAbs2 * areaCell;
-  const cosTheta0 = Math.sqrt(Math.max(0.05, 1 - peakU * peakU - peakV * peakV));
+  const cosTheta0 = Math.sqrt(Math.max(0.05, 1 - metX.peakU ** 2 - metY.peakU ** 2));
   // Projected aperture cosine factor when steered away from broadside
   const directivityLin = powerInt > 1e-15 ? (4 * Math.PI * peakIntSq * cosTheta0) / powerInt : 0;
   const directivityDbi = 10 * Math.log10(Math.max(1e-6, directivityLin));
@@ -774,11 +848,17 @@ export function computeAperture2D(
     phaseGrid,
     maskGrid,
     uvDb,
+    previewUV: cfg.previewUV ? previewSpectrum(rePad, imPad, nf, du, peak, cfg.obliquityOn) : undefined,
     cutAxis,
     cutUDb,
     cutVDb,
     cutUMag,
     cutVMag,
+    obliquityOn: cfg.obliquityOn,
+    broadside,
+    uCutPeakPower: (peakCutU * invRef) ** 2,
+    uCutAtV: peakV,
+    vCutAtU: peakU,
     peakU: metX.peakU,
     peakV: metY.peakU,
     hpbwXDeg: metX.hpbwDeg,
@@ -797,4 +877,86 @@ export function computeAperture2D(
     energySpectral,
     analytic,
   };
+}
+
+/**
+ * Direct sum at the actual observation angle (no FFT-bin rounding). Split at
+ * x = 0 so the learner can see the two complex contributions cancel or add.
+ */
+export function apertureProbe(result: ApertureFFTResult, u: number, v: number) {
+  const { ns, widthLambda, ampGrid, phaseGrid, etaT, obliquityOn, broadside } = result;
+  if (!u && !v) return broadside;
+  const left = { re: 0, im: 0 };
+  const right = { re: 0, im: 0 };
+  let sumAbs = 0;
+  const step = (2 * Math.PI * widthLambda) / ns;
+  const center = (ns - 1) / 2;
+  for (let y = 0; y < ns; y++) {
+    for (let x = 0; x < ns; x++) {
+      const i = y * ns + x;
+      const amp = ampGrid[i];
+      if (!amp) continue;
+      const phase = phaseGrid[i] + step * ((x - center) * u + (y - center) * v);
+      const half = x < center ? left : right;
+      half.re += amp * Math.cos(phase);
+      half.im += amp * Math.sin(phase);
+      sumAbs += amp;
+    }
+  }
+  const obliquity = obliquityOn ? (1 + Math.sqrt(Math.max(0, 1 - u * u - v * v))) / 2 : 1;
+  const scale = sumAbs ? Math.sqrt(etaT) * obliquity / sumAbs : 0;
+  for (const half of [left, right]) {
+    half.re *= scale;
+    half.im *= scale;
+  }
+  const power = (left.re + right.re) ** 2 + (left.im + right.im) ** 2;
+  return { left, right, power };
+}
+
+/**
+ * An aperture centered on half-samples carries a known phase ramp in the FFT.
+ * Remove that ramp before interpolating the complex field. Interpolating dB
+ * or |F| instead would fill the nulls between lobes of opposite sign.
+ */
+function previewSpectrum(
+  re: Float64Array, im: Float64Array, nf: number, du: number, peak: number, obliquity: boolean,
+) {
+  const range = 1.2;
+  const size = 289;
+  const offset = Math.ceil(range / du) + 1;
+  const side = 2 * offset + 1;
+  const real = new Float32Array(side * side);
+  const imag = new Float32Array(side * side);
+  const scale = peak > 1e-12 ? nf ** 2 / peak : 0;
+  for (let y = -offset; y <= offset; y++) {
+    for (let x = -offset; x <= offset; x++) {
+      const source = ((y + nf) % nf) * nf + (x + nf) % nf;
+      const dest = (y + offset) * side + x + offset;
+      const angle = -Math.PI * (1 - 1 / nf) * (x + y);
+      const c = scale * Math.cos(angle);
+      const s = scale * Math.sin(angle);
+      real[dest] = re[source] * c - im[source] * s;
+      imag[dest] = im[source] * c + re[source] * s;
+    }
+  }
+  const db = new Float32Array(size * size);
+  const sample = (grid: Float32Array, i: number, a: number, b: number) =>
+    (1 - b) * ((1 - a) * grid[i] + a * grid[i + 1]) +
+    b * ((1 - a) * grid[i + side] + a * grid[i + side + 1]);
+  for (let iy = 0; iy < size; iy++) {
+    const v = range - iy * (2 * range) / (size - 1);
+    const fy = offset + v / du;
+    const y = Math.floor(fy);
+    for (let ix = 0; ix < size; ix++) {
+      const u = ix * (2 * range) / (size - 1) - range;
+      const fx = offset + u / du;
+      const x = Math.floor(fx);
+      const i = y * side + x;
+      const r = sample(real, i, fx - x, fy - y);
+      const j = sample(imag, i, fx - x, fy - y);
+      const w = obliquity ? 0.5 * (1 + Math.sqrt(Math.max(0, 1 - u * u - v * v))) : 1;
+      db[iy * size + ix] = 10 * Math.log10(Math.max(1e-12, w * w * (r * r + j * j)));
+    }
+  }
+  return { db, size, range };
 }

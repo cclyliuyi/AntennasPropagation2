@@ -2,7 +2,7 @@ import type { PointerEvent } from 'react';
 import { useProbeTrack } from './useProbeTrack.ts';
 import { beamAmplitude, dragCopy, gratingCount, gratingReading, phaseTurns, signedAngle } from './grating.ts';
 
-const sea = '#85f4de', amber = '#ffc187', silver = '#a7c9c6', ink = '#f4fbf4';
+const sea = 'var(--c-beam)', amber = 'var(--c-copper)', silver = 'var(--c-caption)', ink = 'var(--c-pine)';
 const cx = 323, cy = 175, radius = 137;
 const X = (u: number) => cx + u * radius;
 const coords = (x: number, y: number) => x.toFixed(2) + ' ' + y.toFixed(2);
@@ -119,6 +119,6 @@ export function PhaseRecords({ angle, spacing }: Pick<DiagramProps, 'angle' | 's
     </svg>
     <p>{other ? '两行指针逐个重合。下排每往右走一格，都比上排少转整整一圈。' :
       '左侧等高峰还在可见区外。暂用 −90° 的来波作比较，第二根指针已经不同。'}
-      相邻两格的转数差为 {((main - Math.max(left, -1)) * spacing).toFixed(4)} 圈。</p>
+      相邻阵元的相位增量相差 {((main - Math.max(left, -1)) * spacing).toFixed(4)} 圈。</p>
   </>;
 }

@@ -66,7 +66,7 @@ export function Ch03Workshop({ onSyncToS7 }: Ch03WorkshopProps) {
 
   // Node 5 — 具名损耗清单（铁律 #3：拒绝“其他 X dB”）
   const [losses, setLosses] = useState<NamedLossItem[]>([
-    { id: 'l1', name: '馈线与接头损耗', db: 0.8 },
+    { id: 'l1', name: '发射馈线与接头损耗', db: 0.8 },
     { id: 'l2', name: '极化失配（机载滚转/圆极化）', db: activeCase.defaultPolLossDb },
     { id: 'l3', name: '指向误差损耗', db: 0.5 },
   ]);
@@ -104,7 +104,7 @@ export function Ch03Workshop({ onSyncToS7 }: Ch03WorkshopProps) {
     setMaxTxDiamM(c.id === 'W3' ? 0.6 : c.id === 'W2' ? 0.4 : 0.15);
     setMaxRxDiamM(c.id === 'W3' ? 0.6 : c.id === 'W2' ? 0.4 : 0.65);
     setLosses([
-      { id: 'l1', name: '馈线与接头损耗', db: c.id === 'W3' ? 1.5 : 0.5 },
+      { id: 'l1', name: '发射馈线与接头损耗', db: c.id === 'W3' ? 1.5 : 0.5 },
       ...(c.defaultPolLossDb > 0
         ? [{ id: 'l2', name: '极化失配损耗（线对圆抗滚转）', db: c.defaultPolLossDb }]
         : []),
@@ -151,7 +151,8 @@ export function Ch03Workshop({ onSyncToS7 }: Ch03WorkshopProps) {
       freqHz,
       distanceM: distanceKm * 1000,
       ptDbm,
-      txFeederLossDb: namedLossSumDb,
+      txFeederLossDb: losses.find(l => l.id === 'l1')?.db ?? 0,
+      pathLosses: losses.filter(l => !['l1', 'l2', 'l3'].includes(l.id)),
       txMismatchLossDb: 0,
       gtDbi,
       grDbi: mode === 'radar' ? gtDbi : grDbi,
@@ -159,8 +160,8 @@ export function Ch03Workshop({ onSyncToS7 }: Ch03WorkshopProps) {
       rxDiamM: mode === 'radar' ? txReqDiamM : rxReqDiamM,
       txEtaAp: etaAp,
       rxEtaAp: etaAp,
-      polLossDb: 0,
-      pointingLossDb: 0,
+      polLossDb: losses.find(l => l.id === 'l2')?.db ?? 0,
+      pointingLossDb: losses.find(l => l.id === 'l3')?.db ?? 0,
       rxMismatchLossDb: 0,
       rxFeederLossDb: 0,
       sigmaDbsm,
@@ -187,7 +188,7 @@ export function Ch03Workshop({ onSyncToS7 }: Ch03WorkshopProps) {
       txReqDiamM,
       rxReqDiamM,
       etaAp,
-      namedLossSumDb,
+      losses,
       bwMhz,
       tAntK,
       nfDb,
@@ -319,27 +320,17 @@ ${next3DbPlan}
     <MathProse>
     <div className="card" id="ch03-workshop">
       <div className="card-h">
-        <span className="tag">3.W 工程决策画布</span>
-        <span>六节点《链路预算论证单》综合设计实验 · 口径物理约束校验与定量核验</span>
+        <span className="tag">3.7 综合练习</span>
+        <span>编制链路预算，核对天线口径和余量</span>
         <span style={{ flex: 1 }} />
         <button
           type="button"
           className="ibtn sm"
           onClick={() =>
-            onSyncToS7({
-              mode,
-              apertureMode: 'fixed_gain',
-              freqHz,
-              distanceM: distanceKm * 1000,
-              ptDbm,
-              gtDbi,
-              grDbi: mode === 'radar' ? gtDbi : grDbi,
-              bwHz: bwMhz * 1e6,
-              sigmaDbsm,
-            })
+            onSyncToS7({ workshopInput: linkInput })
           }
         >
-          <ArrowUpRight size={13} /> 同步当前参数到 S7 瀑布
+          <ArrowUpRight size={13} /> 在 S7 核对这组参数
         </button>
       </div>
 
@@ -388,7 +379,7 @@ ${next3DbPlan}
         />
 
         {/* 6-node structured canvas grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))', gap: 12 }}>
           {/* Node 1: 需求翻译 */}
           <div style={{ padding: 12, borderRadius: 6, border: '1px solid var(--c-line)', background: 'var(--c-paper)', display: 'grid', gap: 8 }}>
             <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--c-beam)' }}>节点 1 · 需求翻译</div>
@@ -537,7 +528,7 @@ ${next3DbPlan}
 
           {/* Node 5: 具名损耗清单 */}
           <div style={{ padding: 12, borderRadius: 6, border: '1px solid var(--c-line)', background: 'var(--c-paper)', display: 'grid', gap: 8 }}>
-            <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--c-amp)' }}>节点 5 · 具名损耗清单（拒绝“其他 X dB”）</div>
+            <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--c-amp)' }}>节点 5 · 损耗清单（新增项按传输路径损耗计算）</div>
             <div style={{ display: 'grid', gap: 5 }}>
               {losses.map((item) => (
                 <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, padding: '4px 8px', borderRadius: 4, background: 'var(--c-sunk)' }}>
@@ -554,16 +545,18 @@ ${next3DbPlan}
                 </div>
               ))}
             </div>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               <input
                 type="text"
-                placeholder="损耗物理名称（如：馈线插损）"
+                aria-label="新增损耗名称"
+                placeholder="损耗名称"
                 value={newLossName}
                 onChange={(e) => setNewLossName(e.target.value)}
                 style={{ flex: 1, minWidth: 110, padding: '4px 8px', fontSize: 12, border: '1px solid var(--c-line)', borderRadius: 4, background: 'var(--c-sunk)', color: 'var(--c-ink)' }}
               />
               <input
                 type="number"
+                aria-label="新增损耗值（dB）"
                 step={0.1}
                 min={0}
                 max={40}

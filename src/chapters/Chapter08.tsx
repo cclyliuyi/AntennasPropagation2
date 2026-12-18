@@ -1,12 +1,15 @@
+import { ChapterQuestionMap } from '../publication/ChapterQuestionMap.tsx';
+import { spacingExercise } from './ch08/acceptance.ts';
 import { scrollToChapterTarget as scrollToEl } from './scrollToChapterTarget.ts';
 import { ChapterExperiment } from '../components/lesson/discovery/Discovery.tsx';
 import { InquiryLesson } from '../components/lesson/InquiryLesson.tsx';
 import { SamplingOpening } from '../components/lesson/SamplingOpening.tsx';
+import { withBaseUrl } from '../utils/assetUrl.ts';
 import { ChapterOpening } from '../publication/ChapterOpening.tsx';
 import { ChapterNavControl } from '../publication/ChapterNavControl.tsx';
 import { AntennaShowcasePlate } from '../components/AntennaShowcasePlate.tsx';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Cpu, Moon, Sun, X } from 'lucide-react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { Cpu, Moon, Sun, X } from 'lucide-react';
 import {
   DEFAULT_VNA_ERRORS,
   analyzeCoupledDipoles,
@@ -24,6 +27,7 @@ import {
   CH08_MISCONCEPTIONS,
   CH08_SECTIONS,
   CH08_WHAT_IF,
+  CH08_WORKSHOP_CASES,
   Ch08MainlineKey,
 } from '../data/ch08Data.ts';
 import { Formula } from '../components/Formula.tsx';
@@ -36,13 +40,18 @@ import {
 } from '../components/PedagogyCards.tsx';
 import { ProcessStrip } from '../components/ch08/ProcessStrip.tsx';
 import { ChapterHeroStage } from '../components/hero3d/ChapterHeroStage.tsx';
-import { S1MimoPipes, S1Preset } from '../components/ch08/S1MimoPipes.tsx';
-import { S2CouplingEccBench, S2Preset } from '../components/ch08/S2CouplingEccBench.tsx';
-import { S3AdaptiveBeamBench, S3Preset } from '../components/ch08/S3AdaptiveBeamBench.tsx';
-import { S4CemLab, S4Preset } from '../components/ch08/S4CemLab.tsx';
-import { S5AnechoicChamber, S5Preset } from '../components/ch08/S5AnechoicChamber.tsx';
-import { S6NearFieldTransform, S6Preset } from '../components/ch08/S6NearFieldTransform.tsx';
-import { S7VnaCalBench } from '../components/ch08/S7VnaCalBench.tsx';
+import { S1MimoPipes as RawS1MimoPipes } from '../components/ch08/S1MimoPipes.tsx';
+import { S2CouplingEccBench as RawS2CouplingEccBench } from '../components/ch08/S2CouplingEccBench.tsx';
+import { S3AdaptiveBeamBench as RawS3AdaptiveBeamBench } from '../components/ch08/S3AdaptiveBeamBench.tsx';
+import { S4CemLab as RawS4CemLab } from '../components/ch08/S4CemLab.tsx';
+import { S5AnechoicChamber as RawS5AnechoicChamber } from '../components/ch08/S5AnechoicChamber.tsx';
+import { S6NearFieldTransform as RawS6NearFieldTransform } from '../components/ch08/S6NearFieldTransform.tsx';
+import { S7VnaCalBench as RawS7VnaCalBench, S7GainBench as RawS7GainBench } from '../components/ch08/S7VnaCalBench.tsx';
+import { TwoMessages, SingularView } from './ch08/TwoMessages.tsx';
+import { DerivationNotes } from './ch08/DerivationNotes.tsx';
+import { useDesign, useTrial, TransferQuestion } from './ch08/SharedDesign.tsx';
+import { names, linkResult, phoneResult, type Lab } from './ch08/design.ts';
+import './ch08/reading.css';
 import { Ch08Workshop } from '../components/ch08/Ch08Workshop.tsx';
 import { NearFieldFocusingSandbox } from '../components/NearFieldFocusingSandbox.tsx';
 import { PhysicsGuidedInversionSandbox } from '../components/PhysicsGuidedInversionSandbox.tsx';
@@ -52,6 +61,14 @@ import { LabExportToolbar } from '../components/LabExportToolbar.tsx';
 import { Ch08KnowledgeGraph } from '../components/ch08/Ch08KnowledgeGraph.tsx';
 import { MathProse } from '../components/RichText.tsx';
 
+const S1MimoPipes=memo(RawS1MimoPipes);
+const S2CouplingEccBench=memo(RawS2CouplingEccBench);
+const S3AdaptiveBeamBench=memo(RawS3AdaptiveBeamBench);
+const S4CemLab=memo(RawS4CemLab);
+const S5AnechoicChamber=memo(RawS5AnechoicChamber);
+const S6NearFieldTransform=memo(RawS6NearFieldTransform);
+const S7VnaCalBench=memo(RawS7VnaCalBench);
+const S7GainBench=memo(RawS7GainBench);
 const STORAGE_KEY = 'em_ch08_progress_v1';
 
 interface SavedProgress {
@@ -94,15 +111,32 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
   const [visitedSecs, setVisitedSecs] = useState<Set<string>>(() => new Set(['s8-0']));
   const [kernelOpen, setKernelOpen] = useState(false);
 
-  // External preset sync channels for S1 - S6
-  const [s1Preset, setS1Preset] = useState<S1Preset | null>(null);
-  const [s2Preset, setS2Preset] = useState<S2Preset | null>(null);
-  const [s3Preset, setS3Preset] = useState<S3Preset | null>(null);
-  const [s4Preset, setS4Preset] = useState<S4Preset | null>(null);
-  const [s5Preset, setS5Preset] = useState<S5Preset | null>(null);
-  const [s6Preset, setS6Preset] = useState<S6Preset | null>(null);
+
+  const book=useDesign();
+  const [phase,setPhase]=useState(book.saved.S1?.phaseDeg ?? 0);
+  const one=useTrial(book,'S1',p=>setPhase(p.phaseDeg??0));
+  const two=useTrial(book,'S2');
+  const three=useTrial(book,'S3');
+  const four=useTrial(book,'S4');
+  const five=useTrial(book,'S5');
+  const six=useTrial(book,'S6');
+  const seven=useTrial(book,'S7');
+  const gain=useTrial(book,'gain',p=>seven.send(prev=>({...prev,...seven.live,dutMag:p.dutMag})));
+  const focus=useTrial(book,'XL');
+  const inverse=useTrial(book,'AI');
+  const plan=useTrial(book,'plan');
   const [nfLive, setNfLive] = useState<NearFieldFocusingResult | null>(null);
   const [invLive, setInvLive] = useState<ArrayInversionResult | null>(null);
+
+  const phone=useMemo(()=>book.saved.S2 && phoneResult(book.saved.S2),[book.saved.S2]);
+  const link=useMemo(()=>book.saved.S1 && linkResult(book.saved.S1),[book.saved.S1]);
+  const activeCase=CH08_WORKSHOP_CASES.find(c=>c.id===plan.live?.caseId)??CH08_WORKSHOP_CASES[0];
+  const [reportAudit, setAudit]=useState<{uncertainty:number; notes:string[]}>({uncertainty:0,notes:[]});
+  const {send:setS1Preset}=one, {send:setS2Preset}=two, {send:setS3Preset}=three, {send:setS4Preset}=four,
+    {send:setS5Preset}=five, {send:setS6Preset}=six, {send:setS7Preset}=seven;
+  const storeFocus=focus.snap, storeInv=inverse.snap;
+  const onFocus=useCallback((r:NearFieldFocusingResult)=>{setNfLive(r);storeFocus(r.params)},[storeFocus]);
+  const onInv=useCallback((r:ArrayInversionResult)=>{setInvLive(r);storeInv(r.params)},[storeInv]);
 
   useEffect(() => {
     try {
@@ -150,7 +184,10 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
     );
   }, []);
 
-  const handleGateG1Pass = useCallback(() => markGatePassed('G1'), [markGatePassed]);
+  const spacingGate = useMemo(()=>two.live && spacingExercise(two.live), [two.live]);
+  useEffect(() => {
+    if (spacingGate?.passed) markGatePassed('G1');
+  }, [spacingGate?.passed,markGatePassed]);
   const handleGateG2Pass = useCallback(() => markGatePassed('G2'), [markGatePassed]);
   const handleGateG3Pass = useCallback(() => markGatePassed('G3'), [markGatePassed]);
 
@@ -181,24 +218,25 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
   const handleSyncSandbox = useCallback((sandboxId: string, preset: Record<string, unknown>, shouldScroll = true) => {
     const nonce = Date.now();
     if (sandboxId === 'S1') {
-      setS1Preset({ ...(preset as S1Preset), _nonce: nonce });
+      setS1Preset({ ...preset, _nonce: nonce });
       if (shouldScroll) scrollToEl('sb-s1');
     } else if (sandboxId === 'S2') {
-      setS2Preset({ ...(preset as S2Preset), _nonce: nonce });
+      setS2Preset({ ...preset, _nonce: nonce });
       if (shouldScroll) scrollToEl('sb-s2');
     } else if (sandboxId === 'S3') {
-      setS3Preset({ ...(preset as S3Preset), _nonce: nonce });
+      setS3Preset({ ...preset, _nonce: nonce });
       if (shouldScroll) scrollToEl('sb-s3');
     } else if (sandboxId === 'S4') {
-      setS4Preset({ ...(preset as S4Preset), _nonce: nonce });
+      setS4Preset({ ...preset, _nonce: nonce });
       if (shouldScroll) scrollToEl('sb-s4');
     } else if (sandboxId === 'S5') {
-      setS5Preset({ ...(preset as S5Preset), _nonce: nonce });
+      setS5Preset({ ...preset, _nonce: nonce });
       if (shouldScroll) scrollToEl('sb-s5');
     } else if (sandboxId === 'S6') {
-      setS6Preset({ ...(preset as S6Preset), _nonce: nonce });
+      setS6Preset({ ...preset, _nonce: nonce });
       if (shouldScroll) scrollToEl('sb-s6');
     } else if (sandboxId === 'S7') {
+      setS7Preset({...preset,_nonce:nonce});
       if (shouldScroll) scrollToEl('sb-s7');
     }
   }, []);
@@ -225,7 +263,7 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
     const eccP = eccFromEmbeddedPatterns(lossy, { nTheta: 32, nPhi: 64, scattering: '3d' }).ecc;
     const disp10 = fdtdDispersionFormula(10, 0.5, 20);
     const rff12 = farFieldDistanceM(1.2, 12);
-    const reqRefl30 = requiredReflectivityForSllDb(30, 1.0);
+    const reqRefl30 = requiredReflectivityForSllDb(30, 1.0, 'both');
     return { cI2, lossy, eccS, eccP, disp10, rff12, reqRefl30 };
   }, []);
 
@@ -233,7 +271,7 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
 
   return (
     <MathProse>
-    <div id="top">
+    <div id="top" className="chapter-eight">
       {/* ---------- Sticky Topbar ---------- */}
       <header className="topbar">
         <a
@@ -330,36 +368,8 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
           <ChapterOpening chapter={8} />
           <ChapterHeroStage stageId="ch08" />
 
-          {/* Three-Question Learning Contract */}
-          <div className="contract" style={{ marginTop: 22 }}>
-            <div className="contract-h">本章将系统回答以下三个核心工程问题</div>
-            <div className="contract-grid">
-              <div className={`contract-item${g1Passed ? ' done' : ''}`}>
-                <span className="num">01</span>
-                <div>
-                  <strong>多天线什么时候真能提速？</strong>
-                  <p>为什么纯视距里加天线只多 3 dB 阵列增益，而两根靠太近的振子往往先死在总效率而不是 ECC？</p>
-                </div>
-                {g1Passed && <CheckCircle2 size={16} className="c-ok" />}
-              </div>
-              <div className={`contract-item${g3Passed ? ' done' : ''}`}>
-                <span className="num">02</span>
-                <div>
-                  <strong>仿真出来的漂亮曲线能信几分？</strong>
-                  <p>MoM、FEM、FDTD 各该在什么时候掏出来？步长超过 CFL 为什么不是变糊而是直接指数爆炸？</p>
-                </div>
-                {g3Passed && <CheckCircle2 size={16} className="c-ok" />}
-              </div>
-              <div className={`contract-item${progress.completedChecks.length >= 12 ? ' done' : ''}`}>
-                <span className="num">03</span>
-                <div>
-                  <strong>暗室和 VNA 怎么证明你没测错？</strong>
-                  <p>1.2 米碟形天线远场要 115 米怎么办？未校准读数为什么不能发报告，不确定度又该怎么合成？</p>
-                </div>
-                {progress.completedChecks.length >= 12 && <CheckCircle2 size={16} className="c-ok" />}
-              </div>
-            </div>
-          </div>
+          <p className="e8-opening">先把第七章的两道辐射缝换成两个接收端口。交换两条消息，哪个端口能察觉？把这次读数留下，到 8.8 再判断哪些结论能写进验收报告。每次实验都可以先试调，点「采用这次设计」再带到 8.8。记录保存在本机。</p>
+          <ChapterQuestionMap chapter={8} practiced={{ '8.1': g1Passed, '8.2': g2Passed, '8.3': g3Passed }} />
         </div>
       </section>
 
@@ -367,139 +377,139 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
       <main className="page">
         {/* ================= §8.1 MIMO & ECC ================= */}
         <section className="sec" id="s8-1">
-          <InquiryLesson id="8.1" />
-
-          <p>
-            无线频谱像市中心的土地一样昂贵，发射功率又受到终端功耗与法规上限的严格约束。想要在不加带宽、不加总功率的前提下成倍拉高吞吐率，
-            工程师把目光转向了第三个维度——<strong>空间</strong>。当发射端装上 <Formula tex="N_t" /> 根天线、接收端装上{' '}
-            <Formula tex="N_r" /> 根天线时，空间不再只是一根细管，而是一张由复信道矩阵 <Formula tex="\T{H}{\mathbf H}\in\mathbb C^{N_r\times N_t}" />{' '}
-            描述的传播网络。
-          </p>
-
-          <p>
-            但多装天线并不自动等于成倍提速。把多天线带来的好处拆开，一共有三笔完全不同的账：
-            <strong>阵列增益</strong>（相干叠加抬高平均信噪比）、<strong>分集增益</strong>（多条独立衰落支路避免多路信号同时陷入深衰落），以及
-            <strong>空间复用增益</strong>（同时跑多条互不串扰的数据流）。能不能跑出多条并行流，唯一裁判是信道矩阵{' '}
-            <Formula tex="\mathbf H" /> 的奇异值分布。
-          </p>
-
-          <AntennaShowcasePlate antennaId="massive-mimo" />
-
-          <DerivationTheater
-            spec={CH08_DERIVATIONS.D1}
-            onSyncSandbox={handleSyncSandbox}
-            onCheckpointPass={handleDerivCheckpoint}
-          />
-
-          <S1MimoPipes preset={s1Preset} />
-
+          <h2><span className="num">8.1</span>　两副天线都匹配得很好，为什么还分不开两条消息？</h2>
+          <figure className="wide e8-phone">
+            <img src={withBaseUrl('/src/assets/images/mate70_frame_ifa_teardown_1796744800949.webp')}
+              alt="手机拆开后的金属边框、主板和内部器件，观察边缘可用空间" />
+            <figcaption><b>沿手机的边框找位置</b>
+              <p>第七章，一块贴片两端的缝隙可以一起辐射，却受同一个馈电信号驱动。现在给手机两条独立的接收电路，在边缘留出最多 20 mm 的天线中心距。</p>
+              <p>逐个测端口，另一个接匹配负载。反射都很小。把手机接回基站，同时发 A 和 B，能分别读出它们吗？</p>
+              <small>图示安装空间。下文用 3.5 GHz 教学算例，数值不代表图中机型。</small>
+            </figcaption>
+          </figure>
+          <p>先单独发一次已知的 A，再只发 B。这两个已知信号叫<strong>导频</strong>。记下它们各自在手机两端留下的幅度和相位。随后同时发 2 和 1，交换两数，看看哪一个读数暴露了交换。</p>
+          <div className="wide" id="two-messages"><TwoMessages phase={phase} onPhase={setPhase}/></div>
+          <h3>两个数，究竟给了几个条件？</h3>
+          <p>把只发 A 的两只读数竖排成一列，B 的读数排在右边，就得到<strong>信道矩阵</strong> <Formula tex="\mathbf H"/>。列对应发送端，行对应接收端。两端口的反射系数只告诉我们多少波被退回。这里的四个复数还取决于发射天线、传播路径和接收天线。</p>
+          <div className="e8-equation">
+            <Formula display tex={String.raw`\mathbf H=\frac{1}{\sqrt 2}\begin{bmatrix}1&1\\1&${phase===0?'1':phase===180?'-1':'e^{j'+phase+'^\\circ}'}\end{bmatrix}`}/>
+            <div className="e8-row"><span>只改右下角</span>{[0,5,180].map(d=>
+              <button key={d} type="button" aria-pressed={phase===d} onClick={()=>setPhase(d)}>{d}°</button>)}</div>
+            <output>{phase===0?'两列完全重合。分不清 A 和 B。':phase===180?'两列正交。相加留下 A，相减留下 B。':'两列不同。相减以后，B 的系数幅度为 '+(Math.SQRT2*Math.sin(phase*Math.PI/360)).toFixed(4)+'。'}</output>
+          </div>
+          <p>电磁场可以叠加，所以 <Formula tex="\mathbf y=\mathbf H\mathbf x+\mathbf n"/>。若两行相同，两次读数都只告诉你总和。让第二行中 B 的相位转过 180°，就多知道了一个差。把和与差相加、相减，可以各取回一个数。</p>
+          <p><strong>如果只转 5° 呢？</strong> 两式相减能消去 A，但接下来要除以很小的 <Formula tex="e^{j\varphi}-1"/>，读数误差也跟着放大。秩告诉我们无噪声时能否分开，奇异值告诉我们最难辨认的那一路有多弱。</p>
+          <div className="wide"><SingularView phase={phase} onPhase={setPhase}/></div>
+          <p>把输入和输出各换一组正交坐标，两个混合方程就变为各自乘一个数。这就是奇异值分解（SVD）。在等功率、白噪声的假设下，每路的信噪比为 <Formula tex="\rho\sigma_i^2/N_t"/>。各路能传多少，再相加，就得到单位带宽的总速率上限。</p>
+          <DerivationNotes id="D1">
+            <DerivationTheater
+              spec={CH08_DERIVATIONS.D1}
+              onSyncSandbox={handleSyncSandbox}
+              onCheckpointPass={handleDerivCheckpoint}
+            />
+          </DerivationNotes>
+          <details className="wide e8-further"><summary>换一个角度复习　两路功率相同，点云怎样缩成一条线？含原探究和笔记</summary>
+            <InquiryLesson id="8.1"/>
+          </details>
+          <h3>把消息送回真实的传播环境</h3>
+          <p>点 S1 的「重置」，保持 20 dB。分别试 0°、5° 和 180°。三次总功率都相同，哪两次能在无噪声时解出两条消息？再看第二路每秒每赫兹能贡献多少比特。</p>
+          <S1MimoPipes preset={one.preset} onSnapshot={one.snap} phase={phase} onPhase={setPhase}/>
+          {one.bar}
+          <TransferQuestion topic="second"/>
+          <details className="wide e8-further"><summary>若传播路径也在变，单次样本还够吗？</summary>
+            <p>在 S1 换成瑞利或莱斯信道，对照一次样本、多次平均和较差时的表现。再将两阵列放进视距环境，只调间距，试着找回第二路。记下当前样本的第二奇异值，再看它能否代表其他地点。</p>
+          </details>
+          <WhatIfStrip items={CH08_WHAT_IF.slice(0,1)} onApply={handleSyncSandbox}/>
+          <p>用多副天线传同一条消息，可以同相合并提高信噪比，也可以利用衰落不完全同步的支路降低掉线概率。这分别是<strong>阵列增益</strong>和<strong>分集</strong>。在同一时频资源里传不同消息，才用到了这里研究的<strong>空间复用</strong>。</p>
           <MisconceptionCard item={CH08_MISCONCEPTIONS[0]} onTryPreset={handleSyncSandbox} />
 
-          <h3>两根天线挤进手机壳：互耦、效率与包络相关系数 ECC</h3>
-          <p>
-            基站塔顶有几米宽的空间，但智能手机底边往往只留给工程师 15 到 20 毫米。把两根半波振子往一块儿推，
-            <span className="echo-pill" style={{ margin: '0 4px' }}>↩ 4.4 互阻抗</span>立刻登场：
-            端口 1 送进去的功率，一部分反射回来（<Formula tex="|S_{11}|^2" />），还有一大块直接窜进端口 2 的 50 Ω 负载白白发热（
-            <Formula tex="|S_{21}|^2" />）。剩下的才真正辐射到空间里。
-          </p>
-          <p>
-            与此同时，两根天线收到的随机散射信号有多“像”，用<strong>包络相关系数</strong> <Formula tex="\T{rho}{\rho_e}" />（ECC）来衡量。
-            工程里最容易踩的坑，是直接拿 VNA 测出的 S 参数公式算 ECC，却忘了它背后藏着一条极其苛刻的假设 <strong>A2（无耗天线）</strong>——
-            一旦天线效率低（有欧姆或介质损耗），损耗会把端口之间的耦合能量烧掉，让 <Formula tex="|S_{21}|" /> 显得很漂亮，
-            S 参数法就会报出虚假的极低 ECC！在下面 S2 实验台里点一下“一键复现 M3”，直观对比 <strong>0.011 与 0.525</strong> 之间的显著偏差。
-          </p>
-
-          <DerivationTheater
-            spec={CH08_DERIVATIONS.D2}
-            onSyncSandbox={handleSyncSandbox}
-            onCheckpointPass={handleDerivCheckpoint}
-          />
-
-          <S2CouplingEccBench preset={s2Preset} onGateG1Pass={handleGateG1Pass} />
-
+          <h3>回到手机。20 mm 还能再省一半吗？</h3>
+          <p>第 4.4 节，八木天线借互耦让没接馈线的振子也流过电流。现在另一根振子接着负载，一部分能量经互耦进入它。还要扣除反射与材料损耗，剩下的辐射功率除以入射功率，才得到总效率。</p>
+          <p>换个问题。让另一端口匹配终接，分别激励两副天线，测出带相位、极化的<strong>嵌入式方向图</strong>。按来波的角度分布加权，比较它们的重叠，就能估计包络相关系数（ECC）。它描述指定环境里的统计相关性，不能替你数出刚才某一时刻的独立信道。</p>
+          <p>下面先用两根平行半波振子隔离出间距的作用。用「共轭匹配」时补偿单元自抗，并以自阻为参考，耦合仍会引起反射。点 S2 的「重置」，保持三维来波，先试 20 mm 和 10 mm。若只给 10 mm，总效率要到 60%、方向图 ECC 不超过 0.10，先卡在哪一项？再固定在 0.10λ，加 30 Ω 电阻。<strong>反射更小了，少掉的能量去了哪里？</strong></p>
+          <DerivationNotes id="D2">
+            <DerivationTheater
+              spec={CH08_DERIVATIONS.D2}
+              onSyncSandbox={handleSyncSandbox}
+              onCheckpointPass={handleDerivCheckpoint}
+            />
+          </DerivationNotes>
+          <S2CouplingEccBench preset={two.preset} onSnapshot={two.snap} />
+          {two.bar}
+          <WhatIfStrip items={CH08_WHAT_IF.slice(1,2)} onApply={handleSyncSandbox}/>
+          <p>10 mm 时总效率还有约 62.7%，方向图 ECC 却升到约 0.196。再把间距缩到 0.10λ，串入 30 Ω，S 参数估计约 0.011，方向图积分却约 0.525。只看端口无法把发热和辐射分开。下面的无耗振子练习要求 80%，8.8 的整机任务另给 60%，别把练习门槛写成产品规格。</p>
           <GateCard
             id="G1"
-            title="给 3.5 GHz 手机找到最小间距，并判断瓶颈在哪"
-            task="在 S2 中保持无耗（R_loss = 0 Ω）与共轭匹配，拖动间距 d/λ，找出同时满足 ECC ≤ 0.1 且总辐射效率 η_tot ≥ 80% 的最小间距（约 0.20λ，对应 3.5 GHz 下 17.1 mm）。"
-            passed={g1Passed}
+            title="给无耗双振子找出最小可用间距"
+            task="点 S2 的“G1 无耗三维基准”，从 0.140λ 向上调，每档 0.005λ。方向图 ECC ≤ 0.10 和总效率 ≥ 80%，哪项先满足？停在两项都满足的第一档。"
+            passed={g1Passed} currentPassed={spacingGate?.passed ?? false}
             statusChips={[
-              { label: '目标 ECC ≤ 0.10（0.144λ 过线）', ok: g1Passed },
-              { label: '目标 η_tot ≥ 80%（0.199λ 过线）', ok: g1Passed },
-              { label: g1Passed ? '已定位瓶颈：效率先于 ECC 触线' : '拖动 S2 间距至 ~0.20λ', ok: g1Passed },
+              { label: '三维来波、无耗、共轭匹配', ok: spacingGate?.reference },
+              { label: `方向图 ECC ${spacingGate?.ecc.toFixed(4) ?? '—'}（≤ 0.10）`, ok: !!spacingGate && spacingGate.ecc<=.1 },
+              { label: `总效率 ${spacingGate ? (spacingGate.eta*100).toFixed(3) : '—'}%（≥ 80%）`, ok: !!spacingGate && spacingGate.eta>=.8 },
+              { label: '两项均合格的第一档', ok: spacingGate?.passed },
             ]}
-            hintText="把 R_loss 设为 0 Ω、匹配选共轭匹配，然后将 d/λ 调到 0.195λ – 0.215λ 区间内。"
-            passMessage="完美！你会发现 ECC 在 0.144λ 就已轻松达标，真正卡住手机天线间距的是总效率 η_tot（直到 0.199λ 才跨过 80%）。"
+            hintText="先比较 0.140λ、0.145λ 的 ECC，再在 0.195λ、0.200λ 和 0.205λ 之间比较总效率。"
+            passMessage="由小到大调，ECC 先过线。间距 0.199λ 时总效率仍只有约 79.97%，约 0.19921λ 才达到 80%。因此滑块第一档合格间距是 0.200λ。"
             extraAction={{
               label: '再试一次：打开 30 Ω 损耗验证 M3',
               onClick: () => handleSyncSandbox('S2', { dLambda: 0.1, lossOhm: 30 }),
             }}
           />
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14, margin: '16px 0' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(290px,100%), 1fr))', gap: 14, margin: '16px 0' }}>
             <MisconceptionCard item={CH08_MISCONCEPTIONS[1]} onTryPreset={handleSyncSandbox} />
             <MisconceptionCard item={CH08_MISCONCEPTIONS[2]} onTryPreset={handleSyncSandbox} />
           </div>
 
-          <h3>6G 前沿延伸：超大规模阵列（XL-MIMO）与近场球面波束聚焦</h3>
-          <p>
-            当 5G/6G 将工作频段推向毫米波与太赫兹、同时把基站阵列扩充到数十乃至上百个阵元时，第 2 章建立的夫琅禾费远场边界{' '}
-            <Formula tex="R_{\mathrm{ff}} = 2D^2/\lambda" /> 不再是几厘米，而是骤然膨胀到二三十米甚至上百米——室内外用户几乎全部落在<strong>辐射近场（菲涅耳区）</strong>内。
-            此时球面波阵面的二次弯曲相位不可再忽略：一方面，继续使用传统远场平面波权值会造成严重的失焦增益塌陷；另一方面，利用精确球面波相位共轭却可以把能量汇聚到三维空间的特定焦点{' '}
-            <Formula tex="(r_0, \theta_0)" />，首次在同一方向角上按“距离”区分不同用户。
-          </p>
-
-          <NearFieldFocusingSandbox onResultChange={setNfLive} />
-
+          <p>带到 8.8 的是两份不同的证据。S1 的导频和噪声告诉你此刻能分辨几路。S2 的总效率与方向图重叠告诉你这一对天线在指定来波条件下表现怎样。把两份结论分开记，再换到大阵列。</p>
+          <h3>再看基站。两个用户在同一方向，距离不同，能分开吗？</h3>
+          <AntennaShowcasePlate antennaId="massive-mimo" />
+          <p>在足够大的阵列前，远近两个位置看见的波前曲率不同。用 <Formula tex="2D^2/\lambda"/> 估算远场起点。在辐射近场，依次用平面波和球面波配相，比较目标点和同角度另一用户的响应。能聚焦到一点，还要检查焦区有多长。</p>
+          <NearFieldFocusingSandbox preset={focus.preset} onResultChange={onFocus}/>
+          {focus.bar}
           <MicroCheckGroup
             section="8.1"
             checks={checksBySec('8.1')}
             completedIds={completedMap}
             onComplete={handleCheckComplete}
           />
+          <p>两路信号的空间响应不同，就有机会把它们分开。如果其中一路恰好是干扰，我们该给各阵元多大的权重？</p>
         </section>
 
         {/* ================= §8.2 Adaptive Arrays ================= */}
         <section className="sec" id="s8-2">
           <InquiryLesson id="8.2" />
 
-          <p>
-            在第 5 章里，如果我们提前知道干扰躲在 <Formula tex="30^\circ" />，可以用零点投影手动画出一个深零陷。
-            在实际雷达对抗与移动通信环境中，干扰来向往往未知且随时间变化。<strong>自适应阵列</strong>通过实时处理接收数据解决这一问题：
-            直接从接收天线阵列的数据快照里算出协方差矩阵 <Formula tex="\mathbf R = E[\mathbf x\mathbf x^H]" />，
-            在保持期望信号方向增益恒为 1 的约束条件下，使阵列总输出功率最小化——能量最强的干扰方向就会自动被压出深达几十 dB 的零陷。
-          </p>
-
-          <p>
-            这就是 <strong>MVDR（Capon）最小方差无失真响应</strong>算法。如果实时求矩阵逆代价太高，
-            还可以用<strong>最小均方（LMS）</strong>梯度迭代逐步摸向最优权值——但这时你会立刻撞上一道数值墙：
-            步长 <Formula tex="\T{mu}{\mu}" /> 太大，权值直接爆炸；干扰太强，特征值分散 <Formula tex="\lambda_{\max}/\lambda_{\min}" /> 显著上升，
-            又会把步长压得极细，让弱方向收敛慢如蜗牛。
-          </p>
-
-          <DerivationTheater
-            spec={CH08_DERIVATIONS.D3}
-            onSyncSandbox={handleSyncSandbox}
-            onCheckpointPass={handleDerivCheckpoint}
-          />
-
-          <S3AdaptiveBeamBench preset={s3Preset} onGateG2Pass={handleGateG2Pass} />
-
+          <p>刚才要同时保住两条消息。现在只保留一路，另一方向的来波会妨碍接收。第 5 章里我们预先指定了幅相。现在让干扰源移动，原来的零点可能偏了。先记录多次阵元电压，估计哪些分量总是一起变化。把这些两两关系排成矩阵，就是协方差 <Formula tex="\mathbf R=E[\mathbf x\mathbf x^H]"/>（信号取零均值）。</p>
+          <p>直接追求最小输出功率会把所有权值都调成零。于是先约定目标方向响应为 1，再把剩下的输出功率压低。这就得到最小方差无失真响应（MVDR）。有训练参考时，还可以用最小均方算法（LMS）根据每次误差逐步调整。</p>
+          <DerivationNotes id="D3">
+            <DerivationTheater
+              spec={CH08_DERIVATIONS.D3}
+              onSyncSandbox={handleSyncSandbox}
+              onCheckpointPass={handleDerivCheckpoint}
+            />
+          </DerivationNotes>
+          <p>第一轮只改来向。让干扰从 30° 移到 20°，再与信号同向。哪一次连 MVDR 也保不住输出？第二轮点任一步长，干扰回到 30°，这次只用最后 200 步的均值验收。</p>
+          <S3AdaptiveBeamBench preset={three.preset} onSnapshot={three.snap} onGateG2Pass={handleGateG2Pass} />
+          {three.bar}
           <GateCard
             id="G2"
-            title="调节 LMS 自适应步长：在强干扰下使输出 SINR 达到 5.8 dB 以上"
-            task="在 S3 中把算法切换到 LMS 迭代（8 元阵，30° 处存在 20 dB 干扰），反复调节步长 μ：先看它超过 2/λ_max 时如何发散，再把它压回安全区，使第 800–1000 步平均 SINR ≥ 5.8 dB。"
+            title="只有 1000 步，能让输出 SINR 达到 5.8 dB 吗？"
+            task="在 S3 比较三档 LMS 步长。固定 8 元阵、正前方目标、30° 方向的 20 dB 干扰和准确指向，找出训练不发散且最后 200 步平均 SINR 至少为 5.8 dB 的一档。"
             passed={g2Passed}
             statusChips={[
               { label: '模式：LMS 迭代', ok: g2Passed },
               { label: '目标：不发散且稳态 SINR ≥ 5.8 dB', ok: g2Passed },
             ]}
-            hintText="在 S3 选择「LMS 迭代」，将步长 μ 滑到绿色安全线 2/(3 tr R) 附近（约 2×10⁻⁴ 到 5×10⁻⁴）。"
-            passMessage="调活了！你刚刚亲历了工程里最经典的折中：理论均值界 2/λ_max 并不能保证稳定，受梯度噪声拖累，实际安全步长要比它再低 3–10 倍。"
+            hintText="先比较最小和最大两档，再到它们之间试一档。比较同一段训练的均值，避开偶然出现的峰值。"
+            passMessage="这组样本下，步长兼顾了收敛速度和末段波动。换一组干扰强度，还要重新检查。"
           />
 
+          <TransferQuestion topic="training"/>
           <MisconceptionCard item={CH08_MISCONCEPTIONS[3]} onTryPreset={handleSyncSandbox} />
 
-          <WhatIfStrip items={CH08_WHAT_IF.slice(0, 3)} onApply={handleSyncSandbox} />
+          <WhatIfStrip items={CH08_WHAT_IF.slice(2, 3)} onApply={handleSyncSandbox} />
 
           <MicroCheckGroup
             section="8.2"
@@ -507,48 +517,41 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
             completedIds={completedMap}
             onComplete={handleCheckComplete}
           />
+          <p>这里假设每个阵元对入射波的响应已知。装上手机外壳，旁边还有电池和手掌，怎样得到这些响应？</p>
         </section>
 
         {/* ================= §8.3 CEM Selection & FDTD ================= */}
         <section className="sec" id="s8-3">
           <InquiryLesson id="8.3" />
 
-          <p>
-            只要给振子套上一层塑料手机壳、旁边塞块锂电池、再握上一只人手，所有解析公式就全部罢工。
-            此时必须请出<strong>全波计算电磁学（CEM）</strong>。商业软件图标再花哨，底层绝大多数都站在三大数值支柱上：
-            <strong>矩量法（MoM）</strong>只离散导体表面，适合开放空间电大金属；
-            <strong>有限元（FEM）</strong>用四面体贴体网格包住体积，擅长精细介质与高 Q 谐振；
-            <strong>时域有限差分（FDTD）</strong>把麦克斯韦旋度方程直接搬进时空蛙跳网格，无须求矩阵逆，一次脉冲就能扫出超宽带，且天然擅长非均匀人体组织。
-          </p>
-
-          <p>
-            但数值网格不是真空！在 FDTD 里，时间步 <Formula tex="\Delta t" /> 必须严格受控于 <strong>CFL 稳定条件</strong>（一维{' '}
-            <Formula tex="S \le 1" />，三维立方网格 <Formula tex="S \le 1/\sqrt{3}\approx 0.5774" />），否则不是“精度变差点”，
-            而是场值指数级爆炸。即便在稳定区内，粗网格上的波速也会比真空慢（<strong>数值色散</strong>），传播 20 个波长后足以让相位错掉一整圈。
-          </p>
-
-          <DerivationTheater
-            spec={CH08_DERIVATIONS.D4}
-            onSyncSandbox={handleSyncSandbox}
-            onCheckpointPass={handleDerivCheckpoint}
-          />
-
-          <S4CemLab preset={s4Preset} onGateG3Pass={handleGateG3Pass} />
-
+          <p>第 2 章从已知电流算场。现在只知道结构、材料和馈电，要反过来求满足边界条件的电流或场。开放空间的金属结构可用表面积分方程配合矩量法（MoM），细节丰富的介质结构可用有限元（FEM），要观察宽带脉冲在材料中传播，可试时域有限差分（FDTD）。</p>
+          <p>把电场和磁场交错放置，用相邻采样点的差估计旋度，再交替推进半个时间步。空间步长减小，时间步也得缩短。先看场值能否保持有界，再看峰值是否按时到达。<strong>稳定的结果也可能积累相位误差。</strong></p>
+          <DerivationNotes id="D4">
+            <DerivationTheater
+              spec={CH08_DERIVATIONS.D4}
+              onSyncSandbox={handleSyncSandbox}
+              onCheckpointPass={handleDerivCheckpoint}
+            />
+          </DerivationNotes>
+          <p>上图给三维网格加密，三个方向的格数都增加。S4 只沿一个方向传播，空间步长减半只会让这一路的格数翻倍。保持库朗数和传播距离不变，时间步数仍要翻倍。因此一维更新次数约变成 4 倍，三维才是 16 倍。固定 S = 0.50，先试每波长 20 格、32 格，再逐格往回退。走完 20λ，哪两档恰好夹住 10°？</p>
+          <S4CemLab preset={four.preset} onSnapshot={four.snap} onGateG3Pass={handleGateG3Pass} />
+          {four.bar}
+          <TransferQuestion topic="grid"/>
+          <WhatIfStrip items={CH08_WHAT_IF.slice(3,4)} onApply={handleSyncSandbox}/>
           <GateCard
             id="G3"
             title="给 FDTD 网格做一次相位收敛达标实验"
-            task="在 S4 标签 ②「一维 FDTD 真实网格」中，保持库朗数 S = 0.50，加密网格数 N_λ，使电磁波传播 20 个波长后的累积相位误差压缩到 10° 以内（N_λ ≈ 32）。"
+            task="在 S4 的一维网格上保持库朗数 S = 0.50，逐渐加密。先让传播 20 个波长后的累计相位误差小于 10°，再试着找出刚好满足要求的最粗网格。"
             passed={g3Passed}
             statusChips={[
               { label: '库朗数 S = 0.50', ok: g3Passed },
-              { label: '传播 20λ 相位误差 < 10°（N_λ ≥ 30）', ok: g3Passed },
+              { label: '传播 20λ 后相位误差 < 10°', ok: g3Passed },
             ]}
-            hintText="切到 S4 标签 ②，保持 S = 0.50，把 N_λ 拉到 30–34 之间（或直接点「λ/32 · S = 0.5」快捷按钮）。"
-            passMessage="已达标！λ/10 网格仅满足基本稳定要求，传播 20λ 后累积相位滞后已达 93°；加密至 λ/30 以上方可使远距离相位误差控制在 10° 以内。"
+            hintText="先用两档网格夹住 10°，再逐格调整。检查退回一格时误差是否越界。"
+            passMessage="稳定性与精度要分别检查。换回 λ/10，看看同一段传播路程上误差多了多少。"
           />
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14, margin: '16px 0' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(290px,100%), 1fr))', gap: 14, margin: '16px 0' }}>
             <MisconceptionCard item={CH08_MISCONCEPTIONS[4]} onTryPreset={handleSyncSandbox} />
             <MisconceptionCard item={CH08_MISCONCEPTIONS[5]} onTryPreset={handleSyncSandbox} />
           </div>
@@ -559,6 +562,7 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
             completedIds={completedMap}
             onComplete={handleCheckComplete}
           />
+          <p>计算网格太疏会漏掉场的变化。拿探头去测同一片空间，也会漏掉吗？</p>
         </section>
 
         {/* ================= §8.4 Anechoic Chamber, CATR & Near-Field ================= */}
@@ -566,51 +570,42 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
           <InquiryLesson id="8.4" opening={SamplingOpening}
             onTransfer={spacingLambda => handleSyncSandbox('S6', {
               spacingLambda, autPreset: 'uniform_sq', daLambda: 6, scanLambda: 26,
-              probeDistLambda: 4, edgeWindow: false,
+              probeDistLambda: 4, edgeWindow: false, beamDeg: 0, phaseLost: false,
             })} />
 
-          <p>
-            仿真再漂亮，没有进过暗室的天线都不算交货。一间微波暗室的核心使命只有两件：
-            第一，利用壁面铺设的吸波材料吸收反射波，造出一块接近自由空间的<strong>静区</strong>；
-            第二，把发射源推得足够远，让球面波到达待测天线口径时弯得足够平——这就是第 2 章与第 5 章埋下的{' '}
-            <Formula tex="R \ge 2D_a^2/\lambda" />（边缘相位差不超过 <Formula tex="22.5^\circ" />）。
-          </p>
-
-          <p>
-            可是当口径大、频率高时（比如 12 GHz 的 1.2 米碟形天线），远场距离瞬间飙到 <strong>115.3 米</strong>——
-            谁也建不起 120 米长的全吸波室内暗室。工程师于是发明了两条极具想象力的出路：
-            <strong>紧缩场（CATR）</strong>借用第 6 章的抛物反射面，在几米内把球面波直接拍成平面波；
-            <strong>平面近场扫描</strong>则在离口径仅 3–5 个波长的地方，按 <Formula tex="\Delta \le \lambda/2" /> 测出一张复电场矩阵，
-            再借用第 6 章的二维傅里叶对偶直接算出远场方向图！
-          </p>
-
+          <p>两个不同方向的波能留下完全相同的五组读数。这和 8.1 交换两数却读到同一个和一样。第六支探头放在原网格的延长线上，只是多了一份重复信息。挪到两点之间才有机会区分来向。</p>
+          <h3>10 m 长的暗室，怎样测一面 1.2 m 的天线？</h3>
           <AntennaShowcasePlate antennaId="anechoic-chamber" />
-
-          <DerivationTheater
-            spec={CH08_DERIVATIONS.D5}
-            onSyncSandbox={handleSyncSandbox}
-            onCheckpointPass={handleDerivCheckpoint}
-          />
-
-          <S5AnechoicChamber
-            preset={s5Preset}
-            onJumpNearField={() => scrollToEl('sb-s6')}
-          />
-
+          <p>先把采样放一放。第 6 章的反射面在 12 GHz 工作，波长约 25 mm。若把发射源放得太近，口径边缘比中心多走一段路，测得的方向图会同时包含天线特点和照明误差。</p>
+          <p>将边缘相位差限制到 22.5°，常用的远场距离估计 <Formula tex="2D^2/\lambda"/> 约为 115.3 m。也可以让反射面把球面波准直，在较短距离内形成近似平面波的静区，这就是紧缩场（CATR）。再看墙面残余反射，对弱副瓣的影响会比对主瓣大得多。</p>
+          <DerivationNotes id="D5">
+            <DerivationTheater
+              spec={CH08_DERIVATIONS.D5}
+              onSyncSandbox={handleSyncSandbox}
+              onCheckpointPass={handleDerivCheckpoint}
+            />
+          </DerivationNotes>
+          <p>点“1.2 m 大口径 · 12 GHz · 10 m”，先在“远场暗室”读直接照射的边缘相位差。切到“紧缩场 CATR”，哪一次能满足 22.5° 的要求？若选紧缩场，还得核对静区能否容下整面天线。场地若没有准直镜，点底部「带入口径，去 S6 扫描」。</p>
+          <S5AnechoicChamber preset={five.preset} onSnapshot={five.snap}
+            onTransfer={p=>handleSyncSandbox('S6',{...p})}
+            onJumpNearField={() => scrollToEl('sb-s6')}/>
+          {five.bar}
           <MisconceptionCard item={CH08_MISCONCEPTIONS[6]} onTryPreset={handleSyncSandbox} />
-
-          <h3>离口径只有几个波长：平面近场扫描与 2D FFT 变换</h3>
-          <DerivationTheater
-            spec={CH08_DERIVATIONS.D6}
-            onSyncSandbox={handleSyncSandbox}
-            onCheckpointPass={handleDerivCheckpoint}
-          />
-
-          <S6NearFieldTransform preset={s6Preset} />
-
-          <MisconceptionCard item={CH08_MISCONCEPTIONS[7]} onTryPreset={handleSyncSandbox} />
-
-          <WhatIfStrip items={CH08_WHAT_IF.slice(3, 6)} onApply={handleSyncSandbox} />
+          <h3>如果直接记录弯曲的波前呢？</h3>
+          <p>扫描面上的每一点都留住幅度和相位。试探一个方向，按这个方向撤掉各点应有的相位差再相加。对所有方向重复，就是第 6 章的二维傅里叶变换。<strong>采多密决定哪些方向会混叠，扫多宽影响哪些角度可信。丢了相位，两种改进都补不回来。</strong></p>
+          <DerivationNotes id="D6">
+            <DerivationTheater
+              spec={CH08_DERIVATIONS.D6}
+              onSyncSandbox={handleSyncSandbox}
+              onCheckpointPass={handleDerivCheckpoint}
+            />
+          </DerivationNotes>
+          <p>保留这面 1.2 m 反射面，探距换成 0.15 m。若每天只能测 13,000 点，S6 里哪一档能扫完？先对比 ±30° 与 ±45° 的点数，再点「用这组参数扫描」。将波束斜指 20°，只丢弃相位，变换后还认得出原来的来向吗？</p>
+          <S6NearFieldTransform preset={six.preset} onSnapshot={six.snap}/>
+          {six.bar}
+          <TransferQuestion topic="scan"/>
+          <p>把扫描结果写回 8.8 时，要注明有效角域和探头修正。平面扫描适合前向集中的天线。手机要比较两个端口在整个球面上的复方向图，需要覆盖各个方向和两种极化，可用球面扫描或多探头测量。</p>
+          <WhatIfStrip items={CH08_WHAT_IF.slice(4, 5)} onApply={handleSyncSandbox} />
 
           <MicroCheckGroup
             section="8.4"
@@ -624,58 +619,50 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
         <section className="sec" id="s8-5">
           <InquiryLesson id="8.5" />
 
-          <p>
-            随着人工智能与神经网络代理模型（Surrogate Model）广泛进入天线优化与暗室快速测试，一个直击本质的问题摆在每位电子信息工程师面前：
-            <strong>如果只靠少量稀疏采样数据去训练一个“纯数据驱动黑箱”，会发生什么？</strong>
-            当暗室扫描窗口受限于机械转台或遮挡（仅测得 <Formula tex="[-\theta_{\mathrm{obs}}, +\theta_{\mathrm{obs}}]" /> 内的含噪数据）时，
-            无约束的高阶多项式或黑箱代理模型往往在训练角域内拟合得极为漂亮，一旦跨入未测盲区外推便剧烈发散，甚至给出超过主瓣 <Formula tex="+6\,\mathrm{dB}" />、公然违背总辐射功率守恒的伪峰值。
-          </p>
-
-          <p>
-            相反，若将第 5 章麦克斯韦空间采样导出的<strong>阵列流形矩阵</strong> <Formula tex="\boldsymbol{A}" /> 作为物理先验硬约束嵌入反演，并引入 Tikhonov 正则化求解{' '}
-            <Formula tex="\hat{\boldsymbol{w}} = \left(\tfrac{1}{M}\boldsymbol{A}^{\mathrm{H}}\boldsymbol{A} + \lambda_{\mathrm{reg}}\boldsymbol{I}\right)^{-1}\tfrac{1}{M}\boldsymbol{A}^{\mathrm{H}}\boldsymbol{y}" />，
-            解空间就被严格锁定在物理可实现的有限口径辐射流形之内。拖动下方四个控制量，亲眼验证“物理引导”与“无约束黑箱”在盲区外推和功率守恒上的根本分野。
-          </p>
-
-          <PhysicsGuidedInversionSandbox onResultChange={setInvLive} />
+          <p>上一节从 ±30° 扩大到 ±45°，测点数从 12,321 增到 14,884。若只有 13,000 次测量机会，能否用正前方的一段数据先做预测，另留一个角度专门核验？把 8.1 的弱模态倒过来看，除以很小的奇异值，微小的测量噪声也会被放大。</p>
+          <p>用第 5 章的阵元位置限定能生成的方向图，再对过大的权值加惩罚。这种正则化能降低噪声放大，也可能把真实的弱分量压掉。选「标准窄角观测」，先猜多项式和阵流形哪一条在 60° 更准。揭晓后改选「正则化不足对照」。若训练区更贴近样本，盲区误差也一定下降吗？</p>
+          <DerivationNotes id="D8"/>
+          <PhysicsGuidedInversionSandbox preset={inverse.preset} onResultChange={onInv}/>
+          {inverse.bar}
+          <TransferQuestion topic="blind"/>
+          <p>训练区吻合、盲区误差和功率积分是三项不同的检查。这里可以用模拟真值核对。实际测量要留出验证点。接下来把归一化方向图变成以各向同性天线为参照的增益。</p>
         </section>
 
         {/* ================= §8.6 VNA Calibration, Gain Measurement & Uncertainty ================= */}
         <section className="sec" id="s8-6">
           <InquiryLesson id="8.6" />
 
-          <p>
-            把天线拧到矢量网络分析仪（VNA）上之前，有一件新手最常忘、却能让整个下午的测试全部报废的动作——<strong>校准</strong>。
-            VNA 内部定向耦合器会漏信号（方向性 <Formula tex="\T{e00}{e_{00}}" />），源端会二次反射（源匹配 <Formula tex="\T{e11}{e_{11}}" />），
-            测试电缆还会带来衰减与整圈的相位旋转（跟踪项 <Formula tex="e_{10}e_{01}" />）。
-            把<strong>短路（Short）、开路（Open）、负载（Load）</strong>三件已知标准件依次拧到电缆末端参考面上，
-            正好列出 3 个方程解出 3 个复误差项，把仪器的脾气彻底剥离出去。
-          </p>
-
-          <p>
-            同样，测天线增益也从来不是“读一个数”那么简单：有标准增益喇叭时用<strong>增益比较法</strong>，
-            没有标准喇叭时拿三副未知天线两两配对套三次弗里斯公式（<strong>三天线法</strong>）。
-            而全书天线篇的最后一句工程铁律是：<strong>任何不带不确定度区间的实测数字都是不完整的</strong>。
-            只有用均方根（RSS）把标准喇叭定标、失配、静区反射与测距误差合成 <Formula tex="\pm u_c\ \mathrm{dB}" />，
-            你才有资格判断仿真和实测到底“对上了没有”。
-          </p>
-
-          <DerivationTheater
-            spec={CH08_DERIVATIONS.D7}
-            onSyncSandbox={handleSyncSandbox}
-            onCheckpointPass={handleDerivCheckpoint}
-          />
-
-          <div id="vna-lab" className="wide section-anchor">
-            <InquiryLesson id="8.7" />
-            <S7VnaCalBench />
-          </div>
-
-          <MisconceptionCard item={CH08_MISCONCEPTIONS[8]} onTryPreset={handleSyncSandbox} />
+          <p>只测一次接收功率，发射功率、路径损耗和接收天线增益都混在同一个数里。在原位换上已知增益的标准喇叭，保持距离、极化和链路不变，两次功率相除，共同因素就消掉了。以分贝计，这一步变成相减。</p>
+          <p>先按「复位比较」。两次都加 6 dB，待测与标准的差值还是 −2.4 dB。只给待测加 1 dB，又会怎样？把偏差撤掉，开关失配修正，记下两次增益。没有标准喇叭时，三副互易天线两两配对也能解出三个增益。</p>
+          <DerivationNotes id="D9"/>
+          <S7GainBench preset={gain.preset} dutMag={seven.live?.dutMag??book.saved.gain?.dutMag??.3} onSnapshot={gain.snap}/>
+          {gain.bar}
+          <TransferQuestion topic="gain"/>
+          <MicroCheckGroup section="8.6" checks={checksBySec('8.6')} completedIds={completedMap} onComplete={handleCheckComplete}/>
+          <p>刚才修正失配用的反射系数，究竟在电缆哪一端测得？</p>
+        </section>
+        <section className="sec section-anchor" id="vna-lab">
+          <InquiryLesson id="8.7"/>
+          <p>向天线送一束波，反射波要走回来。单程损耗 2 dB 的电缆让回波多衰减 4 dB，仪器端读到 14 dB，天线端却只有 10 dB。现在把校准参考面移到电缆末端。</p>
+          <p>矢量网络分析仪（VNA）还有泄漏、跟踪误差和源端再反射。要解出三个复数，就在同一参考面接入短路、开路、匹配负载三个已知反射系数的标准件，完成 SOL 校准。</p>
+          <DerivationNotes id="D7">
+            <DerivationTheater
+              spec={CH08_DERIVATIONS.D7}
+              onSyncSandbox={handleSyncSandbox}
+              onCheckpointPass={handleDerivCheckpoint}
+            />
+          </DerivationNotes>
+          <p>先点「只接单程损耗 2 dB 的电缆」，再做 SOL。随后「恢复三项误差」，完成一次 SOL，对照 8.6 的失配修正。弯折电缆后保持不动，再校准一次，哪一个数回到了原值？</p>
+          <S7VnaCalBench preset={seven.preset} onSnapshot={seven.snap}/>
+          {seven.bar}
+          <TransferQuestion topic="reference"/>
+          <WhatIfStrip items={CH08_WHAT_IF.slice(5)} onApply={handleSyncSandbox}/>
+          <p>把校准后的端口读数与 8.6 增益比较台假定的 |Γ| 对照，检查失配修正是否可信。单端口 SOL 只解决这个参考面的反射测量，传输系数还需双端口校准，两路消息能否分开更要测空中信道。</p>
+          <MisconceptionCard item={CH08_MISCONCEPTIONS[7]} onTryPreset={handleSyncSandbox} />
 
           <MicroCheckGroup
-            section="8.6"
-            checks={checksBySec('8.6')}
+            section="8.7"
+            checks={checksBySec('8.7')}
             completedIds={completedMap}
             onComplete={handleCheckComplete}
           />
@@ -685,25 +672,29 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
         <section className="sec" id="s8-w">
           <InquiryLesson id="8.8" />
 
-          <p>
-            选一个真实的工程案例（手机 2×2 MIMO、28 GHz 封装 AiP、或 1.2 米 Ku 抛物面），填满六张工程决策节点卡，
-            生成可导出的《天线验证计划书》。若将 1.2 m 口径反射面天线强行置于 10 m 远场暗室中测量，或对辐射效率仅 35% 的手机天线采用无耗 S 参数法计算 ECC，
-            系统将立即触发物理约束校验并给出定量误差分析。
-          </p>
-
-          <Ch08Workshop onChallengeScore={handleChallengeScore} />
-
+          <p>回到开篇那部手机。设计人员说两端口匹配良好，测试人员说增益又高了 0.2 dB。这里另做了两次增益比较，每次的标准不确定度都取 0.30 dB。误差独立时，差值的标准不确定度约 0.424 dB，按两倍取区间，零仍在里面。若两次只共用同一副标准天线，摆位却各做一次，能把所有误差都算作完全相关吗？</p>
+          <DerivationNotes id="D10"/>
+          <TransferQuestion topic="proof"/>
+          <Ch08Workshop onAudit={setAudit} book={book} preset={plan.preset} onSnapshot={plan.snap}
+            current={{S1:one.live,S2:two.live,S4:four.live,S5:five.live,S6:six.live}}
+            onChallengeScore={handleChallengeScore} />
+          {plan.bar}
+          <MisconceptionCard item={CH08_MISCONCEPTIONS[8]} onTryPreset={handleSyncSandbox}/>
           <LabExportToolbar
             report={{
               labId: 'ch08',
               chapterNum: 8,
-              sectionLabel: '§8.W',
-              labTitle: 'MIMO 互耦、物理引导反演与暗室测量规划',
-              scenarioName: `${(nfLive?.params.freqGhz ?? 28).toFixed(1)} GHz ${nfLive?.params.nElements ?? 64} 元阵列近场聚焦（${(nfLive?.params.focalRangeM ?? 2.0).toFixed(1)} m）与物理引导反演`,
-              objective: '综合评估大口径高频阵列夫琅禾费远场距离、无耗 S 参数 ECC 陷阱，以及稀疏角度采样下的物理引导阵流形反演稳定性。',
+              sectionLabel: '8.8',
+              labTitle: '天线验证计划与本章实验记录',
+              scenarioName: `${plan.live?.caseId??'W1'} · ${plan.live?.cemMethod??'FDTD'} · ${plan.live?.testRange??'spherical_nf'}`,
+              objective: '分开核对端口、辐射与信道证据。附录列出近场聚焦和反演实验的当前读数。',
               formulaTex: 'R_{\\mathrm{ff}} = \\frac{2D^2}{\\lambda},\\qquad \\hat{\\boldsymbol{w}} = \\left(\\tfrac{1}{M}\\boldsymbol{A}^{\\mathrm{H}}\\boldsymbol{A}+\\lambda_{\\mathrm{reg}}\\boldsymbol{I}\\right)^{-1}\\tfrac{1}{M}\\boldsymbol{A}^{\\mathrm{H}}\\boldsymbol{y}',
               parameters: [
-                { name: '工作频率', symbolTex: 'f', value: (nfLive?.params.freqGhz ?? 28).toFixed(1), unit: 'GHz' },
+                {name:'方案频率',symbolTex:'f_0',value:String(activeCase.freqGhz),unit:'GHz'},
+                {name:'方案最大尺寸',symbolTex:'D_0',value:String(activeCase.daM),unit:'m'},
+                {name:'计划网格密度',symbolTex:'N',value:String(plan.live?.nLambda??20),unit:'格/波长'},
+                {name:'计划总效率',symbolTex:'\\eta',value:((plan.live?.efficiency??.35)*100).toFixed(1),unit:'%'},
+                { name: '聚焦实验频率', symbolTex: 'f', value: (nfLive?.params.freqGhz ?? 28).toFixed(1), unit: 'GHz' },
                 {
                   name: `阵列口径（${nfLive?.params.nElements ?? 64} 元）`,
                   symbolTex: 'D',
@@ -727,8 +718,14 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
                 },
               ],
               metrics: [
+                {name:'方案合成标准不确定度',symbolTex:'u_c',value:reportAudit.uncertainty.toFixed(3),unit:'dB',status:'info'},
+                ...(phone ? [
+                  {name:'S2 参照总效率',symbolTex:'\\eta',value:(100*phone.eta).toFixed(2),unit:'%',status:'info' as const},
+                  {name:'S2 方向图 ECC',symbolTex:'\\rho_e',value:phone.ecc.toFixed(4),unit:'—',status:'info' as const},
+                ]:[]),
+                ...(link?[{name:'S1 第二路贡献',symbolTex:'C_2',value:link.contribution.toFixed(3),unit:'bit/s/Hz',status:'info' as const,note:link.message}]:[]),
                 {
-                  name: '夫琅禾费远场距离',
+                  name: '聚焦实验远场距离',
                   symbolTex: 'R_{\\mathrm{ff}}',
                   value: (nfLive?.fraunhoferDistM ?? 21.25).toFixed(2),
                   unit: 'm',
@@ -743,21 +740,24 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
                   status: (nfLive?.farFieldLossDb ?? -7.7) < -1 ? 'warn' : 'pass',
                   note:
                     (nfLive?.farFieldLossDb ?? -7.7) < -1
-                      ? '必须采用近场球面波聚焦权值'
-                      : '已接近远场平面波区',
+                      ? '核对球面聚焦权值'
+                      : '本位置平面波失配较小',
                 },
                 {
-                  name: '物理引导功率守恒校验',
+                  name: '反演功率积分比',
                   symbolTex: '\\hat{P}_{\\mathrm{rad}}/P_{\\mathrm{true}}',
                   value: (invLive?.physicsMetrics.powerRatio ?? 1.0).toFixed(3),
                   unit: '—',
                   status: invLive?.physicsMetrics.powerViolation ? 'warn' : 'pass',
                   note: invLive
-                    ? `外推 RMSE 较黑箱降低 ${invLive.extrapRmseReductionPct.toFixed(1)}%`
-                    : '显著抑制黑箱盲区发散',
+                    ? `盲区均方根误差相对多项式${invLive.extrapRmseReductionPct>=0?'降低':'升高'} ${Math.abs(invLive.extrapRmseReductionPct).toFixed(1)}%`
+                    : '待核对盲区误差',
                 },
               ],
               numericParams: {
+                planFreqGhz:activeCase.freqGhz, planSizeM:activeCase.daM, uncertaintyDb:reportAudit.uncertainty,
+                ...(phone ? {spacingMm:phone.mm,eta:phone.eta,ecc:phone.ecc}:{}),
+                ...(link ? {sigma2:link.second,secondBpsHz:link.contribution}:{}),
                 freqGhz: Number((nfLive?.params.freqGhz ?? 28).toFixed(2)),
                 apertureM: Number((nfLive?.apertureM ?? 0.337).toFixed(4)),
                 snrDb:
@@ -767,9 +767,10 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
                 lambdaReg: invLive ? Math.pow(10, invLive.params.log10LambdaReg) : 0.01,
               },
               conclusionNotes: [
-                '当口径电尺寸增大进入 6G XL-MIMO 体制时，2D²/λ 远场门槛可达数十米，暗室测试应优先采用平面近场扫描或紧缩场。',
-                '终端紧凑 MIMO 天线存在导体/介质损耗时，严禁直接套用无耗 S 参数公式计算 ECC，必须基于实测三维方向图积分核验。',
-                '将麦克斯韦阵流形先验与 Tikhonov 正则化结合，可在窄角稀疏含噪观测下稳定外推全空域方向图并严格守恒辐射总功率。',
+                ...reportAudit.notes,
+                ...Object.entries(book.captions).filter(([k])=>k!=='plan').map(([k,v])=>names[k as Lab]+'　'+v),
+                '双振子与瞬时信道是分开的教学算例。整机需要实测效率、嵌入式方向图和多个场景的导频响应。',
+                '聚焦与反演读数仅作扩展实验对照。验证方案和待查项请同时导出本节计划书。',
               ],
             }}
           />
@@ -779,13 +780,10 @@ export function Chapter08({ theme, onToggleTheme, onSelectChapter }: Chapter08Pr
         <section className="sec" id="s8-r">
           <ChapterExperiment id="8.9" />
 
-          <p>
-            走到这里，全书的<strong>上篇·天线篇（第 1–8 章）</strong>画上了完整的句号。
-            从第 1 章建立的 <Formula tex="1/r" /> 远区辐射场概念出发，我们走过了辐射参数、传输线匹配、线天线与互耦、阵列综合、
-            口径天线的二维傅里叶对偶以及微带天线的带宽极限，最终在第 8 章汇聚于 MIMO 阵列系统、全波数值仿真与微波暗室测量验证。
-          </p>
-
+          <TransferQuestion/>
+          <p>从第 1 章的振荡电流到第 7 章的手机边框，我们一直在问，怎样把能量送出去、送到哪里、能接回多少。现在又多了一问，收到的几份读数究竟能分辨多少条消息？</p>
           <Ch08KnowledgeGraph onJumpSection={scrollToEl} onSelectChapter={onSelectChapter} />
+          <p>把同一部手机从电梯带到街角。沿用双振子的 3.5 GHz。保持发射功率和手机朝向不变，走半个波长，约 4.3 cm，接收读数却可能大变。墙面的反射有时能提供新的来向，有时又让信号相消。<button type="button" className="ibtn" onClick={()=>onSelectChapter(9)}>进入第九章，沿传播路径寻找原因 →</button></p>
         </section>
       </main>
 

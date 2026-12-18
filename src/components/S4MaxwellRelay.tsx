@@ -23,15 +23,79 @@ interface S4MaxwellRelayProps {
   onChange: (next: Partial<S4State>) => void;
 }
 
+export function sheetArrival(state: S4State) {
+  const delay = state.displacementOn ? Math.abs(state.probeX) : 0;
+  const marker = state.source === 'pulse' ? .65 : .25;
+  return { delay, marker, arrival: marker+delay,
+    feature: state.source === 'sine' ? '首个峰' : state.source === 'step' ? '首次到平台' : '脉冲峰' };
+}
+
+function SheetRecord({ state, time, seek, move }: {
+  state: S4State; time:number; seek:(t:number)=>void; move:(x:number)=>void;
+}) {
+  const {delay, marker, arrival, feature} = sheetArrival(state);
+  const end = Math.max(4, Math.ceil(state.probeX+1.5));
+  const x = (t:number)=>62 + t/end * 432;
+  const trace = (probe:boolean,t:number) => {
+    const wave = probe && !state.displacementOn ? sheetQuasiStatic : sheetFullWave;
+    return -wave(probe ? state.probeX : 0,t,state.source).ey/(.5*ETA0);
+  };
+  const paths = useMemo(()=>[false,true].map(probe=>Array.from({length:361},(_,i)=>{
+    const t = end * i / 360;
+    return x(t).toFixed(2)+','+((probe ? 129 : 56)-trace(probe,t)*25).toFixed(2);
+  }).join(' ')),[end,state.source,state.displacementOn,state.probeX]);
+  return <div className="ch1-sheet" data-no-math="true">
+    <div className="ch1-sheet-timing" role="status">
+      <span>源旁{feature}<b>{marker.toFixed(2)}T</b></span>
+      <span>探针{feature}<b>{arrival.toFixed(2)}T</b></span>
+      <span>{state.displacementOn?'传播用时':'假想同时响应'}<b>{delay.toFixed(2)}T</b></span>
+    </div>
+    <svg viewBox="0 0 514 186" role="img" aria-label={feature+'从源旁的 '+marker.toFixed(2)+'T 到探针的 '+arrival.toFixed(2)+'T'}>
+      {Array.from({length:end+1},(_,i)=><g key={i}>
+        <path d={'M'+x(i)+' 23V161'} stroke="var(--c-rule)"/>
+        <text x={x(i)} y="179" textAnchor="middle">{i}T</text>
+      </g>)}
+      <path d={'M'+x(marker)+' 24V13H'+x(arrival)+'V96'} fill="none" stroke="var(--c-copper)" strokeDasharray="4 3" />
+      {time<=end && <path d={'M'+x(time)+' 19V162'} stroke="currentColor" strokeOpacity=".55"/>}
+      {paths.map((points,i)=>{
+        const base = i ? 129 : 56;
+        return <g key={i}>
+          <text x="9" y={base+5}>{i?'探针':'源旁'}</text>
+          <path d={'M62 '+base+'H494'} stroke="var(--c-binding)"/>
+          <polyline points={points} fill="none" stroke={i?'var(--c-pine)':'var(--c-efield)'} strokeWidth="2.5"/>
+          {time<=end && <circle cx={x(time)} cy={base-25*trace(i===1,time)} r="6" stroke="var(--c-pine)" strokeWidth="1.6" fill="var(--c-sheet)"/>}
+          <circle cx={x(i?arrival:marker)} cy={base-25} r="5" fill="var(--c-copper)" stroke="var(--c-sheet)" strokeWidth="1.5"/>
+        </g>;
+      })}
+    </svg>
+    <div className="ch1-rad-buttons">
+      <span>只移探针</span>
+      {[1,2,2.25].map(r=><button type="button" key={r} aria-pressed={state.probeX === r} onClick={()=>move(r)}>{r}λ</button>)}
+    </div>
+    {state.mode==='run' && <div className="ch1-rad-buttons">
+      <span>定格在</span>
+      <button type="button" onClick={()=>seek(marker)}>源旁{feature}</button>
+      <button type="button" onClick={()=>seek(arrival)}>探针{feature}</button>
+      <span>t = {time.toFixed(2)}T{time>end?'（已过记录窗）':''}</span>
+    </div>}
+    <p>两条记录同向测量 −Eᵧ，按同一场强标尺绘制。铜点标出同一次变化。{state.mode==='stepwise'
+      ? '这里保留连续解作参照，下图按交错的时空网格逐步计算。'
+      : !state.displacementOn ? '已切到假想的瞬时响应，不能用它量真实传播速度。'
+      : state.source==='sine' ? '观察稳定后的峰，再找两列波各自的第一个峰。'
+      : state.source==='pulse' ? '对照两个铜点。沿时间轴走过的格数，就是脉冲多走的周期数。' : '电场升到平台后，读数相同。沿曲线回到平台的起点，比较先后。'}</p>
+  </div>;
+}
+
 export const S4MaxwellRelay = memo(function S4MaxwellRelay({ state, onChange }: S4MaxwellRelayProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const isVisible = useElementVisible(rootRef);
-  const [tPeriod, setTPeriod] = useState(2.2);
-  const [playing, setPlaying] = useState(true);
+  const [tPeriod, setTPeriod] = useState(3.25);
+  const [playing, setPlaying] = useState(false);
   const [highlightRow, setHighlightRow] = useState<'none' | 'faraday' | 'ampere'>('none');
   const [fdtdTick, setFdtdTick] = useState(0);
-  const fdtdRef = useRef<FDTD1D>(new FDTD1D(state.source, 6, 20, 1));
-  const tPeriodRef = useRef<number>(2.2);
+  const [initialGrid] = useState(()=>new FDTD1D(state.source, 6, 20, 1));
+  const fdtdRef = useRef<FDTD1D>(initialGrid);
+  const tPeriodRef = useRef<number>(3.25);
   tPeriodRef.current = tPeriod;
 
   // Rebuild FDTD when source changes
@@ -45,8 +109,7 @@ export const S4MaxwellRelay = memo(function S4MaxwellRelay({ state, onChange }: 
 
   // Continuous run mode animation (paused offscreen, throttled ~30fps)
   useEffect(() => {
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (state.mode !== 'run' || !playing || !isVisible || reduced) return;
+    if (state.mode !== 'run' || !playing || !isVisible) return;
     let raf = 0;
     let last = performance.now();
     let lastCommit = last;
@@ -54,7 +117,7 @@ export const S4MaxwellRelay = memo(function S4MaxwellRelay({ state, onChange }: 
       const dt = Math.min(0.05, (now - last) / 1000) * 0.55;
       last = now;
       const next = tPeriodRef.current + dt;
-      tPeriodRef.current = next > 6.5 ? 0 : next;
+      tPeriodRef.current = next > 8 ? 0 : next;
       if (now - lastCommit >= 33) {
         lastCommit = now;
         setTPeriod(tPeriodRef.current);
@@ -129,14 +192,26 @@ export const S4MaxwellRelay = memo(function S4MaxwellRelay({ state, onChange }: 
     <div className="sb" id="sb-S4" ref={rootRef}>
       <div className="sb-head">
         <span className="sb-id">S4</span>
-        <span className="sb-title">一维麦克斯韦接力</span>
-        <span className="sb-sub">关闭位移电流项，观察电磁波如何退化为无辐射的准静态场</span>
+        <span className="sb-title">哪一个峰传到了探针？</span>
+        <span className="sb-sub">两个预设都恢复全波模型与 2λ 测距。T 为参考周期。</span>
+        <button type="button" className="ibtn sm" onClick={()=>{
+          setPlaying(false); setTPeriod(3.25);
+          onChange({ source:'sine', mode:'run', displacementOn:true, overlayBoth:false, probeX:2 });
+        }}>定格正弦</button>
+        <button type="button" className="ibtn sm" onClick={()=>{
+          setPlaying(false); setTPeriod(2.65);
+          onChange({ source:'pulse', mode:'run', displacementOn:true, overlayBoth:false, probeX:2 });
+        }}>换成脉冲</button>
         <span className="sp" />
         <span className="fwd-tag">▶ 第 2 / 9 章：三维波动与传播</span>
       </div>
 
       <div className="sb-body cols-2">
         <div className="sb-main" style={{ padding: '12px 16px' }}>
+          <SheetRecord state={state} time={samples.tNow}
+            move={probeX=>onChange({probeX})}
+            seek={time=>{setPlaying(false);setTPeriod(time);}} />
+          <div className="ch1-sheet-caption">同一时刻，沿 x 轴看场的分布 · {samples.tNow.toFixed(2)}T</div>
           <svg viewBox="0 0 740 326" style={{ width: '100%', height: 'auto', display: 'block' }}>
             {/* Top row background: Ey (Faraday highlights E or Ampere highlights E) */}
             <rect
@@ -191,7 +266,7 @@ export const S4MaxwellRelay = memo(function S4MaxwellRelay({ state, onChange }: 
               <g stroke="var(--c-approx)" strokeDasharray="4 3" strokeWidth="1.2">
                 <line x1={toX(samples.tNow)} y1={16} x2={toX(samples.tNow)} y2={284} />
                 <line x1={toX(-samples.tNow)} y1={16} x2={toX(-samples.tNow)} y2={284} />
-                <text x={toX(samples.tNow) + 3} y={142} fontSize="10" fill="var(--c-ink3)" stroke="none" fontFamily="var(--f-mono)">
+                <text x={toX(samples.tNow)+(samples.tNow>4?-3:3)} textAnchor={samples.tNow>4?'end':'start'} y={142} fontSize="10" fill="var(--c-ink3)" stroke="none" fontFamily="var(--f-mono)">
                   ct = {samples.tNow.toFixed(2)}λ
                 </text>
               </g>
@@ -201,7 +276,7 @@ export const S4MaxwellRelay = memo(function S4MaxwellRelay({ state, onChange }: 
             <g>
               <line x1={toX(state.probeX)} y1={14} x2={toX(state.probeX)} y2={292} stroke="var(--c-geom)" strokeWidth="1.4" strokeDasharray="2 2" />
               <circle cx={toX(state.probeX)} cy={296} r="4" fill="var(--c-geom)" />
-              <text x={toX(state.probeX) + 6} y={300} fontSize="10.5" fill="var(--c-geom)" fontFamily="var(--f-mono)">
+              <text x={toX(state.probeX)+(state.probeX>4?-6:6)} textAnchor={state.probeX>4?'end':'start'} y={300} fontSize="10.5" fill="var(--c-geom)" fontFamily="var(--f-mono)">
                 探针 x = {state.probeX.toFixed(2)}λ
               </text>
             </g>
@@ -290,7 +365,7 @@ export const S4MaxwellRelay = memo(function S4MaxwellRelay({ state, onChange }: 
                 aria-pressed={!state.displacementOn}
                 onClick={() => onChange({ displacementOn: false, mode: 'run' })}
               >
-                关闭（准静态）
+                关闭（瞬时对照）
               </button>
             </div>
             <label className="chk">
@@ -299,7 +374,7 @@ export const S4MaxwellRelay = memo(function S4MaxwellRelay({ state, onChange }: 
                 checked={state.overlayBoth}
                 onChange={(e) => onChange({ overlayBoth: e.target.checked })}
               />
-              虚线叠加准静态解对比（误差计 A4）
+              叠加瞬时响应曲线（虚线）
             </label>
           </div>
 
@@ -330,7 +405,7 @@ export const S4MaxwellRelay = memo(function S4MaxwellRelay({ state, onChange }: 
                   {playing ? <Pause size={13} /> : <Play size={13} />}
                   {playing ? '暂停' : '播放'}
                 </button>
-                <button type="button" className="ibtn sm ghost" onClick={() => setTPeriod(0)}>
+                <button type="button" className="ibtn sm ghost" onClick={() => { setPlaying(false); setTPeriod(0); }}>
                   <RotateCcw size={12} /> 复位 t=0
                 </button>
               </div>
@@ -388,23 +463,22 @@ export const S4MaxwellRelay = memo(function S4MaxwellRelay({ state, onChange }: 
             <div className="grp-t">探针实时读数（K = 1 A/m）</div>
             <div className="ro-list">
               <div className="ro">
-                <span className="k">波速 c / 波阻抗 η₀</span>
+                <span className="k">真空波阻抗 η₀</span>
                 <span className="v">376.73 Ω</span>
                 <span className="s">c = 299 792 458 m/s · 1/η₀ = 2.654 mS</span>
               </div>
               <div className="ro">
-                <span className="k">探针相位滞后 k|x|</span>
-                <span className="v c-phase">{samples.phaseLagDeg.toFixed(1)}°</span>
-                <span className="s">x = 0.25λ 时严格滞后 90.0°</span>
+                <span className="k">传播延迟</span>
+                <span className="v c-phase">{(state.displacementOn ? state.probeX : 0).toFixed(2)} T</span>
+                <span className="s">{!state.displacementOn ? '这里用各处同时响应的假想模型作对照。'
+                  : state.source==='sine' ? '探针的相位滞后为 '+samples.phaseLagDeg.toFixed(1)+'°。'
+                  : state.source==='pulse' ? '源在 0.65T 达峰，探针在 '+(0.65+state.probeX).toFixed(2)+'T 达峰。'
+                  : '超过传播延迟之后，探针才开始响应。'}</span>
               </div>
               <div className="ro">
-                <span className="k">全波 Ey / Hz</span>
-                <span className="v">
-                  {samples.probeFull.ey.toFixed(1)} V/m
-                </span>
-                <span className="s">
-                  Hz = {samples.probeFull.hz.toFixed(3)} A/m（峰值 188.37 V/m / 0.500 A/m）
-                </span>
+                <span className="k">{!state.displacementOn ? '瞬时近似' : state.mode==='stepwise' ? '连续解参照' : '全波'} Eᵧ</span>
+                <span className="v">{(state.displacementOn ? samples.probeFull : samples.probeQS).ey.toFixed(1)} V/m</span>
+                <span className="s">H_z = {(state.displacementOn ? samples.probeFull : samples.probeQS).hz.toFixed(3)} A/m。{state.probeX===0 ? '电流片处取两侧磁场的平均。' : '场幅上限 188.37 V/m、0.500 A/m。'}</span>
               </div>
             </div>
           </div>

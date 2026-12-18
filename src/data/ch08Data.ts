@@ -63,8 +63,8 @@ export const CH08_SECTIONS: Ch08SectionMeta[] = [
   {
     id: 's8-6',
     num: '8.6',
-    shortTitle: '矢量网络分析仪与增益比较法',
-    title: '矢量网络分析仪与增益比较法',
+    shortTitle: '增益比较与三天线法',
+    title: '增益比较与三天线法',
     mainline: 'measure',
     duration: '约 7 分钟',
   },
@@ -79,8 +79,8 @@ export const CH08_SECTIONS: Ch08SectionMeta[] = [
   {
     id: 's8-w',
     num: '8.8',
-    shortTitle: '现代天线综合设计实验与上篇总结',
-    title: '现代天线综合设计实验与上篇总结',
+    shortTitle: '天线验证计划与方案复核',
+    title: '天线验证计划与方案复核',
     mainline: 'measure',
     duration: '15–30 分钟',
   },
@@ -93,7 +93,7 @@ export const CH08_SECTIONS: Ch08SectionMeta[] = [
 export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 'D7', DerivationSpec> = {
   D1: {
     id: 'D1',
-    title: '把信道拆成并行的管道',
+    title: '把混合信号分到正交通道',
     gist: '对信道矩阵做奇异值分解，把耦合的多天线链路变成几条独立并行通道，每条各用一次香农公式。',
     section: '8.1',
     sandbox: 'S1',
@@ -111,19 +111,19 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         id: 's2',
         depth: 'core',
         tex: '\\mathbf H=\\mathbf U\\,\\mathrm{diag}(\\T{sv}{\\sigma_1,\\sigma_2,\\dots})\\,\\mathbf V^{H}',
-        narration: '奇异值分解：发射端按 V 的方向“说话”，接收端按 U 的方向“听”——信道就被拆成几条互不干扰的并行管道，每条管道的增益是一个奇异值。',
+        narration: '奇异值分解：用 V 和 U 作发射、接收的正交基，得到互不干扰的通道。每条通道的幅度增益是奇异值，功率增益是它的平方。',
       },
       {
         id: 's3',
         depth: 'core',
         tex: '\\boxed{C=\\sum_{i}\\log_2\\!\\Big(1+\\frac{\\rho}{N_t}\\sigma_i^{2}\\Big)=\\log_2\\det\\!\\Big(\\mathbf I+\\frac{\\rho}{N_t}\\mathbf H\\mathbf H^{H}\\Big)}',
-        narration: '每条管道各用一次香农公式，加起来。发射功率平分给 N_t 根天线。',
+        narration: '等功率输入下，每个发射端口分得总功率的 1/N_t。对每个正交通道分别使用香农公式，再相加。',
       },
       {
         id: 's4',
         depth: 'core',
         tex: '\\mathbf H=\\mathbf I_2:\\ \\ C=2\\log_2\\!\\big(1+\\tfrac{\\rho}{2}\\big)=11.34 \\qquad \\mathbf H=\\begin{bmatrix}1&1\\\\1&1\\end{bmatrix}:\\ \\ C=\\log_2(1+2\\rho)=7.65 \\qquad(\\rho=20\\ \\mathrm{dB})',
-        narration: '两个极端。左：两条等粗的管道。右：全 1 矩阵只有一个非零奇异值——第二条管道被掐死，只剩“接收功率翻倍”的阵列增益。单天线是 6.66。',
+        narration: '单位阵有两条相同的正交通道。S1 的全 1 矩阵只有一个非零奇异值 2。它没有除以根号二，所以比本节开头的同相算例多了 3 dB 接收功率，频谱效率从 6.66 升到 7.65 bit/s/Hz。',
         sandboxActionLabel: '同步 S1：切到全 1 秩亏信道',
         sandboxPreset: { nt: 2, nr: 2, mode: 'ones', snrDb: 20 },
         checkpoint: {
@@ -146,7 +146,7 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         id: 's5',
         depth: 'core',
         tex: '\\text{高信噪比：}\\quad C\\approx\\min(N_t,N_r)\\cdot\\log_2\\rho+\\text{常数}',
-        narration: '信道满秩时，容量曲线的斜率是 min(N_t, N_r)——信噪比每翻一倍，多出的比特数等于天线数。这就是空间自由度。',
+        narration: '当所有非零通道的信噪比都很高时，总信噪比每翻一倍，每条通道增加约 1 bit/s/Hz。上式给出满秩情形。',
         sandboxActionLabel: '同步 S1：4×4 瑞利散射信道',
         sandboxPreset: { nt: 4, nr: 4, mode: 'rician', kDb: -50, snrDb: 20 },
       },
@@ -155,14 +155,14 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         depth: 'detail',
         tex: '\\text{视距 MIMO：}\\quad d_t\\,d_r=\\frac{\\lambda R}{N}\\ \\ \\Longrightarrow\\ \\ \\mathbf H\\ \\text{各列正交}',
         narration: '纯视距也能满秩——只要天线拉得足够开，使各路径的相位差凑成正交。60 GHz、100 米的 2×2 链路需要两端各间隔 0.5 米。',
-        why: '相邻天线到对端相邻天线的程差为 d_t d_r / R，使其等于 λ / N 时信道矩阵为（缩放的）酉矩阵。',
+        why: '两端平行、等间距且正对的 N 元线阵，在近轴近似下，相邻两列的相位差每跨一个接收阵元改变 2πd_t d_r/(λR)。取 2π/N 就能使相位沿圆周均匀分布，内积为零。',
         sandboxActionLabel: '同步 S1：60 GHz 视距正交几何',
-        sandboxPreset: { nt: 2, nr: 2, mode: 'los_geom', snrDb: 20 },
+        sandboxPreset: { nt: 2, nr: 2, mode: 'los_geom', losSpacingM: 0.5, snrDb: 20 },
       },
     ],
     recap: [
-      'SVD 把 N_r × N_t 信道矩阵拆为 min(N_t, N_r) 条正交本征管道，管径正比于奇异值平方 σ_i²。',
-      '只有信道满秩（富散射或几何正交视距）才能换来复用增益；纯视距紧挨天线只剩 3 dB 阵列增益。',
+      'SVD 给出至多 min(N_t, N_r) 条非零正交通道。每条的功率增益是 σ_i²。',
+      '非零奇异值的个数决定空间复用的理论上限。有限信噪比下，还要检查较弱通道是否可用。',
     ],
   },
 
@@ -180,7 +180,7 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         tex: '\\T{rho}{\\rho_e}=\\frac{\\Big|\\displaystyle\\oint\\mathbf F_1\\cdot\\mathbf F_2^{*}\\,d\\Omega\\Big|^{2}}{\\displaystyle\\oint|\\mathbf F_1|^{2}d\\Omega\\ \\oint|\\mathbf F_2|^{2}d\\Omega}',
         narration: '来波从四面八方均匀到达时，两根天线收到的信号有多像？答案只取决于它们的（复）方向图有多重叠。这个量叫包络相关系数。',
         sandboxActionLabel: '同步 S2：d = 0.5λ 无耗振子',
-        sandboxPreset: { dLambda: 0.5, lossOhm: 0 },
+        sandboxPreset: { dLambda: 0.5, lossOhm: 0, matchMode: 'conjugate', scattering: '3d' },
         approx: {
           id: 'A1',
           drop: '真实环境的非均匀来波分布（角度功率谱）与交叉极化比',
@@ -201,7 +201,7 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         tex: '\\boxed{\\rho_e=\\frac{\\big|S_{11}^{*}S_{12}+S_{21}^{*}S_{22}\\big|^{2}}{\\big(1-|S_{11}|^{2}-|S_{21}|^{2}\\big)\\big(1-|S_{22}|^{2}-|S_{12}|^{2}\\big)}}',
         narration: '对无耗天线，能量守恒把方向图的重叠积分和端口的 S 参数绑在了一起——不用测方向图，只用网络分析仪就能得到 ECC。',
         sandboxActionLabel: '同步 S2：打开 30 Ω 损耗验证 A2 失效',
-        sandboxPreset: { dLambda: 0.1, lossOhm: 30 },
+        sandboxPreset: { dLambda: 0.1, lossOhm: 30, matchMode: 'conjugate', scattering: '3d' },
         approx: {
           id: 'A2',
           drop: '天线自身的欧姆/介质损耗',
@@ -213,10 +213,10 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         id: 's4',
         depth: 'core',
         tex: '\\T{eta}{\\eta_{\\mathrm{tot},1}}=1-|S_{11}|^{2}-|S_{21}|^{2}',
-        narration: '互耦带来的另一项功率损耗：由 1 端口馈入的功率，除端口反射外，另有一部分耦合至 2 号天线并消耗在其终端负载上，其余部分方能有效辐射。',
+        narration: '这里假设天线无耗，端口 2 接匹配负载。端口 1 输入的功率扣掉反射和另一个端口的输出后，剩余功率才全部用于辐射。若有发热，还得扣掉这部分。',
         checkpoint: {
           type: 'numeric',
-          prompt: '|S11| = −10 dB，|S21| = −6 dB。总效率是百分之多少？（直接输入百分数，如 64.9）',
+          prompt: '天线无耗，另一端口匹配。S₁₁ 和 S₂₁ 电平分别为 −10 dB、−6 dB。总效率是百分之多少？（直接输入百分数，如 64.9）',
           answer: 64.9,
           tolerance: 0.5,
           feedback: {
@@ -231,7 +231,7 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         tex: '\\begin{array}{c|ccc} d/\\lambda & |S_{21}|/\\mathrm{dB} & \\eta_{\\mathrm{tot}} & \\rho_e\\\\\\hline 0.50 & -13.4 & 0.952 & 0.0001\\\\ 0.25 & -9.1 & 0.862 & 0.0064\\\\ 0.10 & -4.7 & 0.585 & 0.290\\\\ 0.05 & -3.8 & 0.475 & 0.727 \\end{array}',
         narration: '两根并排的半波振子（各自匹配）。靠近时，相关系数涨得并不快——真正先垮掉的是效率。',
         sandboxActionLabel: '同步 S2：d = 0.25λ 观察效率与 ECC',
-        sandboxPreset: { dLambda: 0.25, lossOhm: 0 },
+        sandboxPreset: { dLambda: 0.25, lossOhm: 0, matchMode: 'conjugate', scattering: '3d' },
       },
       {
         id: 's6',
@@ -249,14 +249,14 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
     ],
     recap: [
       'S 参数 ECC 公式仅对无耗天线成立；串入 30 Ω 损耗会把端口“伪隔离”，让 S 参数法从真值 0.525 错算成 0.011。',
-      '靠近时总效率 η = 1 − |S₁₁|² − |S₂₁|² 往往比 ECC 更早成为设计瓶颈。',
+      '无耗双振子训练里，总效率 η = 1 − |S₁₁|² − |S₂₁|²。从 0.140λ 逐档增大间距，ECC 先满足要求，到 0.200λ 总效率才首次合格。',
     ],
   },
 
   D3: {
     id: 'D3',
     title: '让阵列自己找零点',
-    gist: '从数据协方差矩阵出发，先推出闭式最优的 MVDR，再用梯度迭代的 LMS 逼近，并分析特征值分散度如何制约迭代步长上限。',
+    gist: '用协方差矩阵求解 MVDR 的无失真约束问题。再换用训练序列，通过 LMS 减小均方误差，检查特征值分布对步长的限制。',
     section: '8.2',
     sandbox: 'S3',
     lo: 'LO3',
@@ -318,7 +318,7 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         id: 's7',
         depth: 'core',
         tex: '0<\\mu<\\frac{2}{\\lambda_{\\max}(\\mathbf R)},\\qquad \\tau_k\\approx\\frac{1}{\\mu\\,\\lambda_k}',
-        narration: '步长有上限：超过它就发散。每个特征方向的收敛时间与对应特征值成反比——强干扰方向学得快，弱信号方向学得慢。',
+        narration: '在独立性近似下，这是平均权误差收敛的步长上界。每一维步长与特征值的乘积远小于 1 时，收敛时间才近似与对应特征值成反比。',
         approx: {
           id: 'A3',
           drop: '梯度噪声引起的失调与随机发散',
@@ -396,7 +396,7 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         id: 's6',
         depth: 'core',
         tex: '\\text{体网格（FDTD/FEM）：}\\ N\\propto\\Big(\\frac{L}{\\lambda}N_\\lambda\\Big)^{3}\\qquad \\text{面网格（MoM）：}\\ N\\propto\\Big(\\frac{L}{\\lambda}N_\\lambda\\Big)^{2},\\ \\ \\text{内存}\\propto N^{2}',
-        narration: '资源账。体网格的未知量按电尺寸的立方涨；矩量法只离散表面，未知量少一个量级，但矩阵是稠密的，内存按未知量的平方涨。',
+        narration: '均匀体网格的未知量按电尺寸的立方增长。表面积分方程的矩量法只离散表面，未知量按电尺寸平方增长。若直接存储稠密矩阵，内存又按未知量的平方增长。',
         why: '例：10λ 立方体、λ/20 网格的 FDTD 约 8×10⁶ 格；同一物体的 MoM 表面网格约 1.8×10⁵ 个未知量，稠密矩阵约 518 GB——所以电大问题要用快速算法（MLFMA）。',
         approx: {
           id: 'A4',
@@ -425,8 +425,8 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         depth: 'core',
         tex: '\\Delta\\phi_{\\text{边缘}}=\\frac{\\pi D_a^{2}}{4\\lambda R}=22.5^\\circ\\times\\frac{2D_a^{2}/\\lambda}{R}',
         narration: '源天线在有限距离 R 处，到达被测天线口径的是球面波：口径边缘比中心落后的相位，和测试距离成反比。',
-        sandboxActionLabel: '同步 S5：R = 6 m（2D²/λ 临界点）',
-        sandboxPreset: { rangeM: 6.0, reflDb: -100 },
+        sandboxActionLabel: '同步 S5 · 换 0.30 m 方口径，10 GHz，测距 6 m',
+        sandboxPreset: { mode: 'far_field', aut: 'uniform', freqGhz: 10, daM: 0.3, sourceBwDeg: 180, rangeM: 6.0, reflDb: -100 },
       },
       {
         id: 's2',
@@ -448,7 +448,7 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         },
         checkpoint: {
           type: 'mcq',
-          prompt: '在恰好 2D²/λ 的距离上测一副设计副瓣为 −40 dB 的天线，结果会怎样？',
+          prompt: '在 2D²/λ 距离测低至 −40 dB 的副瓣时，按前面的均匀方口径估计，需要警惕什么？',
           options: [
             'A. 完全准确',
             'B. 增益几乎准确，但近区副瓣和零点会被明显抬高',
@@ -468,20 +468,20 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         tex: '\\text{直射波}\\ 1\\ +\\ \\text{反射波}\\ 10^{R_{\\mathrm{dB}}/20}\\,e^{j\\varphi}\\ \\ \\Longrightarrow\\ \\ \\text{波纹}=20\\log_{10}\\big(1\\pm 10^{R_{\\mathrm{dB}}/20}\\big)',
         narration: '第二笔误差：吸波墙不完美。残余反射波和直射波在被测天线处一会儿相长、一会儿相消，方向图上出现波纹。',
         why: '反射率 −40 dB → ±0.087 dB（峰峰 0.17 dB）；−30 dB → +0.27/−0.28 dB；−50 dB → ±0.03 dB。',
-        sandboxActionLabel: '同步 S5：打开 −40 dB 墙面反射',
-        sandboxPreset: { rangeM: 6.0, reflDb: -40 },
+        sandboxActionLabel: '同步 S5 · 0.30 m 方口径，测距 6 m，墙面反射 −40 dB',
+        sandboxPreset: { mode: 'far_field', aut: 'uniform', freqGhz: 10, daM: 0.3, sourceBwDeg: 180, rangeM: 6.0, reflDb: -40 },
       },
       {
         id: 's5',
         depth: 'core',
-        tex: '\\text{测 }-L\\ \\mathrm{dB}\\text{ 的副瓣且误差}\\le 1\\ \\mathrm{dB}\\ \\ \\Rightarrow\\ \\ \\text{静区反射率}\\lesssim-(L+19)\\ \\mathrm{dB}',
-        narration: '反射对低电平的影响更大：要把 −30 dB 的副瓣测准到 1 dB 以内，静区反射率得在 −49 dB 以下。',
-        why: '相对幅度 r = 10^{(R+L)/20}；20 log₁₀(1 + r) ≤ 1 dB 给出 r ≤ 0.122，即 R ≤ −L − 18.3 dB。',
+        tex: '\\text{测 }-L\\ \\mathrm{dB}\\text{ 的副瓣且误差}\\le 1\\ \\mathrm{dB}\\ \\ \\Rightarrow\\ \\ \\text{静区反射率}\\lesssim-(L+19.27)\\ \\mathrm{dB}',
+        narration: '杂散场对低电平影响更大。要把 −30 dB 副瓣的相长和相消误差都控制在 1 dB 以内，杂散电平需约 −49.27 dB 或更低。',
+        why: '相长时 r ≤ 10^(1/20) − 1 ≈ 0.1220。相消时 r ≤ 1 − 10^(−1/20) ≈ 0.1087。取较小者，得到杂散电平上限 −L − 19.27 dB。',
       },
     ],
     recap: [
       '2D²/λ 不是“完全无误”，而是 22.5° 二次相位误差的工程折中：增益偏差 ~0.12 dB，但第一零点已抬升至 −22 dB。',
-      '测低副瓣对暗室静区反射率要求极其苛刻：−30 dB 副瓣需 ≲ −48.3 dB 静区反射率。',
+      '测 −30 dB 副瓣，若要把单条相干反射路径的误差限制在 ±1 dB，静区杂散电平要低至约 −49.27 dB。',
     ],
   },
 
@@ -499,7 +499,7 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         tex: '\\text{在}\\ z=d\\ \\text{平面上测量切向场：}\\ E_x(x,y,d),\\ E_y(x,y,d)\\quad(\\text{幅度与相位})',
         narration: '换一种思路：干脆贴着天线，用一个小探头在几个波长外的平面上逐点扫描，把幅度和相位都记下来。',
         sandboxActionLabel: '同步 S6：默认 Δ = 0.5λ 扫描',
-        sandboxPreset: { spacingLambda: 0.5, scanLambda: 26, probeDistLambda: 4 },
+        sandboxPreset: { spacingLambda: 0.5, scanLambda: 26, probeDistLambda: 4, autPreset: 'uniform_sq', daLambda: 6, beamDeg: 0, edgeWindow: false, phaseLost: false },
       },
       {
         id: 's2',
@@ -520,7 +520,7 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         tex: '\\boxed{\\Delta x,\\ \\Delta y\\le\\frac{\\lambda}{2}}',
         narration: '采样间隔。传播的平面波谱被限制在 |k_x| ≤ k 以内；探头离天线几个波长后，消逝波已衰减殆尽——信号是带限的，奈奎斯特间隔正好是半波长。',
         sandboxActionLabel: '同步 S6：把采样放宽到 λ 看混叠假瓣',
-        sandboxPreset: { spacingLambda: 1.0, scanLambda: 26, probeDistLambda: 4 },
+        sandboxPreset: { spacingLambda: 1.0, scanLambda: 26, probeDistLambda: 4, autPreset: 'uniform_sq', daLambda: 6, beamDeg: 0, edgeWindow: false, phaseLost: false },
         checkpoint: {
           type: 'mcq',
           prompt: '把采样间隔放宽到一个波长，变换出的远场会出现什么？',
@@ -537,7 +537,7 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         id: 's5',
         depth: 'core',
         tex: '\\boxed{\\theta_v=\\arctan\\frac{L-D_a}{2d}}',
-        narration: '扫描面有限。只有被扫描面“接住”的那些方向的辐射才能被正确还原——有效角度由几何决定。',
+        narration: '扫描面有限。边缘场被截去后，斜向误差往往更大。用最外侧的射线估计可用角域，再用测量检查截断误差。',
         approx: {
           id: 'A6',
           drop: '扫描面截断处的吉布斯波纹、探头方向图影响',
@@ -554,15 +554,15 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
     ],
     recap: [
       '平面近场扫描把 115 米远场暗室搬进不到 1.4 米的扫描架，核心是二维 FFT 平面波谱。',
-      'Δ ≤ λ/2 防混叠（栅瓣的第三次出现），有效角 θ_v = arctan((L−D_a)/(2d)) 之外不可信。',
+      '传播谱可按 Δ ≤ λ/2 采样。几何有效角 θ_v = arctan((L−D_a)/(2d)) 给出可用角域的估计，边界附近还需检验。',
     ],
   },
 
   D7: {
     id: 'D7',
     title: '把仪器自己的影响减掉',
-    gist: '用三项单端口误差模型描述 VNA 与电缆，接三个已知标准件反解误差项；再用比较法或三天线法测增益并合成不确定度。',
-    section: '8.6',
+    gist: '用三项单端口误差模型描述仪器与电缆，接三件标准件反解误差项。最后回到 8.6，核对增益和不确定度。',
+    section: '8.7',
     sandbox: 'S7',
     lo: 'LO7',
     steps: [
@@ -572,7 +572,7 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         tex: '\\Gamma_m=\\T{e00}{e_{00}}+\\frac{\\T{et}{e_{10}e_{01}}\\ \\Gamma}{1-\\T{e11}{e_{11}}\\,\\Gamma}',
         narration: '仪器读到的反射系数 Γ_m 不是被测件的真值 Γ。三个误差项：定向耦合器的泄漏（方向性）、测试端口自身的失配、以及电缆和通道带来的幅相变化（跟踪）。',
         sandboxActionLabel: '同步 S7：清除校准看原始偏差',
-        sandboxPreset: { calibrated: false },
+        sandboxPreset: { calibrated: false, dutMag: 0.2, dutPhaseDeg: 40 },
       },
       {
         id: 's2',
@@ -584,9 +584,9 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
         id: 's3',
         depth: 'core',
         tex: '\\boxed{\\Gamma=\\frac{\\Gamma_m-e_{00}}{e_{10}e_{01}+e_{11}\\,(\\Gamma_m-e_{00})}}',
-        narration: '把误差模型反过来，任何原始读数都能还原成真值。',
+        narration: '在相同频点、参考面和电缆姿态下反解误差模型。校准件偏差、连接重复性和噪声仍会影响结果。',
         sandboxActionLabel: '同步 S7：完成 SOL 三步校准',
-        sandboxPreset: { calibrated: true },
+        sandboxPreset: { calibrated: true, dutMag: 0.2, dutPhaseDeg: 40 },
       },
       {
         id: 's4',
@@ -631,7 +631,7 @@ export const CH08_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 
     ],
     recap: [
       'VNA 未校准读数混进了方向性、源失配和电缆跟踪三项误差；SOL 校准只对校准参考面及当下电缆姿态有效。',
-      '增益测量必须附带 RSS 合成不确定度 ± u_c dB，缺了不确定度就是没说完的测量结果。',
+      '报告增益时需注明不确定度。贡献互不相关时可以按平方和开方合成，有相关项时要计入协方差。报告扩展不确定度还要注明覆盖因子。',
     ],
   },
 };
@@ -644,11 +644,11 @@ export const CH08_MISCONCEPTIONS: MisconceptionItem[] = [
     id: 'M1',
     section: '8.1',
     myth: '“天线数加倍，容量就加倍。”',
-    truth: '只有信道满秩时成立。纯视距、小间距下 H 秩为 1：4×4 的容量只有 8.65 bit/s/Hz（瑞利散射下为 22.14）。',
-    question: '把 S1 的 4×4 阵列从富散射拖到纯视距，四根管道还剩几根？',
+    truth: '满秩也不能保证容量恰好翻倍，还要看每个奇异值和可用功率。总信噪比 20 dB 时，未归一化的 4×4 全 1 矩阵只有一条非零通道，频谱效率约 8.65 bit/s/Hz。',
+    question: '把 S1 的 4×4 信道从富散射切换到全 1 矩阵，还能保留几条独立通道？',
     targetSandbox: 'S1',
-    actionLabel: '在 S1 拖向纯视距反证',
-    preset: { nt: 4, nr: 4, mode: 'rician', kDb: 30, snrDb: 20 },
+    actionLabel: '在 S1 查看全 1 视距极限',
+    preset: { nt: 4, nr: 4, mode: 'ones', snrDb: 20 },
   },
   {
     id: 'M2',
@@ -658,7 +658,7 @@ export const CH08_MISCONCEPTIONS: MisconceptionItem[] = [
     question: '看 S2 在 d = 0.25λ：隔离度 9 dB 算差吧？ECC 是多少？两个嵌入方向图长得像吗？',
     targetSandbox: 'S2',
     actionLabel: '在 S2 看 d = 0.25λ',
-    preset: { dLambda: 0.25, lossOhm: 0 },
+    preset: { dLambda: 0.25, lossOhm: 0, matchMode: 'conjugate', scattering: '3d' },
   },
   {
     id: 'M3',
@@ -668,7 +668,7 @@ export const CH08_MISCONCEPTIONS: MisconceptionItem[] = [
     question: '打开 S2 的“加入损耗”开关：哪个数变好了？天线真的变得更“不同”了吗？',
     targetSandbox: 'S2',
     actionLabel: '在 S2 打开 30 Ω 损耗核验',
-    preset: { dLambda: 0.1, lossOhm: 30 },
+    preset: { dLambda: 0.1, lossOhm: 30, matchMode: 'conjugate', scattering: '3d' },
   },
   {
     id: 'M4',
@@ -705,30 +705,30 @@ export const CH08_MISCONCEPTIONS: MisconceptionItem[] = [
     section: '8.4',
     myth: '“暗室是‘自由空间’，测出来的就是天线的真实方向图。”',
     truth: '有限测试距离填平零点（2D²/λ 处第一零点只剩 −22 dB）；墙面残余反射造成波纹（−40 dB → ±0.09 dB）；还有电缆、支架、对准误差。',
-    question: '把 S5 的测试距离缩短到 3 m（0.5 × 2D²/λ）：第一零点去哪了？',
+    question: '换成 0.30 m 方口径、10 GHz。把测试距离从约 6 m 缩短到 3 m，第一零点去哪了？',
     targetSandbox: 'S5',
-    actionLabel: '在 S5 把距离缩到 3 m',
-    preset: { rangeM: 3.0, reflDb: -40 },
+    actionLabel: '在 S5 换 0.30 m 方口径，测距 3 m',
+    preset: { mode: 'far_field', aut: 'uniform', freqGhz: 10, daM: 0.3, sourceBwDeg: 180, rangeM: 3.0, reflDb: -40 },
   },
   {
     id: 'M8',
-    section: '8.6',
+    section: '8.7',
     myth: '“VNA 屏幕上的 S₁₁ 就是天线的 S₁₁。”',
     truth: '未校准时包含方向性、源失配与电缆的影响（例：真值 −13.98 dB 读成 −12.53 dB，相位错 30°）；校准后仍受参考面位置与电缆稳定性影响。',
     question: '取消 S7 校准：史密斯圆图上的点挪到哪了？',
     targetSandbox: 'S7',
     actionLabel: '在 S7 看未校准原始读数',
-    preset: { calibrated: false },
+    preset: { calibrated: false, dutMag: 0.2, dutPhaseDeg: 40 },
   },
   {
     id: 'M9',
     section: '8.W',
     myth: '“仿真和实测的 S₁₁ 对上了，说明这副天线性能好。”',
-    truth: 'S₁₁ 只说明端口匹配（↩ 3.4 / 7.3）；效率、方向图、ECC 都须另测。仿真与实测一致只说明模型可信，不代表辐射效率高。',
+    truth: 'S₁₁ 只说明端口匹配（↩ 3.3 / 7.3）；效率、方向图、ECC 都须另测。仿真与实测一致只说明模型可信，不代表辐射效率高。',
     question: 'S₁₁ 对上了——耦合至相邻端口负载消耗的 14% 功率或 30 Ω 导体欧姆损耗，S₁₁ 看得见吗？',
     targetSandbox: 'S2',
     actionLabel: '在 S2 对比 S₁₁ 与总效率',
-    preset: { dLambda: 0.1, lossOhm: 30 },
+    preset: { dLambda: 0.1, lossOhm: 30, matchMode: 'conjugate', scattering: '3d' },
   },
 ];
 
@@ -738,18 +738,18 @@ export const CH08_MISCONCEPTIONS: MisconceptionItem[] = [
 export const CH08_WHAT_IF: WhatIfItem[] = [
   {
     id: 'wi1',
-    question: '如果环境是纯视距？',
+    question: '如果四发四收的视距信道恰好同相？',
     targetSandbox: 'S1',
-    preset: { nt: 4, nr: 4, mode: 'rician', kDb: 30, snrDb: 20 },
-    phenomenon: '4×4 阵列的三根并行管道被掐细成虚线，容量从 22.14 骤降至 ~8.65 bit/s/Hz。',
-    why: '纯视距紧邻天线使各通道高度相关，信道矩阵退化为秩 1。',
-    tradeoff: '若要在视距里找回满秩，只能把天线间距拉开到 √(λR/N)（60 GHz、100 m 需 0.5 m）。',
+    preset: { nt: 4, nr: 4, mode: 'ones', snrDb: 20 },
+    phenomenon: '总信噪比 20 dB，等功率输入时，4×4 独立瑞利信道的平均频谱效率约 22 bit/s/Hz。把信道换成全 1 矩阵，只剩一条独立通道，约 8.65 bit/s/Hz。',
+    why: '这个视距极限中，各列完全相同，信道矩阵退化为秩 1。其他视距几何也可能有独立通道。',
+    tradeoff: '在两端正对、近轴且等间距的方阵信道算例中，可把两端阵元间距取作 √(λR/N)。60 GHz、100 m、四发四收时约 0.35 m。',
   },
   {
     id: 'wi2',
     question: '如果两根天线只隔 5 mm（3.5 GHz）？',
     targetSandbox: 'S2',
-    preset: { dLambda: 0.058, lossOhm: 0 },
+    preset: { dLambda: 0.058, lossOhm: 0, matchMode: 'conjugate', scattering: '3d' },
     phenomenon: 'd ≈ 0.058λ：|S₂₁| 恶化到 −3.9 dB，总效率骤降至约 49%，ECC 迅速升至 ~0.64。',
     why: '强近场互耦让大量激励功率直接灌入邻近端口负载，同时方向图趋同。',
     tradeoff: '紧凑终端必须引入正交极化、去耦网络或地板开槽，代价是结构复杂度与带宽收窄。',
@@ -774,9 +774,9 @@ export const CH08_WHAT_IF: WhatIfItem[] = [
   },
   {
     id: 'wi5',
-    question: '如果暗室短一半（R = 3 m）？',
+    question: '0.30 m 方口径、10 GHz，测距从 6 m 缩到 3 m 会怎样？',
     targetSandbox: 'S5',
-    preset: { rangeM: 3.0, reflDb: -40 },
+    preset: { mode: 'far_field', aut: 'uniform', freqGhz: 10, daM: 0.3, sourceBwDeg: 180, rangeM: 3.0, reflDb: -40 },
     phenomenon: '边缘二次相位跳到 45°，第一零点被填到 −15.9 dB，第一副瓣与主瓣连成“肩膀”，增益偏低 0.48 dB。',
     why: '球面波波前弯曲在口径边缘引入 45° 滞后，破坏了远场平面波假设。',
     tradeoff: '缩短暗室土建成本，就必须改用紧缩场反射面或平面近场扫描架。',
@@ -785,9 +785,9 @@ export const CH08_WHAT_IF: WhatIfItem[] = [
     id: 'wi6',
     question: '如果负载标准件是坏的（RL = 20 dB）？',
     targetSandbox: 'S7',
-    preset: { calibrated: true, loadRlDb: 20 },
+    preset: { calibrated: true, loadRlDb: 20, dutMag: 0.2, dutPhaseDeg: 40 },
     phenomenon: '即使做完 SOL 三步校准，结果仍绕真值出现系统偏差（残余方向性误差约 −20 dB）。',
-    why: 'VNA 把劣质负载错当成 Γ = 0，解出的 e₀₀ 永久带着 0.1 的偏置。',
+    why: '把实际反射系数幅度 0.1 的负载当成理想负载，求出的 e₀₀ 就混入了经跟踪与源失配修饰的反射项。',
     tradeoff: '校准件本身就是量值的源头，高精度测量必须定期送检计量级校准件。',
   },
 ];
@@ -869,7 +869,7 @@ export const CH08_MICRO_CHECKS: MicroCheckSpec[] = [
     feedback: {
       A: 'S 参数公式不限制极化方向。',
       B: '正确！能量守恒导出 S 参数式时忽略了欧姆/介质损耗；有耗天线的损耗会伪造低 ECC（M3）。',
-      C: '只要无耗，任意间距 S 参数式与方向图积分法都精确一致。',
+      C: '间距本身不能保证无耗与三维均匀散射这两个前提。',
     },
     explanation: 'Blanch (2003) 公式建立在无耗能量守恒基础上，低效率天线必须改用方向图法。',
   },
@@ -1016,7 +1016,7 @@ export const CH08_MICRO_CHECKS: MicroCheckSpec[] = [
   },
   {
     id: 'MC-15',
-    section: '8.6',
+    section: '8.7',
     lo: 'LO7',
     kind: 'mcq',
     prompt: 'VNA 单端口 SOL 校准为什么要依次接短路、开路、负载三个标准件？',
@@ -1038,7 +1038,7 @@ export const CH08_MICRO_CHECKS: MicroCheckSpec[] = [
     section: '8.6',
     lo: 'LO7',
     kind: 'numeric',
-    prompt: '用增益比较法测量：标准增益喇叭增益为 15.0 dBi，原位换上被测天线后接收功率低了 2.5 dB。被测天线增益为多少？',
+    prompt: '标准增益喇叭的增益为 15.0 dBi。原位换上被测天线，接收功率低了 2.5 dB。已知两者失配损耗相同，被测天线增益为多少？',
     answer: 12.5,
     tolerance: 0.1,
     unit: 'dBi',
@@ -1068,14 +1068,14 @@ export const CH08_SRS_CARDS: Ch08SrsCard[] = [
     id: 'SRS-02',
     nodeId: 'c.dof',
     front: '阵列增益、分集增益、复用增益三种多天线红利有什么区别？',
-    back: '阵列增益提升平均 SNR；分集增益靠独立支路让深衰落变浅；复用增益开出多条并行流（前提是信道满秩）。',
+    back: '阵列增益提升平均 SNR；分集增益靠独立支路让深衰落变浅；复用增益来自多个可用的正交通道，可用数不会超过信道秩。',
     contrastPair: ['阵列增益', '复用增益'],
   },
   {
     id: 'SRS-03',
     nodeId: 'c.ecc',
     front: '计算 ECC 的两种算法与各自成立前提是什么？',
-    back: '方向图重叠积分法（前提：各向同性均匀散射）；S 参数法（额外前提：天线必须无耗——有耗时会严重低估 ECC）。',
+    back: '复方向图积分要采用与来波分布相应的权重。简单的 S 参数式另需无耗、三维均匀散射等前提。',
   },
   {
     id: 'SRS-04',
@@ -1117,7 +1117,7 @@ export const CH08_SRS_CARDS: Ch08SrsCard[] = [
     id: 'SRS-10',
     nodeId: 'c.gainmeas',
     front: '增益比较法与三天线法的计算式分别是什么？实测结果缺什么不行？',
-    back: '比较法 G_AUT = G_SGH + ΔP；三天线法两两互测列三个弗里斯方程解三未知数。任何测量结果必须附带 RSS 合成不确定度 ± u_c dB。',
+    back: '比较法 G_AUT = G_SGH + ΔP；三天线法两两互测列三个弗里斯方程解三未知数。要注明不确定度和所用的覆盖因子，合成时需检查相关项。',
   },
 ];
 
@@ -1149,7 +1149,7 @@ export const CH08_KG_NODES: Ch08KgNode[] = [
   { id: 'ext.ch05.ff', label: '远场 2D²/λ (↩ 2.3/5.1)', type: 'external', lane: 'measure', ref: 'ch05' },
   { id: 'ext.ch06.ft', label: '傅里叶对偶 (↩ 6.2)', type: 'external', lane: 'measure', ref: 'ch06' },
   { id: 'ext.ch06.sgh', label: '标准增益喇叭 (↩ 6.3)', type: 'external', lane: 'measure', ref: 'ch06' },
-  { id: 'ext.ch03.gamma', label: 'S₁₁ 与史密斯圆图 (↩ 3.4)', type: 'external', lane: 'measure', ref: 'ch03' },
+  { id: 'ext.ch03.gamma', label: 'S₁₁ 与史密斯圆图 (↩ 3.3)', type: 'external', lane: 'measure', ref: 'ch03' },
   { id: 'ext.ch03.friis', label: '弗里斯公式 (↩ 3.6)', type: 'external', lane: 'measure', ref: 'ch03' },
 
   { id: 'c.mimomodel', label: 'MIMO 信道矩阵', type: 'concept', lane: 'multi', section: '8.1', derivation: 'D1', sandbox: 'S1' },
@@ -1172,8 +1172,8 @@ export const CH08_KG_NODES: Ch08KgNode[] = [
   { id: 'c.quietzone', label: '暗室反射与静区', type: 'engineering', lane: 'measure', section: '8.4', derivation: 'D5', sandbox: 'S5' },
   { id: 'c.catr', label: '紧缩场 CATR', type: 'engineering', lane: 'measure', section: '8.4', sandbox: 'S5' },
   { id: 'c.nfff', label: '平面近场与 NF–FF', type: 'method', lane: 'measure', section: '8.4', derivation: 'D6', sandbox: 'S6' },
-  { id: 'c.vnacal', label: 'VNA 误差与 SOL 校准', type: 'method', lane: 'measure', section: '8.6', derivation: 'D7', sandbox: 'S7' },
-  { id: 'c.gainmeas', label: '比较法与三天线法', type: 'method', lane: 'measure', section: '8.6', derivation: 'D7' },
+  { id: 'c.vnacal', label: 'VNA 误差与 SOL 校准', type: 'method', lane: 'measure', section: '8.7', derivation: 'D7', sandbox: 'S7' },
+  { id: 'c.gainmeas', label: '比较法与三天线法', type: 'method', lane: 'measure', section: '8.6', derivation: 'D9' },
   { id: 'c.uncertainty', label: '测量不确定度预算', type: 'engineering', lane: 'measure', section: '8.6', sandbox: 'S5' },
 
   { id: 'fwd.ch12.fading', label: '瑞利/莱斯衰落 (▶ 12.2)', type: 'application', lane: 'multi', ref: 'ch12' },
@@ -1322,7 +1322,7 @@ export const CH08_WORKSHOP_CASES: Ch08WorkshopCase[] = [
   {
     id: 'W3',
     name: '1.2 m Ku 波段抛物面反射面',
-    brief: '12 GHz；增益约 41.5 dBi（η_ap ≈ 0.63）；需测准 −30 dB 副瓣（误差 ≤ 1 dB），增益不确定度 ≤ 0.3 dB。',
+    brief: '12 GHz；增益约 41.5 dBi（η_ap ≈ 0.63）；需测准 −30 dB 副瓣（误差 ≤ 1 dB），增益合成标准不确定度 ≤ 0.3 dB。',
     freqGhz: 12,
     daM: 1.2,
     sizeLambda: 48,
@@ -1336,7 +1336,7 @@ export const CH08_WORKSHOP_CASES: Ch08WorkshopCase[] = [
     keyTradeoffs: [
       '远场距离高达 115.3 m！若置于 10 m 远场暗室中，口径边缘二次相位误差高达 259°（触发物理约束校验）。',
       '方案 A：平面近场（d = 15 cm，±30° 有效角需 1.37 m 扫描面、111×111 = 12 321 点）；方案 B：紧缩场（静区 > 1.2 m，反射面 ≳ 2.5 m）。',
-      '要测准 −30 dB 副瓣至 1 dB 内，静区杂散电平须 ≲ −48.3 dB；48λ 电大金属仿真选 MoM+MLFMA 或物理光学（PO）。',
+      '测 −30 dB 副瓣时，若相长和相消误差都不超过 1 dB，单条相干杂散路径的电平上限约 −49.27 dB。48λ 电大金属结构可选加速矩量法或物理光学法。',
     ],
   },
 ];

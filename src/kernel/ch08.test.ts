@@ -53,6 +53,8 @@ import {
   requiredReflectivityForSllDb,
   planNearFieldScan,
   simulatePlanarNfFf,
+  scannedCutDb,
+  scanPhasorTrail,
   cDb,
   cMag,
   cPhaseDeg,
@@ -428,6 +430,9 @@ test('G-10, G-11, P10: Far-field distance, finite-range bias/null fill, reflecti
   assertClose(pHalf.firstNullLevelDb, -15.86, 0.05, 'G-10 first null 0.5x');
   assertClose(pQuarter.firstNullLevelDb, -9.53, 0.05, 'G-10 first null 0.25x');
 
+  const narrow = finiteRangeAperturePattern({ daM: 0.3, freqGhz: 10, rangeM: rff, sourceBeamwidthDeg: 10 });
+  assert.ok(narrow.gainBias2dSquareDb > p1.gainBias2dSquareDb);
+
   // G-11: Specular reflection ripple
   const rip30 = reflectionRippleDb(-30);
   const rip40 = reflectionRippleDb(-40);
@@ -437,6 +442,10 @@ test('G-10, G-11, P10: Far-field distance, finite-range bias/null fill, reflecti
   assertClose(rip40.peakToPeakDb, 0.174, 0.002, 'G-11 -40dB pp');
   assertClose(rip50.peakToPeakDb, 0.055, 0.002, 'G-11 -50dB pp');
   assertClose(requiredReflectivityForSllDb(30, 1.0), -48.3, 0.1, 'G-11 required refl for -30dB SLL');
+  const both = requiredReflectivityForSllDb(30, 1, 'both');
+  assertClose(both, -49.27, 0.01, 'G-11 two-sided reflectivity limit');
+  assertClose(reflectionRippleDb(both + 30).minusDb, -1, 1e-9, 'G-11 limiting negative ripple');
+  assert.ok(reflectionRippleDb(both + 30).plusDb < 1);
 
   // P10: Exact spherical-wave 16-element array vs Aperture FFT+quad-phase at R = 0.5 * 2*Da^2/lambda
   // 16 elements at 0.5 lambda => equivalent aperture Da = 8 lambda => 2*Da^2/lambda = 128 lambda
@@ -480,6 +489,50 @@ test('G-12: Planar near-field scan geometry & 2D FFT NF-FF transform accuracy', 
   assert.equal(sim.aliased, false);
   assert.ok(sim.validAngleDeg > 60);
   assert.ok(sim.maxDevInValidAngleDb < 0.8, `NF-FF max dev ${sim.maxDevInValidAngleDb.toFixed(3)} dB`);
+});
+
+test('S6: a partial aperture uses only measured rows, losing phase erases steering', () => {
+  const params = { daLambda: 6, scanLambda: 18, probeDistLambda: 3, spacingLambda: 0.5, beamDeg: 20 };
+  const sim = simulatePlanarNfFf(params);
+  const noPhase = simulatePlanarNfFf({ ...params, phaseLost: true });
+  assert.deepEqual(noPhase.sampleAmp, sim.sampleAmp);
+  assert.deepEqual(noPhase.samplePhaseRad, sim.samplePhaseRad);
+  assertClose(sim.anglesDeg[sim.transformedFarFieldDb.indexOf(0)], 20, 0.5, 'positive steering');
+  assertClose(noPhase.anglesDeg[noPhase.transformedFarFieldDb.indexOf(0)], 0, 0.1, 'lost phase');
+  const n = sim.samplePointsPerAxis;
+  const aligned = scanPhasorTrail(sim, n, 20);
+  const broadside = scanPhasorTrail(sim, n, 0);
+  assert.ok(aligned.fraction > broadside.fraction * 10);
+  const index20 = sim.anglesDeg.indexOf(20);
+  const index0 = sim.anglesDeg.indexOf(0);
+  assertClose(20 * Math.log10(aligned.fraction * Math.cos(20 * Math.PI / 180) / broadside.fraction),
+    sim.transformedFarFieldDb[index20] - sim.transformedFarFieldDb[index0], 0.01, 'direct phasors vs FFT');
+  assertClose(scanPhasorTrail(noPhase, n, 0).fraction, 1, 1e-9, 'zero-phase samples add at broadside');
+  const acquired = scannedCutDb(sim, 6);
+  const full = scannedCutDb(sim, n);
+  assert.ok(full.every((v, i) => Math.abs(v - sim.transformedFarFieldDb[i]) < 1e-8));
+  sim.sampleAmp.fill(0, 6 * n);
+  assert.deepEqual(scannedCutDb(sim, n), acquired);
+  assert.notDeepEqual(acquired, full);
+  const coarse = simulatePlanarNfFf({ ...params, spacingLambda: 1 });
+  const replica = coarse.anglesDeg.findIndex((angle) => Math.abs(angle + 41.25) < 0.01);
+  assert.ok(coarse.aliased && coarse.transformedFarFieldDb[replica] > -4);
+  assert.ok(coarse.directFarFieldDb[replica] < -25);
+});
+
+test('S6: 1.2 m at 12 GHz fits the numerical box, including even point counts', () => {
+  for (const angle of [30, 45, 60]) {
+    const p = planNearFieldScan({ daM: 1.2, freqGhz: 12, probeDistM: 0.15, targetValidAngleDeg: angle });
+    const sim = simulatePlanarNfFf({
+      autPreset: 'circ_dish', daLambda: 1.2 / p.lambdaM, probeDistLambda: 0.15 / p.lambdaM,
+      scanLambda: (p.pointsPerAxis - 1) / 2, spacingLambda: 0.5,
+    });
+    assert.equal(sim.samplePointsPerAxis, p.pointsPerAxis);
+    assert.equal(sim.sampleAmp.length, p.totalPoints);
+    assert.ok(sim.validAngleDeg >= angle && sim.maxDevInValidAngleDb < 0.6);
+    const cut = scannedCutDb(sim, p.pointsPerAxis);
+    assert.ok(cut.every((v, i) => Math.abs(v - sim.transformedFarFieldDb[i]) < 1e-8));
+  }
 });
 
 // ============================================================

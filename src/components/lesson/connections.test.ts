@@ -1,3 +1,4 @@
+import { sectionForActivity } from '../../data/ch01Outline.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BOOK_CHAPTERS, BOOK_SEARCH_INDEX } from '../../data/bookCatalog.ts';
@@ -16,12 +17,14 @@ function near(actual: number, expected: number, epsilon = 1e-10) {
   assert.ok(Math.abs(actual - expected) < epsilon, actual + ' vs ' + expected);
 }
 
-test('The book, the inquiry exercise and the interactive opening have one section identity', () => {
+test('Each interactive opening and its inquiry resolve to the same unique reading destination', () => {
   const sections = BOOK_CHAPTERS.flatMap(ch => ch.sections);
   assert.deepEqual(Object.keys(openingTitles).sort(), Object.keys(openingPositions).sort());
   for (const [id, title] of Object.entries(openingTitles)) {
-    assert.deepEqual(sections.filter(s => s.num === id).map(s => s.title), [title]);
-    assert.equal(BOOK_SEARCH_INDEX.find(s => s.section === id)?.title, title);
+    const destination = sectionForActivity(id);
+    assert.equal(sections.filter(s => s.num === destination).length, 1);
+    assert.ok(BOOK_SEARCH_INDEX.some(s => s.section === destination && s.title === title), id);
+    assert.equal(BOOK_SEARCH_INDEX.find(s => s.id === 'inquiry-' + id)?.section, destination);
     const x = openingPositions[id];
     assert.ok(Number.isFinite(inquiries.get(id)?.evaluate(x)));
     const summary = openingSummary(id, x);

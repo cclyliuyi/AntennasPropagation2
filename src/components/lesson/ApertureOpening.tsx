@@ -8,7 +8,7 @@ import '../../styles/apertureOpening.css';
 
 function describe(delta: number, state: ApertureState) {
   const { pairAmplitude, all } = pairReading(delta, state);
-  if (!delta) return ['正前方，两处的波同相。', '把金点向右拖，或点“差 1 λ”。比较这两处的实线和虚线，哪一条的波峰对上了另一条的波谷？'];
+  if (!delta) return ['正前方，两处的波同相。', '把橙点向右拖，或点“差 1 λ”。比较这两处的实线和虚线，哪一条的波峰对上了另一条的波谷？'];
   if (state.cosine && Math.abs(delta) === 1) return [
     '原来的零点有了读数。',
     pairAmplitude === 0
@@ -21,7 +21,7 @@ function describe(delta: number, state: ApertureState) {
     '拖动青色标记。橙色标记总跟它相隔半个口径。两条波形处处等幅反向。如果只让边缘暗一点，零点还在原处吗？',
   ];
   if (all < 1e-12) return ['这两处同相，全口径却相消。', '现在两端差两个波长。把口径分成四段，相隔四分之一口径的点，波形会差多少？'];
-  return ['两处的波峰错开了。', '同时改变两个色标的位置，观察波峰的间隔。再保持色标不动，转动金点，比较哪一种操作会改变整个口径的场幅。'];
+  return ['两处的波峰错开了。', '同时改变两个色标的位置，观察波峰的间隔。再保持色标不动，转动橙点，比较哪一种操作会改变整个口径的场幅。'];
 }
 
 export function ApertureOpening({ position: delta, setPosition, observation, onTransfer }: LessonOpeningProps) {
@@ -32,7 +32,7 @@ export function ApertureOpening({ position: delta, setPosition, observation, onT
   const change = (patch: Partial<ApertureState>, value = delta) => setPosition(value, { ...state, ...patch });
   const point = (value: number) => change({}, value);
   return <OpeningPage id="6.2"
-    lead="一整面开口都在辐射。转动金色观察线，能让远处的探针读零吗？">
+    lead="一整面开口都在辐射。转动橙色观察线，能让远处的探针读零吗？">
     <div className="story-pair aperture-experiment">
       <div className="story-stage">
         <ApertureDiagram delta={delta} state={state} choose={s => change({ pair: s })} point={point}/>

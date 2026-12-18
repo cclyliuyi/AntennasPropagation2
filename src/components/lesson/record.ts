@@ -1,3 +1,4 @@
+import { sectionForActivity } from '../../data/ch01Outline.ts';
 import { compareReadings } from './readingTable.ts';
 import { gratingPresets } from './grating.ts';
 import { BOOK_CHAPTERS } from '../../data/bookCatalog.ts';
@@ -108,13 +109,16 @@ const tableText=(value:string)=>value.replaceAll('|','\\|').replaceAll('\n',' ')
 
 export function notebook() {
   const lines = ['# 天线与电波传播 · 探究笔记', ''];
-  for (const q of inquiries.values()) {
+  const activities = Array.from(inquiries.values()).sort((a, b) =>
+    sectionForActivity(a.id).localeCompare(sectionForActivity(b.id), 'en', { numeric: true }));
+  for (const q of activities) {
     const r = readEntry(q.id);
     if (r.prediction === undefined && r.transferPrediction === undefined && !r.measurement && !r.note?.trim() && r.position === undefined && !r.comparison)
       continue;
-    const title = BOOK_CHAPTERS[Number(q.id.split('.')[0])-1].sections.find(s=>s.num===q.id)?.title;
+    const section = sectionForActivity(q.id);
+    const title = BOOK_CHAPTERS[Number(q.id.split('.')[0])-1].sections.find(s=>s.num===section)?.title;
     lines.push(
-      '## ' + q.id + '　' + (title ?? q.question),
+      '## ' + section + '　' + (title ?? q.question),
       '',
       ...(title ? [q.question, ''] : []),
       q.intuition,
@@ -147,7 +151,7 @@ export function notebook() {
           '」。',
         '',
       );
-    const x = r.position ?? q.reference;
+    const x = r.position ?? (q.id === '2.2' ? openingPositions[q.id] : q.reference);
     lines.push(
       '中间量　' + relations[q.id].label + ' = ' + fmt(relations[q.id].mid(x)),
       '',

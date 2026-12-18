@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { evaluateMechanisms, type MechanismId, type MechanismState } from '../../kernel/propGround/mechanisms.ts';
 import { MECHANISM_TABLE } from '../../data/ch09Data.ts';
+import { defaults, fieldOf } from '../../chapters/ch09/design.ts';
 import { MathProse } from '../RichText.tsx';
 
 function formatFreq(freqHz: number): string {
@@ -10,22 +11,35 @@ function formatFreq(freqHz: number): string {
 }
 
 function formatDist(dKm: number): string {
+  if (dKm < 1) return (1000*dKm).toFixed(1)+' m';
   if (dKm >= 1000) return `${dKm.toFixed(0)} km`;
   if (dKm >= 10) return `${dKm.toFixed(1)} km`;
   return `${dKm.toFixed(2)} km`;
 }
 
 const PRESETS = [
+  { label:'3.5 GHz · 33.5 m（街道 B 点）',freqHz:3.5e9,dKm:0.0335,ground:'land' as const,isNight:false },
   { label: '1 MHz · 50 km（中波）', freqHz: 1e6, dKm: 50, ground: 'land' as const, isNight: false },
   { label: '10 MHz · 2000 km（短波）', freqHz: 10e6, dKm: 2000, ground: 'land' as const, isNight: true },
   { label: '900 MHz · 5 km（蜂窝）', freqHz: 900e6, dKm: 5, ground: 'land' as const, isNight: false },
   { label: '6 GHz · 40 km（微波接力）', freqHz: 6e9, dKm: 40, ground: 'land' as const, isNight: false },
 ];
 
+export function surfaceReading(freqMhz: number, dKm: number, ground: 'land' | 'sea') {
+  const read = (groundId: 'average' | 'sea') => fieldOf({ ...defaults.W3, freqMhz, dKm, pKw: 1, groundId });
+  const current = read(ground === 'land' ? 'average' : 'sea');
+  if (!current.valid) return '超过平地近似的适用距离，不能用它预报这里的场强。';
+  const value = current.field.eMvPerM;
+  return (ground === 'land' ? '陆地' : '海面') + '地表场强 ' + value.toPrecision(3) + ' mV/m。' +
+    (ground === 'land' ? '只换海面，场强会变多少？' :
+      '是同距离陆地场强的 ' + (value / read('average').field.eMvPerM).toFixed(2) + ' 倍。');
+}
+
 export function S1MechanismPanorama() {
-  // Log sliders: log10(freqHz) in [4, 11] (10 kHz .. 100 GHz), log10(dKm) in [0, 4] (1 .. 10000 km)
-  const [logF, setLogF] = useState(Math.log10(900e6));
-  const [logD, setLogD] = useState(Math.log10(5));
+  // Log sliders: log10(freqHz) in [4, 11] (10 kHz .. 100 GHz), log10(dKm) in [-2, 4] (10 m .. 10000 km)
+  const [logF, setLogF] = useState(Math.log10(PRESETS[0].freqHz));
+  const [logD, setLogD] = useState(Math.log10(PRESETS[0].dKm));
+  const [phone,setPhone] = useState(true);
   const [ground, setGround] = useState<'land' | 'sea'>('land');
   const [isNight, setIsNight] = useState(false);
 
@@ -38,11 +52,11 @@ export function S1MechanismPanorama() {
         freqHz,
         dKm,
         ground,
-        htM: 30,
-        hrM: 30,
+        htM: phone ? 10 : 30,
+        hrM: phone ? 1.5 : 30,
         isNight,
       }),
-    [freqHz, dKm, ground, isNight],
+    [freqHz, dKm, ground, isNight, phone],
   );
 
   const stateMap = useMemo(() => {
@@ -71,27 +85,33 @@ export function S1MechanismPanorama() {
       <div className="sb-h">
         <div className="sb-h-l">
           <span className="sb-tag">S1 · 机制概览</span>
-          <span className="sb-title">频率与距离分布：五种电波传播机制概览图</span>
+          <span className="sb-title">在不同频率和距离下，哪些路径值得考虑？</span>
         </div>
         <div className="sb-h-r">
           {PRESETS.map((p) => (
             <button
               key={p.label}
+              aria-pressed={logF === Math.log10(p.freqHz) && logD === Math.log10(p.dKm) && ground === p.ground && isNight === p.isNight}
               type="button"
               className="ibtn sm"
               onClick={() => {
+                setPhone(p===PRESETS[0]);
                 setLogF(Math.log10(p.freqHz));
                 setLogD(Math.log10(p.dKm));
                 setGround(p.ground);
                 setIsNight(p.isNight);
               }}
             >
-              {p.label}
+              {p === PRESETS[0] && '复位到 '}{p.label}
             </button>
           ))}
         </div>
       </div>
 
+      <div className="r9-state" data-no-math="true">
+        <span>天线高度 {phone ? '10 m / 1.5 m' : '30 m / 30 m'}，{isNight ? '夜间' : '白天'}，{ground === 'sea' ? '海面' : '陆地'}。</span>
+        <span>优先检查 <b>{evalRes.statuses.find(s => s.id === evalRes.dominant)?.label}</b>。下图只筛选路径，不估算功率。</span>
+      </div>
       <div className="sb-ctrl">
         <div className="ctrl-item">
           <div className="ctrl-top">
@@ -116,7 +136,7 @@ export function S1MechanismPanorama() {
           </div>
           <input
             type="range"
-            min={0}
+            min={-2}
             max={4}
             step={0.02}
             value={logD}
@@ -129,14 +149,14 @@ export function S1MechanismPanorama() {
           <button
             type="button"
             className={`ibtn sm${ground === 'land' ? ' on' : ''}`}
-            onClick={() => setGround('land')}
+            aria-pressed={ground === 'land'} onClick={() => setGround('land')}
           >
             陆地
           </button>
           <button
             type="button"
             className={`ibtn sm${ground === 'sea' ? ' on' : ''}`}
-            onClick={() => setGround('sea')}
+            aria-pressed={ground === 'sea'} onClick={() => setGround('sea')}
           >
             海面
           </button>
@@ -157,7 +177,11 @@ export function S1MechanismPanorama() {
         </div>
       </div>
 
-      <div className="sb-b" style={{ padding: 14 }}>
+      {freqHz <= 3e6 && <div className="r9-state" role="status" data-no-math="true">
+          <span>地表面波 · 垂直极化 · 1 kW</span>
+          <strong>{surfaceReading(freqHz / 1e6, dKm, ground)}</strong>
+        </div>}
+        <div className="sb-b" style={{ padding: 14 }}>
         {/* Schematic Cross-Section SVG (with mandatory "示意" badge per Spec §8 S1) */}
         <svg
           viewBox={`0 0 ${W} ${H}`}
@@ -383,7 +407,7 @@ export function S1MechanismPanorama() {
             </div>
           </div>
           <div className="ro">
-            <div className="ro-k">参考无线电视距（30 m / 30 m）</div>
+            <div className="ro-k">参考无线电视距（{phone?'10 m / 1.5 m':'30 m / 30 m'}）</div>
             <div className="ro-v num">
               {evalRes.losKm.toFixed(1)} km（当前 {dKm <= evalRes.losKm ? '视距内' : '超视距'}）
             </div>
@@ -424,9 +448,10 @@ export function S1MechanismPanorama() {
                       ) : (
                         <span style={{ color: 'var(--c-approx)' }}>· 极弱/无</span>
                       )}
+                    <div style={{ marginTop: 4 }}>{st?.reason}</div>
                     </td>
                     <td style={{ padding: '7px 8px', color: 'var(--c-ink2)' }}>
-                      {row.band}；{st?.reason}
+                    {row.band} · {row.distance}
                     </td>
                     <td style={{ padding: '7px 8px', fontFamily: 'var(--f-mono)', color: 'var(--c-ink3)', whiteSpace: 'nowrap' }}>
                       {row.location}

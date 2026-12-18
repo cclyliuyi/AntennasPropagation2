@@ -157,13 +157,13 @@ export function PolarizationPrelude() {
               <h4>空地上的零，随天线转动而消失</h4>
               <p>探针只响应沿杆方向的电场。天线转过 ψ 角，感应电压的幅度变为水平时的 cos ψ 倍，功率随之变为 cos² ψ 倍。天线竖直时，这个投影为零，电场本身还在。</p>
               <Formula tex="P_{\rm A}/P_0=\cos^2\psi" />
-              <button type="button" onClick={() => onSelectChapter(3, '3.3')}>§ 3.3　换一种极化，再找零点 <ArrowRight size={14} /></button>
+              <button type="button" onClick={() => onSelectChapter(3, '3.4')}>§ 3.4　换一种极化，再找零点 <ArrowRight size={14} /></button>
             </div>
             <div>
               <h4>墙边的零，每隔半个波长又会出现</h4>
               <p>波垂直射向无限大的理想导体板。电场反射时反号，反射波又多走了 2d。在离板 1.50 m 和 3.00 m 处，路程差恰为整波长，两个电场相消。两处正中，场幅加倍，功率读数变成空地的四倍。</p>
               <Formula tex="P_{\rm B}/P_0=4\sin^2(2\pi d/\lambda)\cos^2\psi" />
-              <button type="button" onClick={() => onSelectChapter(1, '1.4')}>§ 1.4　回到原处，换磁场探针 <ArrowRight size={14} /></button>
+              <button type="button" onClick={() => onSelectChapter(1, '1.3')}>§ 1.3 选读　回到原处，换磁场探针 <ArrowRight size={14} /></button>
             </div>
           </div>
           <p>ψ 是天线与水平电场的夹角，d 是离墙距离。A、B 分别表示空地和墙边，P₀ 是空地上天线水平时的读数。读数反映探针的响应，不能当作穿过墙面的净功率。模型忽略噪声、其他反射和天线对场的扰动。真实收音机的音量还受接收电路影响。</p>

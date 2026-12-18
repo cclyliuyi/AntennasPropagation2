@@ -188,3 +188,18 @@ test('T2.3 live parameter changes dynamically inject into generated Python scrip
   assert.ok(b1.pythonCode.includes('eps_r = 2.2'));
   assert.ok(b1.pythonCode.includes('h_mm = 0.787'));
 });
+
+test('4.7 单模与双模报告脚本复用当前电尺寸，保留尺寸换算精度', () => {
+  const source = ALL_LAB_SAMPLES[0];
+  for (const dualMode of [0, 1]) {
+    const report = generateLabReportBundle({
+      ...source, numericParams: { ...source.numericParams, ka: .227365236, dualMode },
+    });
+    assert.ok(report.pythonCode.includes('Q_chu = ' + (dualMode ? '0.5' : '1.0') + ' / (ka ** 3) + 1.0 / ka'));
+    assert.ok(report.matlabCode.includes('Q_chu = ' + (dualMode ? '0.5' : '1') + ' / (ka^3) + 1 / ka'));
+    for (const script of [report.pythonCode, report.matlabCode]) {
+      assert.ok(script.includes('ka = 0.227365236'));
+      assert.ok(script.includes(dualMode ? '双模' : '单模'));
+    }
+  }
+});

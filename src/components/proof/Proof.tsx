@@ -1,3 +1,4 @@
+import { sectionForActivity } from '../../data/ch01Outline.ts';
 import { copyTextToClipboard, toCleanLatex } from '../../utils/dataExport.ts';
 import { createPortal } from 'react-dom';
 import { useMemo, useState, useRef, useLayoutEffect, type PointerEvent } from 'react';
@@ -388,6 +389,7 @@ export function ProofIndex({ enter }: { enter: (ch: ActiveChapter, id: string) =
   const q = inquiries.get(id)!;
   const ch = Number(id.split('.')[0]) as ActiveChapter;
   const list = BOOK_CHAPTERS[ch - 1].sections.filter((s) => inquiries.has(s.num));
+  if (ch === 1 || ch === 2 || ch === 3) list.sort((a,b) => sectionForActivity(a.num).localeCompare(sectionForActivity(b.num)));
   const index = list.findIndex((s) => s.num === id);
   useLayoutEffect(() => {
     if (open) ref.current?.showModal();
@@ -423,7 +425,7 @@ export function ProofIndex({ enter }: { enter: (ch: ActiveChapter, id: string) =
               <select aria-label="推演小节" value={id} onChange={(e) => choose(e.target.value)}>
                 {list.map((s) => (
                   <option key={s.num} value={s.num}>
-                    {s.num}　{inquiries.get(s.num)!.output}
+                    {sectionForActivity(s.num)}　{inquiries.get(s.num)!.output}
                     {highlights.includes(s.num) ? '　◉' : ''}
                   </option>
                 ))}
@@ -444,10 +446,10 @@ export function ProofIndex({ enter }: { enter: (ch: ActiveChapter, id: string) =
                   type="button"
                   onClick={() => {
                     ref.current?.close();
-                    enter(ch, id);
+                    enter(ch, sectionForActivity(id));
                   }}
                 >
-                  进入正文 § {id}
+                  进入正文 § {sectionForActivity(id)}
                   <ArrowUpRight size={16} />
                 </button>
                 <button

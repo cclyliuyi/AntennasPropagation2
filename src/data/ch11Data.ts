@@ -13,9 +13,9 @@ export type Ch11LaneId = 'mirror' | 'hop' | 'through';
 export const CH11_LANES: Array<{ id: Ch11LaneId; label: string; color: string; question: string }> = [
   {
     id: 'mirror',
-    label: '镜子',
+    label: '折返',
     color: 'var(--c-phase)',
-    question: '稀薄的电离气体凭什么把电波弹回来？',
+    question: '自由电子怎样改变电波的传播方向？',
   },
   {
     id: 'hop',
@@ -41,19 +41,19 @@ export interface Ch11SectionMeta {
 }
 
 export const CH11_SECTIONS: Ch11SectionMeta[] = [
-  { id: 's11-0', num: '11.0', shortTitle: '开篇：高层大气中的电离层反射介质', title: '开篇：高层大气中的电离层反射介质', duration: '约 2 分钟' },
+  { id: 's11-0', num: '11.0', shortTitle: '开篇：科考队的短波电台与导航手表', title: '开篇：科考队的短波电台与导航手表', duration: '约 2 分钟' },
   { id: 's11-1', num: '11.1', shortTitle: '查普曼电离层与 D/E/F1/F2 昼夜分层', title: '查普曼电离层与 D/E/F1/F2 昼夜分层', lane: 'mirror', duration: '约 7 分钟' },
   { id: 's11-2', num: '11.2', shortTitle: '冷等离子体色散与临界频率 foF2', title: '冷等离子体色散与临界频率 foF2', lane: 'mirror', duration: '约 9 分钟' },
   { id: 's11-3', num: '11.3', shortTitle: '电离层射线追踪、寂静区与 MUF/LUF', title: '电离层射线追踪、寂静区与 MUF/LUF', lane: 'hop', duration: '约 13 分钟' },
   { id: 's11-4', num: '11.4', shortTitle: '地磁场与法拉第旋转', title: '地磁场与法拉第旋转', lane: 'through', duration: '约 8 分钟' },
   { id: 's11-5', num: '11.5', shortTitle: '电离层色散与双频 GNSS 校正', title: '电离层色散与双频 GNSS 校正', lane: 'through', duration: '约 8 分钟' },
   { id: 'scintillation', num: '11.6', shortTitle: '电离层闪烁与空间天气影响', title: '电离层闪烁与空间天气影响', lane: 'through', duration: '约 6 分钟' },
-  { id: 's11-w', num: '11.7', shortTitle: '短波跨洋通信综合设计实验与知识图谱', title: '短波跨洋通信综合设计实验与知识图谱', lane: 'hop', duration: '15–30 分钟' },
+  { id: 's11-w', num: '11.7', shortTitle: '短波通信与卫星链路综合设计', title: '短波通信与卫星链路综合设计', lane: 'hop', duration: '15–30 分钟' },
   { id: 's11-r', num: '11.8', shortTitle: '本章回顾与知识图谱', title: '本章回顾与知识图谱', duration: '约 3 分钟' },
 ];
 
 // ============================================================
-// Derivations D1–D6 (Strictly Verbatim from Chapter 11 Spec §7)
+// Derivations D1–D6 (core steps and expanded working)
 // ============================================================
 export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', DerivationSpec> = {
   D1: {
@@ -79,9 +79,21 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         sandboxPreset: { singleF2: true, driveMode: 'manual', chiDeg: 0 },
       },
       {
+        id: 's1a',
+        depth: 'detail',
+        tex: "\\tau(h)=\\sec\\chi\\int_h^\\infty \\sigma n_{\\rm gas}(u)\\,du=\\sigma H n_{\\rm gas}(h)\\sec\\chi",
+        narration: '辐射先穿过高度 h 上方的气体。用吸收截面 σ 乘粒子柱含量得到无量纲光学厚度。取等温指数大气，积分恰好等于该处密度乘标高 H。斜入射以正割因子延长路径。',
+      },
+      {
+        id: 's1b',
+        depth: 'detail',
+        tex: "I=I_\\infty e^{-\\tau},\\quad \\sigma H n_{\\rm gas}(h_m)=1",
+        narration: '每层截去与当地强度成比例的辐射，累积后得到指数衰减。取直射时光学厚度为 1 的高度作原点，下面就能把未知的密度系数约掉。',
+      },
+      {
         id: 's2',
         depth: 'core',
-        tex: 'n_{\\text{气}}\\propto e^{-z},\\qquad I=I_\\infty\\exp\\!\\big(-\\sec\\chi\\;e^{-z}\\big),\\qquad z=\\frac{h-h_m}{\\T{H_sc}{H}}',
+        tex: "\\begin{gathered}z=(h-h_m)/\\T{H_sc}{H},\\quad n_{\\rm gas}\\propto e^{-z}\\\\[3pt]I=I_\\infty\\exp(-\\sec\\chi\\,e^{-z})\\end{gathered}",
         narration:
           '气体密度随高度指数下降，标高 H 是它降到 1/e 的距离。辐射沿斜路径穿过大气被吸收，太阳越斜（天顶角 χ 越大），路越长，吸收越多。',
       },
@@ -94,7 +106,7 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's4',
         depth: 'core',
-        tex: '\\text{平衡：}\\ q=\\alpha N_e^{2}\\qquad\\Longrightarrow\\qquad \\boxed{\\T{medium}{N_e}(z,\\chi)=N_m\\exp\\!\\Big[\\tfrac12\\big(1-z-\\sec\\chi\\;e^{-z}\\big)\\Big]}',
+        tex: "\\begin{gathered}q=\\alpha_r N_e^2,\\quad N_m=\\sqrt{q_m/\\alpha_r}\\\\[3pt]\\boxed{\\T{medium}{N_e}=N_m\\exp\\!\\left[\\tfrac{1-z-\\sec\\chi\\,e^{-z}}{2}\\right]}\\end{gathered}",
         narration:
           '电子产生得多快，就复合得多快。复合需要一个电子碰上一个离子，速率正比于密度的平方——所以电子密度是产生率的平方根。',
         approx: {
@@ -105,6 +117,12 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         },
         sandboxActionLabel: '同步 S1：正午单层 F2 剖面 (χ=0°)',
         sandboxPreset: { singleF2: true, driveMode: 'manual', chiDeg: 0 },
+      },
+      {
+        id: 's4a',
+        depth: 'detail',
+        tex: "\\frac{d\\ln q}{dz}=-1+\\sec\\chi\\,e^{-z}=0\\quad\\Rightarrow\\quad z_{\\max}=\\ln\\sec\\chi",
+        narration: '指数函数单调，求对数的极大点更简单。二阶导数在这里为负，代回密度式便得到斜照时的新峰值。只适用于有太阳直射的理想平面层。',
       },
       {
         id: 's5',
@@ -127,9 +145,15 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         },
       },
       {
+        id: 's5a',
+        depth: 'detail',
+        tex: "\\begin{gathered}u=e^{-z},\\qquad dh=-H\\,du/u\\\\[3pt]\\int N_e\\,dh\\simeq N_m H\\sqrt{e}\\int_0^\\infty \\frac{e^{-u/2}}{\\sqrt{u}}\\,du\\end{gathered}",
+        narration: '取直射情形。地面离层峰足够远时，把下限向下延伸，多算的尾部可忽略。令 u 等于指数项，积分化为高斯积分，值为 √(2π)。H 要换成米。',
+      },
+      {
         id: 's6',
         depth: 'detail',
-        tex: '\\mathrm{VTEC}=\\int_0^\\infty N_e\\,dh=\\sqrt{2\\pi\\mathrm e}\\;N_mH=4.13\\,N_mH\\qquad(\\chi=0)',
+        tex: "\\begin{gathered}\\mathrm{VTEC}=\\int_0^\\infty N_e\\,dh\\quad(\\chi=0)\\\\[3pt]\\simeq\\sqrt{2\\pi\\mathrm e}\\,N_mH\\simeq4.13N_mH\\end{gathered}",
         narration:
           '把整层电子从下到上数一遍，就是垂直总电子含量。N_m=10¹² m⁻³、H=50 km 时为 20.7 TECU（峰下 6.56、峰上 14.11，约三分之二在峰值以上）。',
       },
@@ -142,7 +166,7 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
     section: '11.2',
     sandbox: 'S2',
     lo: 'LO2',
-    gist: '自由电子的振荡电流与位移电流反相，把等效介电常数拉到 1 以下；折射率降到 0 时波全反射，虚高总大于真高。',
+    gist: '自由电子的振荡电流与位移电流反相，把等效介电常数拉到 1 以下；垂直入射在截止处折返，群速度减慢使虚高偏大。',
     recap: [
       'f_p = 8.98 √N_e Hz（f_p² = 80.62 N_e）；n = √(1 − f_p²/f²) < 1。',
       'v_p = c/n > c，v_g = c·n < c，恒满足 v_p·v_g = c²；信息与能量按群速传播。',
@@ -159,17 +183,29 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         sandboxPreset: { freqMhz: 15, profileMode: 'singleF2' },
       },
       {
+        id: 's1a',
+        depth: 'detail',
+        tex: "\\mathbf v=-\\frac{e\\mathbf E}{j\\omega m_e},\\quad \\mathbf x=\\frac{\\mathbf v}{j\\omega}=\\frac{e\\mathbf E}{m_e\\omega^2}",
+        narration: '对受迫稳态，每求一次时间导数就乘 jω。负电荷的加速度与电场反向，位移又与加速度反向。场幅一定时，频率加倍，速度振幅减半，位移振幅减至四分之一。',
+      },
+      {
         id: 's2',
         depth: 'core',
-        tex: '\\mathbf J=-N_ee\\,\\mathbf v=-j\\,\\frac{N_ee^{2}}{\\omega m_e}\\,\\mathbf E\\qquad\\Longrightarrow\\qquad j\\omega\\varepsilon_0\\mathbf E+\\mathbf J=j\\omega\\varepsilon_0\\Big(1-\\frac{N_ee^{2}}{\\varepsilon_0m_e\\omega^{2}}\\Big)\\mathbf E',
+        tex: '\\mathbf J=-N_e e\\,\\mathbf v=-j\\,\\frac{N_e e^{2}}{\\omega m_e}\\,\\mathbf E\\qquad\\Longrightarrow\\qquad j\\omega\\varepsilon_0\\mathbf E+\\mathbf J=j\\omega\\varepsilon_0\\Big(1-\\frac{N_e e^{2}}{\\varepsilon_0m_e\\omega^{2}}\\Big)\\mathbf E',
         narration:
           '晃动的电子形成电流。把它和位移电流合在一起看——电子电流与位移电流正好反相，抵掉了一部分。等效介电常数比真空小。',
         why: '↩ 1.4：位移电流 jωε₀E 是“麦克斯韦接力”的关键一环；自由电子削弱了它。',
       },
       {
+        id: 's2a',
+        depth: 'detail',
+        tex: "\\frac{\\mathbf J\\cdot\\hat e}{j\\omega\\varepsilon_0\\mathbf E\\cdot\\hat e}=-\\frac{N_e e^2}{m_e\\varepsilon_0\\omega^2}=-\\frac{\\omega_p^2}{\\omega^2}",
+        narration: '沿电场方向取分量再相比，负号解释图中两支箭头为何相反。把密度与常数合成一个角频率的平方，电流等幅相抵的条件就成了 ω = ωₚ。',
+      },
+      {
         id: 's3',
         depth: 'core',
-        tex: '\\boxed{\\T{phase}{f_p}=\\frac{1}{2\\pi}\\sqrt{\\frac{N_ee^{2}}{\\varepsilon_0m_e}}=8.98\\sqrt{N_e}\\ \\ \\mathrm{Hz}}\\qquad\\quad\\varepsilon_r=1-\\frac{f_p^{2}}{f^{2}}',
+        tex: "\\begin{gathered}\\boxed{\\T{phase}{f_p}=\\frac{1}{2\\pi}\\sqrt{\\frac{N_e e^2}{m_e\\varepsilon_0}}}\\\\[3pt]\\simeq8.98\\sqrt{N_e}\\ {\\rm Hz},\\quad\\varepsilon_r=1-f_p^2/f^2\\end{gathered}",
         narration:
           '括号里那个频率只由电子密度决定，叫等离子体频率。每立方米 10¹² 个电子：8.98 MHz。',
         checkpoint: {
@@ -183,13 +219,37 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         },
       },
       {
+        id: 's3a',
+        depth: 'detail',
+        tex: "\\nabla\\times\\nabla\\times\\mathbf E=-j\\omega\\mu_0(j\\omega\\varepsilon_0\\varepsilon_r\\mathbf E)=k_0^2\\varepsilon_r\\mathbf E",
+        narration: '怎样从电流读出波数？在局部均匀的小区域内，对法拉第方程再取一次旋度，用刚求得的总电流消去磁场。',
+      },
+      {
+        id: 's3b',
+        depth: 'detail',
+        tex: "\\nabla\\cdot\\mathbf E=0,\\quad -\\nabla^2\\mathbf E=k^2\\mathbf E\\quad\\Rightarrow\\quad k^2=k_0^2\\varepsilon_r",
+        narration: '取局部横向平面波，散度为零，旋度的旋度化为负拉普拉斯。代入空间因子 exp(−jkz)，两次求导带来 −k²。再用 k₀ = ω/c，即可定义 n = k/k₀。',
+      },
+      {
         id: 's4',
         depth: 'core',
         tex: '\\boxed{\\T{medium}{n}=\\sqrt{1-\\frac{f_p^{2}}{f^{2}}}=\\sqrt{1-X}}',
         narration:
-          '折射率小于 1。频率越接近等离子体频率，它越小；频率很高时趋于 1——电子跟不上，电离层就像不存在。',
+          '折射率小于 1。频率越接近等离子体频率，它越小；频率很高时趋于 1——电子电流相对变小，仍可能积累出可测时延。',
         sandboxActionLabel: '同步 S2：设 f = 10 MHz（n = 0.44）',
         sandboxPreset: { freqMhz: 10, profileMode: 'singleF2' },
+      },
+      {
+        id: 's4a',
+        depth: 'detail',
+        tex: "k^2c^2=\\omega^2-\\omega_p^2,\\qquad 2c^2k\\,dk=2\\omega\\,d\\omega",
+        narration: '把折射率中的频率分母消去。固定观察地点，电子密度不变，ωₚ 是常量。对相邻两个频率求差，才能得到波包的速度。',
+      },
+      {
+        id: 's4b',
+        depth: 'detail',
+        tex: "\\begin{gathered}\\Delta\\omega\\, t-\\Delta k\\,x=\\mathrm{const.}\\\\[3pt]v_g=\\lim_{\\Delta k\\to0}\\frac{\\Delta\\omega}{\\Delta k}=\\frac{c^2 k}{\\omega}\\end{gathered}",
+        narration: '叠加相邻频率的两个波，包络峰对应固定相位差。让这道峰随时间移动，得到群速。单个等相位点则满足 ωt − kx 为常数，移动速度为 ω/k。',
       },
       {
         id: 's5',
@@ -208,16 +268,22 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's6',
         depth: 'core',
-        tex: 'f<f_p:\\ \\ n^{2}<0\\ \\ \\Rightarrow\\ \\ \\text{波不能传播，全反射}\\qquad\\quad\\text{垂直入射：在}\\ f_p(h)=f\\ \\text{处折回}',
+        tex: 'f<f_p:\\ \\ n^{2}<0\\ \\ \\Rightarrow\\ \\ \\text{局部为倏逝场}\\qquad\\quad\\text{垂直入射：在}\\ f_p(h)=f\\ \\text{处折回}',
         narration:
-          '低于等离子体频率，折射率成了虚数——波进不去，只能掉头。垂直向上发射的波一路爬升，电子越来越密，直到某个高度那里的等离子体频率等于它自己的频率。',
+          '低于当地等离子体频率，波数变为虚数，场仍可进入一小段距离并迅速衰减。垂直向上发射的波一路爬升，电子越来越密，直到某个高度那里的等离子体频率等于它自己的频率。',
         sandboxActionLabel: '同步 S2：5 MHz 垂直探测（220 km 折回）',
         sandboxPreset: { freqMhz: 5, profileMode: 'singleF2' },
       },
       {
+        id: 's6a',
+        depth: 'detail',
+        tex: "\\tau_g=2\\int_0^{h_r}\\frac{dh}{v_g(h)},\\qquad h^\\prime=c\\tau_g/2",
+        narration: '垂直回波沿同一路径返回，积分乘 2。仪器按真空光速测高，因而把群速的减慢读成了额外高度。孤立转向点附近的倒平方根奇性可积，普通回波不会耗时无限长。',
+      },
+      {
         id: 's7',
         depth: 'core',
-        tex: '\\boxed{f_oF_2=8.98\\sqrt{N_m}}\\qquad\\quad h\'(f)=\\int_0^{h_r}\\frac{dh}{n(h)}\\ >\\ h_r',
+        tex: "\\begin{gathered}\\boxed{f_oF_2\\simeq8.98\\sqrt{N_m}\\ {\\rm Hz}}\\\\[3pt]h^\\prime(f)=\\int_0^{h_r}\\frac{dh}{n(h)}>h_r\\end{gathered}",
         narration:
           '如果频率比整层的最大等离子体频率还高，就没有地方能让它折回——它穿透了。这个门槛就是临界频率。另外，脉冲越接近折返点走得越慢；按光速折算回波时间得到的“虚高”，总比真实高度大。',
         why: '例（单层查普曼，N_m=10¹² m⁻³）：5 MHz 真高 220 km、虚高 249 km；8.9 MHz 真高 287 km、虚高 456 km。',
@@ -237,7 +303,7 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
     recap: [
       '射线在 n = sin φ₀ 处掉头 → 正割定律 f_斜 = f_垂 sec φ₀。',
       'MUF(d) = f_oF_2 sec φ₀(d)；地球弯曲限制单跳最远约 3836 km（h′=300 km）；工程取 FOT = 0.85 MUF。',
-      'f > f_oF_2 时发射台周围出现寂静区；频率越高跳距越远，真实厚层射线追踪的 MUF 低于固定虚高镜面模型。',
+      '当地波覆盖范围小于最小跳距，两者之间才有寂静区。本算例中厚层射线追踪的 MUF 低于固定虚高估计。',
     ],
     steps: [
       {
@@ -256,9 +322,21 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         sandboxPreset: { freqMhz: 15, probeElevDeg: 20 },
       },
       {
+        id: 's1a',
+        depth: 'detail',
+        tex: "k_x=k_0\\sin\\phi_0=k_0\\cos\\alpha,\\qquad k_z^2=k_0^2n^2-k_x^2",
+        narration: '每个水平界面上相位须在所有横坐标处接续，因此水平波数不变。仰角 α 从水平面起量，φ₀ 从法线起量，这两个角互余。',
+      },
+      {
+        id: 's1b',
+        depth: 'detail',
+        tex: "\\frac{k_z^2}{k_0^2}=1-\\frac{f_p^2}{f^2}-\\cos^2\\alpha=\\sin^2\\alpha-\\frac{f_p^2}{f^2}",
+        narration: '向上进入更密的电子层，能分配给竖直方向的波数越来越小。到零时射线变为水平。继续向上的解会衰减，返回支取负的竖直波数。',
+      },
+      {
         id: 's2',
         depth: 'core',
-        tex: '\\text{掉头：}\\ \\phi=90^\\circ\\ \\ \\Longrightarrow\\ \\ n=\\sin\\phi_0\\ \\ \\Longrightarrow\\ \\ \\sqrt{1-\\frac{f_p^{2}}{f^{2}}}=\\sin\\phi_0',
+        tex: "\\begin{gathered}\\phi=90^\\circ\\ \\Rightarrow\\ n=\\sin\\phi_0\\\\[3pt]\\sqrt{1-f_p^2/f^2}=\\sin\\phi_0\\end{gathered}",
         narration: '射线变成水平的那一刻就是最高点。那里的折射率恰好等于入射角的正弦——不必降到零。',
       },
       {
@@ -280,9 +358,15 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         },
       },
       {
+        id: 's3a',
+        depth: 'detail',
+        tex: "\\delta=d/(2a),\\qquad \\tan\\phi_0=\\frac{a\\sin\\delta}{a+h^\\prime-a\\cos\\delta}",
+        narration: '估一条已知距离的单跳路径时，先在球面弧段的中点上方放一个虚拟反射点。从那里看发射站，水平距离为分子，沿当地铅垂方向的高度差为分母。这里 φ₀ 取反射点处的入射角，和地面仰角不再严格互余。',
+      },
+      {
         id: 's4',
         depth: 'core',
-        tex: '\\boxed{\\T{beam}{\\mathrm{MUF}}(d)=f_oF_2\\cdot\\sec\\phi_0(d)},\\qquad\\tan\\phi_0=\\frac{\\sin\\dfrac{d}{2a}}{1+\\dfrac{h\'}{a}-\\cos\\dfrac{d}{2a}}',
+        tex: "\\begin{gathered}\\boxed{\\T{beam}{\\mathrm{MUF}}(d)\\approx f_oF_2\\sec\\phi_0}\\\\[3pt]\\tan\\phi_0=\\frac{\\sin\\delta}{1+h^\\prime/a-\\cos\\delta},\\quad \\delta=\\frac{d}{2a}\\end{gathered}",
         narration:
           '给定通信距离 d，把反射等效成在虚高 h′ 处的一面镜子，由球面几何得到入射角，再乘上临界频率，就是这条链路的最高可用频率。',
         why: 'h′=300 km：d=1000 km → sec φ₀=1.86；2000 km → 2.82；3000 km → 3.28。地球是圆的，φ₀ 有上限（射线贴地发射时）：h′=300 km 时 sec φ₀ ≤ 3.37，单跳最远约 3836 km。',
@@ -296,9 +380,15 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         sandboxPreset: { targetKm: 2000, showMirrorCompare: true },
       },
       {
+        id: 's4a',
+        depth: 'detail',
+        tex: "\\begin{gathered}f\\cos\\phi_0=f_oF_2,\\quad d=2h^\\prime\\tan\\phi_0\\\\[3pt]\\tan^2\\phi_0=\\sec^2\\phi_0-1\\end{gathered}",
+        narration: '回到平地、固定虚高的估计。临界方向给出能返回的最陡一条射线。消去 φ₀ 得到跳距。平滑厚层的最小跳距应在返回射线中搜索。',
+      },
+      {
         id: 's5',
         depth: 'core',
-        tex: 'f>f_oF_2:\\quad\\cos\\phi_0<\\frac{f_oF_2}{f}\\ \\text{的射线全部穿透}\\ \\ \\Longrightarrow\\ \\ \\T{geom}{d_{\\text{skip}}}\\approx2h\'\\sqrt{\\Big(\\frac{f}{f_oF_2}\\Big)^{2}-1}',
+        tex: "\\begin{gathered}f\\cos\\phi_0>f_oF_2\\ \\Rightarrow\\ \\text{穿透}\\\\[3pt]\\T{geom}{d_{\\rm skip}}\\approx2h^\\prime\\sqrt{(f/f_oF_2)^2-1}\\end{gathered}",
         narration:
           '频率一旦超过临界频率，太“陡”的射线就留不住了。能返回的射线里，最陡的那条落得最近——比它更近的地方，天波到不了。',
         why: '平地镜面估计（h′=300 km）：10 / 15 / 20 MHz → 294 / 803 / 1194 km；同一查普曼剖面的射线追踪：443 / 1087 / 1686 km。',
@@ -330,11 +420,23 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's1',
         depth: 'core',
-        tex: 'm_e\\frac{d\\mathbf v}{dt}=-e\\mathbf E-m_e\\nu\\,\\mathbf v\\qquad\\Longrightarrow\\qquad n^{2}=1-\\frac{X}{1-jZ},\\quad Z=\\frac{\\nu}{\\omega}',
+        tex: "\\begin{gathered}m_e\\,d\\mathbf v/dt=-e\\mathbf E-m_e\\nu\\mathbf v\\\\[3pt]n^2=1-\\frac{X}{1-jZ},\\quad Z=\\frac{\\nu}{\\omega}\\end{gathered}",
         narration:
           '在低处，空气还比较稠。电子晃不了几下就撞上一个中性分子，把从电波那里得来的动能交出去变成热。运动方程里多一项摩擦力，折射率就有了虚部。',
         sandboxActionLabel: '同步 S4：正午 12:00 D 层强吸收',
         sandboxPreset: { localTimeH: 12, workFreqMhz: 5 },
+      },
+      {
+        id: 's1a',
+        depth: 'detail',
+        tex: "\\begin{gathered}\\mathbf J=\\frac{N_e e^2}{m_e(\\nu+j\\omega)}\\mathbf E\\\\[3pt]\\Re\\sigma=\\frac{N_e e^2\\nu}{m_e(\\nu^2+\\omega^2)}\\end{gathered}",
+        narration: '碰撞相当于与速度成正比的阻力。通分后取电导率的实部，只有与电场同相的电流才在一个周期内净吸收能量。',
+      },
+      {
+        id: 's1b',
+        depth: 'detail',
+        tex: "\\langle P_v\\rangle=\\tfrac12\\Re\\sigma |E|^2,\\quad S\\simeq |E|^2/(2\\eta_0),\\quad 2\\kappa S=\\langle P_v\\rangle",
+        narration: '场幅按 exp(−κs) 衰减，功率的指数要乘 2。取弱吸收且 n 接近 1，用平面波功率流密度除去未知场幅，得到 κ ≈ η₀ Re σ / 2。',
       },
       {
         id: 's2',
@@ -369,7 +471,7 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's4',
         depth: 'core',
-        tex: 'N_e\\nu\\ \\text{在哪里最大？}\\qquad\\text{D 层：}\\ \\nu\\sim10^{6}\\text{–}10^{7}\\ \\mathrm{s^{-1}}\\qquad\\text{F 层：}\\ \\nu\\sim10^{3}\\ \\mathrm{s^{-1}}',
+        tex: "\\begin{gathered}\\text{D 层}\\quad \\nu\\sim10^6\\text{–}10^7\\ {\\rm s}^{-1}\\\\[3pt]\\text{F 层}\\quad \\nu\\sim10^3\\ {\\rm s}^{-1}\\end{gathered}",
         narration:
           'F 层电子多，但那里几乎是真空，电子很少碰撞。D 层电子少得多，可碰撞频率高出上千倍——乘积反而最大。吸收主要发生在 D 层。',
       },
@@ -388,9 +490,15 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         },
       },
       {
+        id: 's5a',
+        depth: 'detail',
+        tex: "\\begin{gathered}B=A_0(\\cos\\chi)^{0.75}\\sec\\phi_D\\\\[3pt]f_{\\rm LUF}\\simeq\\max(0,\\sqrt{B/L_{\\max}}-f_H)\\end{gathered}",
+        narration: '白天把一跳吸收设为允许损耗，移项开方取正根。这里用经验式的 MHz 和 dB。夜间 D 层项趋零只表示这一项不再限制工作频率，仍有噪声、频段和路径约束。',
+      },
+      {
         id: 's6',
         depth: 'core',
-        tex: '\\boxed{\\T{warn}{\\mathrm{LUF}}:\\ L_{\\text{吸}}(f)=L_{\\max}}\\qquad\\Longrightarrow\\qquad \\mathrm{LUF}\\le f\\le\\mathrm{MUF}',
+        tex: "\\begin{gathered}L_{\\rm abs}(f_{\\rm LUF})=L_{\\max}\\\\[3pt]\\boxed{\\T{warn}{\\mathrm{LUF}}\\le f\\le\\mathrm{MUF}}\\end{gathered}",
         narration:
           '频率低到吸收超过链路能承受的上限，就是最低可用频率。可用的只是 LUF 与 MUF 之间的一个窗口——白天上下沿都高，夜里上沿降下来、下沿几乎落到零。',
         sandboxActionLabel: '同步 S4：午夜 00:00 窗口下移',
@@ -407,7 +515,7 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
     lo: 'LO5',
     gist: '地磁场让左旋与右旋圆极化波感受到不同的折射率；两路分量走完电离层后相位错开，重新合成的线极化面转过 Ω ∝ B_L·TEC/f²。',
     recap: [
-      '洛伦兹力使电子有天然回旋频率 f_H = eB₀/(2πm_e)（50 μT 时 1.40 MHz），左/右圆极化折射率差 n₋ − n₊ ≈ X Y_L。',
+      '洛伦兹力使电子有天然回旋频率 f_H = eB₀/(2πm_e)（50 μT 时 1.40 MHz），左/右圆极化折射率差 n₊ − n₋ ≈ X Y_L。',
       '线极化 = 左旋圆 + 右旋圆；两路相位错开 Δφ 使合成线极化面旋转 Ω = Δφ/2 = (K/f²)∫N_e B_L ds。',
       '137 MHz 转 4 圈、1575 MHz 仅 10.9°、12 GHz 仅 0.19°；同旋向圆发圆收完全免疫法拉第旋转（PLF = 1）。',
     ],
@@ -422,9 +530,15 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         sandboxPreset: { freqMhz: 435, tecTecu: 50, bLMicroT: 40 },
       },
       {
+        id: 's1a',
+        depth: 'detail',
+        tex: "\\begin{gathered}v_\\pm=v_x\\mp jv_y,\\quad E_\\pm=E_x\\mp jE_y\\\\[3pt]j(\\omega\\pm eB_L/m_e)v_\\pm=-eE_\\pm/m_e\\end{gathered}",
+        narration: '沿传播方向取 z 轴，保留纵向磁场。把横向两条耦合的速度方程相加减，圆分量各自成为一条独立方程。这里明确旋向记号，交换记号会反转旋转角的正方向。',
+      },
+      {
         id: 's2',
         depth: 'core',
-        tex: 'n_\\pm^{2}=1-\\frac{X}{1\\pm Y_L},\\qquad Y_L=\\frac{f_H}{f}\\cos\\theta_B,\\quad \\T{phase}{f_H}=\\frac{eB_0}{2\\pi m_e}',
+        tex: "\\begin{gathered}n_\\pm^2=1-\\frac{X}{1\\pm Y_L}\\\\[3pt]Y_L=\\frac{f_H}{f}\\cos\\theta_B,\\quad \\T{phase}{f_H}=\\frac{eB_0}{2\\pi m_e}\\end{gathered}",
         narration:
           '于是，沿磁场方向传播的圆极化波，旋向与电子回旋方向相同或相反，感受到的折射率不同。这是准纵向近似下的两个特征波：寻常波与非常波。',
         why: 'B₀=50 μT 时 f_H=1.40 MHz。完整的阿普尔顿–哈特里方程已内置于计算引擎。',
@@ -438,16 +552,28 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's3',
         depth: 'core',
-        tex: 'X\\ll1:\\qquad n_\\pm\\approx1-\\frac{X}{2}\\,(1\\mp Y_L)\\qquad\\Longrightarrow\\qquad n_--n_+=X\\,Y_L',
+        tex: "\\begin{gathered}n_\\pm\\approx1-\\tfrac12 X(1\\mp Y_L)\\\\[3pt]n_+-n_-\\approx X Y_L\\quad(X,\\lvert Y_L\\rvert\\ll 1)\\end{gathered}",
         narration: '甚高频以上，X 很小，展开到一阶。两个圆极化波的折射率只差一点点——137 MHz 时差十万分之几。',
+      },
+      {
+        id: 's3a',
+        depth: 'detail',
+        tex: "\\mathbf E=A(\\hat x+j\\hat y)e^{-j\\varphi_+}+A(\\hat x-j\\hat y)e^{-j\\varphi_-}",
+        narration: '线极化可拆为两个等幅圆分量。提出共同相位后，余下的两项互为共轭，横向投影分别正比于相位半差的余弦与正弦。',
+      },
+      {
+        id: 's3b',
+        depth: 'detail',
+        tex: "|\\Omega|=\\frac12|\\varphi_+-\\varphi_-|,\\quad \\varphi_\\pm=\\frac{2\\pi f}{c}\\int n_\\pm ds",
+        narration: '相位差除以二得到轴的转角。以下按正磁场投影产生正旋转来记号，翻转磁场反转旋向，失配功率还取决于接收轴。',
       },
       {
         id: 's4',
         depth: 'core',
-        tex: '\\text{线极化}=\\text{左旋圆}+\\text{右旋圆}\\qquad\\Longrightarrow\\qquad\\Omega=\\frac12\\,\\Delta\\varphi=\\frac{\\pi f}{c}\\int(n_--n_+)\\,ds',
+        tex: '\\text{线极化}=\\text{左旋圆}+\\text{右旋圆}\\qquad\\Longrightarrow\\qquad\\Omega=\\frac12\\,\\Delta\\varphi=\\frac{\\pi f}{c}\\int(n_+-n_-)\\,ds',
         narration:
           '一个线极化波可以拆成两个旋向相反的圆极化波。它们以不同的相速前进，走完全程后相位错开 Δφ；重新合成的线极化，极化面转过了 Δφ 的一半。',
-        why: '↩ 3.3：线极化与圆极化的等价分解。',
+        why: '↩ 3.4：线极化与圆极化的等价分解。',
         sandboxActionLabel: '同步 S5：显示左/右双螺旋分量',
         sandboxPreset: { showHelices: true },
       },
@@ -471,7 +597,7 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's6',
         depth: 'core',
-        tex: '\\mathrm{TEC}=50\\ \\mathrm{TECU},\\ B_L=40\\ \\mu\\mathrm T:\\qquad 137\\ \\mathrm{MHz}:\\ 1444^\\circ\\qquad435\\ \\mathrm{MHz}:\\ 143^\\circ\\qquad1575\\ \\mathrm{MHz}:\\ 10.9^\\circ\\qquad12\\ \\mathrm{GHz}:\\ 0.19^\\circ',
+        tex: "\\begin{gathered}\\mathrm{STEC}=50\\ {\\rm TECU},\\quad B_L=40\\ \\mu{\\rm T}\\\\[3pt]\\begin{array}{crrrr}f/{\\rm MHz}&137&435&1575&12000\\\\\\Omega/{}^\\circ&1444&143&10.9&0.19\\end{array}\\end{gathered}",
         narration: '数一数。甚高频转好几圈；L 波段十度左右；到了 Ku 波段，可以当它不存在。',
         sandboxActionLabel: '同步 S5：切到 137 MHz（转 4.0 圈）',
         sandboxPreset: { freqMhz: 137, tecTecu: 50, bLMicroT: 40 },
@@ -479,10 +605,10 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
       {
         id: 's7',
         depth: 'core',
-        tex: '\\text{线发线收：}\\ \\mathrm{PLF}=\\cos^{2}\\Omega\\qquad\\text{圆发圆收（同旋向）：}\\ \\mathrm{PLF}=1',
+        tex: "\\begin{gathered}\\text{线发线收}\\quad\\mathrm{PLF}=\\cos^2(\\Omega-\\beta)\\\\[3pt]\\text{同旋向圆发圆收}\\quad\\mathrm{PLF}=1\\end{gathered}",
         narration:
-          '旋转本身不损失能量，损失来自接收天线“认不出”转过去的极化。圆极化波穿过去仍是圆极化——只多了一个无关紧要的相位。',
-        why: '↩ 3.3 极化失配因子。',
+          'β 是接收振子相对原发射极化方向的转角。转到 β = Ω，投影恢复最大。理想圆极化在此近似下保持旋向，仍会积累传播相位。',
+        why: '↩ 3.4 极化失配因子。',
         sandboxActionLabel: '同步 S5：切为圆发圆收（0 dB 免疫）',
         sandboxPreset: { txPol: 'rhcp', rxPol: 'rhcp' },
       },
@@ -516,30 +642,66 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         },
       },
       {
+        id: 's1a',
+        depth: 'detail',
+        tex: "k=\\frac{2\\pi f}{c}n,\\qquad \\frac{c}{v_g}=c\\frac{dk}{d\\omega}=n+f\\frac{dn}{df}",
+        narration: '接收机用码的相关峰计时，要先从相折射率换算群折射率。频率变化时 n 也变，必须对乘积求导。',
+      },
+      {
+        id: 's1b',
+        depth: 'detail',
+        tex: "n=1-Af^{-2},\\quad f\\,dn/df=2Af^{-2},\\quad n_g=1+Af^{-2}",
+        narration: '这里 A = 40.31 Nₑ。求导产生的正项是负项的两倍，符号因此反转。码的群时延和载波的相位距离改正在一阶近似下等大反向。',
+      },
+      {
         id: 's2',
         depth: 'core',
         tex: 'n_g=\\frac{c}{v_g}=\\frac{d(nf)}{df}\\approx1+\\frac{40.31\\,N_e}{f^{2}}',
         narration: '测距码以群速传播。群折射率比 1 大，大出的量与相折射率小于 1 的量正好相等。',
       },
       {
+        id: 's2a',
+        depth: 'detail',
+        tex: "c\\,d(\\Delta t)=c\\left(\\frac{ds}{v_g}-\\frac{ds}{c}\\right)=(n_g-1)ds",
+        narration: '对同一小段路，先减去无电子时的传播时间。把各段相加才得到整段额外时间。积分沿射线取，下面式中的 TEC 均指 STEC。',
+      },
+      {
         id: 's3',
         depth: 'core',
-        tex: '\\boxed{\\T{amp}{\\Delta\\rho}=\\int(n_g-1)\\,ds=\\frac{40.31}{f^{2}}\\,\\mathrm{TEC}}\\qquad\\quad\\Delta\\rho_{\\text{相位}}=-\\frac{40.31}{f^{2}}\\,\\mathrm{TEC}',
+        tex: "\\begin{gathered}\\boxed{\\T{amp}{\\Delta\\rho}=\\int(n_g-1)\\,ds\\simeq\\frac{40.31\\,\\mathrm{STEC}}{f^2}}\\\\[3pt]\\Delta\\rho_{\\rm phase}\\simeq-\\frac{40.31\\,\\mathrm{STEC}}{f^2}\\end{gathered}",
         narration: '沿路径积分。测距码被推迟，伪距偏长；载波相位被“提前”，相位距离偏短。大小相同，符号相反。',
         why: '1 TECU 对应 L1 上 0.162 m、L2 上 0.267 m。50 TECU：L1 8.12 m（27.1 ns）。',
         sandboxActionLabel: '同步 S6：天顶 50 TECU（L1 +8.12 m）',
         sandboxPreset: { vtecTecu: 50, elevDeg: 90 },
       },
       {
+        id: 's3a',
+        depth: 'detail',
+        tex: "\\begin{gathered}\\mathrm{STEC}=M(E)\\,\\mathrm{VTEC}\\\\[3pt]M(E)=\\left[1-\\left(\\frac{a\\cos E}{a+h_s}\\right)^2\\right]^{-1/2}\\end{gathered}",
+        narration: '把电离层压到高度 hₛ 的薄壳。直线路径到地心的垂距是 a cos E，也等于壳半径乘入射角的正弦。垂直薄层厚度除以入射角余弦就是斜穿距离。天顶时 M = 1。',
+      },
+      {
+        id: 's3b',
+        depth: 'detail',
+        tex: "\\Delta P_1=\\frac{40.31(50\\times10^{16})}{(1575.42\\times10^6)^2}\\ {\\rm m}\\simeq 8.12\\ {\\rm m}",
+        narration: '把 TECU 换成电子数每平方米，把 MHz 换成 Hz。用伪距增量除以真空光速得到约 27.1 ns。这是单程测距，不像垂直测高那样再除以二。',
+      },
+      {
         id: 's4',
         depth: 'core',
-        tex: '\\rho_1=\\rho+\\frac{40.31\\,\\mathrm{TEC}}{f_1^{2}},\\qquad\\rho_2=\\rho+\\frac{40.31\\,\\mathrm{TEC}}{f_2^{2}}',
+        tex: "\\begin{gathered}\\rho_1=\\rho+K/f_1^2,\\quad\\rho_2=\\rho+K/f_2^2\\\\[3pt]K=40.31\\,\\mathrm{STEC}\\end{gathered}",
         narration: '在两个频率上各测一次。两个方程，两个未知数——真实距离和 TEC。',
+      },
+      {
+        id: 's4a',
+        depth: 'detail',
+        tex: "f_1^2\\rho_1-f_2^2\\rho_2=(f_1^2-f_2^2)\\rho+K-K",
+        narration: '同一时刻、同一卫星的两路码近似经过同一电子柱。每式乘本频率的平方再相减，消去相同的 K。共同的几何距离和钟差等项仍保留。',
       },
       {
         id: 's5',
         depth: 'core',
-        tex: '\\boxed{\\rho_{\\mathrm{IF}}=\\frac{f_1^{2}\\rho_1-f_2^{2}\\rho_2}{f_1^{2}-f_2^{2}}}=2.546\\,\\rho_1-1.546\\,\\rho_2\\qquad(\\mathrm{L1/L2})',
+        tex: "\\begin{gathered}\\boxed{\\rho_{\\rm IF}=\\frac{f_1^2\\rho_1-f_2^2\\rho_2}{f_1^2-f_2^2}}\\\\[3pt]\\simeq 2.546\\rho_1-1.546\\rho_2\\quad(\\mathrm{L1/L2})\\end{gathered}",
         narration: '消去 TEC，得到无电离层组合。一阶电离层误差被精确抵消，不需要知道 TEC 是多少。',
         checkpoint: {
           type: 'mcq',
@@ -554,6 +716,12 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         },
       },
       {
+        id: 's5a',
+        depth: 'detail',
+        tex: "\\begin{gathered}Q=aP_1+bP_2\\\\[3pt]\\operatorname{Var}(Q)=a^2\\sigma_1^2+b^2\\sigma_2^2\\\\[3pt]{}+2ab\\,\\operatorname{Cov}(P_1,P_2)\\end{gathered}",
+        narration: '只有两路独立、标准差相同，才能略去协方差并提出共同方差。系数 a 与 b 一正一负，平方后却都增加噪声功率。相关多径不能直接套 2.98 倍。',
+      },
+      {
         id: 's6',
         depth: 'core',
         tex: '\\sigma_{\\mathrm{IF}}=\\sqrt{2.546^{2}+1.546^{2}}\\;\\sigma=2.98\\,\\sigma',
@@ -562,9 +730,15 @@ export const CH11_DERIVATIONS: Record<'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6', D
         sandboxPreset: { showNoise: true, applyIf: true },
       },
       {
+        id: 's6a',
+        depth: 'detail',
+        tex: "P_2-P_1=40.31\\,\\mathrm{STEC}\\left(f_2^{-2}-f_1^{-2}\\right)",
+        narration: '反过来要测电子柱，就保留电离层项并消去两路共用的距离。实际反演还需校正频间硬件偏差，结果除以 10¹⁶ 才是 TECU。',
+      },
+      {
         id: 's7',
         depth: 'core',
-        tex: '\\mathrm{TEC}=\\frac{f_1^{2}f_2^{2}}{40.31\\,(f_1^{2}-f_2^{2})}\\,(\\rho_2-\\rho_1)=9.52\\ \\mathrm{TECU/m}\\times(\\rho_2-\\rho_1)',
+        tex: "\\begin{gathered}\\mathrm{STEC}=\\frac{f_1^2 f_2^2(\\rho_2-\\rho_1)}{40.31(f_1^2-f_2^2)}\\\\[3pt]\\simeq9.52\\,{\\rm TECU/m}\\times(\\rho_2-\\rho_1)\\end{gathered}",
         narration: '反过来，两个伪距之差直接给出 TEC。全球上千台双频接收机，就这样一刻不停地给电离层“量体温”。',
         why: '斜路径与垂直 TEC 的换算（薄壳模型，壳高 350 km）：STEC = VTEC / √(1 − (a cosθ_e/(a+350))²)；仰角 30° 为 1.75 倍，10° 为 2.79 倍。',
         sandboxActionLabel: '同步 S6：30° 仰角（映射 ×1.75）',
@@ -626,7 +800,7 @@ export const CH11_MISCONCEPTIONS: Record<'M1' | 'M2' | 'M3' | 'M4' | 'M5' | 'M6'
   M6: {
     id: 'M6',
     myth: '“夜里电离层更‘好’（收音机能收更多台），所以夜间应该用更高的频率。”',
-    truth: '夜间 F2 层电子密度下降，MUF 大幅降低（示意模型：24.0 → 11.5 MHz），短波必须降频！夜间变好的只是 D 层消失，让中波与短波低端不再被吸收。',
+    truth: '夜间 F₂ 层电子密度下降，参考路径的 MUF 从约 24 降到 11.5 MHz，原来的高频可能失效。D 层吸收减弱又有利于中波和短波低端。',
     question: '在 S4 把 18 MHz 的工作频率线拖到午夜 0:00：它落在可用窗口的哪一侧？',
     actionLabel: '在 S4 把 18 MHz 拖到午夜 0:00',
     targetSandbox: 'S4',
@@ -706,7 +880,7 @@ export const CH11_WHATIFS: WhatIfItem[] = [
     question: '如果换成 137 MHz 气象卫星？',
     phenomenon: '50 TECU、40 μT 下法拉第旋转迅速升至 1444°（4.01 整圈），每变化 1 TECU 极化面就偏转 28.9°！',
     why: '法拉第旋转按 1/f² 增长，从 L1 降到 137 MHz 旋转角放大 (1575/137)² ≈ 132 倍。',
-    tradeoff: '线极化天线等于抽奖（随时撞上 90° 彻底失配），气象卫星下行必须采用圆极化（如 QFH 螺旋天线）。',
+    tradeoff: '线极化天线等于抽奖（随时撞上 90° 彻底失配），气象卫星下行可采用圆极化（如 QFH 螺旋天线）。',
     targetSandbox: 'S5',
     preset: { freqMhz: 137, tecTecu: 50, bLMicroT: 40 },
   },
@@ -722,7 +896,7 @@ export const CH11_WHATIFS: WhatIfItem[] = [
 ];
 
 // ============================================================
-// 16 Embedded Micro-Checks MC-1 ~ MC-16 (Spec §11.1)
+// Keep MC-1 – MC-16 IDs for readers with saved progress.
 // ============================================================
 export const CH11_MICRO_CHECKS: MicroCheckSpec[] = [
   // §11.1 (MC-1 ~ MC-3)
@@ -832,6 +1006,19 @@ export const CH11_MICRO_CHECKS: MicroCheckSpec[] = [
     explanation: '真高停在峰高 300 km，但群速 v_g = cn → 0 使脉冲来回耗时剧增，虚高 h′ 在 f_oF_2 处发散。',
   },
 
+  {
+    id: 'MC-17', section: '11.2', lo: 'LO2', kind: 'mcq',
+    prompt: '在同一地点保持电场幅度不变，频率加倍。自由电子电流与位移电流的振幅比怎样变？',
+    options: ['A. 减到一半', 'B. 减到四分之一', 'C. 增到两倍'],
+    answer: 'B',
+    feedback: {
+      A: '电子速度确实减半，分母还要算位移电流的变化。比较 7 MHz 和 14 MHz。',
+      B: '电子电流减半，位移电流加倍，两者的比值减到四分之一。',
+      C: '加倍的是位移电流。回到电子响应图，在相同时间位置比较下面三行。',
+    },
+    explanation: '在同一电子密度下，两者振幅之比为 (fₚ/f)²。这也是导航频率下电子响应很弱的原因。',
+  },
+
   // §11.3 (MC-7 ~ MC-11)
   {
     id: 'MC-7',
@@ -849,7 +1036,7 @@ export const CH11_MICRO_CHECKS: MicroCheckSpec[] = [
     section: '11.3',
     lo: 'LO3',
     kind: 'mcq',
-    prompt: '当短波工作频率高于临界频率 f_oF_2 时，发射台周围会出现什么现象？',
+    prompt: '当短波工作频率高于垂直临频、最近的天波落点又超出地波覆盖时，两者之间会出现什么现象？',
     options: [
       'A. 信号处处增强，离台越近越强',
       'B. 出现一圈“寂静区”——跳距以内天波不可达，超出地波范围就收不到',
@@ -919,6 +1106,19 @@ export const CH11_MICRO_CHECKS: MicroCheckSpec[] = [
     explanation: '昼夜选频基本原则：日间适当提高频率以减弱 D 层吸收，夜间降低频率以防止电波穿透 F2 层。',
   },
 
+  {
+    id: 'MC-18', section: '11.3', lo: 'LO3', kind: 'mcq',
+    prompt: '平面分层，垂直临频 7 MHz。将 12 MHz 射线的地面仰角从 30° 提到 45°，结果怎样？',
+    options: ['A. 两次都折返', 'B. 两次都穿透', 'C. 先折返，后穿透'],
+    answer: 'C',
+    feedback: {
+      A: '把 45° 代入转向条件。需要遇到约 8.49 MHz，剖面的峰值够吗？',
+      B: '直接用 12 和 7 比较，只适用于垂直方向。看波矢图中的水平分量。',
+      C: '两次需要的局部等离子体频率分别是 6 和 8.49 MHz，只有第一次能达到。',
+    },
+    explanation: '发射频率没变。仰角增大，初始竖直分量增大，需要更高的电子密度才能把它减到零。',
+  },
+
   // §11.4 (MC-12 ~ MC-13)
   {
     id: 'MC-12',
@@ -952,7 +1152,7 @@ export const CH11_MICRO_CHECKS: MicroCheckSpec[] = [
     explanation: '圆极化是准纵向磁离子介质的本征极化，穿过电离层只多一个全局相位，不产生极化失配。',
   },
 
-  // §11.5 (MC-14 ~ MC-16)
+  // §11.5–11.6 (MC-14 ~ MC-16)
   {
     id: 'MC-14',
     section: '11.5',
@@ -981,7 +1181,7 @@ export const CH11_MICRO_CHECKS: MicroCheckSpec[] = [
     prompt: '使用 GPS L1/L2 双频无电离层组合消去一阶电离层延迟的主要工程代价是什么？',
     options: [
       'A. 会引入更大的电离层二阶误差',
-      'B. 测量噪声与多径误差被放大约 3 倍（精确为 2.98 倍）',
+      'B. 两路独立等方差码噪声的标准差被放大约 2.98 倍',
       'C. 无法再用于反演 TEC',
     ],
     answer: 'B',
@@ -994,8 +1194,20 @@ export const CH11_MICRO_CHECKS: MicroCheckSpec[] = [
     explanation: 'ρ_IF = 2.546 ρ₁ − 1.546 ρ₂ 系数绝对值均大于 1，独立噪声方差叠加使标准差放大 2.98 倍。',
   },
   {
+    id: 'MC-19', section: '11.5', lo: 'LO6', kind: 'mcq',
+    prompt: '单层、太阳直射。峰值密度减半，标高加倍，峰高不变。天顶 L1 的一阶码延迟与垂直临界频率如何变化？',
+    options: ['A. 两者都减半', 'B. 码延迟近似不变，临频降至约 71%', 'C. 码延迟加倍，临频不变'],
+    answer: 'B',
+    feedback: {
+      A: '只考虑了峰值。把曲线拉宽后，阴影面积会怎样？',
+      B: '电子柱含量正比于峰值密度乘标高。两项抵消，峰值频率却按密度的平方根下降。',
+      C: '这是只把标高加倍时的结果。回到 S1 再把峰值密度减半。',
+    },
+    explanation: '试用 S1 对比 10¹² m⁻³、25 km 与 5×10¹¹ m⁻³、50 km 两组参数，保持卫星在天顶。',
+  },
+  {
     id: 'MC-16',
-    section: '11.5',
+    section: '11.6',
     lo: 'LO7',
     kind: 'multiselect',
     prompt: '关于电离层闪烁（Scintillation），以下哪些说法是正确的？',
@@ -1155,7 +1367,7 @@ export const CH11_KG_NODES: Ch11KgNode[] = [
   { id: 'c.tec', label: '总电子含量 TEC', type: 'concept', section: '11.5', derivation: 'D6', sandbox: 'S6', lane: 'through', col: 4, row: 3 },
   { id: 'c.groupdelay', label: '群时延与相位超前', type: 'theorem', section: '11.5', derivation: 'D6', sandbox: 'S6', lane: 'through', col: 4, row: 4 },
   { id: 'c.ifcombo', label: '双频无电离层组合', type: 'method', section: '11.5', derivation: 'D6', sandbox: 'S6', lane: 'through', col: 4, row: 5 },
-  { id: 'c.scint', label: '电离层闪烁', type: 'concept', section: '11.5', sandbox: 'S7', lane: 'through', col: 5, row: 5 },
+  { id: 'c.scint', label: '电离层闪烁', type: 'concept', section: '11.6', sandbox: 'S7', lane: 'through', col: 5, row: 5 },
 
   // Forward links (3)
   { id: 'fwd.ch12.doppler', label: '多普勒扩展与相干时间', type: 'application', ref: 'ch12.c.doppler', lane: 'mirror', col: 0, row: 6 },
@@ -1284,9 +1496,9 @@ export const CH11_WORKSHOP_CASES: Ch11WorkshopCase[] = [
     txPol: 'linear',
     rxPol: 'rhcp',
     ionoAssumptionSource: '中低纬白天高值假设 VTEC = 50 TECU、B_L = 40 μT（实际须参照 IRI / IGS 全球电离层图）',
-    antennaNote: '地面站改用圆极化八木/螺旋（恒定 3.0 dB 失配、不随 TEC 闪烁）；若星上也改同旋向圆极化则 0 dB',
-    fallbackPlan: '强赤道闪烁或地磁暴期间，星载导航增加平滑滤波时间或启用双频 L1/L2 组合（注意噪声 ×2.98）',
+    antennaNote: '地面站改用圆极化八木/螺旋（理想线发圆收失配约 3.0 dB，不随极化轴转动而改变）；若星上也改同旋向圆极化则 0 dB',
+    fallbackPlan: '用双频组合减小一阶码偏差。遇到强闪烁还需监测跟踪质量、剔除失锁观测并准备重捕获',
     referenceSummary:
-      '435 MHz 在 TEC 10→50 TECU 间旋转 28.6°→143.2°，在 31 TECU（90°）附近线极化完全失配；改用圆极化接收恒为 3.0 dB。线极化失配 ≤ 0.5 dB 需最低 1186 MHz。导航 L1 在 30° 仰角、50 TECU 误差 14.2 m（低轨卫星只穿过其上方约 68% 电子）。',
+      '435 MHz 在 TEC 10→50 TECU 间旋转 28.6°→143.2°，在 31 TECU（90°）附近线极化完全失配；改用圆极化接收恒为 3.0 dB。线极化失配 ≤ 0.5 dB 需最低 1186 MHz。地面接收 L1 时，仰角 30°、VTEC 为 50 TECU 的 350 km 薄壳估计约为 14.2 m。星载接收机仅穿过轨道上方的电子柱，须按实际高度分段积分。',
   },
 ];

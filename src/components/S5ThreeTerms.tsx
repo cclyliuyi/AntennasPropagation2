@@ -8,13 +8,15 @@ import {
   wavelength,
   formatLength,
 } from '../kernel/index.ts';
+import { C0 } from '../kernel/constants.ts';
 import { MathProse } from './RichText.tsx';
+import { useCanvasTheme } from '../chapters/ch01/useCanvasTheme.ts';
 import { useElementVisible } from '../hooks/useElementVisible.ts';
 
 export interface S5State {
   rLambda: number; // 0.01..10
   chartMode: 'terms' | 'power';
-  freqRefHz: number; // for physical distance readout (e.g. 1 MHz / 13.56 MHz / 2.45 GHz)
+  freqRefHz: number; // for physical distance readout (e.g. 1 MHz / 13.56 MHz / 2.4 GHz)
   showSamples: boolean;
 }
 
@@ -25,19 +27,29 @@ interface S5ThreeTermsProps {
 
 const R_LOG_MIN = Math.log10(0.01);
 const R_LOG_MAX = Math.log10(10);
+const TRIAL_HZ = C0 / 5;
+
+// Use the amplitude at kr = 1 for the entire plot. The local ratios in the
+// instrument panel use the radiation term at the probe instead.
+export function fixedScaleTerms(rLambda: number) {
+  const { kr, term2, term3 } = hertzTerms(rLambda);
+  return { radiation: 1 / kr, induction: term2 / kr, staticField: term3 / kr,
+    total: Math.hypot(1 - term3, term2) / kr };
+}
+const initialField = fixedScaleTerms(0.1).total;
 
 export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5ThreeTermsProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const isVisible = useElementVisible(rootRef);
+  const theme = useCanvasTheme();
   const [phase, setPhase] = useState(0.4);
-  const [playing, setPlaying] = useState(true);
-  const [draggingSphere, setDraggingSphere] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [dragSpan, setDragSpan] = useState<number | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const phaseRef = useRef<number>(0.4);
 
   useEffect(() => {
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (!playing || !isVisible || reduced) return;
+    if (!playing || !isVisible) return;
     let raf = 0;
     let last = performance.now();
     let lastCommit = last;
@@ -59,9 +71,11 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
   const power = useMemo(() => hertzComplexPower(state.rLambda, 1, 0.02), [state.rLambda]);
   const physDistM = state.rLambda * wavelength(state.freqRefHz, 1);
   const physBoundaryM = wavelength(state.freqRefHz, 1) / (2 * Math.PI);
+  const amplitudes = fixedScaleTerms(state.rLambda);
+
 
   // Viewport span adapts smoothly so the observation sphere stays visible when dragged
-  const halfSpanLambda = Math.max(0.55, Math.min(2.6, Math.max(1.2, state.rLambda * 1.45)));
+  const halfSpanLambda = dragSpan ?? Math.max(0.35, state.rLambda * 1.35);
 
   // Render exact <HertzFieldLines> contours + draggable observation sphere + breathing Poynting arrows
   useEffect(() => {
@@ -112,7 +126,7 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
     ctx.restore();
 
     // Exact marching-squares contours of Psi(x, z, phase)
-    const segs = hertzFieldLineSegments(phase, halfSpanLambda, 76);
+    const segs = hertzFieldLineSegments(phase, halfSpanLambda, Math.max(76, Math.ceil(halfSpanLambda * 12)));
     ctx.strokeStyle = cEfield;
     ctx.lineWidth = 1.35;
     ctx.beginPath();
@@ -196,9 +210,9 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
     ctx.globalAlpha = 1;
     ctx.fillStyle = cInk3;
     ctx.fillText(sphereLabel, 13, H - 12);
-  }, [phase, halfSpanLambda, state.rLambda, state.showSamples]);
+  }, [phase, halfSpanLambda, state.rLambda, state.showSamples, theme]);
 
-  // Right log-log chart coordinate transforms (x: r/lambda in [0.01, 10], y: log10 in [-4, 4])
+  // Right log-log chart for r/lambda in [0.01, 10]
   const chart = useMemo(() => {
     const W = 320;
     const H = 260;
@@ -209,7 +223,7 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
     const xOfR = (r: number) =>
       pad.l + ((Math.log10(r) - R_LOG_MIN) / (R_LOG_MAX - R_LOG_MIN)) * pw;
 
-    const yMin = state.chartMode === 'terms' ? -3 : -6;
+    const yMin = state.chartMode === 'terms' ? -6 : -7;
     const yMax = state.chartMode === 'terms' ? 4 : 3;
     const yOfVal = (v: number) => {
       const lv = Math.max(yMin, Math.min(yMax, Math.log10(Math.max(1e-12, v))));
@@ -234,9 +248,9 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
       yOfVal,
       yMin,
       yMax,
-      p1: mkPath(() => 1),
-      p2: mkPath((r) => 1 / (2 * Math.PI * r)),
-      p3: mkPath((r) => 1 / Math.pow(2 * Math.PI * r, 2)),
+      p1: mkPath((r) => fixedScaleTerms(r).radiation),
+      p2: mkPath((r) => fixedScaleTerms(r).induction),
+      p3: mkPath((r) => fixedScaleTerms(r).staticField),
       pReal: mkPath(() => pConst),
       pReact: mkPath((r) => pConst / Math.pow(2 * Math.PI * r, 3)),
     };
@@ -260,8 +274,12 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
     <div className="sb" id="sb-S5" ref={rootRef}>
       <div className="sb-head">
         <span className="sb-id">S5</span>
-        <span className="sb-title">三项对决与赫兹偶极子场线</span>
-        <span className="sb-sub">拖动观察球面，看近场“弹簧”如何让位给远场辐射波</span>
+        <span className="sb-title">移动探针，比较场幅和功率</span>
+        <span className="sb-sub">理想电流元 · 电流峰值 1 A，长度 0.02λ</span>
+        <button type="button" className="ibtn sm" onClick={()=>{
+          setPlaying(false); setPhase(0.4); phaseRef.current = 0.4;
+          onChange({rLambda:0.1, chartMode:'terms', freqRefHz:2.4e9, showSamples:false});
+        }}>复位到 0.10λ</button>
         <span className="sp" />
         <button type="button" className="ibtn sm ghost" onClick={() => setPlaying((p) => !p)}>
           {playing ? <Pause size={13} /> : <Play size={13} />}
@@ -271,27 +289,28 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
       </div>
 
       <div className="sb-body cols-2">
-        <div className="sb-main" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.05fr) minmax(260px, 0.95fr)' }}>
+        <div className="sb-main ch1-sphere-plots">
           {/* Left: Exact <HertzFieldLines> Canvas */}
           <div style={{ padding: 10, borderRight: '1px solid var(--c-rule)' }}>
             <div style={{ fontSize: 12, color: 'var(--c-ink3)', marginBottom: 4 }}>
-              赫兹偶极子瞬时电场线（流函数等值线，相邻场线通量相等）
+              瞬时电场线 · 视野随球面缩放
             </div>
             <canvas
               ref={canvasRef}
-              style={{ width: '100%', height: 'auto', cursor: draggingSphere ? 'grabbing' : 'ew-resize', borderRadius: 6, border: '1px solid var(--c-rule)' }}
+              style={{ width: '100%', height: 'auto', touchAction: 'none', cursor: dragSpan !== null ? 'grabbing' : 'ew-resize', borderRadius: 6, border: '1px solid var(--c-rule)' }}
               onPointerDown={(e) => {
-                setDraggingSphere(true);
+                setDragSpan(halfSpanLambda);
                 e.currentTarget.setPointerCapture(e.pointerId);
                 updateRadiusFromPointer(e.clientX, e.clientY);
               }}
               onPointerMove={(e) => {
-                if (draggingSphere) updateRadiusFromPointer(e.clientX, e.clientY);
+                if (dragSpan !== null) updateRadiusFromPointer(e.clientX, e.clientY);
               }}
-              onPointerUp={() => setDraggingSphere(false)}
+              aria-label="电流元的瞬时电场线和观察球。拖动球面或用观察距离滑块改变半径。"
+              onLostPointerCapture={() => setDragSpan(null)}
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, fontSize: 11.5, color: 'var(--c-ink3)' }}>
-              <span>箭头：<span className="c-beam">蓝=向外辐射</span> / <span className="c-reactive">棕=向内收回</span></span>
+              <span>箭头：<span className="c-beam">青向外</span> / <span className="c-reactive">棕向内</span></span>
               <label className="chk" style={{ fontSize: 11.5 }}>
                 <input
                   type="checkbox"
@@ -305,8 +324,7 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
 
           {/* Right: Log-Log Chart (3 Terms or Complex Power P & |Q|) */}
           <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 12, color: 'var(--c-ink3)' }}>双对数衰减曲线</span>
+            <div className="row">
               <div className="seg">
                 <button
                   type="button"
@@ -320,13 +338,21 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
                   aria-pressed={state.chartMode === 'power'}
                   onClick={() => onChange({ chartMode: 'power' })}
                 >
-                  复功率 P / |Q|
+                  整球功率 P 与 |Q|
                 </button>
               </div>
             </div>
 
             <svg viewBox={`0 0 ${chart.W} ${chart.H}`} style={{ width: '100%', height: 'auto', display: 'block', background: 'var(--c-paper)', border: '1px solid var(--c-rule)', borderRadius: 6 }}>
               {/* Grid lines */}
+              {[4,2,0,-2,-4,-6].filter(e => e <= chart.yMax).map(e => (
+                <g key={e}>
+                  <line x1={chart.pad.l} x2={chart.W-chart.pad.r} y1={chart.yOfVal(10 ** e)} y2={chart.yOfVal(10 ** e)} stroke="var(--c-rule)" />
+                  <text x={chart.pad.l - 6} y={chart.yOfVal(10 ** e)+4} fontSize="11" fill="var(--c-ink2)" textAnchor="end">
+                    {e === 0 ? '1' : <>10<tspan dy="-4" fontSize="9">{e}</tspan></>}
+                  </text>
+                </g>
+              ))}
               {[0.01, 0.1, 1, 10].map((r) => (
                 <g key={r}>
                   <line x1={chart.xOfR(r)} y1={chart.pad.t} x2={chart.xOfR(r)} y2={chart.H - chart.pad.b} stroke="var(--c-rule)" />
@@ -359,9 +385,9 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
                   <path d={chart.p3} fill="none" stroke="var(--c-reactive)" strokeWidth="1.8" strokeDasharray="4 3" />
                   <path d={chart.p2} fill="none" stroke="var(--c-hfield)" strokeWidth="1.8" strokeDasharray="7 3" />
                   <path d={chart.p1} fill="none" stroke="var(--c-beam)" strokeWidth="2.2" />
-                  <text x={chart.xOfR(0.015)} y={chart.yOfVal(1000) + 12} fontSize="10" fill="var(--c-reactive)" fontFamily="var(--f-mono)">1/(kr)² (准静态)</text>
-                  <text x={chart.xOfR(0.015)} y={chart.yOfVal(15) + 12} fontSize="10" fill="var(--c-hfield)" fontFamily="var(--f-mono)">1/kr (感应)</text>
-                  <text x={chart.xOfR(1.6)} y={chart.yOfVal(1) - 6} fontSize="10" fill="var(--c-beam)" fontFamily="var(--f-mono)">1 (辐射 1/r)</text>
+                  <text x={chart.xOfR(0.022)} y={chart.yOfVal(5000)} fontSize="12" fill="var(--c-reactive)">准静态 1/r³</text>
+                  <text x={chart.xOfR(0.015)} y={chart.yOfVal(12) + 25} fontSize="12" fill="var(--c-hfield)">感应 1/r²</text>
+                  <text x={chart.xOfR(0.65)} y={chart.yOfVal(0.24) - 8} fontSize="12" fill="var(--c-beam)">辐射 1/r</text>
                 </>
               ) : (
                 <>
@@ -383,9 +409,9 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
               />
               {state.chartMode === 'terms' ? (
                 <>
-                  <circle cx={chart.xOfR(state.rLambda)} cy={chart.yOfVal(terms.term1)} r="3.5" fill="var(--c-beam)" />
-                  <circle cx={chart.xOfR(state.rLambda)} cy={chart.yOfVal(terms.term2)} r="3.5" fill="var(--c-hfield)" />
-                  <circle cx={chart.xOfR(state.rLambda)} cy={chart.yOfVal(terms.term3)} r="3.5" fill="var(--c-reactive)" />
+                  <circle cx={chart.xOfR(state.rLambda)} cy={chart.yOfVal(amplitudes.radiation)} r="3.5" fill="var(--c-beam)" />
+                  <circle cx={chart.xOfR(state.rLambda)} cy={chart.yOfVal(amplitudes.induction)} r="3.5" fill="var(--c-hfield)" />
+                  <circle cx={chart.xOfR(state.rLambda)} cy={chart.yOfVal(amplitudes.staticField)} r="3.5" fill="var(--c-reactive)" />
                 </>
               ) : (
                 <>
@@ -396,7 +422,9 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
             </svg>
 
             <div style={{ fontSize: 12, color: 'var(--c-ink2)', lineHeight: '20px' }}>
-              固定偶极子 I = 1 A、ℓ = 0.02λ。有功功率 P 穿过任意半径球面严格守恒（0.1578 W）；无功功率 |Q| 仅在近场剧烈往返。
+              {state.chartMode === 'terms'
+                ? <>三条曲线用同一把尺，取交点处的场幅为 1。<br/>此处合成场是 0.10λ 处的 <b>{(amplitudes.total / initialField * 100).toFixed(1)}%</b>。</>
+                : <>水平实线表示每秒净穿过整个球面的能量。棕线表示无功功率的大小，反映场与源之间的能量交换。</>}
             </div>
           </div>
         </div>
@@ -417,15 +445,17 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
                 style={{ ['--p' as string]: `${rPct}%` }}
                 onChange={(e) => onChange({ rLambda: Math.pow(10, parseFloat(e.target.value)) })}
               />
-              <output>{state.rLambda < 0.1 ? state.rLambda.toFixed(3) : state.rLambda.toFixed(2)}λ</output>
+              <output>{state.rLambda < 1 ? state.rLambda.toFixed(3) : state.rLambda.toFixed(2)}λ</output>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
               {[
                 { label: '0.05λ 近场', r: 0.05 },
-                { label: '0.159λ 交界', r: 1 / (2 * Math.PI) },
-                { label: '2.0λ 远场', r: 2.0 },
-                { label: '5.0λ 远场', r: 5.0 },
+                { label: '0.10λ', r: 0.1 },
+                { label: '0.159λ 等幅', r: 1 / (2 * Math.PI) },
+                { label: '0.20λ', r: 0.2 },
+                { label: '2.0λ', r: 2.0 },
+                { label: '5.0λ', r: 5.0 },
               ].map((p) => (
                 <button
                   key={p.label}
@@ -438,13 +468,14 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
               ))}
             </div>
 
-            <div className="row" style={{ gap: 6 }}>
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 12, color: 'var(--c-ink2)' }}>换算频点：</span>
-              <div className="seg">
+              <div className="seg" style={{flexWrap: 'wrap'}}>
                 {[
                   { label: '1 MHz', f: 1e6 },
                   { label: '13.56 MHz', f: 13.56e6 },
-                  { label: '2.45 GHz', f: 2.45e9 },
+                  { label: '2.4 GHz', f: 2.4e9 },
+                  { label: 'λ=5 m', f: TRIAL_HZ },
                 ].map((fr) => (
                   <button
                     key={fr.label}
@@ -466,16 +497,16 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
                 <span className="k">电距离 kr = 2πr/λ</span>
                 <span className="v">{terms.kr.toFixed(3)}</span>
                 <span className="s">
-                  对应物理距离 {formatLength(physDistM, 4)}（交界 {formatLength(physBoundaryM, 4)}）
+                  对应物理距离 {formatLength(physDistM, 4)}（等幅处 {formatLength(physBoundaryM, 4)}）
                 </span>
               </div>
               <div className="ro">
-                <span className="k">归一化三项 (1 : 1/kr : 1/kr²)</span>
+                <span className="k">当地幅度比 · 辐射∶感应∶准静态</span>
                 <span className="v" style={{ fontSize: 12.5 }}>
                   1 : {terms.term2 < 0.01 ? terms.term2.toExponential(1) : terms.term2.toFixed(2)} : {terms.term3 < 0.01 ? terms.term3.toExponential(1) : terms.term3.toFixed(2)}
                 </span>
                 <span className="s">
-                  主导项：{terms.dominant === 'boundary' ? '三项平手 (kr ≈ 1)' : terms.dominant === 'radiation' ? '辐射项 1/r（远场）' : '准静态项 1/r³（近场弹簧）'}
+                  {terms.kr === 1 ? '三项等幅，相位不同' : terms.dominant === 'boundary' ? '三项接近等幅' : terms.dominant === 'radiation' ? '辐射项最大，仍需检查近场项' : '准静态项最大'}
                 </span>
               </div>
               <div className="ro">
@@ -498,6 +529,39 @@ export const S5ThreeTerms = memo(function S5ThreeTerms({ state, onChange }: S5Th
         </div>
       </div>
     </div>
-      </MathProse>
+    </MathProse>
   );
 });
+
+// The second measurement belongs beside the power-density question. It keeps
+// the same probe, current and radius as the field and complex-power views.
+export function S5PowerTrial({ state, onChange }: S5ThreeTermsProps) {
+  const power = hertzComplexPower(state.rLambda, 1, 0.02);
+  const physDistM = state.rLambda * wavelength(state.freqRefHz, 1);
+  // The dipole's mean radial flux varies as sin²θ, whose sphere average is 2/3.
+  const broadsideFlux = 1.5 * power.pRealW / (4 * Math.PI * physDistM ** 2);
+  const comparison = (10 / physDistM) ** 2;
+  return (
+    <div className="wide ch1-flux" data-no-math="true">
+      <div>
+        <strong>S5　沿电流元侧面测量</strong>
+        <div className="ch1-rad-buttons">
+          {[10, 20, 30].map(m => <button type="button" key={m}
+            aria-pressed={state.freqRefHz === TRIAL_HZ && state.rLambda === m / 5}
+            onClick={() => onChange({ freqRefHz: TRIAL_HZ, rLambda: m / 5, chartMode: 'power' })}>{m} m</button>)}
+        </div>
+        <small>三个测点都用 λ = 5 m</small>
+      </div>
+      {state.freqRefHz === TRIAL_HZ ? <div role="status" className="ch1-flux-meter">
+        <span>整球平均有功功率<b>{power.pRealW.toFixed(4)} W</b>
+          <i style={{ width: '100%' }}/>与 10 m 处相同</span>
+        <span>侧向平均功率密度 · {formatLength(physDistM, 4)}
+          <b>{(broadsideFlux * 1e6).toPrecision(4)} μW/m²</b>
+          <i style={{ width: Math.min(100, comparison * 100) + '%' }}/>
+          {physDistM < 10 ? '超过 10 m 处的读数' :
+            '为 10 m 处的 ' + (comparison * 100).toPrecision(3) + '%'}</span>
+      </div> : <div className="ch1-flux-start">点 <b>10 m</b> 记录起始读数。切换测点时，上方的观察球和整球功率曲线会一起更新。</div>}
+      <small>以 10 m 处为满格。理想电流元向侧面辐射最强，侧向平均功率密度为球面平均值 P/(4πr²) 的 1.5 倍。</small>
+    </div>
+  );
+}

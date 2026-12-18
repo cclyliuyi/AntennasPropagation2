@@ -66,10 +66,10 @@ export function ArrayPath({ psi, set }: { psi: number; set: (angle: number) => v
       {[0,45,90,180].map((angle, i) => <button type="button" key={angle} aria-pressed={psi === angle}
         onClick={() => set(angle)}>{stops[i]}</button>)}
     </div>
-    <p>{psi === 0 ? '沿法线看，两段路一样长。把金点向右拖一格，看看左边多了哪一段。' :
+    <p>{psi === 0 ? '沿法线看，两段路一样长。把橙点向右拖一格，看看左边多了哪一段。' :
       'A 多走了 ' + label + '，所以 B 的相位比 A 超前 ' + psi + '°。' +
-      (psi === 45 ? '金线正好占一格。一个波长有八格，一整圈也就分成了八份。' :
+      (psi === 45 ? '橙线正好占一格。一个波长有八格，一整圈也就分成了八份。' :
         psi === 180 ? '沿阵列方向看，A 发出的波要先走到 B 的位置，路程差已经达到上限。' :
-        '左图和右图的金线一样长。每多走一个波长，相位就多落后一整圈。')}</p>
+        '左图和右图的橙线一样长。每多走一个波长，相位就多落后一整圈。')}</p>
   </div>;
 }
