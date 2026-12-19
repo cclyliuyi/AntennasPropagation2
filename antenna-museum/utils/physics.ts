@@ -1252,6 +1252,69 @@ export function eval3DRadiationGain(
       if (Math.abs(sinT) < 1e-5) return 0;
       return Math.min(1, Math.pow(Math.abs(sinT), 1.15));
     }
+    case 'living_tree_hemac_antenna': {
+      // US Army ECOM Fort Monmouth HEMAC Living Tree Antenna (Ikrath, Kennebeck & Hoverter, IEEE TAP 1975; Squier 1904/1919):
+      // Toroidal inductive coupler drives RF currents through conductive ionic sapwood of a living oak trunk grounded in earth:
+      // Classic grounded vertical monopole omnidirectional torus above earth plinth, strict axial null straight up the trunk, strong ground shielding below.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      if (db < 0) return 0.14 * Math.abs(sinT) * Math.exp(-3.0 * Math.abs(db));
+      return Math.min(1, Math.pow(Math.abs(sinT), 1.08));
+    }
+    case 'transformation_optics_cloak_antenna': {
+      // Transformation-Optics Microwave Cloak & Mantle-Cloaked Monopole Antenna (Schurig, Pendry & Smith Science 2006; Soric, Monti & Alù IEEE TAP 2015):
+      // 10-layer concentric radially graded copper SRR cylindrical cloak guides external scattering waves around the central cylinder at f_cloak,
+      // while the central vertical copper monopole radiates an undisturbed 360-deg azimuthally omnidirectional torus above the aluminum ground disk.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      if (db < 0) return 0.12 * Math.abs(sinT) * Math.exp(-3.2 * Math.abs(db));
+      return Math.abs(sinT);
+    }
+    case 'hertz_1888_spark_gap_reflector': {
+      // Heinrich Hertz 1888 Karlsruhe Parabolic Cylinder Spark-Gap Dipole (~450 MHz, 2 m x 1.2 m sheet-zinc reflector, f = 12.5 cm):
+      // Parabolic cylinder collimates azimuthally (`vAngle` narrow) while keeping broader vertical elevation (`uAngle`), zinc sheet shields backward wave.
+      if (db <= 0) return 0.03 * Math.abs(db);
+      const azim = Math.pow(Math.max(0, Math.cos(vAngle)), 6.8);
+      const elev = Math.pow(Math.max(0, Math.cos(uAngle)), 2.2);
+      return Math.min(1, azim * elev * Math.pow(db, 0.35));
+    }
+    case 'voyager_stem_tubular_dipole': {
+      // NASA JPL Voyager 1 & 2 PRA/PWS 10 m Beryllium-Copper STEM 90-deg V-Dipole:
+      // Driven differentially (PWS balanced dipole), the vertical components cancel and the effective electric dipole axis runs horizontally across the V-tips (`b`):
+      // Electrically short/resonant dipole torus |sin(theta)| with strict nulls along the horizontal V-chord axis and peak broadside to the V-plane.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      return Math.min(1, Math.pow(Math.abs(sinT), 1.05));
+    }
+    case 'askap_paf_chequerboard_feed': {
+      // CSIRO ASKAP Mk II 188-Element Chequerboard Phased Array Feed (0.7-1.8 GHz, 36 simultaneous dual-pol beams):
+      // Broadside multi-beam focal-plane cluster illuminating the 12 m prime-focus dish; `steerRad` shows an off-axis simultaneous digital beam.
+      if (db <= 0) return 0.02 * Math.abs(db);
+      const airy = evalAiry(angleFromSteer, 6.4);
+      return Math.min(1, airy * Math.pow(db, 0.55));
+    }
+    case 'solant_solar_cell_antenna': {
+      // ESA / EPFL SOLANT Integrated Solar-Cell Patch & Slot Antenna (Vaccaro, Mosig & de Maagt, IEEE TAP 2003):
+      // Unidirectional broadside hemispherical patch/slot beam radiating skyward off the solar-cell face; aluminum honeycomb ground shields rear.
+      if (db <= -0.05) return 0.02;
+      return Math.pow(0.5 * (1 + Math.max(-1, db)), 1.65);
+    }
+    case 'epidermal_tattoo_antenna': {
+      // John A. Rogers (Science 2011) & Nanshu Lu Epidermal Electronic Tattoo Serpentine Gold-Film RF Antenna:
+      // Outward air-side broad telemetry dome radiating off the curved skin surface, with realistic lossy biological tissue attenuation below the skin plane.
+      if (db <= -0.1) return 0.24 * Math.exp(-1.4 * Math.abs(db));
+      return Math.min(1, Math.pow(0.5 * (1 + Math.max(-1, db)), 1.38));
+    }
+    case 'ligo_gravitational_wave_antenna': {
+      // LIGO L-Shaped Laser Interferometer Gravitational-Wave Antenna (Abbott et al., PRL 2016; Schutz 2011):
+      // Exact spin-2 transverse-traceless quadrupole antenna pattern functions F_+(theta, phi) and F_x(theta, phi)
+      // for perpendicular X/Y vacuum arms (phi = 0, pi/2) with zenith along b (theta = 0):
+      //   F_+ = 0.5 * (1 + cos^2(theta)) * cos(2*phi),  F_x = cos(theta) * sin(2*phi)
+      // Unpolarized RMS sensitivity F_rms = sqrt(F_+^2 + F_x^2):
+      //   - Peak 1.0 straight overhead (zenith theta=0) and straight through Earth (nadir theta=pi)
+      //   - Waist 0.5 along the horizontal X/Y arms (theta=pi/2, phi=0, pi/2)
+      //   - Strict 0.0 blind spots along the four 45-degree horizontal bisectors (theta=pi/2, phi=+/-45°, +/-135°)
+      const fp = 0.5 * (1 + cosT * cosT) * Math.cos(2 * phi);
+      const fx = cosT * Math.sin(2 * phi);
+      return Math.min(1, Math.hypot(fp, fx));
+    }
     case 'universal_everything_antenna': {
       // Ultimate Easter Egg ("Everything Is an Antenna"):
       // Primary surface (steerRad === 0) shows the free-space isotropic Green's function spherical wave kernel e^{-jkR}/(4*pi*R)
@@ -1281,6 +1344,8 @@ const axialKinds = new Set<PatternKind>([
   'airborne_blade_antenna', 'collinear_coaxial_omni', 'sierpinski_fractal', 'seawater_column_antenna',
   'dna_origami_nanoantenna', 'laser_filament_plasma_antenna', 'mxene_spray_nanofilm_antenna',
   'carbon_nanotube_radio_antenna', 'superconducting_transmon_3d_cavity', 'admx_axion_haloscope_cavity',
+  'living_tree_hemac_antenna', 'transformation_optics_cloak_antenna', 'voyager_stem_tubular_dipole',
+  'ligo_gravitational_wave_antenna',
 ]);
 
 export function cutPlane(kind: PatternKind, plane: Plane): Cut {
@@ -1478,12 +1543,14 @@ export function sample3DRadiationMesh(
     kind === 'dynamic_metasurface_aperture' ||
     kind === 'nonreciprocal_spatiotemporal_antenna' ||
     kind === 'pinching_waveguide_antenna' ||
-    kind === 'silicon_photonics_opa';
+    kind === 'silicon_photonics_opa' ||
+    kind === 'hertz_1888_spark_gap_reflector';
   const isTorus = axialKinds.has(kind) || kind === 'batwing_turnstile' || kind === 'magnetic_loop'
     || kind === 'ferrite_rod_loopstick' || kind === 'rydberg_atom_antenna' || kind === 'piezoelectric_me_antenna'
     || kind === 'adcock_df_array' || kind === 'graphene_thz_plasmonic'
     || kind === 'babinet_halfwave_slot' || kind === 'transparent_glass_antenna'
     || kind === 'elf_towed_buoy_wire' || kind === 'bioresorbable_transient_antenna'
+    || kind === 'epidermal_tattoo_antenna'
     || kind === 'triaxial_emc_probe' || kind === 'ameba_mechanical_antenna' || kind === 'bec_matterwave_antenna'
     || kind === 'lh2_molecular_antenna' || kind === 'levitated_nanoparticle_antenna'
     || kind === 'sqif_superconducting_antenna' || kind === 'silicon_kerker_nanoantenna'

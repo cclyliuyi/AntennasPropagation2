@@ -60,7 +60,9 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="relative flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden bg-white shadow-2xl border border-slate-200"
+        className={`relative flex max-h-[92vh] w-full ${
+          viewMode === 'split' ? 'max-w-7xl' : 'max-w-6xl'
+        } flex-col overflow-hidden bg-white shadow-2xl border border-slate-200 transition-[max-width] duration-200`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top bar inside lightbox */}
@@ -125,7 +127,7 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
                     [
                       ['overlay', nearField ? '近场叠加' : '方向图叠加'],
                       ['photo', '结构图'],
-                      ['split', '双图对照'],
+                      ['split', '三图对照'],
                     ] as Array<[ViewMode, string]>
                   ).map(([mode, label]) => (
                     <button
@@ -146,7 +148,7 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-1 flex-col justify-between bg-white p-3 sm:p-6">
+            <div className="flex flex-1 flex-col justify-between bg-white p-3 sm:p-5">
               {viewMode === 'overlay' ? (
                 <div className="my-auto mx-auto relative aspect-[4/3] w-full max-w-[580px] border border-slate-100 bg-white overflow-hidden">
                   <img
@@ -170,27 +172,92 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
                   />
                 </div>
               ) : (
-                <div className="flex flex-col gap-5">
-                  <figure className="flex flex-col border border-slate-100 bg-white p-3">
-                    <div className="mx-auto aspect-[4/3] w-full max-w-[440px] bg-white">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  {/* FIG A: Studio AI-redrawn structure */}
+                  <figure className="flex flex-col border border-slate-200/80 bg-white p-2.5">
+                    <div className="mx-auto aspect-[4/3] w-full bg-white flex items-center justify-center overflow-hidden">
                       <img
                         src={imgSrc}
-                        alt={specimen.nameZh}
+                        alt={`${specimen.nameZh}（馆藏 AI 重绘结构图）`}
                         referrerPolicy="no-referrer"
                         className="h-full w-full object-contain"
                       />
                     </div>
-                    <figcaption className="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400 font-mono">
-                      FIG A · 典型结构示意
+                    <figcaption className="mt-2 border-t border-slate-100 pt-1.5 text-[11px] text-slate-500 font-mono">
+                      FIG A · 馆藏 AI 重绘结构图
                     </figcaption>
                   </figure>
-                  <figure className="flex flex-col border border-slate-100 bg-white p-3">
-                    <div className="mx-auto aspect-[4/3] w-full max-w-[440px] bg-white">
+
+                  {/* FIG B: 2D Principal-Plane Radiation Pattern */}
+                  <figure className="flex flex-col border border-slate-200/80 bg-white p-2.5">
+                    <div className="mx-auto aspect-[4/3] w-full bg-white flex items-center justify-center overflow-hidden">
                       <PatternSchematicSvg specimen={specimen} mode="standalone" />
                     </div>
-                    <figcaption className="mt-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400 font-mono">
+                    <figcaption className="mt-2 border-t border-slate-100 pt-1.5 text-[11px] text-slate-500 font-mono">
                       FIG B · {nearField ? '近场磁通剖面示意' : '相对场幅度切面示意'}
                     </figcaption>
+                  </figure>
+
+                  {/* FIG C: Original Reference Photo / Paper Figure */}
+                  <figure className="sm:col-span-2 flex flex-col border border-slate-200/80 bg-slate-50/40 p-3">
+                    {reference?.refImage ? (
+                      <>
+                        <div className="mx-auto flex h-[220px] sm:h-[250px] w-full items-center justify-center bg-white border border-slate-100 p-2 overflow-hidden">
+                          <img
+                            src={reference.refImage}
+                            alt={`${specimen.nameZh} 原始实物/文献参考图`}
+                            referrerPolicy="no-referrer"
+                            className="max-h-full max-w-full object-contain"
+                          />
+                        </div>
+                        <figcaption className="mt-2.5 border-t border-slate-200/70 pt-2 space-y-1">
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <span className="text-[11px] font-mono font-medium text-slate-700">
+                              FIG C · 原始实物 / 文献参考图
+                            </span>
+                            <a
+                              href={reference.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] text-teal-800 underline underline-offset-4 hover:text-teal-950"
+                            >
+                              查看原文献 / 原始网页 ↗
+                            </a>
+                          </div>
+                          {reference.refCaption && (
+                            <p className="text-xs leading-relaxed text-slate-700">
+                              {reference.refCaption}
+                            </p>
+                          )}
+                          <p className="text-[11px] leading-relaxed text-slate-500">
+                            出处：{reference.refSource || reference.title} · 原图版权归原作者/机构所有，FIG A 馆藏插画系基于其物理结构经 AI 重新绘制，仅作教学与图书溯源对照。
+                          </p>
+                        </figcaption>
+                      </>
+                    ) : (
+                      <div className="flex flex-col gap-2 py-4 px-2 text-xs text-slate-600">
+                        <div className="font-mono text-[11px] font-medium text-slate-500">
+                          FIG C · 原始实物 / 文献参考图
+                        </div>
+                        <p className="leading-relaxed text-slate-600">
+                          {reference?.refCaption
+                            ? reference.refCaption
+                            : '该早期经典条目暂未归档本地原始实物参考图，可先通过下方原文献或工程网页核对实物结构。'}
+                        </p>
+                        {reference?.url && (
+                          <div>
+                            <a
+                              href={reference.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-teal-800 underline underline-offset-4 hover:text-teal-950"
+                            >
+                              {reference.title} ↗
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </figure>
                 </div>
               )}
@@ -284,11 +351,32 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
             </div>
 
             {reference && (
-              <p className="mt-4 text-xs leading-relaxed text-slate-600">
-                同类实物与原理参考 ·{' '}
-                <a className="text-teal-800 underline underline-offset-4" href={reference.url}
-                  target="_blank" rel="noopener noreferrer">{reference.title} ↗</a>
-              </p>
+              <div className="mt-4 border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs leading-relaxed text-slate-600">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
+                    参考文献与原图出处
+                  </span>
+                  {reference.refImage && viewMode !== 'split' && (
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('split')}
+                      className="text-[11px] font-medium text-teal-800 hover:text-teal-950 underline underline-offset-4 cursor-pointer"
+                    >
+                      在三图对照中查看原图 →
+                    </button>
+                  )}
+                </div>
+                <p className="mt-1">
+                  <a
+                    className="text-teal-800 underline underline-offset-4 hover:text-teal-950"
+                    href={reference.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {reference.title} ↗
+                  </a>
+                </p>
+              </div>
             )}
 
             {/* Interactive cross-tag filter jumps */}

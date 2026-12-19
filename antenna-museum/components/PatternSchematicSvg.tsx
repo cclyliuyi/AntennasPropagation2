@@ -63,6 +63,14 @@ function polarizationLabel({ schematic: s, polarization }: AntennaSpecimen) {
     case 'nonhermitian_pt_ep_sensor': return '非厄米 PT 奇异点';
     case 'haarp_ionospheric_elf_antenna': return '电离层虚拟 ELF';
     case 'admx_axion_haloscope_cavity': return '暗物质轴子微腔';
+    case 'living_tree_hemac_antenna': return '活体树干垂直单极';
+    case 'transformation_optics_cloak_antenna': return '变换光学隐身单极';
+    case 'hertz_1888_spark_gap_reflector': return '历史首台抛物线极化';
+    case 'voyager_stem_tubular_dipole': return '双模正交 V 形偶极';
+    case 'askap_paf_chequerboard_feed': return '双线极化 36 波束';
+    case 'solant_solar_cell_antenna': return '光伏共口径线极化';
+    case 'epidermal_tattoo_antenna': return '柔性表皮纹身耦合';
+    case 'ligo_gravitational_wave_antenna': return '四极张量 (h₊/h×)';
     case 'universal_everything_antenna': return '格林函数本源';
   }
   if (s.polarizationType === 'circular') {
@@ -133,6 +141,14 @@ function cutLabels({ schematic: { kind, polarizationType } }: AntennaSpecimen): 
     case 'nonhermitian_pt_ep_sensor': return ['E 面 · 螺旋环面', 'H 面 · 同轴磁耦'];
     case 'haarp_ionospheric_elf_antenna': return ['天顶高频加热束', '正交交叉振子面'];
     case 'admx_axion_haloscope_cavity': return ['E 面 · TM₀₁₀ 模', 'H 面 · 圆柱对称'];
+    case 'living_tree_hemac_antenna': return ['E 面 · 树干纵切', 'H 面 · 360° 全向'];
+    case 'transformation_optics_cloak_antenna': return ['E 面 · 隐身单极', 'H 面 · 360° 全向'];
+    case 'hertz_1888_spark_gap_reflector': return ['E 面 · 竖直宽瓣', 'H 面 · 抛物聚束'];
+    case 'voyager_stem_tubular_dipole': return ['E 面 · V 臂连线', 'H 面 · 垂面全向'];
+    case 'askap_paf_chequerboard_feed': return ['数字波束 · 中心', '正交双极化面'];
+    case 'solant_solar_cell_antenna': return ['E 面 · 光伏法向', 'H 面 · 对称边射'];
+    case 'epidermal_tattoo_antenna': return ['体外空气法向面', '正交纵切面'];
+    case 'ligo_gravitational_wave_antenna': return ['天顶-臂轴面 · 花生', '水平臂面 · 45°盲点'];
     case 'universal_everything_antenna': return ['格林核 · 4π 球面', '正交切面 · 任意场'];
     case 'batwing_turnstile': return ['水平面', '垂直面'];
     case 'slotted_waveguide':
@@ -627,7 +643,9 @@ function RadiationPattern({ specimen, mode = 'overlay' }: PatternSchematicSvgPro
                           ? '二阶 Kerker 后向'
                           : kind === 'haarp_ionospheric_elf_antenna'
                             ? `电离层电扫 ${scan}°`
-                            : `${kind === 'butler_matrix' || kind === 'rotman_lens'
+                            : kind === 'askap_paf_chequerboard_feed'
+                              ? '同步离轴波束'
+                              : `${kind === 'butler_matrix' || kind === 'rotman_lens'
                             ? '另一端口'
                             : kind === 'time_modulated_array' || kind === 'stfp_coding_metasurface'
                               ? '谐波束'

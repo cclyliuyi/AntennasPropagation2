@@ -161,6 +161,14 @@ import img159_transmon from '../../src/assets/images/transmon_3d_cavity_17976830
 import img160_pt_ep from '../../src/assets/images/nonhermitian_pt_sensor_1797683026857.jpg';
 import img161_haarp from '../../src/assets/images/haarp_ionospheric_elf_1797683029461.jpg';
 import img162_admx from '../../src/assets/images/admx_axion_haloscope_1797683030791.jpg';
+import img163_tree from '../../src/assets/images/living_tree_hemac_antenna_1797684802217.jpg';
+import img164_cloak from '../../src/assets/images/transformation_optics_cloak_antenna_1797684804739.jpg';
+import img165_hertz from '../../src/assets/images/hertz_1888_spark_gap_reflector_1797685186836.jpg';
+import img166_voyager from '../../src/assets/images/voyager_stem_tubular_dipole_1797685186527.jpg';
+import img167_askap from '../../src/assets/images/askap_paf_chequerboard_feed_1797685189629.jpg';
+import img168_solant from '../../src/assets/images/solant_solar_cell_antenna_1797685191623.jpg';
+import img169_tattoo from '../../src/assets/images/epidermal_tattoo_antenna_1797685192197.jpg';
+import img170_ligo from '../../src/assets/images/ligo_gravitational_wave_antenna_1797690643937.jpg';
 
 export const SPECIMEN_IMAGES: Record<string, string> = {
   '001_hertzian_dipole': img001,
@@ -325,5 +333,13 @@ export const SPECIMEN_IMAGES: Record<string, string> = {
   '160_nonhermitian_pt_ep_sensor': img160_pt_ep,
   '161_haarp_ionospheric_elf_antenna': img161_haarp,
   '162_admx_axion_haloscope_cavity': img162_admx,
+  '163_living_tree_hemac_antenna': img163_tree,
+  '164_transformation_optics_cloak_antenna': img164_cloak,
+  '165_hertz_1888_spark_gap_reflector': img165_hertz,
+  '166_voyager_stem_tubular_dipole': img166_voyager,
+  '167_askap_paf_chequerboard_feed': img167_askap,
+  '168_solant_solar_cell_antenna': img168_solant,
+  '169_epidermal_tattoo_antenna': img169_tattoo,
+  '170_ligo_gravitational_wave_antenna': img170_ligo,
   '145_universal_everything_antenna': img145,
 };
