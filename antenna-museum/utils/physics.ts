@@ -1101,6 +1101,157 @@ export function eval3DRadiationGain(
       // exhibit stronger transverse sensitivity, while z remains within an order of magnitude) -> omnidirectional 3D vector receiving shell with zero nulls.
       return Math.min(1, Math.sqrt(0.46 + 0.54 * sinT * sinT));
     }
+    case 'sqif_superconducting_antenna': {
+      // High-Tc YBCO Superconducting Quantum Interference Filter (SQIF) array (Thales / CNRS / ESPCI, arXiv:1901.08786):
+      // 300-SQUID series meander of incommensurate loops acts as an electrically small (lambda/40 - lambda/1000) magnetic-flux sensor
+      // sensitive to B_n perpendicular to the sapphire chip plane -> grazing/in-plane magnetic-loop hemi-torus (|sin(theta)|) shielded below by gold cryogenic carrier.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      const carrierShield = cosT >= -0.05 ? 1.0 : 0.14 * Math.pow(Math.max(0, 1 + cosT), 1.4);
+      return Math.min(1, Math.abs(sinT) * carrierShield);
+    }
+    case 'diamond_nv_microwave_antenna': {
+      // Room-temperature CVD diamond NV-center solid-state quantum microwave antenna (TU Dortmund, arXiv:2301.03911):
+      // Planar copper Omega-loop concentrates RF magnetic field onto 4 tetrahedral [111] NV spin axes inside the diamond chip,
+      // yielding a broad, null-free upper-hemisphere quantum vector reception dome shielded underneath by the copper fixture.
+      if (db <= -0.06) return 0.02;
+      const dome = Math.pow(0.5 * (1 + Math.max(-1, db)), 1.25);
+      const nv4Fold = 0.94 + 0.06 * Math.cos(4 * phi) * sinT;
+      return Math.min(1, dome * nv4Fold);
+    }
+    case 'yig_magnonic_spinwave_antenna': {
+      // YIG thin-film magnonic / spin-wave CPW micro-antenna in Damon-Eshbach geometry (k perp H):
+      // Magnetostatic surface spin waves propagate strongly non-reciprocally toward +u above the YIG film while reverse excitation is suppressed;
+      // metallic gold carrier shields the underside.
+      if (db <= -0.05) return 0.02;
+      const targetRad = steerRad === 0 ? (28 * Math.PI) / 180 : steerRad;
+      const cosTgt = db * Math.cos(targetRad) + du * Math.sin(targetRad);
+      const ang = Math.acos(Math.max(-1, Math.min(1, cosTgt)));
+      const main = evalAiry(ang, 6.2) * Math.pow(Math.max(0, db), 0.42);
+      const transEnv = Math.pow(Math.max(0, Math.cos(vAngle * 0.85)), 1.15);
+      return Math.min(1, main * transEnv);
+    }
+    case 'nonreciprocal_spatiotemporal_antenna': {
+      // Taravati & Caloz magnet-free space-time modulated leaky-wave mixer-duplexer-antenna (IEEE TAP 2017 / arXiv:1606.01879):
+      // Traveling permittivity wave along 39 varactor-loaded strip breaks Lorentz reciprocity without magnets:
+      // TX up-converted leaky wave radiates at -24 deg (steerRad=0) while non-reciprocal RX reception isolates toward +28 deg (secondary overlay).
+      if (db <= 0) return 0.015 * Math.abs(db);
+      const targetRad = steerRad === 0 ? (-24 * Math.PI) / 180 : steerRad;
+      const cosTgt = db * Math.cos(targetRad) + du * Math.sin(targetRad);
+      const ang = Math.acos(Math.max(-1, Math.min(1, cosTgt)));
+      const main = evalAiry(ang, 8.2) * Math.pow(db, 0.45);
+      const transEnv = Math.pow(Math.max(0, Math.cos(vAngle * 0.85)), 1.1);
+      return Math.min(1, main * transEnv);
+    }
+    case 'diffractive_ai_metasurface_antenna': {
+      // Ozcan / Cui 5-layer cascaded Diffractive Deep Neural Network (D2NN) & Programmable AI Metasurface computing antenna (Science 2018 / Nat. Electron. 2022):
+      // Multi-layer phase/amplitude diffraction focuses incoming waves onto class-specific output focal pixels at the speed of light.
+      if (db <= 0) return 0.014 * Math.abs(db);
+      const airy = evalAiry(angleFromSteer, 10.6);
+      return Math.min(1, airy * Math.pow(Math.max(0, db), 0.5));
+    }
+    case 'pinching_waveguide_antenna': {
+      // NTT DOCOMO / Ding & Poor 6G Pinching-Antenna dielectric waveguide system (arXiv:2501.10753):
+      // Clip-on dielectric pinching clamps perturb evanescent fields on the PTFE waveguide to leak localized LoS beams straight toward users;
+      // sliding clamps along the dielectric rod dynamically relocates coverage (secondary overlay).
+      if (db <= 0) return 0.02 * Math.abs(db);
+      const targetRad = steerRad === 0 ? (-16 * Math.PI) / 180 : steerRad;
+      const cosTgt = db * Math.cos(targetRad) + du * Math.sin(targetRad);
+      const ang = Math.acos(Math.max(-1, Math.min(1, cosTgt)));
+      const main = evalAiry(ang, 6.8) * Math.pow(db, 0.45);
+      const transEnv = Math.pow(Math.max(0, Math.cos(vAngle * 0.85)), 1.1);
+      return Math.min(1, main * transEnv);
+    }
+    case 'silicon_photonics_opa': {
+      // Phare & Lipson (Columbia) / Sun & Watts (MIT) 64-channel lambda/2-pitch (775 nm at 1550 nm) Silicon Photonics Optical Phased Array:
+      // Grating-lobe-free 180-deg solid-state optical beam steering with ultra-narrow 1.6-deg diffraction-limited pencil beam (evalAiry k=13.6).
+      if (db <= 0) return 0.014 * Math.abs(db);
+      const airy = evalAiry(angleFromSteer, 13.6);
+      const elemEnv = Math.pow(Math.max(0, db), 0.55);
+      return Math.min(1, airy * elemEnv);
+    }
+    case 'tfln_electro_optic_antenna': {
+      // Gaier, Loncar & Benea-Chelmus (EPFL / Harvard 2025, arXiv:2505.04585) All-Optical TFLN Wireless Electro-Optic Receiver Antenna:
+      // On-chip 400 um gold resonant dipole over hyper-hemispherical silicon dome lens collimates 82-380 GHz mmWave/THz reception normal to the chip.
+      if (db <= 0) return 0.02 * Math.abs(db);
+      const airy = evalAiry(angleFromSteer, 5.8);
+      return Math.min(1, airy * Math.pow(db, 0.52));
+    }
+    case 'silicon_kerker_nanoantenna': {
+      // Fu, Kuznetsov, Miroshnichenko & Luk'yanchuk (Nature Communications 2013) All-Dielectric Silicon Mie/Kerker Nanoantenna:
+      // 1st Kerker condition (steerRad = 0, a1 = b1 at ~660 nm): zero backward scattering unidirectional Huygens cardioid ((1 + cosT)/2)^1.35.
+      // 2nd Kerker condition (steerRad != 0, anti-phase ED/MD at ~564 nm): backward-scattering regime ((1 + cosSteered)/2)^1.35.
+      const cosRef = steerRad === 0 ? cosT : cosSteered;
+      return Math.pow(0.5 * (1 + Math.max(-1, Math.min(1, cosRef))), 1.35);
+    }
+    case 'hbn_hyperbolic_polariton_antenna': {
+      // Giles, Dai, Caldwell & Basov (NRL/UCSD/Columbia, arXiv:1604.07251) hBN Hyperbolic Phonon Polariton Mid-IR Nanocone Array:
+      // Type-II Reststrahlen hyperbolic dispersion confines volume polaritons along conical angle theta_H (~42 deg) above the dark silicon wafer.
+      if (db <= 0) return 0.015 * Math.abs(db);
+      const coneAngle = (42 * Math.PI) / 180;
+      const coneLobe = Math.exp(-Math.pow((theta - coneAngle) / 0.32, 2));
+      const axialDipole = 0.40 * Math.pow(db, 2.0);
+      const azim4 = 0.96 + 0.04 * Math.cos(4 * phi) * sinT;
+      return Math.min(1, Math.max(coneLobe, axialDipole) * Math.pow(db, 0.14) * azim4 * 1.045);
+    }
+    case 'laser_filament_plasma_antenna': {
+      // Brelet, Houard & Mysyrowicz / Babusis & Shashurin (arXiv:2405.04643) Femtosecond Laser-Filamentation Virtual Air Plasma Antenna:
+      // Linear atmospheric ionized plasma filament radiates an omnidirectional RF torus perpendicular to laser axis `b`, with strict axial nulls and subtle forward traveling-wave skew.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      const dipoleBase = Math.abs(Math.cos((Math.PI / 2) * cosT) / sinT);
+      const travelSkew = 0.92 + 0.08 * Math.max(0, cosT);
+      return Math.min(1, dipoleBase * travelSkew * 1.04);
+    }
+    case 'mxene_spray_nanofilm_antenna': {
+      // Sarycheva, Dandekar & Gogotsi (Drexel, Science Advances 2018) Spray-On 2D Ti3C2Tx MXene Ultrathin Nanofilm Half-Wave Dipole:
+      // Classic half-wave dipole radiation torus around the spray-coated MXene strip axis `b`, strict axial nulls at strip ends.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      return Math.min(1, Math.abs(Math.cos((Math.PI / 2) * cosT) / sinT));
+    }
+    case 'cu2o_rydberg_exciton_antenna': {
+      // Gallagher, Jones et al. (Durham & Cardiff Univ., Phys. Rev. Research 2022, arXiv:2109.09614):
+      // Solid-state natural Cu2O Rydberg exciton microwave quantum receiver (1-20 GHz, n = 5-12) mounted on CaF2 window inside 4 K copper cryostat cold-finger:
+      // Broad null-free upper-hemisphere quantum microwave reception dome with subtle stripline azimuthal weighting; copper cold-finger shields underside.
+      if (db <= -0.06) return 0.02;
+      const dome = Math.pow(0.5 * (1 + Math.max(-1, db)), 1.32);
+      const striplineWeight = 0.94 + 0.06 * Math.cos(2 * phi) * sinT;
+      return Math.min(1, dome * striplineWeight);
+    }
+    case 'carbon_nanotube_radio_antenna': {
+      // Jensen, Weldon, Garcia & Zettl (UC Berkeley / LBNL, Nano Letters 2007) Single Carbon Nanotube Electromechanical Radio:
+      // Electrically ultra-small cantilevered nanotube (~10 nm x 700 nm, 40-400 MHz) oscillates mechanically under incident RF E-field ->
+      // exact Hertzian/electrically-small dipole torus |sin(theta)| perpendicular to cantilevered nanotube axis `b`, strict axial nulls.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      return Math.abs(sinT);
+    }
+    case 'superconducting_transmon_3d_cavity': {
+      // Paik, Schuster, Bishop, Schoelkopf & Devoret (Yale, PRL 2011, arXiv:1105.4652) 3D Cavity Superconducting Transmon Artificial-Atom Antenna:
+      // 1 mm twin-paddle superconducting Al dipole antenna on sapphire bridged by Al/AlOx/Al Josephson junction inside 6061-T6 Al 3D waveguide cavity (TE101 ~ 8 GHz):
+      // Clean electric-dipole coupling torus |sin(theta)| around vertical paddle axis `b` coupling maximally to cavity TE101 vertical E-field.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      return Math.min(1, Math.abs(sinT) * (0.95 + 0.05 * Math.cos(2 * phi)));
+    }
+    case 'nonhermitian_pt_ep_sensor': {
+      // Chen, Sakhdari, Hajizadegan, El-Ganainy & Alù (Nature Electronics 2018, arXiv:1812.08296) Non-Hermitian PT-Symmetric EP Wireless Sensor:
+      // Coaxially coupled active (-RLC Colpitts reader) and passive (+RLC flexible Parylene-C MEMS) planar spiral microcoils (100-350 MHz):
+      // Far-field magnetic-dipole torus |sin(theta)| around common coil axis `b` (strict null along coil axis), with near-field mutual inductive coupling at Exceptional Point.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      return Math.abs(sinT);
+    }
+    case 'haarp_ionospheric_elf_antenna': {
+      // HAARP High-Frequency Active Auroral Research Program (Gakona, Alaska) 12x15 Crossed-Dipole Ionospheric Virtual ELF Antenna:
+      // 3.6 MW ERP HF phased array (2.8-10 MHz) fires a sharp zenith heating pencil beam straight upward into the 80 km auroral electrojet
+      // to modulate ionospheric currents and radiate virtual 0.1 Hz-20 kHz ELF/VLF waves; supports +/-30 deg electronic beam steering (`steerRad`).
+      if (db <= 0) return 0.015 * Math.abs(db);
+      const airy = evalAiry(angleFromSteer, 12.2);
+      return Math.min(1, airy * Math.pow(db, 0.55));
+    }
+    case 'admx_axion_haloscope_cavity': {
+      // ADMX Axion Dark Matter Experiment (Univ. of Washington / Fermilab / LLNL, arXiv:2010.00169) Superconducting Microwave Haloscope:
+      // 136 L mirror-polished OFHC copper cylindrical cavity (580-890 MHz TM010, Q ~ 50,000-80,000) in 7.6 T vertical B0 solenoid with two movable copper tuning rods:
+      // Inverse Primakoff conversion couples solely to E_z || B0 -> axially symmetric TM010 cylindrical mode envelope around vertical B0/cavity axis `b`.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      return Math.min(1, Math.pow(Math.abs(sinT), 1.15));
+    }
     case 'universal_everything_antenna': {
       // Ultimate Easter Egg ("Everything Is an Antenna"):
       // Primary surface (steerRad === 0) shows the free-space isotropic Green's function spherical wave kernel e^{-jkR}/(4*pi*R)
@@ -1128,7 +1279,8 @@ const axialKinds = new Set<PatternKind>([
   'mf_mast_radiator', 'sharkfin_multiband', 'wifi7_ceiling_mimo', 'discone', 'hfswr',
   'normal_mode_helix', 'cloverleaf_cp', 'plasma_column_antenna', 'goubau_leaky_cable',
   'airborne_blade_antenna', 'collinear_coaxial_omni', 'sierpinski_fractal', 'seawater_column_antenna',
-  'dna_origami_nanoantenna',
+  'dna_origami_nanoantenna', 'laser_filament_plasma_antenna', 'mxene_spray_nanofilm_antenna',
+  'carbon_nanotube_radio_antenna', 'superconducting_transmon_3d_cavity', 'admx_axion_haloscope_cavity',
 ]);
 
 export function cutPlane(kind: PatternKind, plane: Plane): Cut {
@@ -1138,7 +1290,9 @@ export function cutPlane(kind: PatternKind, plane: Plane): Cut {
     kind === 'ferrite_rod_loopstick' ||
     kind === 'batwing_turnstile' ||
     kind === 'adcock_df_array' ||
-    kind === 'babinet_halfwave_slot'
+    kind === 'babinet_halfwave_slot' ||
+    kind === 'sqif_superconducting_antenna' ||
+    kind === 'nonhermitian_pt_ep_sensor'
   ) {
     return plane === 'E' ? 'uv' : 'bu';
   }
@@ -1321,7 +1475,10 @@ export function sample3DRadiationMesh(
     kind === 'time_modulated_array' ||
     kind === 'wullenweber_cdaa_array' ||
     kind === 'crlh_leaky_wave' ||
-    kind === 'dynamic_metasurface_aperture';
+    kind === 'dynamic_metasurface_aperture' ||
+    kind === 'nonreciprocal_spatiotemporal_antenna' ||
+    kind === 'pinching_waveguide_antenna' ||
+    kind === 'silicon_photonics_opa';
   const isTorus = axialKinds.has(kind) || kind === 'batwing_turnstile' || kind === 'magnetic_loop'
     || kind === 'ferrite_rod_loopstick' || kind === 'rydberg_atom_antenna' || kind === 'piezoelectric_me_antenna'
     || kind === 'adcock_df_array' || kind === 'graphene_thz_plasmonic'
@@ -1329,6 +1486,8 @@ export function sample3DRadiationMesh(
     || kind === 'elf_towed_buoy_wire' || kind === 'bioresorbable_transient_antenna'
     || kind === 'triaxial_emc_probe' || kind === 'ameba_mechanical_antenna' || kind === 'bec_matterwave_antenna'
     || kind === 'lh2_molecular_antenna' || kind === 'levitated_nanoparticle_antenna'
+    || kind === 'sqif_superconducting_antenna' || kind === 'silicon_kerker_nanoantenna'
+    || kind === 'nonhermitian_pt_ep_sensor'
     || kind === 'universal_everything_antenna'
     || kind === 'fullwave_quad_loop' || kind === 'ingestible_capsule' || kind === 'smartphone_mimo';
   const thetaMax = isTorus ? Math.PI : Math.PI * 0.62;

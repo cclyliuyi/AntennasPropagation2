@@ -143,6 +143,24 @@ import img142 from '../../src/assets/images/photonic_time_crystal_v1_17976766593
 import img143 from '../../src/assets/images/dynamic_metasurface_aperture_v1_1797676658625.jpg';
 import img144 from '../../src/assets/images/levitated_nanoparticle_antenna_v1_1797677805495.jpg';
 import img145 from '../../src/assets/images/universal_everything_antenna_v1_1797677805820.jpg';
+import img145_sqif from '../../src/assets/images/sqif_superconducting_antenna_v1_1797680406001.jpg';
+import img146_nv from '../../src/assets/images/diamond_nv_microwave_antenna_v1_1797680408953.jpg';
+import img147_yig from '../../src/assets/images/yig_magnonic_spinwave_antenna_v1_1797680410161.jpg';
+import img148_st_lwa from '../../src/assets/images/nonreciprocal_spatiotemporal_antenna_v1_1797680413047.jpg';
+import img149_d2nn from '../../src/assets/images/diffractive_ai_metasurface_antenna_v1_1797680415199.jpg';
+import img150_pinching from '../../src/assets/images/pinching_waveguide_antenna_v1_1797680415810.jpg';
+import img151_opa from '../../src/assets/images/silicon_photonics_opa_1797681852006.jpg';
+import img152_tfln from '../../src/assets/images/tfln_electro_optic_1797681853779.jpg';
+import img153_kerker from '../../src/assets/images/silicon_kerker_nanoantenna_1797681858544.jpg';
+import img154_hbn from '../../src/assets/images/hbn_hyperbolic_polariton_1797681857838.jpg';
+import img155_filament from '../../src/assets/images/laser_filament_plasma_1797681859713.jpg';
+import img156_mxene from '../../src/assets/images/mxene_spray_nanofilm_1797681860351.jpg';
+import img157_cu2o from '../../src/assets/images/cu2o_rydberg_exciton_1797683022440.jpg';
+import img158_cnt from '../../src/assets/images/carbon_nanotube_radio_1797683023213.jpg';
+import img159_transmon from '../../src/assets/images/transmon_3d_cavity_1797683025914.jpg';
+import img160_pt_ep from '../../src/assets/images/nonhermitian_pt_sensor_1797683026857.jpg';
+import img161_haarp from '../../src/assets/images/haarp_ionospheric_elf_1797683029461.jpg';
+import img162_admx from '../../src/assets/images/admx_axion_haloscope_1797683030791.jpg';
 
 export const SPECIMEN_IMAGES: Record<string, string> = {
   '001_hertzian_dipole': img001,
@@ -289,5 +307,23 @@ export const SPECIMEN_IMAGES: Record<string, string> = {
   '142_photonic_time_crystal': img142,
   '143_dynamic_metasurface_aperture': img143,
   '144_levitated_nanoparticle_antenna': img144,
+  '145_sqif_superconducting_antenna': img145_sqif,
+  '146_diamond_nv_microwave_antenna': img146_nv,
+  '147_yig_magnonic_spinwave_antenna': img147_yig,
+  '148_nonreciprocal_spatiotemporal_antenna': img148_st_lwa,
+  '149_diffractive_ai_metasurface_antenna': img149_d2nn,
+  '150_pinching_waveguide_antenna': img150_pinching,
+  '151_silicon_photonics_opa': img151_opa,
+  '152_tfln_electro_optic_antenna': img152_tfln,
+  '153_silicon_kerker_nanoantenna': img153_kerker,
+  '154_hbn_hyperbolic_polariton_antenna': img154_hbn,
+  '155_laser_filament_plasma_antenna': img155_filament,
+  '156_mxene_spray_nanofilm_antenna': img156_mxene,
+  '157_cu2o_rydberg_exciton_antenna': img157_cu2o,
+  '158_carbon_nanotube_radio_antenna': img158_cnt,
+  '159_superconducting_transmon_3d_cavity': img159_transmon,
+  '160_nonhermitian_pt_ep_sensor': img160_pt_ep,
+  '161_haarp_ionospheric_elf_antenna': img161_haarp,
+  '162_admx_axion_haloscope_cavity': img162_admx,
   '145_universal_everything_antenna': img145,
 };

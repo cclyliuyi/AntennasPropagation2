@@ -45,6 +45,24 @@ function polarizationLabel({ schematic: s, polarization }: AntennaSpecimen) {
     case 'photonic_time_crystal': return '时变参数放大';
     case 'dynamic_metasurface_aperture': return '编码散斑场';
     case 'levitated_nanoparticle_antenna': return '三轴矢量光力';
+    case 'sqif_superconducting_antenna': return '量子磁通传感';
+    case 'diamond_nv_microwave_antenna': return '四轴自旋矢量';
+    case 'yig_magnonic_spinwave_antenna': return '非互易自旋波';
+    case 'nonreciprocal_spatiotemporal_antenna': return '非互易收发分离';
+    case 'diffractive_ai_metasurface_antenna': return '全光速波前计算';
+    case 'pinching_waveguide_antenna': return '介质导波夹持';
+    case 'silicon_photonics_opa': return '片上 TE 激光相控';
+    case 'tfln_electro_optic_antenna': return '全光泡克耳斯直调';
+    case 'silicon_kerker_nanoantenna': return '全介质电磁偶极';
+    case 'hbn_hyperbolic_polariton_antenna': return '双曲声子极化激元';
+    case 'laser_filament_plasma_antenna': return '飞秒空气等离子体';
+    case 'mxene_spray_nanofilm_antenna': return '二维纳米喷涂膜';
+    case 'cu2o_rydberg_exciton_antenna': return '固态里德堡激子';
+    case 'carbon_nanotube_radio_antenna': return '单分子机电共振';
+    case 'superconducting_transmon_3d_cavity': return '超导人工原子偶极';
+    case 'nonhermitian_pt_ep_sensor': return '非厄米 PT 奇异点';
+    case 'haarp_ionospheric_elf_antenna': return '电离层虚拟 ELF';
+    case 'admx_axion_haloscope_cavity': return '暗物质轴子微腔';
     case 'universal_everything_antenna': return '格林函数本源';
   }
   if (s.polarizationType === 'circular') {
@@ -97,6 +115,24 @@ function cutLabels({ schematic: { kind, polarizationType } }: AntennaSpecimen): 
     case 'photonic_time_crystal': return ['正向放大漏波', '横向切面'];
     case 'dynamic_metasurface_aperture': return ['沿波导 · 随机散斑', '横向扇面'];
     case 'levitated_nanoparticle_antenna': return ['含光轴 · 三轴矢量', '水平面 · x/y 共振'];
+    case 'sqif_superconducting_antenna': return ['E 面 · 芯片平面全向', 'H 面 · 法向磁通零点'];
+    case 'diamond_nv_microwave_antenna': return ['E 面 · 四轴矢量穹顶', 'H 面 · Ω 环磁耦合'];
+    case 'yig_magnonic_spinwave_antenna': return ['沿 k 面 · 非互易表面波', '沿偏置场 H 横向面'];
+    case 'nonreciprocal_spatiotemporal_antenna': return ['沿线面 · 非互易 TX', '横向扇面 · 宽'];
+    case 'diffractive_ai_metasurface_antenna': return ['推理主焦束', '正交衍射面'];
+    case 'pinching_waveguide_antenna': return ['沿导波棒 · 夹持漏波', '横向覆罩面'];
+    case 'silicon_photonics_opa': return ['扫描面 · 无栅瓣', '垂直发散面'];
+    case 'tfln_electro_optic_antenna': return ['E 面 · 硅透镜瓣', 'H 面 · 宽带接收'];
+    case 'silicon_kerker_nanoantenna': return ['一阶 Kerker 前向', '正交散射面'];
+    case 'hbn_hyperbolic_polariton_antenna': return ['双曲锥壳 · 42°', '正交阵列面'];
+    case 'laser_filament_plasma_antenna': return ['E 面 · 等离子丝', 'H 面 · 360° 全向'];
+    case 'mxene_spray_nanofilm_antenna': return ['E 面 · 喷涂振子', 'H 面 · 360° 全向'];
+    case 'cu2o_rydberg_exciton_antenna': return ['E 面 · 激子穹顶', 'H 面 · 带线耦合'];
+    case 'carbon_nanotube_radio_antenna': return ['E 面 · 悬臂纳米管', 'H 面 · 360° 全向'];
+    case 'superconducting_transmon_3d_cavity': return ['E 面 · 蓝宝石偶极', 'H 面 · 三维微腔'];
+    case 'nonhermitian_pt_ep_sensor': return ['E 面 · 螺旋环面', 'H 面 · 同轴磁耦'];
+    case 'haarp_ionospheric_elf_antenna': return ['天顶高频加热束', '正交交叉振子面'];
+    case 'admx_axion_haloscope_cavity': return ['E 面 · TM₀₁₀ 模', 'H 面 · 圆柱对称'];
     case 'universal_everything_antenna': return ['格林核 · 4π 球面', '正交切面 · 任意场'];
     case 'batwing_turnstile': return ['水平面', '垂直面'];
     case 'slotted_waveguide':
@@ -579,13 +615,25 @@ function RadiationPattern({ specimen, mode = 'overlay' }: PatternSchematicSvgPro
               ? '掩模切换态'
               : kind === 'universal_everything_antenna'
                 ? '任意赋形态'
-                : `${kind === 'butler_matrix' || kind === 'rotman_lens'
-                  ? '另一端口'
-                  : kind === 'time_modulated_array' || kind === 'stfp_coding_metasurface'
-                    ? '谐波束'
-                    : kind === 'photonic_time_crystal'
-                      ? '时间反转'
-                      : '偏转'} ${scan}°`}
+                : kind === 'nonreciprocal_spatiotemporal_antenna'
+                  ? `非互易 RX ${scan}°`
+                  : kind === 'diffractive_ai_metasurface_antenna'
+                    ? `多类聚焦 ${scan}°`
+                    : kind === 'pinching_waveguide_antenna'
+                      ? `移夹覆盖 ${scan}°`
+                      : kind === 'silicon_photonics_opa'
+                        ? `无栅瓣扫描 ${Math.abs(scan)}°`
+                        : kind === 'silicon_kerker_nanoantenna'
+                          ? '二阶 Kerker 后向'
+                          : kind === 'haarp_ionospheric_elf_antenna'
+                            ? `电离层电扫 ${scan}°`
+                            : `${kind === 'butler_matrix' || kind === 'rotman_lens'
+                            ? '另一端口'
+                            : kind === 'time_modulated_array' || kind === 'stfp_coding_metasurface'
+                              ? '谐波束'
+                              : kind === 'photonic_time_crystal'
+                                ? '时间反转'
+                                : '偏转'} ${scan}°`}
           </text>
         </>}
       </g>
