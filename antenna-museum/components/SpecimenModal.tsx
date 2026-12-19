@@ -4,8 +4,7 @@ import type { AntennaSpecimen } from '../data/catalog';
 import { references } from '../data/references';
 import { SPECIMEN_IMAGES } from '../data/images';
 import {
-  computeWavenumber,
-  formatNumberCompact,
+  formatFrequencyMHz,
   formatWavelengthRange,
   formatWavenumberRange,
 } from '../utils/physics';
@@ -50,7 +49,7 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
 
   const wavenumberRange = formatWavenumberRange(specimen.freqMinMHz, specimen.freqMaxMHz);
   const wavelengthRange = formatWavelengthRange(specimen.freqMinMHz, specimen.freqMaxMHz);
-  const kRef = formatNumberCompact(computeWavenumber(specimen.refFreqMHz));
+  const kRef = formatWavenumberRange(specimen.refFreqMHz, specimen.refFreqMHz);
 
   return (
     <div
@@ -113,35 +112,37 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
         </div>
 
         {/* Scrollable interior */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto overscroll-contain lg:grid-cols-12">
+        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto overscroll-contain lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
           {/* Visual exhibition column */}
-          <div className="flex flex-col border-b border-slate-200 bg-white lg:col-span-7 lg:border-r lg:border-b-0">
+          <div className="flex flex-col border-b border-slate-200 bg-white lg:col-span-7 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:border-b-0">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-3 py-3 sm:px-6">
               <span className="text-xs text-slate-500">
                 {categoryLabel} · {specimen.eraTag}
               </span>
-              <div className="inline-flex border border-slate-200 text-xs">
-                {(
-                  [
-                    ['overlay', nearField ? '近场叠加' : '方向图叠加'],
-                    ['photo', '结构图'],
-                    ['split', '双图对照'],
-                  ] as Array<[ViewMode, string]>
-                ).map(([mode, label]) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setViewMode(mode)}
-                    aria-pressed={viewMode === mode}
-                    className={`px-2 sm:px-3 py-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                      viewMode === mode
-                        ? 'bg-slate-900 text-white font-medium'
-                        : 'bg-white text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex border border-slate-200 text-xs">
+                  {(
+                    [
+                      ['overlay', nearField ? '近场叠加' : '方向图叠加'],
+                      ['photo', '结构图'],
+                      ['split', '双图对照'],
+                    ] as Array<[ViewMode, string]>
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setViewMode(mode)}
+                      aria-pressed={viewMode === mode}
+                      className={`px-2 sm:px-3 py-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                        viewMode === mode
+                          ? 'bg-slate-900 text-white font-medium'
+                          : 'bg-white text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -206,7 +207,7 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
           </div>
 
           {/* Engineering specification dossier */}
-          <div className="flex flex-col bg-slate-50/50 p-6 lg:col-span-5">
+          <div className="flex flex-col bg-slate-50/50 p-6 lg:col-span-5 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain">
             <h3 className="text-xs font-semibold uppercase tracking-widest text-slate-400">
               电磁物理档案
             </h3>
@@ -223,7 +224,7 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
                 <dd className="col-span-8 font-mono text-xs text-slate-900 tabular-nums">
                   <div>k = {wavenumberRange}</div>
                   <div className="mt-0.5 text-slate-500">
-                    λ = {wavelengthRange}（参考 {specimen.refFreqMHz} MHz 时 k ≈ {kRef} rad/m）
+                    λ = {wavelengthRange}（参考 {formatFrequencyMHz(specimen.refFreqMHz)} 时 k ≈ {kRef}）
                   </div>
                 </dd>
               </div>
@@ -254,7 +255,7 @@ export const SpecimenModal: React.FC<SpecimenModalProps> = ({
               <h4 className="text-xs font-semibold uppercase tracking-widest text-slate-400">
                 {nearField ? '磁耦合原理' : '辐射机理与工作原理'}
               </h4>
-              <p className="mt-2 text-[13.5px] leading-relaxed text-slate-700">
+              <p className="mt-2 text-[13.5px] leading-relaxed text-slate-700 whitespace-pre-line">
                 {specimen.radiationMechanism}
               </p>
             </div>

@@ -36,6 +36,16 @@ function polarizationLabel({ schematic: s, polarization }: AntennaSpecimen) {
     case 'smartwatch_bezel_lds': return '混合极化';
     case 'ingestible_capsule': return '随姿态变化';
     case 'ris_metasurface': return '反射赋形';
+    case 'rydberg_atom_antenna': return '光学定义极化';
+    case 'triaxial_emc_probe': return '三轴合成 (RSS)';
+    case 'ameba_mechanical_antenna': return '旋转磁偶极';
+    case 'stfp_coding_metasurface': return '时-空-频-极化';
+    case 'bec_matterwave_antenna': return '量子态偏振';
+    case 'lh2_molecular_antenna': return '环状激子偏振';
+    case 'photonic_time_crystal': return '时变参数放大';
+    case 'dynamic_metasurface_aperture': return '编码散斑场';
+    case 'levitated_nanoparticle_antenna': return '三轴矢量光力';
+    case 'universal_everything_antenna': return '格林函数本源';
   }
   if (s.polarizationType === 'circular') {
     if (polarization.includes('双圆')) return '双圆极化';
@@ -50,6 +60,44 @@ function polarizationLabel({ schematic: s, polarization }: AntennaSpecimen) {
 function cutLabels({ schematic: { kind, polarizationType } }: AntennaSpecimen): [string, string] {
   switch (kind) {
     case 'magnetic_loop': return ['E 面 · 环面内', 'H 面 · 含环轴'];
+    case 'ferrite_rod_loopstick': return ['E 面 · 垂棒轴', 'H 面 · 含棒轴'];
+    case 'rydberg_atom_antenna': return ['含偏振轴面', '正交横切面'];
+    case 'piezoelectric_me_antenna': return ['E 面 · 含梁轴', 'H 面 · 垂梁轴'];
+    case 'cloverleaf_cp': return ['垂直面 · 含轴', '水平面 · 圆极化'];
+    case 'plasma_column_antenna': return ['E 面 · 含气柱', 'H 面 · 水平全向'];
+    case 'adcock_df_array': return ['水平测向面 · 8字', '垂直仰角面'];
+    case 'graphene_thz_plasmonic': return ['E 面 · 含领结轴', 'H 面 · 垂领结轴'];
+    case 'babinet_halfwave_slot': return ['E 面 · 垂缝全向', 'H 面 · 含缝8字'];
+    case 'goubau_leaky_cable': return ['沿缆纵切面', '绕缆径向面'];
+    case 'time_modulated_array': return ['基波方位 · 窄', '俯仰切面 · 宽'];
+    case 'transparent_glass_antenna': return ['垂直玻璃面 · 双向', '正交切面'];
+    case 'elf_towed_buoy_wire': return ['海面航向 · 8字', '垂直纵剖面'];
+    case 'bioresorbable_transient_antenna': return ['体外法向面', '正交纵切面'];
+    case 'airborne_blade_antenna': return ['E 面 · 机身纵切', 'H 面 · 水平全向'];
+    case 'collinear_coaxial_omni': return ['E 面 · 压扁俯仰', 'H 面 · 360° 全向'];
+    case 'short_backfire_antenna': return ['E 面 · 谐振主瓣', 'H 面 · 圆对称瓣'];
+    case 'wullenweber_cdaa_array': return ['方位面 · 电扫窄瓣', '低仰角天波面'];
+    case 'hyperbolic_dielectric_lens': return ['E 面 · 折射笔形束', 'H 面 · 圆对称束'];
+    case 'oewg_nearfield_probe': return ['E 面 · 宽校准瓣', 'H 面 · 窄边切面'];
+    case 'microwave_rectenna': return ['E 面 · 接收主瓣', 'H 面 · 对称接收'];
+    case 'sierpinski_fractal': return ['E 面 · 多频纵切', 'H 面 · 360° 全向'];
+    case 'crlh_leaky_wave': return ['沿线扫描面 · 过零', '横向扇面 · 宽'];
+    case 'triaxial_emc_probe': return ['切面 1 · 各向同性', '切面 2 · 各向同性'];
+    case 'ameba_mechanical_antenna': return ['含转轴面 · 圆极化峰', '赤道切面 · 线极化'];
+    case 'stfp_coding_metasurface': return ['空域波束 · 双极化', '正交切面'];
+    case 'cma_wideband_metasurface': return ['E 面 · 特征模融合', 'H 面 · 对称边射'];
+    case 'optical_nano_yagi': return ['E 面 · 等离激元端射', 'H 面 · 引向聚束'];
+    case 'hts_superconducting_antenna': return ['E 面 · 蓝宝石窗边射', 'H 面 · 低温高效瓣'];
+    case 'seawater_column_antenna': return ['E 面 · 含水柱纵切', 'H 面 · 360° 全向'];
+    case 'bec_matterwave_antenna': return ['含磁场轴 · 量子态', '赤道面 · σ± 共振'];
+    case 'dna_origami_nanoantenna': return ['E 面 · 沿金球轴', 'H 面 · 垂轴全向'];
+    case 'lh2_molecular_antenna': return ['含环轴 · 垂直采光', '环面内 · 激子环'];
+    case 'origami_reconfigurable_antenna': return ['轴向端射 · 折叠调频', '正交圆极化切面'];
+    case 'topological_valley_antenna': return ['E 面 · 抗缺陷端射', 'H 面 · 谷边界辐射'];
+    case 'photonic_time_crystal': return ['正向放大漏波', '横向切面'];
+    case 'dynamic_metasurface_aperture': return ['沿波导 · 随机散斑', '横向扇面'];
+    case 'levitated_nanoparticle_antenna': return ['含光轴 · 三轴矢量', '水平面 · x/y 共振'];
+    case 'universal_everything_antenna': return ['格林核 · 4π 球面', '正交切面 · 任意场'];
     case 'batwing_turnstile': return ['水平面', '垂直面'];
     case 'slotted_waveguide':
     case 'siw_slotted_array': return ['E 面 · 横向宽', 'H 面 · 沿阵轴窄'];
@@ -527,7 +575,17 @@ function RadiationPattern({ specimen, mode = 'overlay' }: PatternSchematicSvgPro
         {scan !== undefined && <>
           <line x1="274" y1="0" x2="291" y2="0" stroke="#0284c7" strokeWidth="1.6" strokeDasharray="3 2"/>
           <text x="295" y="3.2" fontSize="9" fill="#0369a1">
-            {kind === 'butler_matrix' || kind === 'rotman_lens' ? '另一端口' : '偏转'} {scan}°
+            {kind === 'dynamic_metasurface_aperture'
+              ? '掩模切换态'
+              : kind === 'universal_everything_antenna'
+                ? '任意赋形态'
+                : `${kind === 'butler_matrix' || kind === 'rotman_lens'
+                  ? '另一端口'
+                  : kind === 'time_modulated_array' || kind === 'stfp_coding_metasurface'
+                    ? '谐波束'
+                    : kind === 'photonic_time_crystal'
+                      ? '时间反转'
+                      : '偏转'} ${scan}°`}
           </text>
         </>}
       </g>

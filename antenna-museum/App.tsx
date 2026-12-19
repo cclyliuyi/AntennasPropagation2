@@ -105,17 +105,17 @@ export const App: React.FC<{ onHome?: () => void }> = ({ onHome }) => {
               event.preventDefault();
               onHome();
             }}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-900 hover:text-amber-800">
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-900 hover:text-amber-800 whitespace-nowrap shrink-0">
             <ArrowLeft size={16}/>返回教材
           </a>
-          <nav className="flex items-center gap-5 text-sm text-slate-600">
-            <button type="button" className="hidden cursor-pointer hover:text-teal-800 sm:block"
+          <nav className="flex items-center gap-4 sm:gap-5 text-sm text-slate-600">
+            <button type="button" className="hidden cursor-pointer hover:text-teal-800 sm:block whitespace-nowrap"
               onClick={() => document.getElementById('collection')?.scrollIntoView()}>馆藏标本</button>
-            <button type="button" className="hidden cursor-pointer hover:text-teal-800 sm:block"
+            <button type="button" className="hidden cursor-pointer hover:text-teal-800 sm:block whitespace-nowrap"
               onClick={() => { setShowTagDrawer(true); document.getElementById('filters')?.scrollIntoView(); }}>多维筛选</button>
             <button type="button" onClick={() => setShowRoadmap(true)}
-              className="cursor-pointer rounded bg-teal-950 px-4 py-2 text-xs font-medium text-white hover:bg-teal-800">
-              百款名录
+              className="cursor-pointer rounded bg-teal-950 px-4 py-2 text-xs font-medium text-white hover:bg-teal-800 whitespace-nowrap shrink-0">
+              馆藏名录
             </button>
           </nav>
         </div>

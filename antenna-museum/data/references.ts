@@ -30,4 +30,5 @@ export const references: Record<string, { title: string; url: string }> = {
   '088': { title: 'NASA · 半圈四臂螺旋结构图', url: 'https://ntrs.nasa.gov/api/citations/19870013182/downloads/19870013182.pdf#page=4' },
   '090': { title: 'NXP AN13219 · NFC 线圈与铁氧体背衬', url: 'https://www.nxp.com/docs/en/application-note/AN13219.pdf#page=11' },
   '094': { title: 'OAM 波束的仿真和实验场分布', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5105144/pdf/#page=3' },
+  '144': { title: '浙江大学 & 之江实验室 · PhotoniX (2025) 光悬浮纳米颗粒低频无线通信天线 (arXiv:2402.10907)', url: 'https://arxiv.org/abs/2402.10907' },
 };

@@ -22,10 +22,34 @@ export function formatNumberCompact(val: number): string {
   return val.toFixed(3);
 }
 
+export function formatFrequencyMHz(freqMHz: number): string {
+  const clean = (v: number) => `${parseFloat(v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 3))}`;
+  if (freqMHz >= 1e6) return `${clean(freqMHz / 1e6)} THz`;
+  if (freqMHz >= 1e3) return `${clean(freqMHz / 1e3)} GHz`;
+  if (freqMHz < 1e-3) return `${clean(freqMHz * 1e6)} Hz`;
+  if (freqMHz < 1) return `${clean(freqMHz * 1e3)} kHz`;
+  return `${clean(freqMHz)} MHz`;
+}
+
 export function formatWavenumberRange(minMHz: number, maxMHz: number): string {
   const kMin = computeWavenumber(minMHz);
   const kMax = computeWavenumber(maxMHz);
-  if (minMHz === maxMHz) return kMax < 0.01 ? `${formatNumberCompact(kMax * 1000)} mrad/m` : `${formatNumberCompact(kMax)} rad/m`;
+  const fmtSingle = (k: number): string => {
+    if (k >= 1e5) return `${formatNumberCompact(k / 1e6)} rad/μm`;
+    if (k < 1e-5) return `${formatNumberCompact(k * 1e6)} μrad/m`;
+    if (k < 0.01) return `${formatNumberCompact(k * 1000)} mrad/m`;
+    return `${formatNumberCompact(k)} rad/m`;
+  };
+  if (minMHz === maxMHz) return fmtSingle(kMax);
+  if (kMax / Math.max(kMin, 1e-18) > 1e5) {
+    return `${fmtSingle(kMin)} – ${fmtSingle(kMax)}`;
+  }
+  if (kMax >= 1e5) {
+    return `${formatNumberCompact(kMin / 1e6)} – ${formatNumberCompact(kMax / 1e6)} rad/μm`;
+  }
+  if (kMax < 1e-5) {
+    return `${formatNumberCompact(kMin * 1e6)} – ${formatNumberCompact(kMax * 1e6)} μrad/m`;
+  }
   if (kMax < 0.01) {
     return `${formatNumberCompact(kMin * 1000)} – ${formatNumberCompact(kMax * 1000)} mrad/m`;
   }
@@ -33,16 +57,21 @@ export function formatWavenumberRange(minMHz: number, maxMHz: number): string {
 }
 
 export function formatWavelengthRange(minMHz: number, maxMHz: number): string {
-  const lMax = computeWavelengthM(minMHz);
-  const lMin = computeWavelengthM(maxMHz);
+  const lMax = computeWavelengthMHzToM(minMHz);
+  const lMin = computeWavelengthMHzToM(maxMHz);
   const fmt = (m: number): string => {
     if (m >= 1000) return `${formatNumberCompact(m / 1000)} km`;
     if (m >= 1) return `${formatNumberCompact(m)} m`;
     if (m >= 0.01) return `${formatNumberCompact(m * 100)} cm`;
     if (m >= 0.001) return `${formatNumberCompact(m * 1000)} mm`;
-    return `${formatNumberCompact(m * 1e6)} μm`;
+    if (m >= 1e-6) return `${formatNumberCompact(m * 1e6)} μm`;
+    return `${formatNumberCompact(m * 1e9)} nm`;
   };
   return minMHz === maxMHz ? fmt(lMin) : `${fmt(lMin)} – ${fmt(lMax)}`;
+}
+
+function computeWavelengthMHzToM(freqMHz: number): number {
+  return computeWavelengthM(freqMHz);
 }
 
 /**
@@ -737,6 +766,353 @@ export function eval3DRadiationGain(
       const modalClover = 1 - 0.24 * sinT * (1 - Math.abs(Math.cos(2 * phi)));
       return Math.min(1, env * modalClover);
     }
+    case 'ferrite_rod_loopstick': {
+      // High-permeability ferrite-core magnetic dipole along rod axis `b`:
+      // Pure |sin(theta)| donut perpendicular to rod axis, strict deep direction-finding nulls at rod ends (theta = 0, pi).
+      if (Math.abs(sinT) < 1e-5) return 0;
+      return Math.abs(sinT);
+    }
+    case 'rydberg_atom_antenna': {
+      // Metal-free Rydberg vapor cell E-field sensor: broadband non-resonant quasi-isotropic reception
+      // with smooth optical-polarization dipole weighting along the laser polarization plane.
+      return Math.min(1, Math.sqrt(0.36 + 0.64 * sinT * sinT));
+    }
+    case 'piezoelectric_me_antenna': {
+      // Acoustically actuated magnetoelectric MEMS resonator (l ~ lambda_0/1000):
+      // Electrically small dipole torus around resonator axis with subtle Rogers ground-plane upper bias.
+      if (Math.abs(sinT) < 1e-5) return 0.04;
+      const upperBias = 0.78 + 0.22 * Math.max(0, du);
+      return Math.min(1, Math.abs(sinT) * upperBias);
+    }
+    case 'normal_mode_helix': {
+      // Electrically small normal-mode helix (C << lambda) along `b`:
+      // Classic |sin(theta)| omnidirectional horizontal donut, strict nulls along whip axis.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      return Math.min(1, Math.abs(sinT));
+    }
+    case 'cloverleaf_cp': {
+      // 3-lobe 45-deg tilted cloverleaf circularly polarized omni antenna along `b`:
+      // Smooth 360-deg horizontal CP donut with subtle 3-lobe azimuthal ripple and strict axial nulls.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      const triRipple = 0.95 + 0.05 * Math.cos(3 * phi);
+      return Math.min(1, Math.pow(Math.abs(sinT), 1.12) * triRipple);
+    }
+    case 'plasma_column_antenna': {
+      // Ionized plasma column monopole over circular aluminum ground disk along `b`:
+      // Omnidirectional horizontal hemi-torus above ground disk, strict zenith null.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      const base = Math.abs(Math.cos((Math.PI / 2) * cosT) / sinT);
+      const aboveGround = cosT >= -0.08 ? 1.0 : 0.16 + 0.84 * Math.max(0, (cosT + 0.65) / 0.57);
+      return Math.min(1, base * aboveGround);
+    }
+    case 'adcock_df_array': {
+      // Paired vertical Adcock DF difference array: strict zenith null along vertical axis `b`,
+      // sharp figure-8 azimuthal DF pattern |cos(phi)| * |sin(theta)| with razor-sharp orthogonal nulls.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      const elev = Math.pow(Math.abs(sinT), 1.15);
+      const azimDiff = Math.abs(Math.cos(phi));
+      return Math.min(1, elev * azimDiff);
+    }
+    case 'transmitarray_lens': {
+      // Unblocked planar microstrip transmitarray lens: sharp collimated Airy pencil beam emerging forward.
+      if (db <= 0) return 0.015 * Math.abs(db);
+      const airy = evalAiry(angleFromSteer, 13.0);
+      return Math.min(1, airy * Math.pow(db, 0.58));
+    }
+    case 'inflatable_space_dish': {
+      // Inflatable deployable spaceborne parabolic reflector dish: high-gain Airy pencil beam.
+      if (db <= 0) return 0.016 * Math.abs(db);
+      const airy = evalAiry(angleFromSteer, 13.8);
+      return Math.min(1, airy * Math.pow(db, 0.56));
+    }
+    case 'fluid_movable_antenna': {
+      // 6G Movable / Fluid Antenna patch element: broadside patch beam reconfigurable across spatial positions.
+      if (db <= -0.1) return 0.025;
+      const cosAng = Math.max(-1, Math.min(1, cosSteered));
+      return Math.pow(0.5 * (1 + cosAng), 1.55) * Math.pow(Math.max(0, db), 0.35);
+    }
+    case 'graphene_thz_plasmonic': {
+      // Gate-tunable THz bowtie-graphene plasmonic dipole on Si/SiO2 wafer:
+      // Electrically compact dipole torus around bowtie axis with mild substrate directional bias.
+      if (Math.abs(sinT) < 1e-5) return 0.03;
+      const subBias = 0.80 + 0.20 * Math.max(0, du);
+      return Math.min(1, Math.abs(sinT) * subBias);
+    }
+    case 'amc_metamaterial_antenna': {
+      // Ultra-low-profile (lambda/30) meander dipole over 0-deg reflection-phase AMC mushroom metasurface:
+      // Constructive in-phase reflection yields unidirectional upper-hemisphere broadside dome.
+      if (db <= -0.06) return 0.018;
+      return Math.pow(0.5 * (1 + Math.max(-1, db)), 1.65);
+    }
+    case 'babinet_halfwave_slot': {
+      // Babinet complementary vertical half-wave slot in brass sheet:
+      // Dual of vertical half-wave dipole — strict axial nulls along slot axis `b`,
+      // bidirectional horizontal torus radiating equally front & back with horizontal E-field.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      return Math.min(1, Math.abs(Math.cos((Math.PI / 2) * cosT) / sinT));
+    }
+    case 'goubau_leaky_cable': {
+      // Periodic slotted leaky coaxial cable along axis `b`:
+      // Cylindrical 360-deg radial leaky-wave sleeve tilted slightly forward by traveling-wave progression, strict axial nulls.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      const leakyLobe = Math.pow(Math.max(0, Math.sin(theta + 0.14)), 1.55);
+      return Math.min(1, leakyLobe * Math.min(1, Math.abs(sinT) * 2.0));
+    }
+    case 'fresnel_zone_plate': {
+      // Grooved quarter-wave stepped dielectric Fresnel Zone Plate lens:
+      // Unblocked flat-lens Airy pencil beam emerging forward along optical axis `b`.
+      if (db <= 0) return 0.018 * Math.abs(db);
+      const airy = evalAiry(angleFromSteer, 12.6);
+      return Math.min(1, airy * Math.pow(db, 0.58));
+    }
+    case 'time_modulated_array': {
+      // 8-element 4D Time-Modulated Array (TMA):
+      // Time-switched pulse duration tapering synthesizes ultra-low-sidelobe fundamental beam along horizontal row `u`
+      // while harmonic sideband steers a simultaneous agile beam (`steerRad`).
+      if (db <= 0) return 0.018 * Math.abs(db);
+      const afAz = evalUniformArrayFactor(Math.asin(Math.max(-1, Math.min(1, du))), 8, 0.5, steerRad);
+      // Taper sidelobe envelope slightly to reflect time-modulation amplitude weighting
+      const taperedAz = Math.pow(afAz, 1.15);
+      const elevBroad = Math.pow(Math.max(0, Math.cos(vAngle * 0.78)), 1.15) * Math.pow(db, 0.35);
+      return Math.min(1, taperedAz * elevBroad);
+    }
+    case 'transparent_glass_antenna': {
+      // Optically transparent silver-micromesh / ITO coplanar glass antenna without opaque metal backplane:
+      // Bidirectional broadside radiation normal to glass pane (stronger outward, mild inward cabin lobe).
+      const sideWeight = db >= 0 ? 1.0 : 0.72;
+      const lobe = Math.pow(Math.abs(db), 1.45) * sideWeight;
+      return Math.min(1, Math.max(lobe, 0.14 * Math.pow(Math.abs(sinT), 1.2)));
+    }
+    case 'photoconductive_silicon_antenna': {
+      // Laser-illuminated photoconductive silicon-switch reconfigurable patch over ground plane:
+      // Unidirectional broadside lobe with pure optical pattern/frequency reconfigurability.
+      if (db <= -0.08) return 0.02;
+      const cosAng = Math.max(-1, Math.min(1, cosSteered));
+      return Math.pow(0.5 * (1 + cosAng), 1.65) * Math.pow(Math.max(0, db), 0.35);
+    }
+    case 'elf_towed_buoy_wire': {
+      // Submerged submarine ELF/VLF towed buoyant electrode wire receiving refracted TM seawater E-field:
+      // Induced voltage V ~ |E_h · L| = |cos(theta)| -> figure-8 directional reception along tow cable axis `b`,
+      // with strict broadside null when sailing perpendicular to the shore transmitter (theta = pi/2).
+      return Math.min(1, Math.pow(Math.abs(cosT), 1.15));
+    }
+    case 'bioresorbable_transient_antenna': {
+      // Subcutaneous bioresorbable Mg planar spiral-meander implantable medical antenna:
+      // Outward-biased broadside radiation toward external skin reader with attenuated deep-tissue back lobe.
+      const sideWeight = db >= 0 ? 1.0 : 0.42;
+      const broadside = Math.pow(Math.abs(db), 1.25) * sideWeight;
+      return Math.min(1, Math.max(broadside, 0.24 * Math.pow(Math.abs(sinT), 1.1)));
+    }
+    case 'airborne_blade_antenna': {
+      // Swept aerodynamic VHF/UHF aviation blade monopole over metallic aircraft fuselage skin:
+      // Zenith null along blade axis `b`, 360-deg azimuthal horizon coverage with fuselage shadowing below.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      const mono = Math.abs(Math.sin(theta));
+      const groundShield = cosT >= 0 ? 1.0 : Math.pow(Math.max(0, 1 + cosT), 1.35) * 0.28;
+      return Math.min(1, mono * groundShield);
+    }
+    case 'collinear_coaxial_omni': {
+      // 5-element half-wave Coaxial Collinear (CoCo) high-gain fiberglass omni array along axis `b`:
+      // 360-deg uniform horizontal ring with strongly compressed vertical elevation pancake beam and minor vertical sidelobes.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      const elem = Math.abs(Math.cos((Math.PI / 2) * cosT) / sinT);
+      const af = evalUniformArrayFactor(Math.asin(Math.max(-1, Math.min(1, cosT))), 5, 0.52, 0);
+      return Math.min(1, elem * af);
+    }
+    case 'short_backfire_antenna': {
+      // Ehrenspeck Short Backfire Antenna (SBA): resonant open cavity between main dish (~2lambda) & sub-reflector (~0.5lambda)
+      // High-efficiency compact directional beam (~14–16 dBi, ~32 deg HPBW) with deep rim-shielded backlobe suppression.
+      if (db <= 0) return 0.018 * Math.abs(db);
+      const airy = evalAiry(theta, 5.2);
+      return Math.min(1, airy * Math.pow(db, 0.45));
+    }
+    case 'wullenweber_cdaa_array': {
+      // Wullenweber CDAA ('Elephant Cage'): active ~120-deg circular sector backed by cylindrical lattice reflector screen
+      // Forms sharp horizontally steered HF azimuth beam (`steerRad`) with strong back-screen rejection and moderate elevation width.
+      if (db <= 0) return 0.025 * Math.abs(db);
+      const azAng = Math.asin(Math.max(-1, Math.min(1, du)));
+      const afAz = evalUniformArrayFactor(azAng, 10, 0.5, steerRad);
+      const elevEnv = Math.pow(Math.max(0, Math.cos(vAngle * 1.15)), 1.35) * Math.pow(db, 0.42);
+      return Math.min(1, Math.pow(afAz, 1.08) * elevEnv);
+    }
+    case 'hyperbolic_dielectric_lens': {
+      // Solid plano-convex hyperbolic PTFE dielectric lens collimating conical horn spherical wave:
+      // Clean unblocked high-gain Airy pencil beam along optical axis `b`.
+      if (db <= 0) return 0.015 * Math.abs(db);
+      const airy = evalAiry(angleFromSteer, 11.4);
+      return Math.min(1, airy * Math.pow(db, 0.55));
+    }
+    case 'oewg_nearfield_probe': {
+      // Open-Ended Rectangular Waveguide (OEWG, WR-90) TE10 near-field metrology probe with absorber collar:
+      // Smooth wide predictable forward hemisphere lobe with deeply suppressed backlobe behind pyramidal absorber collar.
+      if (db <= -0.05) return 0.015;
+      const eFactor = Math.pow(0.5 * (1 + Math.max(-1, db)), 1.05);
+      const hFactor = Math.pow(Math.max(0, Math.cos(uAngle * 0.72)), 1.15);
+      const vFactor = Math.pow(Math.max(0, Math.cos(vAngle * 0.52)), 0.9);
+      return Math.min(1, eFactor * hFactor * vFactor);
+    }
+    case 'microwave_rectenna': {
+      // Microstrip patch + Schottky rectifier rectenna over full ground plane:
+      // Clean unidirectional broadside reception hemisphere with zero rear pickup through ground plane.
+      if (db <= -0.05) return 0.015;
+      return Math.pow(0.5 * (1 + Math.max(-1, db)), 1.68);
+    }
+    case 'sierpinski_fractal': {
+      // 3-iteration Sierpinski gasket self-similar vertical monopole over circular aluminum ground plane:
+      // Strict zenith null along axis `b`, 360-deg omnidirectional horizon ring across multiple log-spaced bands.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      const mono = Math.abs(Math.sin(theta));
+      const groundShield = cosT >= 0 ? 1.0 : Math.pow(Math.max(0, 1 + cosT), 1.4) * 0.24;
+      return Math.min(1, mono * groundShield);
+    }
+    case 'crlh_leaky_wave': {
+      // 10-cell Composite Right/Left-Handed (CRLH) metamaterial continuous-scanning leaky-wave antenna:
+      // Narrow frequency-scanned fan beam along longitudinal axis `u` scanning continuously from backfire (LH) through broadside (beta=0) to endfire (RH).
+      if (db <= -0.04) return 0.018;
+      const scanAng = Math.asin(Math.max(-1, Math.min(1, du)));
+      const af = evalUniformArrayFactor(scanAng, 10, 0.48, steerRad);
+      const transFan = Math.pow(Math.max(0, Math.cos(vAngle * 0.72)), 0.95) * Math.pow(Math.max(0, db), 0.28);
+      return Math.min(1, af * transFan);
+    }
+    case 'triaxial_emc_probe': {
+      // Triaxial isotropic E-field EMC probe (3 mutually orthogonal 54.7-deg dipoles combined via RSS):
+      // Near-ideal 3D isotropic sphere (<= +/-0.4 dB ripple) with subtle 3-fold symmetry around probe shaft.
+      const ripple = 0.96 + 0.03 * Math.cos(3 * phi) * sinT * sinT + 0.01 * cosT * cosT;
+      return Math.min(1, Math.max(0.92, ripple));
+    }
+    case 'ameba_mechanical_antenna': {
+      // DARPA AMEBA rotating diametrically-magnetized NdFeB permanent magnet (circularly rotating magnetic dipole):
+      // Superposition of quadrature orthogonal dipoles in u-v plane -> F(theta) = sqrt((1 + cos^2(theta))/2):
+      // Peak (1.0, circularly polarized) along spin shaft `b`, 0.707 (linearly polarized) in equatorial plane, zero blind nulls.
+      return Math.sqrt(0.5 * (1 + cosT * cosT));
+    }
+    case 'stfp_coding_metasurface': {
+      // Cui Tiejun group 8x8 Space-Time-Frequency-Polarization (STFP) digital coding metasurface:
+      // High-gain agile pencil beam capable of simultaneous fundamental + harmonic sideband beam steering (`steerRad`)
+      // across orthogonal X/Y polarizations with deep metallic-ground back shielding.
+      if (db <= 0) return 0.018 * Math.abs(db);
+      const airy = evalAiry(angleFromSteer, 9.8);
+      return Math.min(1, airy * Math.pow(db, 0.58));
+    }
+    case 'cma_wideband_metasurface': {
+      // Fenghan Lin & Zhi Ning Chen Characteristic Mode Analysis (CMA) 4x4 low-profile wideband metasurface antenna:
+      // Co-excited quasi-TM10 and antiphase quasi-TM20/slot modes form a symmetric, stable ~9.5 dBi broadside beam
+      // with deep full-ground-plane rear suppression.
+      if (db <= -0.05) return 0.018;
+      return Math.min(1, Math.pow(Math.max(0, db), 2.35));
+    }
+    case 'optical_nano_yagi': {
+      // 5-element gold nanorod optical Yagi-Uda plasmonic nanoantenna on quartz (1 reflector + 1 QD feed + 3 directors):
+      // Strong unidirectional optical end-fire beam toward directors (db > 0, F/B > 12 dB) with minimal reflector back lobe.
+      if (db > 0) {
+        const p = 4.6 * cosP * cosP + 3.6 * sinP * sinP;
+        const main = Math.pow(db, p);
+        const side = 0.14 * Math.abs(Math.sin(3.2 * theta)) * Math.pow(db, 1.0);
+        return Math.min(1, Math.max(main, side));
+      }
+      return 0.08 * Math.pow(Math.abs(db), 2.2);
+    }
+    case 'hts_superconducting_antenna': {
+      // 77 K YBCO high-temperature superconducting cryogenic electrically small spiral-meander in vacuum Dewar:
+      // Cryogenic zero-loss radiation emerges upward through circular sapphire RF window with metallic cryostat shielding below.
+      if (db <= -0.04) return 0.014;
+      return Math.min(1, Math.pow(0.5 * (1 + Math.max(-1, db)), 1.62));
+    }
+    case 'seawater_column_antenna': {
+      // Vertical saline seawater column liquid monopole over circular brushed aluminum ground disk:
+      // Strict zenith null along water column axis `b`, 360-deg omnidirectional horizontal hemi-torus above ground disk.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      const mono = Math.abs(Math.cos((Math.PI / 2) * cosT) / sinT);
+      const groundShield = cosT >= 0 ? 1.0 : Math.pow(Math.max(0, 1 + cosT), 1.45) * 0.22;
+      return Math.min(1, mono * groundShield);
+    }
+    case 'bec_matterwave_antenna': {
+      // 5th-state-of-matter 87Rb Bose-Einstein Condensate (BEC) atom-chip quantum microwave/RF matter-wave antenna:
+      // Coherent macroscopic hyperfine spin-projection reception (sigma+/- transverse peak 1.0, pi quantization axis 0.76),
+      // zero metallic scatterers and zero blind nulls in 4-pi space.
+      return Math.min(1, Math.sqrt(0.58 + 0.42 * sinT * sinT));
+    }
+    case 'dna_origami_nanoantenna': {
+      // DNA origami gold-nanoparticle dimer optical nanoantenna:
+      // Coupled plasmonic gap dipole moment oscillates along the inter-particle dimer axis `b`,
+      // radiating a clean optical dipole torus |sin(theta)| perpendicular to the dimer axis with strict axial nulls.
+      if (Math.abs(sinT) < 1e-5) return 0;
+      return Math.abs(sinT);
+    }
+    case 'lh2_molecular_antenna': {
+      // Photosynthetic Light-Harvesting Complex II (LH2) 9-fold B800/B850 molecular ring antenna:
+      // Degenerate circularly symmetric k=+/-1 Frenkel exciton transition dipoles in the ring plane yield
+      // F(theta) = sqrt((1 + cos^2(theta))/2) — peaking normal to the membrane ring to capture overhead photons with zero blind nulls.
+      return Math.sqrt(0.5 * (1 + cosT * cosT));
+    }
+    case 'origami_reconfigurable_antenna': {
+      // Kresling/accordion foldable paper-and-copper-tape origami helical spring over circular aluminum ground plane:
+      // Circularly polarized axial-mode end-fire beam emerging upward along the origami tower axis `b`, deep ground back rejection.
+      if (db <= 0) return 0.025 * Math.abs(db);
+      const main = Math.pow(db, 5.8);
+      const side = 0.14 * Math.abs(Math.sin(4.0 * theta)) * Math.pow(db, 1.25);
+      return Math.min(1, Math.max(main, side));
+    }
+    case 'topological_valley_antenna': {
+      // Microwave Valley Photonic Crystal (VPC) Z-bend topological edge-state waveguide feeding a flared end-fire aperture:
+      // Backscattering-immune unidirectional end-fire beam emerging cleanly out of the flared aperture (db > 0, F/B > 18 dB).
+      if (db <= 0) return 0.03 * Math.pow(Math.abs(db), 2.0);
+      const eFac = Math.pow(Math.max(0, Math.cos(uAngle)), 5.0);
+      const hFac = Math.pow(Math.max(0, Math.cos(vAngle)), 4.2);
+      const side = 0.11 * Math.abs(Math.sin(3.6 * theta)) * Math.pow(db, 1.3);
+      return Math.min(1, Math.max(eFac * hFac * Math.pow(db, 0.45), side));
+    }
+    case 'photonic_time_crystal': {
+      // Wang & Tretyakov 2D varactor-modulated metasurface Photonic Time Crystal (f_m = 2 f_s):
+      // Momentum-bandgap parametric amplification radiates both a forward amplified leaky wave (+32 deg when steerRad=0)
+      // and a phase-conjugated time-reversed backward wave (when steerRad < 0) above the grounded PCB slab.
+      if (db <= 0) return 0.016 * Math.abs(db);
+      const targetRad = steerRad === 0 ? (32 * Math.PI) / 180 : steerRad;
+      const cosTgt = db * Math.cos(targetRad) + du * Math.sin(targetRad);
+      const ang = Math.acos(Math.max(-1, Math.min(1, cosTgt)));
+      const main = evalAiry(ang, 7.6) * Math.pow(db, 0.52);
+      const elevEnv = Math.pow(Math.max(0, Math.cos(vAngle * 0.85)), 1.2);
+      return Math.min(1, main * elevEnv);
+    }
+    case 'dynamic_metasurface_aperture': {
+      // David Smith / Duke Univ. K-band waveguide-fed cELC PIN-diode Dynamic Metasurface Aperture (DMA):
+      // Electronic switching of cELC iris masks produces rich, diverse multi-lobe pseudo-random speckle radiation patterns
+      // across the upper hemisphere for lensless single-port computational microwave imaging.
+      if (db <= -0.02) return 0.015;
+      const maskShift = steerRad === 0 ? 0 : 0.24;
+      const peaks = [
+        { ang: -0.78 + maskShift, w: 0.74, s: 0.14 },
+        { ang: -0.34 + maskShift, w: 0.88, s: 0.13 },
+        { ang: 0.08 + maskShift * 0.7, w: 1.0, s: 0.12 },
+        { ang: 0.46 - maskShift * 0.6, w: 0.92, s: 0.13 },
+        { ang: 0.84 - maskShift * 0.8, w: 0.72, s: 0.14 },
+      ];
+      let speckle = 0.16;
+      for (const pk of peaks) {
+        const d = (uAngle - pk.ang) / pk.s;
+        speckle = Math.max(speckle, pk.w * Math.exp(-0.5 * d * d));
+      }
+      const transEnv = Math.pow(Math.max(0, Math.cos(vAngle * 0.75)), 1.05) * Math.pow(Math.max(0, db), 0.3);
+      return Math.min(1, speckle * transEnv);
+    }
+    case 'levitated_nanoparticle_antenna': {
+      // Zhejiang Univ. / Zhejiang Lab optically levitated charged silica nanoparticle LF receiving antenna (Fu & Hu, PhotoniX 2025):
+      // 3-axis optical-trap mechanical resonator responds via F = qE to all 3 orthogonal E-field components (x, y perpendicular to vertical laser beam z
+      // exhibit stronger transverse sensitivity, while z remains within an order of magnitude) -> omnidirectional 3D vector receiving shell with zero nulls.
+      return Math.min(1, Math.sqrt(0.46 + 0.54 * sinT * sinT));
+    }
+    case 'universal_everything_antenna': {
+      // Ultimate Easter Egg ("Everything Is an Antenna"):
+      // Primary surface (steerRad === 0) shows the free-space isotropic Green's function spherical wave kernel e^{-jkR}/(4*pi*R)
+      // radiating uniformly in 4*pi steradians; secondary overlay (steerRad !== 0) illustrates an arbitrary sculpted beam synthesized
+      // via the magnetic vector potential integral A(r) = (mu_0 / 4*pi) \iiint J_eff(r') G(r, r') dV'.
+      if (steerRad === 0) {
+        return Math.min(1, 0.97 + 0.03 * Math.cos(3 * phi) * sinT * sinT);
+      }
+      if (cosSteered <= -0.15) return 0.05;
+      const airy = evalAiry(angleFromSteer, 5.2);
+      return Math.min(1, airy * Math.pow(0.5 * (1 + cosSteered), 0.65));
+    }
   }
 }
 
@@ -750,11 +1126,25 @@ const axialKinds = new Set<PatternKind>([
   'biconical_emc', 'liquid_metal_dipole', 'gp_monopole', 'sleeve_monopole',
   'cpw_printed_monopole', 'bowtie_uwb', 'vlf_umbrella', 'vlf_valley_catenary',
   'mf_mast_radiator', 'sharkfin_multiband', 'wifi7_ceiling_mimo', 'discone', 'hfswr',
+  'normal_mode_helix', 'cloverleaf_cp', 'plasma_column_antenna', 'goubau_leaky_cable',
+  'airborne_blade_antenna', 'collinear_coaxial_omni', 'sierpinski_fractal', 'seawater_column_antenna',
+  'dna_origami_nanoantenna',
 ]);
 
 export function cutPlane(kind: PatternKind, plane: Plane): Cut {
   if (axialKinds.has(kind)) return plane === 'E' ? 'bu' : 'uv';
-  if (kind === 'magnetic_loop' || kind === 'batwing_turnstile') return plane === 'E' ? 'uv' : 'bu';
+  if (
+    kind === 'magnetic_loop' ||
+    kind === 'ferrite_rod_loopstick' ||
+    kind === 'batwing_turnstile' ||
+    kind === 'adcock_df_array' ||
+    kind === 'babinet_halfwave_slot'
+  ) {
+    return plane === 'E' ? 'uv' : 'bu';
+  }
+  if (kind === 'rydberg_atom_antenna' || kind === 'piezoelectric_me_antenna' || kind === 'graphene_thz_plasmonic') {
+    return plane === 'E' ? 'bu' : 'uv';
+  }
   // The electric field across a longitudinal slot is transverse to the array.
   if (kind === 'slotted_waveguide' || kind === 'siw_slotted_array') return plane === 'E' ? 'bv' : 'bu';
   return plane === 'E' ? 'bu' : 'bv';
@@ -927,8 +1317,19 @@ export function sample3DRadiationMesh(
     kind === 'mmwave_aip_module' ||
     kind === 'radar_77g' ||
     kind === 'cosecant_reflector' ||
-    kind === 'sar_deployable';
+    kind === 'sar_deployable' ||
+    kind === 'time_modulated_array' ||
+    kind === 'wullenweber_cdaa_array' ||
+    kind === 'crlh_leaky_wave' ||
+    kind === 'dynamic_metasurface_aperture';
   const isTorus = axialKinds.has(kind) || kind === 'batwing_turnstile' || kind === 'magnetic_loop'
+    || kind === 'ferrite_rod_loopstick' || kind === 'rydberg_atom_antenna' || kind === 'piezoelectric_me_antenna'
+    || kind === 'adcock_df_array' || kind === 'graphene_thz_plasmonic'
+    || kind === 'babinet_halfwave_slot' || kind === 'transparent_glass_antenna'
+    || kind === 'elf_towed_buoy_wire' || kind === 'bioresorbable_transient_antenna'
+    || kind === 'triaxial_emc_probe' || kind === 'ameba_mechanical_antenna' || kind === 'bec_matterwave_antenna'
+    || kind === 'lh2_molecular_antenna' || kind === 'levitated_nanoparticle_antenna'
+    || kind === 'universal_everything_antenna'
     || kind === 'fullwave_quad_loop' || kind === 'ingestible_capsule' || kind === 'smartphone_mimo';
   const thetaMax = isTorus ? Math.PI : Math.PI * 0.62;
   const nTheta = isFan ? 32 : isTorus ? 24 : 26;

@@ -39,14 +39,14 @@ export const RoadmapDrawer: React.FC<RoadmapDrawerProps> = ({
               天线博物馆 · 馆藏名录
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              纵跨 VLF (14 kHz) 至太赫兹 (1 THz) · 共 {liveTotal} 款，点击查看
+              纵跨 ELF (76 Hz) 至太赫兹 (5 THz) · 已上线 {liveTotal} 款 / 规划总谱 {PLANNED_100_ROADMAP.length} 款
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
-            aria-label="关闭百款名录"
+            aria-label="关闭馆藏名录"
           >
             <X className="h-5 w-5" />
           </button>
